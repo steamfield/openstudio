@@ -104,7 +104,7 @@ Put the session secret, the output of `openssl rand -hex 32`, in Secrets Manager
   "containerDefinitions": [
     {
       "name": "openstudio",
-      "image": "ghcr.io/steamfield/openstudio:0.2.0",
+      "image": "ghcr.io/steamfield/openstudio:edge",
       "user": "1000:1000",
       "memoryReservation": 512,
       "portMappings": [{ "containerPort": 6170, "hostPort": 6170 }],
@@ -145,12 +145,12 @@ ECS registers the instance in the target group, so don't add it by hand. The set
 
 Skip this if charts can come from the server, at `/p/`. [Publish to your own CDN](/docs/self-hosting/publish-to-your-cdn/) helps you decide. You can also do it later: charts published before the switch keep working at `/p/`.
 
-The [CloudFormation template](https://github.com/steamfield/openstudio/blob/v0.2.0/deploy/aws/publishing.yaml) creates a private bucket, a CloudFront distribution and a policy for the server. Request an ACM certificate for the readers' hostname first, [in `us-east-1`](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html#https-requirements-aws-region). That hostname must differ from the editor's.
+The [CloudFormation template](https://github.com/steamfield/openstudio/blob/main/deploy/aws/publishing.yaml) creates a private bucket, a CloudFront distribution and a policy for the server. Request an ACM certificate for the readers' hostname first, [in `us-east-1`](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html#https-requirements-aws-region). That hostname must differ from the editor's.
 
 Set your region to where the bucket should be, then create the stack:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/steamfield/openstudio/v0.2.0/deploy/aws/publishing.yaml
+curl -fsSLO https://raw.githubusercontent.com/steamfield/openstudio/main/deploy/aws/publishing.yaml
 aws cloudformation deploy --stack-name openstudio-publishing --template-file publishing.yaml \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides ReaderHostname=cdn.example.org CertificateArn=<certificate-arn>

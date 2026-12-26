@@ -36,7 +36,7 @@ The server makes these outbound connections, all over HTTPS unless noted:
 
 ```sh
 mkdir openstudio && cd openstudio
-base=https://raw.githubusercontent.com/steamfield/openstudio/v0.2.0/deploy
+base=https://raw.githubusercontent.com/steamfield/openstudio/main/deploy
 curl -fsSL --remote-name-all "$base/compose.yaml" "$base/Caddyfile"
 curl -fsSL "$base/.env.example" -o .env
 ```

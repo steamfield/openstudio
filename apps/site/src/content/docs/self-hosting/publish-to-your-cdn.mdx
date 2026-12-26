@@ -65,7 +65,7 @@ Replace `cdn.example.org` with your hostname. If your publish URL has a path, in
 
 To keep every chart out of search engines, also send `X-Robots-Tag: noindex`. Without it, each author decides with **Hide from search engines**.
 
-The same rules are in [response-headers.json](https://github.com/steamfield/openstudio/blob/v0.2.0/deploy/publishing/rules/response-headers.json).
+The same rules are in [response-headers.json](https://github.com/steamfield/openstudio/blob/main/deploy/publishing/rules/response-headers.json).
 
 ## Amazon S3 and CloudFront
 
@@ -75,7 +75,7 @@ A CloudFormation template creates the private bucket, the CloudFront distributio
 
 1. Create a bucket. [Connect your reader hostname](https://developers.cloudflare.com/r2/buckets/public-buckets/) as a custom domain; its zone must be in the same Cloudflare account. Leave the `r2.dev` address off, since Cloudflare rate-limits it and it can't use these rules.
 2. Create an [R2 API token](https://developers.cloudflare.com/r2/api/tokens/) with **Object Read & Write**, limited to that bucket. Copy the access key ID and secret, which Cloudflare shows once.
-3. Add the rules from [deploy/publishing/rules](https://github.com/steamfield/openstudio/tree/v0.2.0/deploy/publishing/rules), with `cdn.steamfield.io` replaced by your hostname. `rewrite.json` serves `index.html` and drops the query string, `cache.json` caches HTML, which [Cloudflare doesn't do by default](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/), and `response-headers.json` adds the headers. It includes `X-Robots-Tag: noindex`; remove that header if authors decide. The [publishing README](https://github.com/steamfield/openstudio/blob/v0.2.0/deploy/publishing/README.md#adding-the-rules) shows how to add them through the API without replacing rules you already have.
+3. Add the rules from [deploy/publishing/rules](https://github.com/steamfield/openstudio/tree/main/deploy/publishing/rules), with `cdn.steamfield.io` replaced by your hostname. `rewrite.json` serves `index.html` and drops the query string, `cache.json` caches HTML, which [Cloudflare doesn't do by default](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/), and `response-headers.json` adds the headers. It includes `X-Robots-Tag: noindex`; remove that header if authors decide. The [publishing README](https://github.com/steamfield/openstudio/blob/main/deploy/publishing/README.md#adding-the-rules) shows how to add them through the API without replacing rules you already have.
 4. Set these in `.env`:
 
 ```dotenv
@@ -97,7 +97,7 @@ Publish a chart. Its **Public link** should start with your publish URL and open
 Then check the CDN's rules from any computer with [Bun](https://bun.sh). Pass your publish URL, with its path if it has one and a slash at the end:
 
 ```sh
-git clone --depth 1 --branch v0.2.0 https://github.com/steamfield/openstudio.git
+git clone --depth 1 https://github.com/steamfield/openstudio.git
 cd openstudio
 bun deploy/publishing/verify.ts https://cdn.example.org/ <id> 1 --indexable
 ```

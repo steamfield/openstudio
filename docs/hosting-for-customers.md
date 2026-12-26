@@ -23,7 +23,7 @@ Settle the hostnames before the first chart is published. Published pages and th
 These settings create the workspace and the first admin at the first start. Put them in the customer's `.env`, or in the ConfigMap in [openstudio.yaml](../deploy/kubernetes/openstudio.yaml):
 
 ```dotenv
-OPENSTUDIO_VERSION=0.2.0
+OPENSTUDIO_VERSION=edge
 OPENSTUDIO_PORT=6171
 OPENSTUDIO_PUBLIC_URL=https://acme.charts.example.com
 OPENSTUDIO_ACCOUNTS=1

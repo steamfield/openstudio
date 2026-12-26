@@ -151,7 +151,7 @@ docker compose pull
 docker compose up -d
 ```
 
-If `.env` pins `OPENSTUDIO_VERSION`, change it first. Without it, `docker compose pull` follows 0.2.x. For a new minor version, also download that release's `compose.yaml`. Your changes in `compose.override.yaml` stay as they are.
+If `.env` pins `OPENSTUDIO_VERSION`, change it first. Without it, `docker compose pull` follows `edge`. Download the current `compose.yaml` as well. Your changes in `compose.override.yaml` stay as they are.
 
 `curl -fsS https://studio.example.org/_studio/v1/health` shows the version now running.
 

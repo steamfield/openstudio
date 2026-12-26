@@ -282,7 +282,6 @@ test('the Ingress reaches the server through the Service', async () => {
   });
 });
 
-test('the manifest runs the published image of this version', async () => {
-  const { version } = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
-  expect(podOf(await manifest()).container.image).toBe(`ghcr.io/steamfield/openstudio:${version}`);
+test('the manifest runs the image built from main until 0.2.0 is released', async () => {
+  expect(podOf(await manifest()).container.image).toBe('ghcr.io/steamfield/openstudio:edge');
 });

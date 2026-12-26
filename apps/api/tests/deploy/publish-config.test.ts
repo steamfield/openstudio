@@ -60,11 +60,9 @@ async function composeFile() {
   };
 }
 
-test('the compose file pulls the published image by its minor version', async () => {
-  const { version } = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
-  const minor = version.split('.').slice(0, 2).join('.');
+test('the compose file pulls the image built from main until 0.2.0 is released', async () => {
   expect((await composeFile()).services.openstudio.image).toBe(
-    `ghcr.io/steamfield/openstudio:\${OPENSTUDIO_VERSION:-${minor}}`,
+    `ghcr.io/steamfield/openstudio:\${OPENSTUDIO_VERSION:-edge}`,
   );
 });
 

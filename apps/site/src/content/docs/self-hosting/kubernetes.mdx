@@ -6,7 +6,7 @@ order: 6
 updated: 2026-12-25
 ---
 
-One file, [openstudio.yaml](https://github.com/steamfield/openstudio/blob/v0.2.0/deploy/kubernetes/openstudio.yaml), runs a team server on your cluster: a ConfigMap, a Secret, a volume claim, a Deployment, a Service and an Ingress. There is no Helm chart.
+One file, [openstudio.yaml](https://github.com/steamfield/openstudio/blob/main/deploy/kubernetes/openstudio.yaml), runs a team server on your cluster: a ConfigMap, a Secret, a volume claim, a Deployment, a Service and an Ingress. There is no Helm chart.
 
 Run one replica only. The server keeps its database and charts on the volume and locks that folder, so a second pod can't start. An upgrade stops the old pod before starting the new one, and people can't use the server in between.
 
@@ -23,7 +23,7 @@ You need:
 Download it:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/steamfield/openstudio/v0.2.0/deploy/kubernetes/openstudio.yaml
+curl -fsSLO https://raw.githubusercontent.com/steamfield/openstudio/main/deploy/kubernetes/openstudio.yaml
 ```
 
 Set your hostname and generate the session secret. This fills in the public URL, the Ingress host and the Secret:
@@ -126,10 +126,10 @@ Deleting the volume claim, the namespace, or everything with `kubectl delete -f 
 ## Upgrade
 
 1. Take a snapshot, as above.
-2. Change the image tag in `openstudio.yaml` to the new version, and apply it:
+2. Restart the server, which fetches the current `edge` image. If you set a different tag, change it in `openstudio.yaml` and apply the file instead:
 
 ```sh
-kubectl -n openstudio apply -f openstudio.yaml
+kubectl -n openstudio rollout restart deployment/openstudio
 kubectl -n openstudio rollout status deployment/openstudio
 curl https://charts.example.org/_studio/v1/health
 ```
@@ -157,7 +157,7 @@ spec:
     fsGroup: 1000
   containers:
     - name: restore
-      image: ghcr.io/steamfield/openstudio:0.2.0
+      image: ghcr.io/steamfield/openstudio:edge
       command: [sleep, "3600"]
       volumeMounts:
         - name: data

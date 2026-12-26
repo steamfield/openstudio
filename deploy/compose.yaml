@@ -3,7 +3,7 @@
 # or `docker compose --profile proxy up -d` to put Caddy and HTTPS in front.
 services:
   openstudio:
-    image: ghcr.io/steamfield/openstudio:${OPENSTUDIO_VERSION:-0.2}
+    image: ghcr.io/steamfield/openstudio:${OPENSTUDIO_VERSION:-edge}
     restart: unless-stopped
     # The image runs as uid 1000. Set OPENSTUDIO_UID and OPENSTUDIO_GID to the owner of ./data.
     user: "${OPENSTUDIO_UID:-1000}:${OPENSTUDIO_GID:-1000}"

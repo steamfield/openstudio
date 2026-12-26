@@ -130,8 +130,9 @@ spec:
           type: RuntimeDefault
       containers:
         - name: openstudio
-          # A full version, because a node that has a shorter tag doesn't fetch it again.
-          image: ghcr.io/steamfield/openstudio:0.2.0
+          # Built from the main branch until 0.2.0 is released. The tag moves, so nodes always check it.
+          image: ghcr.io/steamfield/openstudio:edge
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 6170

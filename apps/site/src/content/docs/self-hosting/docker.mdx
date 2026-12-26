@@ -10,7 +10,7 @@ The published image runs the editor, its file server and the agent endpoint in o
 
 To put it on a server for your staff, follow [Set it up for a team](/docs/self-hosting/set-up-for-a-team/) instead. It gives each person an account.
 
-The image is `ghcr.io/steamfield/openstudio`, built for x86-64 and ARM. The tag `0.2` follows the latest 0.2.x release, and a tag such as `0.2.0` stays on one version.
+The image is `ghcr.io/steamfield/openstudio`, built for x86-64 and ARM. Version 0.2.0 isn't released yet, so these pages use the tag `edge`, which is built from every change to the main branch. The released `0.1` image has no accounts.
 
 ## What the server keeps
 
@@ -36,14 +36,14 @@ Create a folder and run the image. It needs no account or token:
 
 ```sh
 mkdir -p "$HOME/OpenStudio"
-docker run --rm -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" --user "$(id -u):$(id -g)" ghcr.io/steamfield/openstudio:0.2
+docker run --rm -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" --user "$(id -u):$(id -g)" ghcr.io/steamfield/openstudio:edge
 ```
 
 Open `http://127.0.0.1:6170/`. Charts are saved in `charts/` inside the folder and remain there after the container stops. Press Ctrl+C to stop it. Keep the `127.0.0.1` port binding so the server stays on this computer.
 
 ## The Compose file
 
-[`compose.yaml`](https://github.com/steamfield/openstudio/blob/v0.2.0/deploy/compose.yaml) runs the server, with Caddy in front when you turn on the `proxy` profile. It reads its settings from `.env` in the same folder:
+[`compose.yaml`](https://github.com/steamfield/openstudio/blob/main/deploy/compose.yaml) runs the server, with Caddy in front when you turn on the `proxy` profile. It reads its settings from `.env` in the same folder:
 
 ```yaml
 # OpenStudio on one machine. Copy .env.example to .env next to this file and fill it in;
@@ -51,7 +51,7 @@ Open `http://127.0.0.1:6170/`. Charts are saved in `charts/` inside the folder a
 # or `docker compose --profile proxy up -d` to put Caddy and HTTPS in front.
 services:
   openstudio:
-    image: ghcr.io/steamfield/openstudio:${OPENSTUDIO_VERSION:-0.2}
+    image: ghcr.io/steamfield/openstudio:${OPENSTUDIO_VERSION:-edge}
     restart: unless-stopped
     # The image runs as uid 1000. Set OPENSTUDIO_UID and OPENSTUDIO_GID to the owner of ./data.
     user: "${OPENSTUDIO_UID:-1000}:${OPENSTUDIO_GID:-1000}"
@@ -102,10 +102,10 @@ Put your own changes, such as another volume, in `compose.override.yaml` beside 
 
 A shared token suits one person, or a few who trust each other. Anyone who has it can read and change every chart, and the server can't tell them apart. It also can't publish charts or take a backup while it runs.
 
-Download `compose.yaml`, [`Caddyfile`](https://github.com/steamfield/openstudio/blob/v0.2.0/deploy/Caddyfile) and create the data folder. DNS for your domain has to point at the server, with ports 80 and 443 open.
+Download `compose.yaml`, [`Caddyfile`](https://github.com/steamfield/openstudio/blob/main/deploy/Caddyfile) and create the data folder. DNS for your domain has to point at the server, with ports 80 and 443 open.
 
 ```sh
-base=https://raw.githubusercontent.com/steamfield/openstudio/v0.2.0/deploy
+base=https://raw.githubusercontent.com/steamfield/openstudio/main/deploy
 curl -fsSL --remote-name-all "$base/compose.yaml" "$base/Caddyfile"
 mkdir data
 sudo chown 1000:1000 data
@@ -166,7 +166,7 @@ Leave the `proxy` profile off and point your proxy at `http://127.0.0.1:6170`. F
 
 ## Update and back up
 
-Set `OPENSTUDIO_VERSION` in `.env` to pin a version, or leave it out to follow 0.2.x. Take a backup with the commands below, then pull the image and recreate the container:
+Set `OPENSTUDIO_VERSION` in `.env` to pin a version, or leave it out to follow `edge`. Take a backup with the commands below, then pull the image and recreate the container:
 
 ```sh
 docker compose pull
@@ -214,7 +214,7 @@ These are the variables most Docker setups touch. The [configuration reference](
 | `OPENSTUDIO_TOKEN` | Shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Enables token mode even without a public URL; use the printed Sign in line, with your token in place of its placeholder. If unset, the folder token is used or generated. |
 | `OPENSTUDIO_TRUST_PROXY` | Set to `1` behind Caddy or another proxy to trust forwarded headers; `0` is the default. Requires a public URL. |
 | `OPENSTUDIO_FOLDER_LABEL` | Name shown for the folder in the editor and start-up lines, in place of `/data`. |
-| `OPENSTUDIO_VERSION` | Compose image tag; defaults to `0.2`. |
+| `OPENSTUDIO_VERSION` | Compose image tag; defaults to `edge`. |
 | `OPENSTUDIO_PORT` | Host port in Compose; defaults to `6170`. The container still uses `6170`. |
 | `OPENSTUDIO_UID` / `OPENSTUDIO_GID` | Compose container user and group; each defaults to `1000`. |
 
