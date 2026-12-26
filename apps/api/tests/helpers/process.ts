@@ -120,6 +120,11 @@ function killGroup(pid: number) {
   }
 }
 
+/** Returns stderr without log records, such as the disk warning a nearly full host adds. */
+export function printedErrors(stderr: string): string[] {
+  return stderr.split('\n').filter((line) => line !== '' && !line.startsWith('{'));
+}
+
 /** Probe for CLI ports; in-process servers should bind port 0 directly. */
 export async function freePort(port = 0): Promise<number> {
   const server = createServer();

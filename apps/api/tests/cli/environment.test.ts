@@ -140,6 +140,23 @@ test('unread settings are the non-empty unknown names, sorted', () => {
   ]);
 });
 
+test('the variables Kubernetes adds for a Service named openstudio are not reported', () => {
+  expect(
+    unreadSettings({
+      OPENSTUDIO_SERVICE_HOST: '10.96.0.12',
+      OPENSTUDIO_SERVICE_PORT: '80',
+      OPENSTUDIO_SERVICE_PORT_HTTP: '80',
+      OPENSTUDIO_PORT: 'tcp://10.96.0.12:80',
+      OPENSTUDIO_PORT_80_TCP: 'tcp://10.96.0.12:80',
+      OPENSTUDIO_PORT_80_TCP_ADDR: '10.96.0.12',
+      OPENSTUDIO_PORT_80_TCP_PORT: '80',
+      OPENSTUDIO_PORT_80_TCP_PROTO: 'tcp',
+      OPENSTUDIO_SERVICE_HOSTNAME: 'typo',
+    }),
+  ).toEqual(['OPENSTUDIO_SERVICE_HOSTNAME']);
+  expect(unreadSettings({ OPENSTUDIO_PORT: '6170' })).toEqual(['OPENSTUDIO_PORT']);
+});
+
 test('every server variable in the configuration reference is known', () => {
   const reference = readText(REFERENCE);
   const table = reference.slice(

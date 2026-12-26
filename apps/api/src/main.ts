@@ -228,12 +228,7 @@ async function main(
   let accounts: AccountsDeps | undefined;
   const now = () => accounts?.clock.now() ?? runtime.now();
 
-  const lock = await takeFolderLock(args.folder, {
-    pid: process.pid,
-    hostname: hostname(),
-    isRunning,
-    onLost: () => stopWithoutFolder(args.folder),
-  }).catch((error: unknown) => folderFailure(args.folder, error));
+  const lock = await waitForFolder(args.folder);
   let logs: Awaited<ReturnType<typeof openLogFiles>> | undefined;
   let store: FileStore | undefined;
   let watcher: ReturnType<typeof watchCharts> | undefined;
@@ -386,7 +381,7 @@ async function main(
         events.abort();
         const deadline = setTimeout(() => {
           logFailure(new Error('Shutdown did not finish within five seconds.'), 'close timed out');
-          forceExit(args.folder);
+          forceExit(lock, args.folder);
         }, 5_000);
         deadline.unref();
         activeServer
@@ -452,10 +447,17 @@ async function writeBackupKey(accounts: AccountsDeps | undefined, folder: string
  */
 async function releaseFolder(lock: FolderLock, folder: string): Promise<void> {
   try {
-    await rm(backupKeyPath(folder), { force: true });
+    removeBackupKey(lock, folder);
   } finally {
     await lock.release();
   }
+}
+
+/** Removes the backup key unless another server took the folder, and with it the file.
+ * @throws Filesystem errors when the lock cannot be read or the key cannot be removed.
+ */
+function removeBackupKey(lock: FolderLock, folder: string): void {
+  if (lock.isOwned()) rmSync(backupKeyPath(folder), { force: true });
 }
 
 /** Names settings that have no effect, such as a typo or one from a newer version. */
@@ -467,6 +469,41 @@ function warnUnreadSettings(env: Record<string, string | undefined>): void {
     );
 }
 
+/**
+ * Takes the folder lock, saying so when that means waiting to see whether another server is alive.
+ * A stop signal ends the wait at once; as a container's first process it would be ignored otherwise.
+ * @throws {FolderLockedError} When another process owns the folder.
+ * @throws {UsageError} When the folder cannot be used.
+ */
+async function waitForFolder(folder: string): Promise<FolderLock> {
+  // `bun --watch` restarts in place with the same pid and leaves the lock behind. Only this
+  // process can have held it, so there is nobody to wait for.
+  const restarts = process.execArgv.includes('--watch');
+  const stop = () => process.exit(0);
+  process.once('SIGINT', stop).once('SIGTERM', stop);
+  try {
+    return await takeFolderLock(folder, {
+      pid: process.pid,
+      hostname: hostname(),
+      isRunning,
+      ...(restarts
+        ? { abandonedMs: 0 }
+        : {
+            onWait: (ms) =>
+              process.stderr.write(
+                `Checking whether another OpenStudio is using ${folder}. This takes up to ${ms / 1000} seconds.\n`,
+              ),
+          }),
+      onLost: () => stopWithoutFolder(folder),
+      onRefreshFailed: (error) => logFailure(error, 'folder lock refresh failed'),
+    });
+  } catch (error) {
+    return folderFailure(folder, error);
+  } finally {
+    process.off('SIGINT', stop).off('SIGTERM', stop);
+  }
+}
+
 /** Exits before another write. The lock and backup key now belong to the server that took them. */
 function stopWithoutFolder(folder: string): never {
   process.stderr.write(
@@ -476,9 +513,9 @@ function stopWithoutFolder(folder: string): never {
 }
 
 /** Removes lifetime credentials before a forced shutdown exits. */
-function forceExit(folder: string): never {
+function forceExit(lock: FolderLock, folder: string): never {
   try {
-    rmSync(backupKeyPath(folder), { force: true });
+    removeBackupKey(lock, folder);
   } catch (error) {
     logFailure(error, 'backup key cleanup failed');
   }

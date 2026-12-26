@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
-import { processHarness } from '../helpers/process';
+import { printedErrors, processHarness } from '../helpers/process';
 
 const harness = processHarness();
 afterEach(harness.cleanup);
@@ -36,11 +36,6 @@ function localCommand(folder: string, port: number, ...options: string[]): strin
     '--no-open',
     ...options,
   ];
-}
-
-/** Returns stderr without log records, such as the disk warning a nearly full host adds. */
-function printedErrors(stderr: string): string[] {
-  return stderr.split('\n').filter((line) => line !== '' && !line.startsWith('{'));
 }
 
 test('accounts mode starts with its secret read from a file', async () => {

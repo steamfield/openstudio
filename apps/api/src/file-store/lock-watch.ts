@@ -81,12 +81,20 @@ export interface LockHeartbeat {
  *
  * @param owned - The lock's path and the exact text this owner wrote.
  * @param options.onLost - Told once when the lock was removed or belongs to another owner.
+ * @param options.onRefreshFailed - Told the first failure of each run of failed refreshes.
  */
 export function startHeartbeat(
   owned: { path: string; text: string },
-  options: { heartbeatMs: number; now: () => number; fs: FolderLockFs; onLost?: () => void },
+  options: {
+    heartbeatMs: number;
+    now: () => number;
+    fs: FolderLockFs;
+    onLost?: () => void;
+    onRefreshFailed?: (error: unknown) => void;
+  },
 ): LockHeartbeat {
   let stopped = false;
+  let failing = false;
   let timer: ReturnType<typeof setTimeout>;
   let currentBeat: Promise<void> = Promise.resolve();
 
@@ -94,9 +102,12 @@ export function startHeartbeat(
     let stillOwned = true;
     try {
       stillOwned = await refreshLock(owned, options);
-    } catch {
+      failing = false;
+    } catch (error) {
       // A network volume can fail for a moment. One missed beat is harmless, and an owner that
       // keeps failing learns whether it lost the lock at the first beat that works.
+      if (!failing) options.onRefreshFailed?.(error);
+      failing = true;
     }
     if (stopped) return;
     if (stillOwned) scheduleBeat();

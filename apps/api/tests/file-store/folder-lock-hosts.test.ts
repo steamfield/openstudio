@@ -259,24 +259,28 @@ test('an owner keeps its lock when the data folder is moved away and back', asyn
   expect(lost).toBe(0);
 });
 
-test('a failed refresh is tried again at the next heartbeat', async () => {
+test('a failed refresh is reported once and tried again at the next heartbeat', async () => {
   const { folder, mtime } = await lockFolder();
   let failures = 0;
+  const reported: unknown[] = [];
+  const stalled = Object.assign(new Error('Volume stalled'), { code: 'EIO' });
   let lost = 0;
   await take(folder, {
     ...hostA,
     heartbeatMs,
     onLost: () => lost++,
+    onRefreshFailed: (error) => reported.push(error),
     fs: {
       ...fs,
       async utimes(...args) {
-        if (failures++ < 3) throw Object.assign(new Error('Volume stalled'), { code: 'EIO' });
+        if (failures++ < 3) throw stalled;
         await fs.utimes(...args);
       },
     },
   });
   const claimed = await mtime();
   await until('a refresh after three failures', async () => (await mtime()) !== claimed);
+  expect(reported).toEqual([stalled]);
   expect(lost).toBe(0);
 });
 

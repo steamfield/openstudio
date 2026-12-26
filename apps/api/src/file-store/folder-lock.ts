@@ -1,5 +1,6 @@
 /** Owns folder locks and checks whether command callers can verify their host. */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import * as nodeFs from 'node:fs/promises';
 import { join } from 'node:path';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
@@ -24,6 +25,10 @@ const PARTIAL_WRITE_MS = 2_000;
 
 /** An exclusively owned chart folder. */
 export interface FolderLock {
+  /** Whether the lock file still names this owner. Synchronous so a forced exit can ask.
+   * @throws Filesystem errors other than a missing file.
+   */
+  isOwned(): boolean;
   /** Releases this owner's lock.
    * @throws Filesystem errors when releasing the lock fails.
    */
@@ -39,6 +44,10 @@ type LockOptions = {
   refuseForeignHost?: true;
   /** Called once when another process has replaced this owner's lock. */
   onLost?: () => void;
+  /** Called with the first failure of each run of failed refreshes. They are retried regardless. */
+  onRefreshFailed?: (error: unknown) => void;
+  /** Called with the window's length before each wait for another owner's refresh. */
+  onWait?: (windowMs: number) => void;
   /** How often the owner refreshes the lock. Five seconds unless set. */
   heartbeatMs?: number;
   /** How long another host's lock must stay unchanged to be claimed. Twenty seconds unless set. */
@@ -126,9 +135,23 @@ export async function takeFolderLock(folder: string, options: LockOptions): Prom
   }
   const heartbeat = startHeartbeat(
     { path, text },
-    { heartbeatMs: options.heartbeatMs ?? HEARTBEAT_MS, now, fs, onLost: options.onLost },
+    {
+      heartbeatMs: options.heartbeatMs ?? HEARTBEAT_MS,
+      now,
+      fs,
+      onLost: options.onLost,
+      onRefreshFailed: options.onRefreshFailed,
+    },
   );
   return {
+    isOwned() {
+      try {
+        return readFileSync(path, 'utf8') === text;
+      } catch (error) {
+        if (hasCode(error, 'ENOENT')) return false;
+        throw error;
+      }
+    },
     async release() {
       await heartbeat.stop();
       await removeOwnLock(path, text, fs);
@@ -155,6 +178,7 @@ async function isAbandoned(
   options: LockOptions,
 ): Promise<boolean> {
   const windowMs = options.abandonedMs ?? ABANDONED_MS;
+  options.onWait?.(windowMs);
   const outcome = await watchLock(path, existing, windowMs, options.fs ?? nodeFs);
   if (outcome.state !== 'changed') return outcome.state === 'unchanged';
   if (options.refuseForeignHost)

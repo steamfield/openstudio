@@ -10,7 +10,8 @@ import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { readManifest } from '../../src/backup-format';
 import { takeFolderLock } from '../../src/file-store/folder-lock';
 import { PASSWORD } from '../helpers/accounts';
-import { processHarness } from '../helpers/process';
+import { printedErrors, processHarness } from '../helpers/process';
+import { until } from '../helpers/until';
 import { upstream } from '../helpers/upstream';
 import { wireUpstreams } from '../helpers/upstream.test-support';
 
@@ -339,14 +340,96 @@ test('a server whose lock another host took exits 1 and leaves that host’s loc
   // The server notices at its next five second heartbeat.
   expect(await server.exited).toBe(1);
   expect({
-    stderr: server.output().stderr,
+    stderr: printedErrors(server.output().stderr),
     lock: await readFile(lock, 'utf8'),
     key: await readFile(key, 'utf8'),
   }).toEqual({
-    stderr: `Another OpenStudio took over ${folder}. Stopping so only one server writes to it.\n`,
+    stderr: [`Another OpenStudio took over ${folder}. Stopping so only one server writes to it.`],
     lock: newOwner,
     key: 'the new owner’s key',
   });
+}, 15_000);
+
+test('a server stopped before it notices a new owner leaves that owner’s lock and backup key', async () => {
+  const { folder, env } = await fixture(true);
+  const server = await harness.startLocal(
+    (port) => [
+      process.execPath,
+      'src/main.ts',
+      'local',
+      folder,
+      '--port',
+      String(port),
+      '--public-url',
+      `http://127.0.0.1:${port}`,
+      '--no-open',
+    ],
+    API,
+    env,
+  );
+  const lock = join(folder, '.openstudio/lock');
+  const key = join(folder, '.openstudio/backup-key');
+  const newOwner = JSON.stringify({ pid: 1, hostname: 'container-b', id: 'new-owner' });
+  const newKey = JSON.stringify({ url: 'http://127.0.0.1:1', origin: 'o', key: 'b'.repeat(64) });
+  await writeFile(`${lock}-new`, newOwner);
+  await rename(`${lock}-new`, lock);
+  await writeFile(key, newKey);
+  server.child.kill('SIGTERM');
+  expect(await server.exited).toBe(0);
+  expect([await readFile(lock, 'utf8'), await readFile(key, 'utf8')]).toEqual([newOwner, newKey]);
+});
+
+test('a stop signal ends the wait for another owner at once and leaves its lock', async () => {
+  const { folder, env } = await fixture(false);
+  const lock = join(folder, '.openstudio/lock');
+  const left = JSON.stringify({ pid: 1, hostname: 'container-a', id: 'left-behind' });
+  await mkdir(join(folder, '.openstudio'));
+  await writeFile(lock, left);
+  const server = harness.start(
+    [process.execPath, 'src/main.ts', 'local', folder, '--no-open'],
+    API,
+    env,
+  );
+  const waiting = `Checking whether another OpenStudio is using ${folder}. This takes up to 20 seconds.\n`;
+  await until('the wait to be announced', () => server.output().stderr === waiting);
+  server.child.kill('SIGTERM');
+  // The default test timeout is shorter than the 20 second window.
+  expect(await server.exited).toBe(0);
+  expect(server.output()).toEqual({ stdout: '', stderr: waiting });
+  expect(await readdir(join(folder, '.openstudio'))).toEqual(['lock']);
+  expect(await readFile(lock, 'utf8')).toBe(left);
+});
+
+test('a server restarted in place by bun --watch takes its own lock back without waiting', async () => {
+  const { folder, env } = await fixture(false);
+  const entry = join(await harness.temp(), 'entry.ts');
+  const source = `import { run } from ${JSON.stringify(join(API, 'src/main.ts'))};\nawait run();\n`;
+  await writeFile(entry, source);
+  const lock = join(folder, '.openstudio/lock');
+  const server = await harness.startLocal(
+    (port) => [
+      process.execPath,
+      '--watch',
+      entry,
+      'local',
+      folder,
+      '--port',
+      String(port),
+      '--no-open',
+    ],
+    API,
+    env,
+  );
+  const first = JSON.parse(await readFile(lock, 'utf8'));
+  await writeFile(entry, `${source}// saved\n`);
+  const starts = () => server.output().stdout.split('Press Ctrl+C to stop.\n').length - 1;
+  await until('the restarted server', () => starts() === 2);
+  const second = JSON.parse(await readFile(lock, 'utf8'));
+  expect({ pid: second.pid, sameOwner: second.id === first.id }).toEqual({
+    pid: first.pid,
+    sameOwner: false,
+  });
+  expect(printedErrors(server.output().stderr)).toEqual([]);
 }, 15_000);
 
 test('a server refuses a folder another host is using and leaves its lock and backup key', async () => {
@@ -371,8 +454,9 @@ test('a server refuses a folder another host is using and leaves its lock and ba
     ).toEqual({
       status: 1,
       stdout: '',
-      stderr:
-        'Another OpenStudio on container-a is using this folder. Stop it first. Only one server can use a data folder.\n',
+      stderr: `Checking whether another OpenStudio is using ${folder}. This takes up to 20 seconds.
+Another OpenStudio on container-a is using this folder. Stop it first. Only one server can use a data folder.
+`,
     });
     expect([await readFile(lock, 'utf8'), await readFile(key, 'utf8')]).toEqual([
       owned,

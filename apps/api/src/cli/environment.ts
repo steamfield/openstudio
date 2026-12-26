@@ -82,11 +82,30 @@ function secretText(fileSetting: string, path: string, readFile: (path: string) 
 }
 
 /**
+ * Variables Kubernetes adds to every pod for a Service named `openstudio`, which nobody set.
+ * `OPENSTUDIO_PORT` is also a compose setting, so only the address form of it counts.
+ */
+function fromServiceLink(name: string, value: string): boolean {
+  return (
+    /^OPENSTUDIO_(SERVICE_(HOST|PORT)(_|$)|PORT_\d+_(TCP|UDP|SCTP)(_|$))/.test(name) ||
+    (name === 'OPENSTUDIO_PORT' && /^(tcp|udp|sctp):\/\//.test(value))
+  );
+}
+
+/**
  * Sorted names of the non-empty `OPENSTUDIO_` variables this version doesn't read.
  * @param env - The environment from `withSecretFiles`, which has taken out the `_FILE` names it read.
  */
 export function unreadSettings(env: Environment): string[] {
   return Object.keys(env)
-    .filter((name) => name.startsWith('OPENSTUDIO_') && env[name] && !KNOWN_SETTINGS.has(name))
+    .filter((name) => {
+      const value = env[name];
+      return (
+        name.startsWith('OPENSTUDIO_') &&
+        value &&
+        !KNOWN_SETTINGS.has(name) &&
+        !fromServiceLink(name, value)
+      );
+    })
     .toSorted();
 }
