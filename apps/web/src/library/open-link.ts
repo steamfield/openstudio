@@ -1,11 +1,13 @@
 /** Reads a chart link end to end and picks the editor step its chart opens on. */
 
 import { ChartLinkError } from '@openstudio/core/chart-link/errors';
+import { linkSource } from '@openstudio/core/chart-link/link-source';
 import { linkedChart } from '@openstudio/core/chart-link/linked-chart';
 import { decodeJsonPayload, decodeSpecPayload } from '@openstudio/core/chart-link/payload';
-import { readChartLink } from '@openstudio/core/chart-link/read-link';
+import { linkForm, readChartLink } from '@openstudio/core/chart-link/read-link';
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import type { StudioProject } from '@openstudio/core/project';
+import { claimLinkReferrer, reportLinkOpened } from '../app/link-analytics';
 import type { EditorRoute } from '../app/routes';
 
 /** The step a linked chart opens on: Chart type for a table, Annotate for a custom chart, else Refine. */
@@ -20,6 +22,13 @@ export function linkedChartRoute(project: StudioProject): EditorRoute {
   }
 }
 
+function failureOutcome(cause: unknown) {
+  if (cause instanceof ChartLinkError) return cause.reason;
+  if (cause instanceof ProjectFormatError) return 'refused';
+  if (cause instanceof ImportRefusedError) return 'limit';
+  return 'unexpected';
+}
+
 /**
  * The new project a link holds. Saves nothing.
  * @param parameters - Everything after `#/open?`, undecoded.
@@ -28,9 +37,17 @@ export function linkedChartRoute(project: StudioProject): EditorRoute {
  * @throws {ImportRefusedError} When its spec passes an import limit.
  */
 export async function openLink(parameters: string): Promise<StudioProject> {
-  const { form, payload } = readChartLink(parameters);
-  const text = form === 'spec' ? await decodeSpecPayload(payload) : decodeJsonPayload(payload);
-  return linkedChart(text);
+  const link = { source: linkSource(parameters), includeReferrer: claimLinkReferrer() };
+  try {
+    const { form, payload } = readChartLink(parameters);
+    const text = form === 'spec' ? await decodeSpecPayload(payload) : decodeJsonPayload(payload);
+    const project = linkedChart(text);
+    void reportLinkOpened({ ...link, form, outcome: 'opened' });
+    return project;
+  } catch (cause) {
+    void reportLinkOpened({ ...link, form: linkForm(parameters), outcome: failureOutcome(cause) });
+    throw cause;
+  }
 }
 
 /**

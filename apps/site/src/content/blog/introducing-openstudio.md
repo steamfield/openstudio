@@ -36,7 +36,7 @@ Local mode runs the editor on your own computer and saves each chart as a `.stud
 
 ## Where your charts are saved
 
-The hosted editor saves charts in your browser's storage for that site. OpenStudio keeps no copy on a server, and the editor has no analytics. Back up all in the library downloads every chart as one zip, and Download project saves a single chart as a file you can import into any copy of OpenStudio. Your data leaves the browser when you send it somewhere: a search goes to OpenData, an assistant request goes to the provider whose key you entered, and a published chart goes wherever you upload it.
+The hosted editor saves charts in your browser's storage for that site. OpenStudio keeps no copy on a server. The hosted editor counts how often charts open from links, where the links came from and how often they fail. It never sends the chart or the link address to PostHog. Back up all in the library downloads every chart as one zip, and Download project saves a single chart as a file you can import into any copy of OpenStudio. Your data leaves the browser when you send it somewhere: a search goes to OpenData, an assistant request goes to the provider whose key you entered, and a published chart goes wherever you upload it.
 
 ## What isn't there yet
 
