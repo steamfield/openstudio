@@ -140,7 +140,7 @@ test.each([
   ],
   [
     { id: 'source', revision: 1, operations: [{ name: 'document.replaceSpec', input: {} }] },
-    '“document.replaceSpec” is not an operation agents can use. list_operations lists them.',
+    'Call 1 (document.replaceSpec): “document.replaceSpec” is not an operation agents can use. list_operations lists them.',
   ],
 ])('the handler refuses %j and creates nothing', async (input, message) => {
   const { context, store } = mcpTestApp();

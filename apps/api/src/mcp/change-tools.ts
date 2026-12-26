@@ -42,7 +42,7 @@ import {
   readAcceptedParts,
 } from './part-approval';
 import { measuredReport } from './render';
-import { operationFailure, reportParts, textResult, writeResult } from './results';
+import { agentInput, operationFailure, reportParts, textResult, writeResult } from './results';
 import { operationContext, type ToolContext } from './run';
 
 /** One applied call: its operation, label, chart reference and notice. */
@@ -287,19 +287,22 @@ async function previewChanges(
  */
 export function readCalls(
   operations: unknown,
-): OperationCall[] | Extract<OperationResult, { ok: false }> {
+): OperationCall[] | Pick<Extract<AppliedBatch, { ok: false }>, 'failure' | 'call'> {
   if (!Array.isArray(operations) || operations.length === 0)
     throw new OperationInputError('“operations” must be a nonempty array of calls.');
   const tools = assistantTools();
   const calls: OperationCall[] = [];
-  for (const item of operations) {
+  for (const [index, item] of operations.entries()) {
     const name = readString(item, 'name');
     const tool = tools.find((tool) => tool.operation === name);
     if (!tool)
       return {
-        ok: false,
-        reason: 'refused',
-        message: `“${name}” is not an operation agents can use. list_operations lists them.`,
+        call: { index, name: agentInput(name) },
+        failure: {
+          ok: false,
+          reason: 'refused',
+          message: `“${agentInput(name)}” is not an operation agents can use. list_operations lists them.`,
+        },
       };
     calls.push({ name: tool.operation, input: readObject(item, 'input') });
   }
@@ -316,7 +319,7 @@ export async function changeChart(
     const value = readObject(input, []);
     const options = writeOptions(value);
     const calls = readCalls(value.operations);
-    if (!Array.isArray(calls)) return operationFailure(calls, context.logger);
+    if (!Array.isArray(calls)) return operationFailure(calls.failure, context.logger, calls.call);
     const suppliedId = readOptional(value, 'id', readString);
     if (preview)
       return previewChanges(context, suppliedId, calls, { revision: options.revision, preview });

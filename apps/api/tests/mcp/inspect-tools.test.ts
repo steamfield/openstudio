@@ -428,7 +428,7 @@ test('sequence discovery names the required fields and the entrance alternative'
     });
     const operations = JSON.parse(textOf(response)) as { name: string; description: string }[];
     expect(operations.find(({ name }) => name === 'sequence.set')?.description).toBe(
-      'A timed sequence needs a single-panel line chart without layers, with dates on x, numbers on y and a series field for color. For an entrance effect use layout.setMotion. Use absolute nonoverlapping milliseconds, repeat every desired override per step, use spec {} to restore the base and replace only with explicit approval.',
+      'Set or replace the timed sequence a chart plays. A timed sequence needs a single-panel line chart without layers, with dates on x, numbers on y and a series field for color. For an entrance effect use layout.setMotion. Use absolute nonoverlapping milliseconds, repeat every desired override per step, use spec {} to restore the base and replace only with explicit approval.',
     );
   } finally {
     await client.close();

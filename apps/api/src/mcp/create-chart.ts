@@ -3,7 +3,8 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { withheldColumns } from '@openstudio/core/assistant/withheld';
 import { readMeasure } from '@openstudio/core/chart-types/measure';
-import { valueColumnCalls } from '@openstudio/core/chart-types/value-column';
+import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
+import { valueAssignment, valueColumnCalls } from '@openstudio/core/chart-types/value-column';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
 import { readOptional, readString } from '@openstudio/core/operations/define';
 import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
@@ -27,9 +28,12 @@ type Refusal = Extract<OperationResult, { ok: false }>;
 /** The project after one step of creation, or why that step was refused. */
 type Step = { ok: true; project: StudioProject } | Refusal;
 
+/** What Studio chose for data sent with no type: a chart, a table, or nothing that fits. */
+type Suggested = 'chart' | 'table' | 'none' | undefined;
+
 /** The chart before it is saved, or the step or operation call that was refused. */
 type BuiltChart =
-  | (Extract<AppliedBatch, { ok: true }> & { noSuggestion: boolean })
+  | (Extract<AppliedBatch, { ok: true }> & { suggested: Suggested })
   | (Pick<Extract<AppliedBatch, { ok: false }>, 'failure'> &
       Partial<Pick<Extract<AppliedBatch, { ok: false }>, 'call'>> & { ok: false });
 
@@ -37,31 +41,41 @@ type BuiltChart =
 const keepsOwnDrawing = (input: CreateInput) => input.fromJson && input.type === undefined;
 
 /**
- * The project in its first type: the named one, with its geography for a map once that set has
- * loaded, or else the first suggestion. It stays as imported when it keeps its own drawing, and
- * stays a table, with `noSuggestion`, when no type fits its columns.
+ * The project in its first type: the named one, plotting `value` where the type has a role for it
+ * and with its geography for a map once that set has loaded, or else the first suggestion. It
+ * stays as imported when it keeps its own drawing, and stays a table when no type fits.
  * @throws {GeographyLoadError} When the map's set fails to load.
  */
 async function withInitialType(
   input: CreateInput,
   context: ToolContext,
-): Promise<Refusal | { ok: true; project: StudioProject; noSuggestion: boolean }> {
+): Promise<Refusal | { ok: true; project: StudioProject; suggested: Suggested }> {
   const { project, type, geography } = input;
-  if (keepsOwnDrawing(input)) return { ok: true, project, noSuggestion: false };
+  if (keepsOwnDrawing(input)) return { ok: true, project, suggested: undefined };
+  const value = readOptional(input, 'value', readString);
+  const named = CHART_TYPE_METADATA.find(({ id }) => id === type);
+  const assignment = named && value !== undefined && valueAssignment(project, named.id, value);
   const call: OperationCall =
     type === undefined
       ? { name: 'chartType.applyFirstSuggestion', input: {} }
       : {
           name: 'chartType.choose',
-          input: geography === undefined ? { type } : { type, geography },
+          input: {
+            type,
+            ...(geography === undefined ? {} : { geography }),
+            ...(assignment && { assignment }),
+          },
         };
   const needed = geographyNeededBy(project, call);
   if (needed !== undefined) await context.boundaries.ensure(needed);
   const chosen = applyOperation(project, call, operationContext(context));
-  if (chosen.ok) return { ok: true, project: chosen.project, noSuggestion: false };
-  const noSuggestion =
+  if (chosen.ok) {
+    const kind = chosen.project.chartType === 'table' ? 'table' : 'chart';
+    return { ok: true, project: chosen.project, suggested: type === undefined ? kind : undefined };
+  }
+  const nothingFits =
     type === undefined && chosen.reason === 'refused' && chosen.message === 'Choose a chart type.';
-  return noSuggestion ? { ok: true, project, noSuggestion } : chosen;
+  return nothingFits ? { ok: true, project, suggested: 'none' } : chosen;
 }
 
 /** The project plotting the `value` column in the type it has, or as it was with no `value`. */
@@ -100,7 +114,7 @@ async function buildChart(
   const titled = withTitle(valued.project, input, context);
   if (!titled.ok) return { ok: false, failure: titled };
   const edited = await applyCalls(titled.project, calls, context);
-  return edited.ok ? { ...edited, noSuggestion: typed.noSuggestion } : edited;
+  return edited.ok ? { ...edited, suggested: typed.suggested } : edited;
 }
 
 /** The theme and dark mode the served folder starts charts in, when it names a theme. */
@@ -124,16 +138,17 @@ function measureNote(input: CreateInput, project: StudioProject): string | undef
  */
 function createdNotes(
   input: CreateInput,
-  { project, changes, noSuggestion }: Extract<BuiltChart, { ok: true }>,
+  { project, changes, suggested }: Extract<BuiltChart, { ok: true }>,
   problem?: string | null,
 ): string[] {
   const notes = changes.flatMap(({ notice }) => (notice ? [notice] : []));
   notes.push(themeSummary(project));
   if (problem) notes.push(problem);
-  if (!input.fromJson && input.type === undefined && project.chartType === 'table') {
-    const reason = noSuggestion
-      ? 'No chart type fits these columns, so it stays a table.'
-      : 'Studio suggested a table.';
+  if (project.chartType === 'table' && (suggested === 'table' || suggested === 'none')) {
+    const reason =
+      suggested === 'none'
+        ? 'No chart type fits these columns, so it stays a table.'
+        : 'Studio suggested a table.';
     notes.push(`${reason} Name a type from list_chart_types to try it.`);
   }
   if (input.type === undefined && input.geography !== undefined)
@@ -153,7 +168,7 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
     const folder = context.folder?.settings();
     const input = createInput(raw, folderTheme(context), folder?.settings.height);
     const calls = input.operations === undefined ? [] : readCalls(input.operations);
-    if (!Array.isArray(calls)) return operationFailure(calls, context.logger);
+    if (!Array.isArray(calls)) return operationFailure(calls.failure, context.logger, calls.call);
     // `input.project` is the imported StudioProject, so the destination name is read from `raw`.
     const destination = await requestedDestination(context, raw);
     const built = await buildChart(input, calls, context);

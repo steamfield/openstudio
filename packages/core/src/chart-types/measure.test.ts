@@ -6,6 +6,7 @@ import {
   applied,
   CHOOSE_SYMBOLS_ON_STATES,
   CHOROPLETH,
+  mapIn,
   run,
 } from '../../test/fixtures/symbol-map-tables';
 import { newChartFromText } from '../new-chart';
@@ -143,6 +144,15 @@ describe('maps', () => {
     expect(measureSummary(oneSize)).toBeUndefined();
     const colored = applied(run(oneSize, 'map.setSymbols', { color: { field: 'Staff' } })).project;
     expect(measureSummary(colored)).toBe('Staff by Lat, Lon. Visits is available.');
+  });
+
+  test('symbols with rows of their own are not offered the columns of the map rows', () => {
+    const map = mapIn(symbols);
+    const points = {
+      ...map.points!,
+      data: [{ Lat: 30.27, Lon: -97.74, Visits: 9, Queue: 3 }],
+    };
+    expect(measureSummary({ ...symbols, spec: { ...map, points } })).toBe('Visits by Lat, Lon.');
   });
 
   test('a withheld place column suppresses the sentence, and a withheld measure is not offered', () => {

@@ -1,5 +1,10 @@
 /** The measure shown to authors after a chart has been built. */
-import { isSymbolMap, pointColorChannel, regionKeyMatch } from '../geography/predicates';
+import {
+  isSymbolMap,
+  pointColorChannel,
+  pointsShareMapRows,
+  regionKeyMatch,
+} from '../geography/predicates';
 import { preparationProblem } from '../preparation';
 import type { StudioProject } from '../project';
 import { rowIdentities } from '../row-identities';
@@ -99,7 +104,11 @@ export function readMeasure(
   const used = new Set(Object.values(columns).flat());
   if ([...used].some(privateField)) return;
   const only: Measure = { sentence: `${phrase}.`, hasAlternatives: false };
+  const map = mapOf(project.spec);
+  // Symbols with rows of their own plot none of the map's columns.
+  const ownPoints = map && isSymbolMap(map) && !pointsShareMapRows(project.spec, project.geography);
   if (
+    ownPoints ||
     ('transform' in project.spec && project.spec.transform?.length) ||
     (columns.values?.length ?? 0) > 1
   )

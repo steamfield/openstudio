@@ -1,5 +1,7 @@
 /** Turns the one number column an author names into the operation calls that plot it. */
+import type { ChartTypeId } from '../chart-type';
 import { encodingRows } from '../composition';
+import { pointsShareMapRows } from '../geography/predicates';
 import { cut } from '../geography/wording';
 import { columnInputSpec } from '../operations/columns';
 import type { OperationCall, OperationResult } from '../operations/types';
@@ -68,21 +70,33 @@ function assignmentWithValue(
   return { ...Object.fromEntries(others), [role]: [value] };
 }
 
-function chooseWithValue(
+/** The role that holds a type's value, or undefined for a table or a map, which have no roles. */
+function valueRole(def: ChartTypeDef): RoleId | undefined {
+  return (['values', 'y'] as const).find((role) => def.roles.some(({ id }) => id === role));
+}
+
+/**
+ * The roles that build `type` with `value` plotted from the start, so no other role takes the
+ * column first. Undefined when the project already plots it that way, when the type has no such
+ * role, and when `value` cannot be plotted, which {@link valueColumnCalls} gives the reason for.
+ * @throws {Error} When the project's rows cannot be prepared or its transforms cannot run.
+ */
+export function valueAssignment(
   project: StudioProject,
-  def: ChartTypeDef,
-  profile: ColumnProfile,
+  type: ChartTypeId,
   value: string,
-): OperationCall {
-  const role = def.roles.some(({ id }) => id === 'values') ? 'values' : 'y';
+): ColumnAssignment | undefined {
+  const def = chartTypeDef(type);
+  const role = def && valueRole(def);
+  if (!def || !role) return undefined;
   const current = readAssignment(project.spec, project.recipe);
-  const assignment = autoAssign(
-    def,
-    profile,
-    encodingRows(columnInputSpec(project)),
-    assignmentWithValue(current, role, value),
-  );
-  return { name: 'chartType.choose', input: { type: def.id, assignment } };
+  const plotted = current[role];
+  if (project.chartType === def.id && plotted?.length === 1 && plotted[0] === value)
+    return undefined;
+  const input = columnInputSpec(project);
+  const profile = profileColumns(input);
+  if (valueProblem(project, profile, value)) return undefined;
+  return autoAssign(def, profile, encodingRows(input), assignmentWithValue(current, role, value));
 }
 
 /**
@@ -90,8 +104,8 @@ function chooseWithValue(
  * role, a scatter plot's Y, a choropleth's color or a symbol map's size. The other roles keep
  * their columns, and one that `value` was taken from is filled again automatically.
  *
- * @returns The calls to apply in order, or a refusal naming the column. A refusal never lists a
- * hidden or identity column.
+ * @returns The calls to apply in order, none when it is plotted already, or a refusal naming the
+ * column. A refusal never lists a hidden or identity column.
  * @throws {Error} When the project's rows cannot be prepared or its transforms cannot run.
  */
 export function valueColumnCalls(project: StudioProject, value: string): OperationCall[] | Refusal {
@@ -100,10 +114,14 @@ export function valueColumnCalls(project: StudioProject, value: string): Operati
     return refusal(
       `${quoted(value)} was not plotted, because a table shows every column. Leave out value, or name a chart type from list_chart_types.`,
     );
-  const profile = profileColumns(columnInputSpec(project));
-  const problem = valueProblem(project, profile, value);
+  if (def.id === 'symbolMap' && !pointsShareMapRows(project.spec, project.geography))
+    return refusal(
+      `${quoted(value)} was not plotted, because this map's symbols have rows of their own. Leave out value to keep them as they are.`,
+    );
+  const problem = valueProblem(project, profileColumns(columnInputSpec(project)), value);
   if (problem) return refusal(problem);
   if (def.id === 'choropleth') return [{ name: 'map.setMeasure', input: { field: value } }];
   if (def.id === 'symbolMap') return [{ name: 'map.setSymbols', input: { sizeField: value } }];
-  return [chooseWithValue(project, def, profile, value)];
+  const assignment = valueAssignment(project, def.id, value);
+  return assignment ? [{ name: 'chartType.choose', input: { type: def.id, assignment } }] : [];
 }

@@ -164,6 +164,17 @@ describe('refusals', () => {
     );
   });
 
+  test('a map whose symbols have rows of their own keeps them', () => {
+    const symbols = applied(run(STATES, 'chartType.choose', CHOOSE_SYMBOLS_ON_STATES)).project;
+    const map = mapIn(symbols);
+    const points = { ...map.points!, data: map.points!.data.map((row) => ({ ...row, Staff: 4 })) };
+    expect(valueColumnCalls({ ...symbols, spec: { ...map, points } }, 'price_2025')).toEqual(
+      refused(
+        "“price_2025” was not plotted, because this map's symbols have rows of their own. Leave out value to keep them as they are.",
+      ),
+    );
+  });
+
   test('a table refuses any column, since it shows them all', () => {
     expect(valueColumnCalls(ELECTIONS, 'Votes')).toEqual(
       refused(

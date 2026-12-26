@@ -66,6 +66,39 @@ test('value plots its column in the named type', async () => {
   ]);
 });
 
+test('value is kept out of the other roles while the named type is built', async () => {
+  const { create, saved } = await creator();
+  // Labels would take Sales first, and a line refuses its repeated 10.
+  await create({ csv: 'Sales,Week\n10,1\n10,2\n20,3', type: 'line', value: 'Sales' });
+  expect(axes(await saved())).toEqual({ x: 'Week', y: 'Sales' });
+});
+
+test('a spec that already plots value in the named type keeps its own drawing', async () => {
+  const { create, saved } = await creator();
+  const spec = {
+    mark: 'bar',
+    width: 610,
+    data: [
+      { state: 'Texas', a: 1, b: 2 },
+      { state: 'Ohio', a: 3, b: 5 },
+    ],
+    encoding: {
+      x: { field: 'a', type: 'quantitative' },
+      y: { field: 'state', type: 'nominal' },
+    },
+  };
+  await create({ spec, type: 'bar', value: 'a' });
+  expect((await saved()).spec).toHaveProperty('width', 610);
+});
+
+test('a table made by an operation is not called a suggestion', async () => {
+  const { create, saved } = await creator();
+  const operations = [{ name: 'chartType.choose', input: { type: 'table' } }];
+  const created = await create({ csv: PRICES_CSV, operations });
+  expect((await saved()).chartType).toBe('table');
+  expect(textOf(created)).not.toContain('Studio suggested a table.');
+});
+
 test('value with no type plots its column in the suggested type', async () => {
   const { create, saved } = await creator();
   const created = await create({ csv: PRICES_CSV, value: 'pct_change' });
@@ -190,8 +223,13 @@ test.each([
   ],
   [
     'an operation agents cannot use',
-    { operations: [{ name: 'document.replaceSpec', input: {} }] },
-    '“document.replaceSpec” is not an operation agents can use. list_operations lists them.',
+    {
+      operations: [
+        { name: 'document.rename', input: { title: 'Prices' } },
+        { name: 'document.replaceSpec', input: {} },
+      ],
+    },
+    'Call 2 (document.replaceSpec): “document.replaceSpec” is not an operation agents can use. list_operations lists them.',
   ],
 ])('%s is refused and saves nothing', async (_case, args, message) => {
   const { create, store } = await creator();

@@ -102,7 +102,7 @@ const sequence: JsonSchema = {
 export const sequenceToolSpecs: ToolSpecs = {
   'sequence.set': {
     description:
-      'A timed sequence needs a single-panel line chart without layers, with dates on x, numbers on y and a series field for color. For an entrance effect use layout.setMotion. Use absolute nonoverlapping milliseconds, repeat every desired override per step, use spec {} to restore the base and replace only with explicit approval.',
+      'Set or replace the timed sequence a chart plays. A timed sequence needs a single-panel line chart without layers, with dates on x, numbers on y and a series field for color. For an entrance effect use layout.setMotion. Use absolute nonoverlapping milliseconds, repeat every desired override per step, use spec {} to restore the base and replace only with explicit approval.',
     input: object({ sequence, replace: flag }, ['sequence']),
     examples: {
       accepted: [
@@ -126,7 +126,7 @@ export const sequenceToolSpecs: ToolSpecs = {
   },
   'sequence.edit': {
     description:
-      'Edit by stepId. Supply only changes. spec replaces this view relative to the base, annotations upserts temporary notes by ID, and moveFollowing preserves later holds. Use stepId intro for style and duration, insert true with a new ID for a new view, or one list action (duplicateAs a new ID, before a step ID or null for last, delete true).',
+      'Change, add, move or delete one view of the timed sequence. Edit by stepId. Supply only changes. spec replaces this view relative to the base, annotations upserts temporary notes by ID, and moveFollowing preserves later holds. Use stepId intro for style and duration, insert true with a new ID for a new view, or one list action (duplicateAs a new ID, before a step ID or null for last, delete true).',
     input: {
       ...object(
         {

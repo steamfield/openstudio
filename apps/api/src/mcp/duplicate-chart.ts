@@ -78,7 +78,7 @@ export async function duplicateChart(
     const value = readObject(input, []);
     const target = await availableChartId(context, value.newId);
     const { id, revision, image, project, calls } = duplicateInput(value);
-    if (!Array.isArray(calls)) return operationFailure(calls, context.logger);
+    if (!Array.isArray(calls)) return operationFailure(calls.failure, context.logger, calls.call);
     const source = await readInspection(context, { id, revision });
     const original = source.record.meta.projectId;
     let destination: LibraryProject | undefined;
