@@ -49,6 +49,7 @@ beforeAll(async () => {
 test('packs only the reader and pins its one dependency to the installed version', async () => {
   expect(contents).toEqual([
     'package/LICENSE',
+    'package/NOTICE',
     'package/README.md',
     'package/counties-10m.js',
     'package/countries-50m.js',
