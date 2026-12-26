@@ -231,6 +231,62 @@ Rules:
 | b | M | apps/api/src/backup-schedule.ts, apps/api/src/backup.ts, apps/api/src/backup-format.ts, apps/api/tests/backup/backup-schedule.test.ts | | | opus | pending | | |
 | c | M | apps/api/src/audit.ts, apps/api/src/pages/, apps/api/src/routes/, apps/api/src/publish/service.ts, apps/api/tests/accounts/mode/audit.test.ts | | | opus | pending | | |
 
+Contracts, implemented in the scaffold unless a lane is named:
+
+- `BucketSettings` gains `prefix?: string` (no leading or trailing slash) and replaces its two key fields with `credentials: { accessKeyId; secretAccessKey } | 'aws'`. main.ts's redaction list follows.
+- `bucketCredentials(settings): () => Promise<{ accessKeyId; secretAccessKey; sessionToken? }>` in `publish/credentials.ts` (lane a).
+- `Backups.take(options?: { scheduled?: true })`. `startBackupSchedule({ backups, everyMs, keep, now, setTimeout, logger }): { stop(): void }` in `backup-schedule.ts` (lane b), started in main.ts after the server listens and stopped with the daily purge. `LocalArgs.accounts` gains `backupSchedule?: { hours: number; keep: number }`.
+- `Audit = { record(entry: AuditEntry): void }` in `audit.ts`, on `AccountsDeps` as `audit`. `openLogFiles` returns an `audit` destination for `audit.log`, rotated like the others; main.ts builds the audit logger from it and stdout. `AuditAction` is the closed list in the lane c brief.
+- `storageLocation(settings, folder): string` and the start-up check in `publish/location.ts`, called from `localServices` before `recoverFiles`.
+
+Test cases:
+
+- A prefix is part of every signed object path and of none of the public keys or URLs; `team/charts` and `charts` work, and `/x`, `x/`, `../x`, `x//y`, a space and an over-long prefix are refused at start. `OPENSTUDIO_PUBLISH_URL=https://cdn.example.org/charts/` gives readers `https://cdn.example.org/charts/c/<id>/`, and the page's own runtime and font links resolve under that path. A missing trailing slash is accepted.
+- With `OPENSTUDIO_S3_AUTH=aws`, requests are signed with the session token as `x-amz-security-token`; credentials that are near expiry are fetched again before the next request; two publishes at once fetch them once; a provider that fails turns into a `PublicationStorageError` whose message and logged fields hold no credential. Static keys together with `aws` are refused. The endpoint defaults to the region's S3 endpoint and the region is required.
+- Existing key-based R2 and S3 settings parse to the same requests as before.
+- A server with a schedule and no snapshot takes one soon after start; one whose newest scheduled snapshot is younger than the interval waits for the remainder, also after a restart. Only completed scheduled snapshots beyond `keep` are deleted, oldest first, and only after a new one completed. Manual snapshots, other files and links in the folder are left alone.
+- A failed scheduled backup (full disk, unwritable folder) logs one error and is tried again at the next interval at the latest; the server keeps serving. One that meets a running manual backup is retried shortly. Stopping the server during one leaves no completed-looking snapshot.
+- The System page's last backup is the newest of both kinds.
+- Each audited action writes exactly one line with who, what and from where, after it succeeded; a refused one writes none, except failed sign-ins. No line contains a password, token, link code, setup code or session id. Lines are written at `--log-level silent`, and `server.log` doesn't repeat them.
+- A start with publications and another storage location warns once, naming both; the same location, a first start and an install from before this setting stay quiet.
+
+#### Lane a brief
+
+- Goal: publish into part of an organization's bucket with the credentials its platform hands out.
+- Interface: `s3Publications(settings)`, `bucketCredentials(settings)`, `bucketSettings` parsing in `cli/publishing.ts`.
+- Behavior: the prefix goes between the bucket and the key in the signed URL only; `checkKey` still sees the bare key. `aws` uses the default Node provider chain from `@aws-sdk/credential-providers`, imported only when selected, so web identity (EKS), container credentials (ECS, EKS Pod Identity), instance metadata and `AWS_*` variables all work. Cache until five minutes before expiration, and share one in-flight fetch. A credentials fetch is bounded by the request timeout.
+- Entry points: `signedSender`, `guarded`, `bucketSettings`, `bucketOrigins` (the reader address may now have a path; the endpoint still may not), `withCachePurge` (its URLs come from the base, so check a base with a path), `check-storage.sh` (add a prefix run).
+- Invalid inputs: as in the test cases, and `OPENSTUDIO_S3_AUTH=iam` is refused with `Set OPENSTUDIO_S3_AUTH to keys or aws.`
+- Mutations: the prefix leaking into the reader's URL; a cached credential never refreshed; the cause of a provider failure logged with its message.
+- Decisions already made: path-style addressing stays. Fake AWS at the HTTP boundary (container credentials endpoint on loopback through `AWS_CONTAINER_CREDENTIALS_FULL_URI`), not by mocking the package. The release build bundles the package; check `bun build` output still starts.
+- Out of scope: ACLs, KMS headers, assuming another role, CloudFront purge, other clouds' native APIs.
+- Done when: `bun test apps/api/tests/accounts` and `bash deploy/publishing/check-storage.sh` pass.
+
+#### Lane b brief
+
+- Goal: a server backs itself up without cron.
+- Interface: `Backups.take({ scheduled: true })` writing to `<directory>/scheduled/`, `startBackupSchedule`, and `lastBackup` reading both folders where the System page uses it.
+- Behavior: the Phase 3 rules. One `running` flag covers both kinds. A scheduled snapshot excludes the whole backup directory from the copy, not only `scheduled/`. The wait is computed from the newest completed snapshot's `createdAt`; a time in the future counts as now. Delays above the timer limit are split.
+- Entry points: `createBackups`, `removePartials`, `lastBackup` and its callers, `EXCLUDED_STATE`, the restore command (a path inside `scheduled/` restores as any other).
+- Invalid inputs: an unreadable manifest isn't a snapshot, so it is neither counted nor deleted.
+- Mutations: counting the interval from process start; pruning before the new snapshot completes; pruning the manual folder; pruning by directory time instead of name.
+- Decisions already made: accounts mode only, off unless `OPENSTUDIO_BACKUP_HOURS` is set (1 to 720), `OPENSTUDIO_BACKUP_KEEP` 1 to 365. Copying snapshots off the machine stays the operator's job and the docs say so.
+- Out of scope: uploading to S3, encryption, cron expressions, UI.
+- Done when: `bun test apps/api/tests/backup` passes.
+
+#### Lane c brief
+
+- Goal: an administrator can answer who signed in, who changed access and who published.
+- Interface: `Audit.record({ action, actor, target?, detail?, address, requestId })`. A line is `{ level: 'info', time, event: 'audit', action, actor: { id, email } | null, target?, detail?, address, requestId, msg: 'audit' }`.
+- Actions: `sign_in`, `sign_in_failed` (detail: method and reason; the typed email only when it is a valid address), `sign_out`, `setup`, `member_joined` (detail: how), `member_removed`, `role_changed` (detail: from and to), `password_changed`, `reset_link_created`, `invite_created`, `invite_revoked`, `agent_token_created`, `agent_token_revoked`, `access_request_decided`, `sign_in_settings_changed`, `publishing_settings_changed`, `assistant_settings_changed` (detail: which setting, never its value), `published`, `unpublished`, `backup_taken`.
+- Behavior: one line per completed action, recorded where the action is committed so pages, routes and MCP tools can't miss it. `address` is the client address the guards already derive under trust proxy.
+- Entry points: every non-GET route in `routes/{accounts,admin,publish,access-requests,backups,sign-in,assistant-settings}.ts`, the forms in `pages/index.ts`, the organization callback, the first admin from settings (actor null), and any MCP tool that publishes.
+- Invalid inputs: a failing audit write follows the log files' rule: report once, never fail the request.
+- Mutations: recording before the commit; recording a refused request; dropping lines at `silent`; a link code in `target`.
+- Decisions already made: chart edits aren't audited; attribution already records them. No table, no UI, no retention beyond rotation.
+- Out of scope: shipping logs anywhere, a viewer.
+- Done when: `bun test apps/api/tests/accounts/mode apps/api/tests/pages apps/api/tests/logs` passes.
+
 ### Phase 4: An IT team or an agent can set it up from the docs
 
 Demo: a fresh agent given only the docs' Markdown sets up a team server; the manifest runs on a local k3s; `cfn-lint` passes on the AWS template.
