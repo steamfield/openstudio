@@ -84,10 +84,10 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | --- | --- |
 | `list_chart_types` | Lists chart types in gallery order, with what each is for. A map's line says what it needs and which geographies it takes. |
 | `list_charts` | Lists up to 200 charts, optionally filtered by title, chart ID or project, names the project each filed chart is in, and marks the default visible target. |
-| `read_chart` | Chart ID, revision, editor link, theme, columns, settings, prepared rows, recipe and publication details. Values in identity and hidden columns are withheld; their names and types are not. |
+| `read_chart` | Chart ID, revision, editor link, theme, columns, settings, prepared rows, recipe, publication details and what a person set since an agent last saved. Values in identity and hidden columns are withheld; their names and types are not. |
 | `create_chart` | Makes a chart from `csv`, `rows`, an OpenData `columnar` result or an [OpenChart](https://openchart.steamfield.io) `spec`. Pass `id` to name it and `open: false` to leave the visible tab where it is. A map type also takes `geography`. `project` files it in an existing project by name. |
 | `duplicate_chart` | Copies the chart `id` at a specific revision. Pass `newId` to name the copy and `operations` to change it. Returns links to both charts. `project` files the copy by name. Otherwise the copy stays in the source's active project. Copies of examples and archived charts start unfiled. |
-| `change_chart` | Applies a list of operation calls as one all-or-nothing change. |
+| `change_chart` | Applies a list of operation calls as one all-or-nothing change. A change to a [part a person set](#keep-what-a-person-set) is refused unless `accept` names it. |
 | `replace_data` | Previews or [replaces source data](#replace-source-data). A risky replacement requires confirmation against the chart ID and revision. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
 | `compute_rows` | Summaries and derived values from the chart's rows, without changing the chart. At most 50 rows back. |
@@ -132,6 +132,32 @@ The folder's height applies when a table becomes a chart or map, including in
 a later edit. Reports, previews and pictures use the folder's width unless
 the chart has a saved width or you request a specific size.
 
+## Keep what a person set
+
+Once an agent has saved a chart in a folder, OpenStudio remembers which parts a person sets after that, whether in the editor or in the file itself. `read_chart` lists them with the times they were first seen. A part without a time was set in the same minute as the one before it:
+
+```text
+A person set: title (26 Dec, 14:05 UTC), legend. Ask before changing these.
+```
+
+If a change would alter one of those parts, nothing is saved. The refusal holds the whole list to send, so one more call is enough:
+
+```text
+A person set the title and the legend. Nothing was saved. If they asked for this, send the same call with accept: ["title","legend"].
+```
+
+Send `accept` to `change_chart` only when the author asked for the change:
+
+```json
+{"id":"budget","operations":[{"name":"document.rename","input":{"title":"Spending doubled"}}],"accept":["title"]}
+```
+
+The names are `title`, `subtitle`, `source`, `byline`, `notes`, `alt`, `type`, `columns`, `data`, `recipe`, `colors`, `highlight`, `axis:x`, `axis:y`, `legend`, `labels`, `size`, `motion`, `theme`, `map`, `table`, `sequence`, `publish`, `social`, `other`, and `note:<id>` for one note. Accepting `type` also accepts what a new type changes with it, such as the columns, axes and legend. Accepting `theme` also accepts its colors. A name the change doesn't touch is refused, so send only what the refusal listed.
+
+`check_chart` and `render_chart` with `operations` say which parts a save would refuse and still show the preview. `replace_data` makes the same check, and its `accept` carries part names beside the [consequence codes](#replace-source-data).
+
+A part stops being the person's once an agent changes it with leave, or once the person puts it back. A chart no agent has saved protects nothing. The record is kept in `.openstudio/person-parts/` and doesn't travel with a clone or another worktree. If it is damaged, `read_chart` says "OpenStudio can't tell what a person changed on this chart." and changes are allowed.
+
 ## Organize charts into projects
 
 Projects group charts in the library without changing them. Filing a chart, moving it or deleting its project never edits the chart, its revision or its history, and editing a chart keeps it where it is filed. Call `list_projects` for names and IDs, then `move_charts` with chart IDs from `list_charts` and a project ID, or `null` to unfile them. A move reports each chart it could not move, such as one in the Trash, and moves the rest. Charts can't be moved into an archived project; unarchive it with `update_project` first.
@@ -142,7 +168,7 @@ In accounts mode, only a project's creator or an admin can rename, archive or de
 
 ## Bring an OpenData result into Studio
 
-Pass a complete OpenData `query_sql` result directly as `columnar` to `create_chart` or `replace_data`. The data travels as column names and arrays in column order. Include `types` if available. Studio ignores transport metadata such as `resultRef` and `sources`. Set the chart’s source credit separately.
+Pass a complete OpenData `query_sql` result directly as `columnar` to `create_chart` or `replace_data`. The data travels as column names and arrays in column order. Include `types` if available. Studio ignores transport metadata such as `resultRef` and `sources`, and the `sql` inside the result. Send the query as `origin` to keep it with the chart. Set the chart’s source credit separately.
 
 ```json
 {
@@ -180,9 +206,27 @@ With the author's approval, use the returned ID and revision for this `change_ch
 }
 ```
 
-Inspect the field types, sample and credit with `read_chart` and the drawing with `check_chart`. The year in this example reads as a date with `columnar`, keyed rows or CSV. Compare the reader CSV with the requested observations. A reader credit is public. Leave SQL, parameter values and credentials out of the credit. Imported rows do not carry query history.
+Inspect the field types, sample and credit with `read_chart` and the drawing with `check_chart`. The year in this example reads as a date with `columnar`, keyed rows or CSV. Compare the reader CSV with the requested observations. A reader credit is public. Leave SQL, parameter values and credentials out of the credit. The query belongs in `origin`.
 
-For a chart already drawn by OpenData's `openchart`, paste the complete JSON result with `spec` and `data` into **New chart**. Review the sample, credit and completeness, then choose **Create snapshot**. Studio keeps the drawing and rows. To save a query for later review, use **Search public data** and review the data plan in Studio.
+For a chart already drawn by OpenData's `openchart`, paste the complete JSON result with `spec` and `data` into **New chart**. Review the sample, credit and completeness, then choose **Create snapshot**. Studio keeps the drawing and rows. The author can also find and query data with **Search public data** and review the data plan in Studio.
+
+### Keep the query with the chart
+
+`origin` is the query behind the rows. Send it to `create_chart` or `replace_data` with any of the row inputs, so the author can see where the numbers came from and run the query again:
+
+```json
+{
+  "csv": "state,median_income\nMD,86738\nUT,75780",
+  "origin": {
+    "sql": "SELECT state, median_income FROM census/median-household-income WHERE year = ?",
+    "params": [2019],
+    "title": "Median household income",
+    "retrievedAt": "2026-12-26T14:05:00Z"
+  }
+}
+```
+
+Only `sql` is required. Studio reads the datasets from its `FROM` and `JOIN`, and uses the first one's name and the current time when `title` and `retrievedAt` are missing. If the SQL names no dataset or the date can't be read, the chart is saved without the query and the reply says why. Replacing the rows without an `origin` clears the old query. The SQL is saved in the chart file, so anyone who can read the file can read it. Embeds leave it out.
 
 ## Check an annual series
 
@@ -258,6 +302,8 @@ For a review without a save, use the ID and revision from `read_chart` and set `
 Each mapping key names an existing source field or a missing recipe input. Its value names the incoming column. By default the chart keeps its old heading, so mapping 2025 to 2024 would display the new figures under 2024. Include the **existing** heading in `renameMapped` to change it throughout the chart. Check the title and other written text yourself.
 
 Read the review for field choices, preparation, playback, map matches and what readers will receive. A preview returns `structuredContent` with `id`, `revision`, `lines` and `codes`. The same review accompanies a refused write that needs confirmation. If you decide to proceed, resend the reviewed rows and choices with that ID and revision, omit `preview`, and supply the full set of returned codes in `accept`. For the example above, if only the period changes, include `"accept":["rename-period:2024<-2025"]`. Omit `accept` when no codes are returned.
+
+If the replacement also changes a part a person set, such as a value they corrected by hand, the review names it in `parts` and adds it to the fields to resend. For example, `"accept":["rename-period:2024<-2025","data"]` confirms both. Ask the author before accepting a part.
 
 **Existing scripts** must now confirm changes to a period or unit, the loss of a field used elsewhere, or broken preparation or playback. A changed revision or mismatched code list stops the write. Read the chart again and review any differences. Confirmation covers the listed consequences only. The server does not store the proposed rows. Unknown mapping keys, row identifiers, duplicate mappings, missing plotted fields and nonnumeric data on a numeric axis still need correction.
 
@@ -549,11 +595,12 @@ PNG pictures have a long edge of at most 1,568 px, whatever size is asked for, b
 | "No visible editor tab. Bring the chart forward or use list_charts and supply its ID." | Bring the intended chart forward or pass its ID. After `create_chart`, the chart is already saved. Use the Editor link in the receipt to open it. |
 | "The US states boundaries could not be loaded on the server. Retry the call; the chart was not changed." | A map's boundary set did not load on the server, so the call did nothing. Call it again. |
 | "The chart was saved, but the US states boundaries could not be loaded on the server to report on it or draw it. Call check_chart to try again." | The write landed and only its report or picture is missing. Call `check_chart`. |
+| "A person set the title. Nothing was saved. …" | The change would undo a person's work. Ask the author, then send the same call with the `accept` list from the refusal. |
 | 403 on `/mcp` | Token mode is enabled and the client sent no bearer token, or the wrong one. Re-add the server with the printed command. |
 | 404 on `/mcp` in Docker | The container started without a public URL, `OPENSTUDIO_TOKEN` or `--token`. |
 | "OpenStudio could not finish that. The server log has the details." | An unexpected failure. Look in `.openstudio/logs/errors.log` in the chart folder. |
 
-Every tool call writes one line to `.openstudio/logs/mcp.log` with the tool, client, chart, revisions, outcome and timing. Arguments aren't logged unless the server starts with `--log-mcp-args`, which keeps up to 4 KB of them per call. Developing or debugging the endpoint itself is covered in [MCP development](../apps/api/docs/mcp.md).
+Every tool call writes one line to `.openstudio/logs/mcp.log` with the tool, client, chart, revisions, outcome and timing, and the names of any parts a person set that the call was refused over or accepted. Arguments aren't logged unless the server starts with `--log-mcp-args`, which keeps up to 4 KB of them per call. Developing or debugging the endpoint itself is covered in [MCP development](../apps/api/docs/mcp.md).
 
 ## Next
 

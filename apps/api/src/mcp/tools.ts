@@ -11,7 +11,7 @@ import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
 import { BUNDLED_GEOGRAPHY_IDS } from '@openstudio/core/geography/types';
 import { isPlainObject, isPlainObjectList } from '@openstudio/core/project-format/fields';
 import { CHART_ID_PATTERN } from '@openstudio/library/chart-id';
-import { changeChart, replaceData } from './change-tools';
+import { changeChart } from './change-tools';
 import { CHART_ID_DESCRIPTION, INVALID_CHART_ID } from './chart-target';
 import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
 import {
@@ -40,6 +40,8 @@ import {
   moveCharts,
   updateProject,
 } from './project-tools';
+import { queryInput } from './query-input';
+import { replaceData } from './replace-data';
 import { cellProblem, KEYED_ROWS_MESSAGE } from './rows-csv';
 import type { McpTool } from './run';
 
@@ -99,6 +101,11 @@ const dataSources = (message: string) => ({
       `An OpenData query_sql result passed unchanged: columns, array rows in column order, and its types, rowCount and truncated. Integer years in year columns become dates. At most 20,000 complete rows. ${message}`,
     ),
 });
+const origin = queryInput
+  .optional()
+  .describe(
+    'The query behind the rows, such as the SQL sent to query_sql. Send it whenever the rows came from one, so the author can see and rerun it. It is saved in the chart file, and embeds leave it out.',
+  );
 const sort = z.strictObject({ field: z.string(), order: z.enum(['ascending', 'descending']) });
 const names = z.array(z.string());
 const summary = z.array(
@@ -223,6 +230,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
           .describe(
             'The boundary set a choropleth matches its places to or a symbol map draws on, even when it places points by coordinates; required for those two types, ignored for others.',
           ),
+        origin,
         title: z.string().optional(),
         project: z.string().optional().describe(PROJECT_NAME_DESCRIPTION),
         image: z.boolean().optional(),
@@ -237,10 +245,15 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'change_chart',
     description:
-      'Apply operation calls in order as one all-or-nothing chart change. Sequence changes require id and revision from read_chart. Use list_operations for allowed calls and check_chart to preview the change before saving.',
+      'Apply operation calls in order as one all-or-nothing chart change. A change to a part a person set is refused until accept names it. Sequence changes require id and revision from read_chart. Use list_operations for allowed calls and check_chart to preview the change before saving.',
     inputSchema: z.strictObject({
       ...write,
       operations,
+      accept: names
+        .optional()
+        .describe(
+          'Parts a person set that they asked you to change, such as ["title"]. A refusal names them. Never send it unasked.',
+        ),
     }),
     handler: changeChart,
   },
@@ -272,6 +285,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
       .strictObject({
         ...write,
         ...dataSources(REPLACEMENT_SOURCE_MESSAGE),
+        origin,
         mapping: z
           .record(z.string(), z.string())
           .optional()
@@ -287,7 +301,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
         accept: names
           .optional()
           .describe(
-            'Confirm exactly the current consequence codes with the reviewed data and choices. Omit preview.',
+            'Confirm exactly the current consequence codes with the reviewed data and choices, plus any parts a person set that they asked you to change. Omit preview.',
           ),
       })
       .refine(suppliesReplacement, { message: REPLACEMENT_SOURCE_MESSAGE }),

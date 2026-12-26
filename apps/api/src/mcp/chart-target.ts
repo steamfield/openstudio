@@ -1,5 +1,6 @@
 /** Resolves chart targets and saves revisions for the chart tools. */
 
+import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import { requireCurrentRows } from '@openstudio/core/preparation';
@@ -9,6 +10,7 @@ import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartRecord, PutOptions } from '@openstudio/library/types';
+import type { PersonParts } from '../file-store/person-parts';
 import { agentInput } from './results';
 import type { ToolContext } from './run';
 
@@ -48,7 +50,9 @@ export async function availableChartId(context: ToolContext, requested: unknown)
 }
 
 /**
- * Saves a new chart only if its id is still free.
+ * Saves a new chart as the agent's work, only if its id is still free. A person's later edits are
+ * told apart from this save, so it names the agent even when no operation ran.
+ * @param changes - The operations applied to a copy. None for data that was only imported.
  * @throws {OperationInputError} When another write claimed the id after the check.
  * @throws {Error} When the project cannot be serialized or the store cannot save it.
  */
@@ -56,8 +60,9 @@ export async function saveNewChart(
   context: ToolContext,
   id: string,
   project: StudioProject,
-  origin?: PutOptions['origin'],
+  changes: ReplyChange[] = [],
 ): Promise<ChartMeta> {
+  const origin = { by: context.clientName, changes };
   try {
     return await saveChart(context, id, project, { expectedRevision: null, origin });
   } catch (cause) {
@@ -108,6 +113,14 @@ export async function readLiveChart(
       );
     throw error;
   }
+}
+
+/**
+ * What a person set on a chart since an agent last saved it. Read it after the chart and before a
+ * save guarded by that chart's revision, so an edit in between makes the save stale.
+ */
+export async function readPersonParts(context: ToolContext, id: string): Promise<PersonParts> {
+  return (await context.store.personParts?.(id)) ?? { status: 'none' };
 }
 
 /** The refusal for an incomplete pin, naming the previewed calls when there are any. */

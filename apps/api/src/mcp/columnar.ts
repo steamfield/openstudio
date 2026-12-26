@@ -12,8 +12,8 @@ import { importedFromResult } from '@openstudio/core/opendata/columnar';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 
 /**
- * Metadata on a query_sql response. Accept it for direct handoff, but never store the
- * query, temporary result reference or provider metadata on a chart created this way.
+ * Metadata on a query_sql response. Accept it for direct handoff and ignore it. A chart keeps its
+ * query only when the caller sends it as `origin`, because the SQL is saved in the chart file.
  */
 export const QUERY_METADATA = [
   '_view',

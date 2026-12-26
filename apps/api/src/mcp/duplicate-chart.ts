@@ -3,7 +3,6 @@
  * a checked batch applied to the copy alone, and reports both charts without echoing private data.
  */
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { formatRef } from '@openstudio/core/chart-ref';
 import {
   readBoolean,
   readNumber,
@@ -12,11 +11,10 @@ import {
   readString,
 } from '@openstudio/core/operations/define';
 import { type OperationCall, OperationInputError } from '@openstudio/core/operations/types';
-import type { StudioProject } from '@openstudio/core/project';
 import type { LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { stdSerializers } from 'pino';
-import { type AppliedChange, applyCalls, readCalls } from './change-tools';
+import { applyCalls, readCalls, replyChanges } from './change-tools';
 import { availableChartId, readInspection, saveNewChart } from './chart-target';
 import { fileSavedChart, resolveDestination } from './project-filing';
 import {
@@ -46,28 +44,6 @@ function duplicateInput(value: Record<string, unknown>) {
   const project = readOptional(value, 'project', readString);
   const calls = value.operations === undefined ? [] : readCalls(value.operations);
   return { id, revision, image, project, calls };
-}
-
-/**
- * Save `project` as a new chart, announcing the batch that made it when there was one.
- * @throws {OperationInputError} When another writer claimed the id.
- * @throws {Error} When the project cannot be serialized or the store cannot save it.
- */
-async function saveCopy(
-  context: ToolContext,
-  id: string,
-  project: StudioProject,
-  changes: readonly AppliedChange[],
-): Promise<ChartMeta> {
-  const origin = {
-    by: context.clientName,
-    changes: changes.map(({ operation, label, ref }) => ({
-      operation,
-      label,
-      ...(ref ? { ref: formatRef(ref) } : {}),
-    })),
-  };
-  return saveNewChart(context, id, project, changes.length ? origin : undefined);
 }
 
 /** The receipt lines that identify the source, naming only the operations' kinds. */
@@ -113,7 +89,12 @@ export async function duplicateChart(
       );
     const applied = await applyCalls(source.project, calls, context);
     if (!applied.ok) return operationFailure(applied.failure, context.logger, applied.call);
-    const saved = await saveCopy(context, target, applied.project, applied.changes);
+    const saved = await saveNewChart(
+      context,
+      target,
+      applied.project,
+      replyChanges(applied.changes),
+    );
     const lines = sourceLines(context, source, calls);
     if (destination) lines.push(await fileSavedChart(context, saved.id, destination));
     receipt = { lines, saved };

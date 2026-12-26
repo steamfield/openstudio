@@ -3,6 +3,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type BundledGeographyId, UNATTACHED_TOPOLOGY } from '@openstudio/core/geography/types';
+import { newChartFromText } from '@openstudio/core/new-chart';
 import { serializeProject } from '@openstudio/core/project';
 import { loadGeography } from '@openstudio/geography/load';
 import { createMemoryStore } from '@openstudio/library/memory-store';
@@ -292,10 +293,9 @@ test('check_chart and render_chart say the load failed in the server sentence an
 test('a file naming US states but carrying world geometry is matched and changed on US states', async () => {
   const { folder, store } = await folderStore();
   const client = await clientWithLoader(store, loadGeography);
-  await client.callTool({
-    name: 'create_chart',
-    arguments: { csv: STATES_CSV, type: 'table', image: false },
-  });
+  // Saved by a person, so the map they put in the file isn't protected from the agent.
+  const table = serializeProject(newChartFromText(STATES_CSV));
+  await store.put({ meta: { id: 'chart-1' }, body: table });
   const carried = await withWorldGeometry(await attachedChoropleth(STATES_CSV));
   await writeFile(join(folder, 'charts', 'chart-1.studio.json'), JSON.stringify(carried));
   const checked = await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } });

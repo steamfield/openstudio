@@ -2,6 +2,7 @@
 
 import type { z } from '@hono/zod-openapi';
 import type { CallToolResult } from '@modelcontextprotocol/server';
+import type { ChartPart } from '@openstudio/core/changed-parts';
 import type { OperationContext } from '@openstudio/core/operations/types';
 import type { MeasureText } from '@openstudio/core/render-report/report';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
@@ -30,6 +31,21 @@ export interface RenderDeps {
   ): { svg: string; bounds: { width: number; height: number } };
 }
 
+/**
+ * What a handler adds to its call's log record. The part names show how often a refusal over a
+ * person's work is then accepted, so they are logged at every setting, names only. A list is
+ * absent when it would be empty.
+ */
+export interface CallRecord {
+  chartId?: string;
+  revisionBefore?: number;
+  revisionAfter?: number;
+  /** A person's parts that stopped the save. */
+  refusedParts?: ChartPart[];
+  /** A person's parts that were saved over with leave. */
+  acceptedParts?: ChartPart[];
+}
+
 /** Dependencies and request state for one member-bound tool call. */
 export interface ToolContext {
   folder: { path: string; settings(): FolderSettingsState } | null;
@@ -45,7 +61,7 @@ export interface ToolContext {
   render: RenderDeps | null;
   /** This server's bundled boundary sets, loaded before a call that needs one and for pictures. */
   boundaries: ServerGeography;
-  call: { chartId?: string; revisionBefore?: number; revisionAfter?: number };
+  call: CallRecord;
   toolRan?: boolean;
   era?: 'modern' | 'legacy';
   requestId?: string;

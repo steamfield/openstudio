@@ -28,7 +28,10 @@ what an author sees is in [Working with an agent](../../../docs/agents.md).
 | `src/mcp/chart-tools.ts`           | `list_chart_types`, `list_charts`, `read_chart`, `create_chart`                                       |
 | `src/mcp/chart-source.ts`          | Imports one of `csv`, `rows`, `columnar` or `spec` for `create_chart`                                 |
 | `src/mcp/duplicate-chart.ts`       | `duplicate_chart` takes a pinned snapshot and writes only the new ID                                  |
-| `src/mcp/change-tools.ts`          | `change_chart`, `replace_data`, and `applyAndSave` (apply, save, one retry)                           |
+| `src/mcp/change-tools.ts`          | `change_chart`, and `applyAndSave` and `saveBatch` (apply, check, save, one retry)                    |
+| `src/mcp/replace-data.ts`          | `replace_data`, its review and its confirmation                                                       |
+| `src/mcp/part-approval.ts`         | Whether a change may touch the parts a person set, and the wording of refusals                        |
+| `src/mcp/query-input.ts`           | The `origin` input: the query saved with the rows                                                     |
 | `src/mcp/inspect-tools.ts`         | `list_operations`, `compute_rows`, `check_chart`, `render_chart`                                      |
 | `src/mcp/project-tools.ts`         | `list_projects`, `create_project`, `update_project`, `delete_project`, `move_charts`                  |
 | `src/mcp/project-filing.ts`        | Resolving a named destination before a save and filing the new chart after it                         |
@@ -59,6 +62,18 @@ uses folder defaults for a missing theme or height. `replace_data` accepts only
 `csv`, `rows` or `columnar`. Both tools recognize integer years from 1000 to 2999
 under year headings, even in typed results with `execution_time_ms`.
 
+`create_chart` and `replace_data` take `origin`, the query behind the rows. Core's
+`queryOrigin` completes it, and a query it can't use becomes a note in the reply
+instead of a refusal. This `origin` is saved in the project as `dataOrigin`. The
+`origin` in the store's put options is something else: it names the agent that saved.
+`saveNewChart` and `saveBatch` always send that one, with an empty list when no
+operation ran, because the store tells a person's edits apart from the last save
+that carried it.
+
+A change to a part a person set is refused until `accept` names it. Any new tool
+that saves over an existing chart goes through `saveBatch` and calls
+`partApproval` in its build step, so the check repeats on the retry.
+
 `savedChartLines` adds the absolute file path for folder writes. On a new chart or
 copy it also expands `{id}` in the optional `place` setting. Accounts mode has no
 folder and returns neither line.
@@ -76,6 +91,9 @@ OpenStudio could not finish that. The server log has the details.
 
 `runTool` writes one `event: mcp.tool` record with request id, tool, client, era,
 chart id, revisions before and after (null when unset), outcome, optional error, duration, result characters and image bytes.
+`refusedParts` and `acceptedParts` are added when there are any: the names of a
+person's parts that stopped the save, or that were saved over with leave. They are
+names only, and don't depend on `logArgs`. A part nobody set never counts.
 Calls rejected by the SDK before a handler runs record `outcome: rejected` through the same record builder. Arguments are absent by default. `logArgs` enables a UTF-8 argument preview cut
 to 4 KiB; the CLI exposes it as `--log-mcp-args`.
 

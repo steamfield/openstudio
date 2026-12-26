@@ -24,12 +24,15 @@ import {
   availableChartId,
   NO_VISIBLE_EDITOR,
   readLiveChart,
+  readPersonParts,
   resolveChartId,
   saveNewChart,
 } from './chart-target';
 import { geographySummary } from './geography-summary';
+import { personPartsLine } from './part-approval';
 import { fileSavedChart, filingLabel, requestedDestination } from './project-filing';
 import { publicationSummary } from './publication-summary';
+import { queryNotes, readQuery, withQuery } from './query-input';
 import {
   agentInput,
   chartLinkLine,
@@ -170,10 +173,12 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
         };
       return stepDetail(requireCurrentRows(project), input.stepId, target, revision);
     }
+    const personLine = personPartsLine(await readPersonParts(context, target));
     const built = buildAssistantContext(project, { sendRows: true });
     if (built.preparationProblem)
       return textResult(
         built.preparationProblem,
+        personLine,
         `Chart: ${target}`,
         `Revision: ${revision}`,
         chartLinkLine(context.origin, target),
@@ -188,6 +193,7 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
       [lineSpacing(project.spec), check?.message].filter(Boolean).join('\n'),
       publicationSummary(project),
       geographySummary(project) ?? '',
+      personLine,
       `Revision: ${revision}`,
       chartLinkLine(context.origin, target),
     );
@@ -307,7 +313,10 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
       if (!renamed.ok) return operationFailure(renamed, context.logger);
       project = renamed.project;
     }
+    const query = readQuery(input, context.now());
+    project = withQuery(project, query);
     const notes = createdNotes(input, project, noSuggestion, folder?.problem);
+    notes.push(...queryNotes(query));
     const meta = await saveNewChart(context, id, project);
     if (destination) notes.push(await fileSavedChart(context, id, destination));
     if (input.open !== false && !context.requestOpen(id)) notes.push(NO_VISIBLE_EDITOR);
