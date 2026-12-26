@@ -3,6 +3,7 @@ import { APIError } from 'better-auth/api';
 import { inTransaction, type SqlDatabase } from '../db/sqlite';
 import type { Auth } from './auth';
 import { checkEmail, checkName, checkPassword } from './input';
+import { type LinkClock, newId } from './links';
 import { revokeAccess } from './revoke';
 import type { Member, Role } from './types';
 
@@ -120,17 +121,60 @@ export async function createMember(auth: Auth, member: NewMember): Promise<Membe
   } catch (error) {
     if (
       (error instanceof APIError && error.body?.code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL') ||
-      (error instanceof Error &&
-        'code' in error &&
-        error.code === 'SQLITE_CONSTRAINT_UNIQUE' &&
-        error.message === 'UNIQUE constraint failed: user.email')
-    ) {
-      const refusal = new EmailTakenError();
-      refusal.cause = error;
-      throw refusal;
-    }
+      emailConflict(error)
+    )
+      throw emailTaken(error);
     throw error;
   }
+}
+
+/**
+ * Creates a member without a password, for someone the organization's provider signs in. It is
+ * synchronous so the caller can commit it with an identity link or a used invite.
+ * @throws {AccountInputError} When the name or email is invalid.
+ * @throws {EmailTakenError} When the email is in use.
+ * @throws {APIError} When the role is unknown.
+ * @throws Database errors when the member cannot be created.
+ */
+export function insertMember(
+  db: SqlDatabase,
+  member: Omit<NewMember, 'password'>,
+  clock: LinkClock,
+): Member {
+  const created: Member = {
+    id: newId(clock),
+    name: checkName(member.name),
+    email: checkEmail(member.email),
+    role: member.role,
+  };
+  checkRole(created.role);
+  const at = timestamp(clock.now);
+  try {
+    db.prepare(
+      'INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt, role, banned) VALUES (?, ?, ?, 0, ?, ?, ?, 0)',
+    ).run(created.id, created.name, created.email, at, at, created.role);
+  } catch (error) {
+    if (emailConflict(error)) throw emailTaken(error);
+    throw error;
+  }
+  return created;
+}
+
+/** Whether SQLite refused a second member with one email. */
+function emailConflict(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    error.code === 'SQLITE_CONSTRAINT_UNIQUE' &&
+    error.message === 'UNIQUE constraint failed: user.email'
+  );
+}
+
+/** The typed refusal, keeping what reported the conflict. */
+function emailTaken(cause: unknown): EmailTakenError {
+  const refusal = new EmailTakenError();
+  refusal.cause = cause;
+  return refusal;
 }
 
 /**

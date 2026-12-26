@@ -7,10 +7,21 @@ export interface OidcSettings {
   issuer: string;
   clientId: string;
   clientSecret: string;
+  /** Accept an email the provider sends without any `email_verified` claim. */
+  trustEmail?: true;
+  /** Lowercase domains whose verified addresses get a member account at first sign-in. */
+  allowedDomains?: string[];
+  /** Organization sign-in is the only way in, and passwords are off. */
+  only?: true;
 }
 
 /** The exact callback path registered with the configured issuer. */
 export const CALLBACK_PATH = '/sign-in/oidc/callback';
+
+/** Whether this server turned passwords off in favor of organization sign-in. */
+export function organizationOnly({ oidc }: Pick<AccountsDeps, 'oidc'>): boolean {
+  return oidc?.only === true;
+}
 
 /** A changed registration needs explicit approval. A secret rotation does not. */
 function registration({ oidc }: AccountsDeps) {
@@ -26,6 +37,7 @@ export function signInSettings(deps: AccountsDeps) {
     issuer: deps.oidc?.issuer ?? null,
     callback: deps.site.origin + CALLBACK_PATH,
     enabled: current?.value === registration(deps),
+    only: organizationOnly(deps),
   };
 }
 

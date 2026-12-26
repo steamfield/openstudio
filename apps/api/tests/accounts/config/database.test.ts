@@ -99,6 +99,7 @@ test('the process migrates with WAL and removes member credentials and agent tok
       email: 'bea@example.org',
       role: 'member',
       workspace: 'Metro Desk',
+      passwords: true,
     },
   ]);
   const tokenResponse = await fetch(`${origin}/_studio/v1/me/tokens`, {

@@ -244,6 +244,7 @@ async function main(
       args.accounts?.secret,
       args.accounts?.smtp?.auth?.pass,
       args.accounts?.oidc?.clientSecret,
+      args.accounts?.firstAdmin?.password,
       args.accounts?.publishing?.originSecret,
       args.accounts?.publishing?.bucket?.secretAccessKey,
       args.accounts?.publishing?.bucket?.accessKeyId,
@@ -278,6 +279,7 @@ async function main(
         db,
         site,
         secret: args.accounts.secret,
+        sessionHours: args.accounts.sessionHours,
         folder,
         passwords: {
           hash: (password) => Bun.password.hash(password, { algorithm: 'argon2id' }),
@@ -291,7 +293,7 @@ async function main(
       accounts.mail = createLinkMailer(args.accounts.smtp, logger);
       accounts.backupKey = randomBytes(32).toString('hex');
       secrets.push(accounts.backupKey);
-      accountStart = await accountsStartState(accounts, secrets);
+      accountStart = await accountsStartState(accounts, secrets, args.accounts.firstAdmin);
       themes = await openAccountsThemeStore(folder, accounts, logger).catch((error: unknown) =>
         folderFailure(args.folder, error),
       );

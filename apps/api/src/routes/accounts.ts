@@ -4,6 +4,7 @@ import { SignedOutError } from '@openstudio/library/errors';
 import { createAgentToken, listAgentTokens, revokeAgentToken } from '../accounts/agent-tokens';
 import type { AccountsDeps } from '../accounts/deps';
 import { AccountInputError, checkPassword } from '../accounts/input';
+import { organizationOnly } from '../accounts/oidc/settings';
 import { workspaceName } from '../accounts/setup';
 import { findMember, MemberNotFoundError, renameMember, setPassword } from '../accounts/users';
 import { AppError, errorResponse, NotFoundError } from '../errors';
@@ -23,6 +24,7 @@ const profile = z
     email: z.string(),
     role: z.enum(['admin', 'member']),
     workspace: z.string().nullable(),
+    passwords: z.boolean(),
     csrf: z.string().optional(),
     version: z.string().optional(),
   })
@@ -154,7 +156,12 @@ function profileRoutes(deps: AccountsDeps, version: string) {
     c.header('Cache-Control', 'private, no-store');
     const demo = deps.site.editorPath ? { csrf: c.get('session')?.csrf, version } : {};
     return c.json(
-      { ...currentMember(deps, c.get('member')?.id), workspace: workspaceName(deps.db), ...demo },
+      {
+        ...currentMember(deps, c.get('member')?.id),
+        workspace: workspaceName(deps.db),
+        passwords: !organizationOnly(deps),
+        ...demo,
+      },
       200,
     );
   });
@@ -163,6 +170,7 @@ function profileRoutes(deps: AccountsDeps, version: string) {
     return c.json(
       {
         ...renameMember(deps.db, member.id, c.req.valid('json').name, deps.clock.now),
+        passwords: !organizationOnly(deps),
         workspace: workspaceName(deps.db),
       },
       200,

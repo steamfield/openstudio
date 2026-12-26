@@ -23,9 +23,14 @@ test('the configuration reference lists exactly the options local mode accepts',
 test('the reference lists exactly the server environment variables', async () => {
   const [reference, ...sources] = await Promise.all([
     readFile(REFERENCE, 'utf8'),
-    ...['main.ts', 'cli/args.ts', 'cli/mail.ts', 'cli/oidc.ts', 'cli/publishing.ts'].map((file) =>
-      readFile(resolve(import.meta.dirname, '../../src', file), 'utf8'),
-    ),
+    ...[
+      'main.ts',
+      'cli/args.ts',
+      'cli/first-admin.ts',
+      'cli/mail.ts',
+      'cli/oidc.ts',
+      'cli/publishing.ts',
+    ].map((file) => readFile(resolve(import.meta.dirname, '../../src', file), 'utf8')),
   ]);
   const table = reference.slice(
     reference.indexOf('## Environment variables'),

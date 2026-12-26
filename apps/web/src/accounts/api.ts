@@ -21,6 +21,8 @@ export interface AccountProfile {
   email: string;
   role: Role;
   workspace: string | null;
+  /** False when the server turned passwords off in favor of organization sign-in. */
+  passwords: boolean;
 }
 
 /** An agent token's public metadata, without its secret. */
@@ -143,6 +145,8 @@ export interface SignInSettings {
   issuer: string | null;
   /** The redirect address to register with the provider. */
   callback: string;
+  /** True when the server's settings require organization sign-in. */
+  only: boolean;
 }
 
 /** Accepts only a complete sign-in settings answer, so a partial one can't turn a switch on. */

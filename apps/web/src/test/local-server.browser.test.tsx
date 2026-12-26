@@ -245,6 +245,7 @@ it('signs the page member in after a secret change and leaves stored keys unread
     email: server.accounts.member.email,
     role: 'member',
     workspace: 'Metro Desk',
+    passwords: true,
   });
   expect(await admin.request('/admin/assistant')).toEqual({
     status: 200,

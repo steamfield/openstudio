@@ -36,12 +36,19 @@ An option wins over its variable, and an empty variable counts as unset.
 | `OPENSTUDIO_ACCOUNTS` | Local mode | `1` enables accounts mode; off by default. Requires a public URL and `OPENSTUDIO_SECRET`. Unset `OPENSTUDIO_TOKEN` and omit `--token`. Use HTTPS, or `http://127.0.0.1` or `http://localhost` to try it on one machine. First start prints a setup code, also saved in `.openstudio/setup-code`; open `/setup`. Accounts data lives in `.openstudio/server.db`; the shared token file is left untouched |
 | `OPENSTUDIO_BACKUP_DIR` | Local mode | Absolute backup destination outside `charts/` and `.openstudio/`; defaults to `<folder>/backups` |
 | `OPENSTUDIO_SECRET` | Accounts mode | At least 32 characters with no whitespace. Keep it private and stable across restarts: it signs session cookies |
+| `OPENSTUDIO_SESSION_HOURS` | Accounts mode | Whole hours from 1 to 720. People sign in again this long after they last signed in, however active they are. Unset, a session ends after 30 days without use |
+| `OPENSTUDIO_ADMIN_EMAIL` | Accounts mode | Creates the first admin at start, so nobody needs the setup code. Set it with the workspace and either a password or organization-only sign-in. It does nothing once the server has an admin |
+| `OPENSTUDIO_ADMIN_PASSWORD` | Accounts mode | That admin's password, 12 to 256 characters. Unneeded with organization-only sign-in |
+| `OPENSTUDIO_WORKSPACE` | Accounts mode | The workspace name for a server created this way, up to 60 characters |
 | `OPENSTUDIO_PUBLIC_URL` | Local mode | The same as `--public-url` |
 | `OPENSTUDIO_TOKEN` | Local mode | The shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Accounts mode refuses it. Turns token mode on. Unset, token mode uses the token in `.openstudio/token` |
 | `OPENSTUDIO_TRUST_PROXY` | Local mode | `1` is the same as `--trust-proxy` |
 | `OPENSTUDIO_OIDC_ISSUER` | Accounts mode | HTTPS issuer from your identity provider. Leave all three OIDC settings empty for password-only sign-in. |
 | `OPENSTUDIO_OIDC_CLIENT_ID` | Accounts mode | Client ID of the web application registered with that provider. |
 | `OPENSTUDIO_OIDC_CLIENT_SECRET` | Accounts mode | Client secret for that registration. Keep this on the server. |
+| `OPENSTUDIO_OIDC_TRUST_EMAIL` | Accounts mode | `1` accepts an email the provider sends without saying whether it is verified. Microsoft Entra ID needs this. Set it only when your organization controls every address in the directory. An email the provider marks unverified is always refused |
+| `OPENSTUDIO_OIDC_ALLOWED_DOMAINS` | Accounts mode | Email domains, separated by commas. Someone with a verified address there gets a member account the first time they sign in with the organization. Subdomains don't count. Unset, only invited people can join |
+| `OPENSTUDIO_OIDC_ONLY` | Accounts mode | `1` makes organization sign-in the only way in and turns passwords off. The first start with it ends every session |
 | `OPENSTUDIO_EDITOR_PATH` | Accounts mode | Set to `/app/` only for the static demo. This turns on public access requests and the handoff from sign-in to the static editor. |
 | `OPENSTUDIO_ORIGIN_SECRET` | Accounts mode | Shared secret for an origin behind the routing Worker. Use at least 32 random URL-safe characters. Keep it different from the account secret. |
 | `OPENSTUDIO_PUBLISH_DAILY` | Accounts mode | Successful editions per member per UTC day. Defaults to 50. |
@@ -89,6 +96,7 @@ These variables accept a file:
 - `OPENSTUDIO_S3_ACCESS_KEY_ID_FILE`
 - `OPENSTUDIO_S3_SECRET_ACCESS_KEY_FILE`
 - `OPENSTUDIO_CF_PURGE_TOKEN_FILE`
+- `OPENSTUDIO_ADMIN_PASSWORD_FILE`
 
 The file holds only the secret. One line ending at the end is ignored, and any other whitespace counts as part of the value. The server reads the file once, so restart it after changing a secret.
 

@@ -120,4 +120,16 @@ export const MIGRATIONS: readonly Migration[] = [
     CREATE INDEX request_status ON access_request(status,createdAt);`);
     },
   },
+  {
+    // An allowed domain must not let a removed person straight back in. One row per email or
+    // provider subject the member had when they were removed.
+    name: 'removed-members',
+    up(db) {
+      db.run(`CREATE TABLE removed_member (
+        email TEXT NOT NULL, issuer TEXT, subject TEXT, removedAt INTEGER NOT NULL
+      );
+      CREATE INDEX removed_member_email ON removed_member(email);
+      CREATE INDEX removed_member_subject ON removed_member(issuer, subject);`);
+    },
+  },
 ];

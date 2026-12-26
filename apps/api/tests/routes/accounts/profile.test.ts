@@ -12,11 +12,15 @@ beforeEach(async () => {
 afterEach(() => f.deps.db.close());
 
 it('GET /me returns the latest whole profile and workspace', async () => {
-  await success(await f.request('/me'), 200, { ...f.admin, workspace: 'Metro Desk' });
+  await success(await f.request('/me'), 200, {
+    ...f.admin,
+    workspace: 'Metro Desk',
+    passwords: true,
+  });
 });
 
 it('PUT /me trims and persists a name even with a stale request member', async () => {
-  const profile = { ...f.admin, name: 'Ada Lovelace', workspace: 'Metro Desk' };
+  const profile = { ...f.admin, name: 'Ada Lovelace', workspace: 'Metro Desk', passwords: true };
   await success(await f.request('/me', 'PUT', { name: ' Ada Lovelace ' }), 200, profile);
   await success(await f.request('/me'), 200, profile);
 });
@@ -99,7 +103,11 @@ describe('profile field validation', () => {
       message: message,
       issues: [{ path: 'name', message }],
     });
-    await success(await f.request('/me'), 200, { ...f.admin, workspace: 'Metro Desk' });
+    await success(await f.request('/me'), 200, {
+      ...f.admin,
+      workspace: 'Metro Desk',
+      passwords: true,
+    });
   });
   it.each(['short', 'p'.repeat(257)])('rejects an invalid next password %j', async (next) => {
     const message =

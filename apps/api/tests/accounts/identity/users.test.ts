@@ -8,6 +8,7 @@ import {
   createMember,
   EmailTakenError,
   findMember,
+  insertMember,
   LastAdminError,
   listMembers,
   MemberNotFoundError,
@@ -296,4 +297,38 @@ test('concurrent duplicate member creation gives one member and an EmailTakenErr
   expect(deps.db.prepare('SELECT id, name, email, role FROM "user"').all()).toEqual([
     success.value,
   ]);
+});
+
+test('a member inserted without a password has the row Better Auth writes, and no credential', async () => {
+  const { db, auth, now } = fixture();
+  const clock = { now, randomBytes: (length: number) => new Uint8Array(length).fill(10) };
+  const created = await createMember(auth, {
+    name: 'Zoe',
+    email: 'zoe@example.org',
+    password,
+    role: 'admin',
+  });
+  const inserted = insertMember(
+    db,
+    { name: ' Amy ', email: ' AMY@example.org ', role: 'member' },
+    clock,
+  );
+  expect(inserted).toEqual({
+    id: '0a'.repeat(16),
+    name: 'Amy',
+    email: 'amy@example.org',
+    role: 'member',
+  });
+  const row = (id: string) => db.prepare('SELECT * FROM "user" WHERE id = ?').get(id);
+  const at = new Date(now()).toISOString();
+  expect(row(inserted.id)).toEqual({
+    ...(row(created.id) as object),
+    ...inserted,
+    createdAt: at,
+    updatedAt: at,
+  });
+  expect(db.prepare('SELECT userId FROM account').all()).toEqual([{ userId: created.id }]);
+  expect(() =>
+    insertMember(db, { name: 'Z', email: 'Zoe@example.org', role: 'member' }, clock),
+  ).toThrow(EmailTakenError);
 });

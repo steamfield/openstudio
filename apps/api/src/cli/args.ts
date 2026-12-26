@@ -3,10 +3,12 @@
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+import type { FirstAdminSettings } from '../accounts/first-admin';
 import type { SmtpSettings } from '../accounts/mail-settings';
 import type { OidcSettings } from '../accounts/oidc/settings';
 import { LOG_LEVELS, type LogLevel } from '../logging';
 import { type PublicSite, PublicUrlError, parsePublicUrl } from '../public-url';
+import { firstAdminSettings, sessionHoursSetting } from './first-admin';
 import { smtpSettings } from './mail';
 import { oidcSettings } from './oidc';
 import { type PublishingSettings, publishingSettings } from './publishing';
@@ -18,6 +20,9 @@ export interface LocalArgs {
     smtp?: SmtpSettings;
     oidc?: OidcSettings;
     publishing?: PublishingSettings;
+    /** The longest a session lasts, counted from sign-in. Unset keeps the sliding 30 days. */
+    sessionHours?: number;
+    firstAdmin?: FirstAdminSettings;
   };
   backupDir?: string;
   folder: string;
@@ -167,8 +172,14 @@ function accountServices(
   if (typeof oidc === 'string') throw new UsageError(oidc);
   const publishing = publishingSettings(env, site);
   if (typeof publishing === 'string') throw new UsageError(publishing);
+  const sessionHours = sessionHoursSetting(env);
+  if (typeof sessionHours === 'string') throw new UsageError(sessionHours);
+  const firstAdmin = firstAdminSettings(env, oidc?.only === true);
+  if (typeof firstAdmin === 'string') throw new UsageError(firstAdmin);
   return {
     secret,
+    ...(sessionHours ? { sessionHours } : {}),
+    ...(firstAdmin ? { firstAdmin } : {}),
     ...(publishing ? { publishing } : {}),
     ...(smtp ? { smtp } : {}),
     ...(oidc ? { oidc } : {}),

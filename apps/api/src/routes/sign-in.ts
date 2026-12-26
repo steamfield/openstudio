@@ -10,7 +10,12 @@ const path = '/admin/sign-in';
 const response = {
   description: 'Organization sign-in settings',
   content: jsonContent(
-    z.object({ issuer: z.string().nullable(), callback: z.string(), enabled: z.boolean() }),
+    z.object({
+      issuer: z.string().nullable(),
+      callback: z.string(),
+      enabled: z.boolean(),
+      only: z.boolean(),
+    }),
   ),
 };
 const read = createRoute({

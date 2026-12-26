@@ -42,5 +42,6 @@ test('enable organization sign-in and disable it again after reopening the panel
     issuer,
     callback: url,
     enabled: false,
+    only: false,
   });
 });

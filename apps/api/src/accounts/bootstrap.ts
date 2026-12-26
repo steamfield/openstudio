@@ -13,6 +13,7 @@ import type { Site } from '../public-url';
 import { createAuth, type PasswordHasher, type SqliteHandle } from './auth';
 import { createBackoff } from './backoff';
 import type { AccountsDeps } from './deps';
+import type { FirstAdminSettings } from './first-admin';
 import { createSessions } from './sessions';
 import { ensureSetupCode, setupCodeFile } from './setup';
 import { listMembers } from './users';
@@ -23,6 +24,8 @@ interface BootstrapOptions {
   db: AccountsDatabase;
   site: Site;
   secret: string;
+  /** The longest a session lasts, counted from sign-in. */
+  sessionHours?: number;
   folder: string;
   passwords: PasswordHasher;
   env: Record<string, string | undefined>;
@@ -118,7 +121,11 @@ async function loadPageFonts(directory: string): Promise<AccountsDeps['pageFonts
 /** Reads setup state and registers both displayed forms of the code for log redaction.
  * @throws Database and filesystem errors when setup state cannot be read or saved.
  */
-export async function accountsStartState(accounts: AccountsDeps, secrets: string[]) {
+export async function accountsStartState(
+  accounts: AccountsDeps,
+  secrets: string[],
+  _firstAdmin?: FirstAdminSettings,
+) {
   const setupCode = await ensureSetupCode(accounts.db, accounts.setupFile, () =>
     randomBytes(16).toString('hex'),
   );
