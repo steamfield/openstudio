@@ -65,6 +65,7 @@ it.each(['role', 'remove'])('cannot %s the last admin', async (action) => {
     ...f.admin,
     workspace: 'Metro Desk',
     passwords: true,
+    hasPassword: true,
   });
 });
 

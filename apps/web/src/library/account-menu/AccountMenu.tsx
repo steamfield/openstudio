@@ -52,7 +52,7 @@ export function AccountMenu({ account }: { account: AccountState }) {
   const accountItems: MenuItem[] = [
     { id: 'tokens', label: 'Agent tokens', onAction: () => setDialog('tokens') },
   ];
-  if (me.passwords)
+  if (me.passwords && me.hasPassword)
     accountItems.push({
       id: 'password',
       label: 'Change password',

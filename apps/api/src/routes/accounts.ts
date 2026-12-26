@@ -6,7 +6,13 @@ import type { AccountsDeps } from '../accounts/deps';
 import { AccountInputError, checkPassword } from '../accounts/input';
 import { organizationOnly, requirePasswords } from '../accounts/oidc/settings';
 import { workspaceName } from '../accounts/setup';
-import { findMember, MemberNotFoundError, renameMember, setPassword } from '../accounts/users';
+import {
+  findMember,
+  hasPassword,
+  MemberNotFoundError,
+  renameMember,
+  setPassword,
+} from '../accounts/users';
 import { AppError, errorResponse, NotFoundError } from '../errors';
 import { createRouter } from '../router';
 import {
@@ -25,6 +31,7 @@ const profile = z
     role: z.enum(['admin', 'member']),
     workspace: z.string().nullable(),
     passwords: z.boolean(),
+    hasPassword: z.boolean(),
     csrf: z.string().optional(),
     version: z.string().optional(),
   })
@@ -83,7 +90,7 @@ const password = createRoute({
     204: { description: 'Password changed; replacement session cookie returned' },
     ...accountBodyRefusals,
     403: errorResponse(
-      'csrf: refresh the page and retry; forbidden: passwords are turned off on this server',
+      'csrf: refresh the page and retry; forbidden: passwords are turned off on this server, or the member has none to replace',
     ),
     404: errorResponse('Member no longer exists'),
     429: errorResponse('Wait before checking the current password again'),
@@ -161,8 +168,7 @@ function profileRoutes(deps: AccountsDeps, version: string) {
     return c.json(
       {
         ...currentMember(deps, c.get('member')?.id),
-        workspace: workspaceName(deps.db),
-        passwords: !organizationOnly(deps),
+        ...profileContext(deps, c.get('member')?.id),
         ...demo,
       },
       200,
@@ -173,13 +179,23 @@ function profileRoutes(deps: AccountsDeps, version: string) {
     return c.json(
       {
         ...renameMember(deps.db, member.id, c.req.valid('json').name, deps.clock.now),
-        passwords: !organizationOnly(deps),
-        workspace: workspaceName(deps.db),
+        ...profileContext(deps, member.id),
       },
       200,
     );
   });
   return router;
+}
+
+/** What the profile says beyond the member's own row.
+ * @throws Database errors when the workspace or credential cannot be read.
+ */
+function profileContext(deps: AccountsDeps, id: string | undefined) {
+  return {
+    workspace: workspaceName(deps.db),
+    passwords: !organizationOnly(deps),
+    hasPassword: id !== undefined && hasPassword(deps.db, id),
+  };
 }
 
 /** Builds password replacement with current-password verification, refused while passwords are off.
@@ -192,6 +208,12 @@ function passwordRoutes(deps: AccountsDeps) {
     const member = currentMember(deps, c.get('member')?.id);
     const input = c.req.valid('json');
     checkNextPassword(input.next);
+    if (!hasPassword(deps.db, member.id))
+      throw new AppError(
+        'forbidden',
+        undefined,
+        "You don't have a password here yet. Ask an admin for a reset link to set one.",
+      );
     const checked = await deps.sessions.signIn({ email: member.email, password: input.current });
     if (checked.kind === 'wait') {
       c.header('Retry-After', String(checked.retryAfterSeconds));

@@ -5,15 +5,15 @@
  * not matter. A member links to at most one subject per issuer.
  */
 import { inTransaction, type SqlDatabase } from '../../db/sqlite';
-import type { LinkClock } from '../links';
+import { defaultName } from '../input';
+import { consumeInviteFor, type LinkClock } from '../links';
 import { isRemoved } from '../removed';
-import type { Role } from '../types';
 import { insertMember } from '../users';
 import type { VerifiedIdentity } from './provider';
 
-/** Which member signs in, or why nobody does. */
+/** Which member signs in, with how they joined when this sign-in created them, or why nobody does. */
 export type MemberMatch =
-  | { kind: 'member'; userId: string }
+  | { kind: 'member'; userId: string; joined?: 'invite' | 'domain' }
   | { kind: 'unverified' }
   | { kind: 'stranger' }
   | { kind: 'linked-elsewhere' };
@@ -28,9 +28,6 @@ export interface JoiningRules {
 
 /** An identity whose email the provider vouched for. */
 type EmailIdentity = VerifiedIdentity & { email: string };
-
-/** Longest member name `checkName` accepts, in UTF-16 units. */
-const MAX_NAME_LENGTH = 100;
 
 /**
  * Finds the member for `identity`: the linked one, then the one with its verified email, then a
@@ -50,14 +47,16 @@ export function matchMember(
     if (!identity.emailVerified || !email) return { kind: 'unverified' };
     const existing = memberByEmail(db, email);
     if (existing && hasLink(db, identity.issuer, existing)) return { kind: 'linked-elsewhere' };
-    const userId = existing ?? joinAsMember(db, { ...identity, email }, rules);
-    if (!userId) return { kind: 'stranger' };
+    const match = existing
+      ? { kind: 'member' as const, userId: existing }
+      : joinAsMember(db, { ...identity, email }, rules);
+    if (!match) return { kind: 'stranger' };
     db.prepare('INSERT INTO oidc_identity (issuer, subject, userId) VALUES (?, ?, ?)').run(
       identity.issuer,
       identity.subject,
-      userId,
+      match.userId,
     );
-    return { kind: 'member', userId };
+    return match;
   });
 }
 
@@ -69,46 +68,22 @@ function joinAsMember(
   db: SqlDatabase,
   identity: EmailIdentity,
   rules: JoiningRules,
-): string | null {
-  const role = takeInvite(db, identity.email, rules.clock.now()) ?? domainRole(db, identity, rules);
-  if (!role) return null;
+): Extract<MemberMatch, { kind: 'member' }> | null {
   const { email } = identity;
-  return insertMember(db, { name: memberName(identity), email, role }, rules.clock).id;
+  const invited = consumeInviteFor(db, email, rules.clock.now())?.role;
+  if (!invited && !mayJoinByDomain(db, identity, rules)) return null;
+  const member = { name: defaultName(identity.name, email), email, role: invited ?? 'member' };
+  const { id: userId } = insertMember(db, member, rules.clock);
+  return { kind: 'member', userId, joined: invited ? 'invite' : 'domain' };
 }
 
 /**
- * Uses up the newest open invite for this email and returns the role it grants.
- * @throws Database errors when the invite cannot be updated.
- */
-function takeInvite(db: SqlDatabase, email: string, now: number): Role | null {
-  const invite = db
-    .prepare<{ role: Role }>(
-      `UPDATE "link" SET "usedAt" = ? WHERE "id" = (
-        SELECT "id" FROM "link"
-        WHERE "kind" = 'invite' AND "email" = ? AND "role" IS NOT NULL
-          AND "usedAt" IS NULL AND "expiresAt" > ?
-        ORDER BY "createdAt" DESC, rowid DESC LIMIT 1
-      ) RETURNING "role"`,
-    )
-    .get(now, email, now);
-  return invite?.role ?? null;
-}
-
-/**
- * The role an allowed domain grants. Someone an admin removed needs a new invite instead.
+ * Whether an allowed domain lets this person in, always as a plain member. Someone an admin removed needs a new invite instead.
  * @throws Database errors when the removals cannot be read.
  */
-function domainRole(db: SqlDatabase, identity: EmailIdentity, rules: JoiningRules): Role | null {
+function mayJoinByDomain(db: SqlDatabase, identity: EmailIdentity, rules: JoiningRules): boolean {
   const domain = identity.email.slice(identity.email.lastIndexOf('@') + 1);
-  if (!rules.allowedDomains.includes(domain) || isRemoved(db, identity)) return null;
-  return 'member';
-}
-
-/** The provider's name for the person, else their email's local part, cut to what a name allows. */
-function memberName({ name, email }: EmailIdentity): string {
-  const full = name ?? email.slice(0, email.lastIndexOf('@'));
-  // A cut through a surrogate pair would leave half a character at the end.
-  return full.slice(0, MAX_NAME_LENGTH).replace(/[\uD800-\uDBFF]$/, '');
+  return rules.allowedDomains.includes(domain) && !isRemoved(db, identity);
 }
 
 /** The member already linked to this issuer and subject, if any. */

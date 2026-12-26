@@ -1,5 +1,6 @@
 /** The members of a server: list, create, rename, change role, remove and set a password. */
 import { APIError } from 'better-auth/api';
+import { withdrawApprovals } from '../access-requests/store';
 import { inTransaction, type SqlDatabase } from '../db/sqlite';
 import type { Auth } from './auth';
 import { checkEmail, checkName, checkPassword } from './input';
@@ -95,6 +96,19 @@ export function listMembers(db: SqlDatabase): MemberSummary[] {
  */
 export function findMember(db: SqlDatabase, id: string): Member | null {
   return db.prepare<Member>('SELECT id, name, email, role FROM "user" WHERE id = ?').get(id);
+}
+
+/** Whether the member can sign in with a password; one who joined through the organization can't yet.
+ * @throws Database errors when the credential cannot be read.
+ */
+export function hasPassword(db: SqlDatabase, id: string): boolean {
+  return (
+    db
+      .prepare(
+        "SELECT 1 FROM account WHERE userId = ? AND providerId = 'credential' AND password IS NOT NULL",
+      )
+      .get(id) !== null
+  );
 }
 
 /**
@@ -225,7 +239,7 @@ export function renameMember(db: SqlDatabase, id: string, name: string, now: Now
 
 /**
  * Removes a member, their access and reset links, and the unused invites from them or for their
- * email, in one transaction. The removal is remembered, so only a later invite lets them back in.
+ * email, with any approved access request, in one transaction. The removal is remembered, so only a later invite lets them back in.
  * @throws {MemberNotFoundError} When the member doesn't exist.
  * @throws {LastAdminError} When they are the last admin.
  * @throws Database or notification errors when removal cannot complete.
@@ -238,6 +252,7 @@ export function removeMember(db: SqlDatabase, id: string, accessChanged: AccessC
     revokeAccess(db, id);
     revokeUnusedInvites(db, id);
     revokeInvitesFor(db, member.email);
+    withdrawApprovals(db, member.email);
     db.prepare('DELETE FROM "link" WHERE userId = ?').run(id);
     db.prepare('DELETE FROM "user" WHERE id = ?').run(id);
   });

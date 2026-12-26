@@ -27,7 +27,13 @@ test('Ada reads her profile and the complete member list', async () => {
   await accountsServer();
   const api = await client();
   const me = await api.me();
-  expect(me).toEqual({ id: expect.any(String), ...ADA, workspace: 'Metro Desk', passwords: true });
+  expect(me).toEqual({
+    id: expect.any(String),
+    ...ADA,
+    workspace: 'Metro Desk',
+    passwords: true,
+    hasPassword: true,
+  });
   expect(await api.listMembers()).toEqual([
     { id: me.id, ...ADA, createdAt: expect.any(Number), lastActiveAt: expect.any(Number) },
     { id: expect.any(String), ...BEA, createdAt: expect.any(Number), lastActiveAt: null },
@@ -186,6 +192,7 @@ test('the member fixture signs in Bea, uses her page tag, and preserves access r
     role: 'member',
     workspace: 'Metro Desk',
     passwords: true,
+    hasPassword: true,
   });
   await expect(api.listMembers()).rejects.toEqual(
     new ForbiddenError('Your role does not allow this.'),

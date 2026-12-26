@@ -127,8 +127,7 @@ async function loadPageFonts(directory: string): Promise<AccountsDeps['pageFonts
 /**
  * Creates the configured first admin, ends sessions that passwords-off no longer allows, then reads
  * setup state and registers both displayed forms of the setup code for log redaction.
- * @throws {UsageError} When passwords are off and nobody could become the first admin, or the
- * first admin's email is refused.
+ * @throws {UsageError} When passwords are off and nobody could become the first admin.
  * @throws Authentication, database, hashing and filesystem errors when setup state cannot be read
  * or saved.
  */

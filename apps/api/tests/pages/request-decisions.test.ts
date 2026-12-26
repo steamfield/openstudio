@@ -347,6 +347,21 @@ test('a used invite is not reissued after its member was removed', async () => {
   ]);
 });
 
+test('an approval nobody used creates no invite once its email was a member and was removed', async () => {
+  const f = await demo();
+  const path = await requested(f);
+  await decide(f, 'approve');
+  const member = await addMember(f.deps, { name: rae.name, email: rae.email });
+  expect((await page(await f.get(path))).main).toBe(usedMain(path));
+  expect((await f.admin(`/admin/members/${member.id}`, 'DELETE')).status).toBe(204);
+  expect(await page(await f.post(path))).toEqual({
+    status: 409,
+    ...privately,
+    main: withdrawnMain(path),
+  });
+  expect(stored(f).invites).toEqual([]);
+});
+
 test('a revoked invite is never reissued, even after it would have expired', async () => {
   const f = await demo();
   const path = await requested(f);

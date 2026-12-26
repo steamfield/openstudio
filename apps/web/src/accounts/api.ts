@@ -23,6 +23,8 @@ export interface AccountProfile {
   workspace: string | null;
   /** False when the server turned passwords off in favor of organization sign-in. */
   passwords: boolean;
+  /** False for a member who joined through the organization and never set a password. */
+  hasPassword: boolean;
 }
 
 /** An agent token's public metadata, without its secret. */
@@ -168,14 +170,15 @@ function readSignInSettings(value: unknown): SignInSettings | null {
 
 /**
  * Reads the signed-in member's profile, or returns null when the answer is not an object or its
- * `passwords` is not a boolean. A server from before organization-only omits `passwords`, which
- * reads as true.
+ * `passwords` or `hasPassword` is not a boolean. A server from before organization-only omits `passwords` and
+ * `hasPassword`, which then read as true.
  */
 function readProfile(value: unknown): AccountProfile | null {
   if (!isPlainObject(value)) return null;
   const passwords = value.passwords ?? true;
-  if (typeof passwords !== 'boolean') return null;
-  return { ...(value as unknown as AccountProfile), passwords };
+  const hasPassword = value.hasPassword ?? true;
+  if (typeof passwords !== 'boolean' || typeof hasPassword !== 'boolean') return null;
+  return { ...(value as unknown as AccountProfile), passwords, hasPassword };
 }
 
 /** A visitor's pending demo access request as an admin sees it. It never carries the private token. */

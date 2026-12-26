@@ -168,6 +168,23 @@ export function consumeLink(db: SqlDatabase, kind: Link['kind'], code: string, n
 }
 
 /**
+ * Marks the newest live invite for an email used and returns it, or null when there is none. It is
+ * for someone whose email the organization's provider already vouched for, so no code is needed.
+ * @throws Storage errors.
+ */
+export function consumeInviteFor(db: SqlDatabase, email: string, now: number): Link | null {
+  return db
+    .prepare<Link>(
+      `UPDATE "link" SET "usedAt" = ? WHERE "id" = (
+        SELECT "id" FROM "link"
+        WHERE "kind" = 'invite' AND "email" = ? AND "usedAt" IS NULL AND "expiresAt" > ?
+        ORDER BY "createdAt" DESC, rowid DESC LIMIT 1
+      ) RETURNING ${LINK_COLUMNS}`,
+    )
+    .get(now, email, now);
+}
+
+/**
  * Makes a consumed link usable again, for when the step after consuming it failed.
  * @throws Storage errors.
  */

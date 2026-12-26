@@ -53,6 +53,11 @@ test.each([
     'Set OPENSTUDIO_ADMIN_EMAIL to an email address like dana@example.org.',
   ],
   [
+    'an email Better Auth would refuse',
+    { OPENSTUDIO_ADMIN_EMAIL: 'dana@exa_mple.org' },
+    'Set OPENSTUDIO_ADMIN_EMAIL to an email address like dana@example.org.',
+  ],
+  [
     'a short password',
     { OPENSTUDIO_ADMIN_PASSWORD: 'short' },
     'Set OPENSTUDIO_ADMIN_PASSWORD to a password of 12 to 256 characters.',

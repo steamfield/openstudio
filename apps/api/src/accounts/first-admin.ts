@@ -1,7 +1,6 @@
 /** Creates the first admin from the operator's settings, so a server can start without a setup code. */
-import { APIError } from 'better-auth/api';
-import { UsageError } from '../cli/args';
 import type { AccountsDeps } from './deps';
+import { defaultName } from './input';
 import { needsSetup } from './setup';
 import type { Member } from './types';
 import { changeRole, createMember, insertMember, listMembers, setPassword } from './users';
@@ -14,15 +13,11 @@ export interface FirstAdminSettings {
   password?: string;
 }
 
-/** The longest name a member can have. */
-const MAX_NAME_LENGTH = 100;
-
 /**
  * Creates the first admin and names the workspace; does nothing once the server has an admin.
  * The role is granted last, so a start that failed partway leaves no admin and the next start
  * finishes the work. A member who already has the email is promoted and, when a password is set,
  * signs in with that one from then on.
- * @throws {UsageError} When the authentication service refuses the email.
  * @throws Authentication, database and hashing errors when the admin cannot be saved.
  */
 export async function createFirstAdmin(
@@ -38,7 +33,6 @@ export async function createFirstAdmin(
 }
 
 /** Finds the member with the configured email, or creates one, with the configured password.
- * @throws {UsageError} When the authentication service refuses the email.
  * @throws Authentication, database and hashing errors when the member cannot be saved.
  */
 async function memberFor(deps: AccountsDeps, settings: FirstAdminSettings): Promise<Member> {
@@ -50,22 +44,12 @@ async function memberFor(deps: AccountsDeps, settings: FirstAdminSettings): Prom
     return existing;
   }
   const member = {
-    name: email.slice(0, email.indexOf('@')).slice(0, MAX_NAME_LENGTH),
+    name: defaultName(null, email),
     email,
     role: 'member' as const,
   };
   if (!password) return insertMember(deps.db, member, deps.clock);
-  try {
-    return await createMember(deps.auth, { ...member, password });
-  } catch (error) {
-    // Better Auth's address rule is stricter than ours, so an accepted setting can still fail here.
-    if (error instanceof APIError && error.body?.code === 'INVALID_EMAIL')
-      throw new UsageError(
-        'Set OPENSTUDIO_ADMIN_EMAIL to an email address like dana@example.org.',
-        { cause: error },
-      );
-    throw error;
-  }
+  return createMember(deps.auth, { ...member, password });
 }
 
 /** What a write that ends a member's cached sessions needs. */

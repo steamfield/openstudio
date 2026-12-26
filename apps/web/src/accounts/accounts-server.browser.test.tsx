@@ -89,6 +89,7 @@ it('two accounts servers keep their cookies, charts, members and event requests 
       role: 'member',
       workspace: 'Metro Desk',
       passwords: true,
+      hasPassword: true,
     },
   ]);
   const controller = new AbortController();
@@ -157,6 +158,7 @@ it("member commands use independent sessions and reuse each member's agent token
       role: 'admin',
       workspace: 'Metro Desk',
       passwords: true,
+      hasPassword: true,
     },
   });
   await expect(server.as('unknown@example.org').request('/me')).rejects.toThrow(
@@ -174,6 +176,7 @@ it("member commands use independent sessions and reuse each member's agent token
       role: 'member',
       workspace: 'Metro Desk',
       passwords: true,
+      hasPassword: true,
     },
   });
   const linId =
@@ -246,6 +249,7 @@ it("member commands use independent sessions and reuse each member's agent token
       role: 'admin',
       workspace: 'Metro Desk',
       passwords: true,
+      hasPassword: true,
     },
   ]);
 });

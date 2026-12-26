@@ -4,7 +4,6 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { workspaceName } from '../../../src/accounts/setup';
 import { createMember, insertMember, listMembers } from '../../../src/accounts/users';
-import { UsageError } from '../../../src/cli/args';
 import { printedErrors, processHarness } from '../../helpers/process';
 import { tempFolder } from '../../helpers/temp-folder';
 import {
@@ -142,15 +141,6 @@ test('a start that stopped before saving the password sets it on the next start'
   expect(await signInKind(started, PASSWORD)).toBe('signed-in');
 });
 
-test('an address only the authentication service refuses names the setting', async () => {
-  const start = startAccounts(folderFor(), {
-    firstAdmin: { ...DANA, email: 'dana@exa_mple.org', password: PASSWORD },
-  });
-  await expect(start).rejects.toThrow(
-    new UsageError('Set OPENSTUDIO_ADMIN_EMAIL to an email address like dana@example.org.'),
-  );
-});
-
 /** Runs the real entry point's arguments and settings for a folder. */
 const command = (folder: string, port: number) => [
   process.execPath,
@@ -175,13 +165,14 @@ const environment = {
   OPENSTUDIO_DOCKER: '0',
 };
 
-test('the server starts with its admin and prints no setup code', async () => {
+test('the server starts with its admin and session cap and prints no setup code', async () => {
   const folder = await harness.temp();
   const running = await harness.startLocal((port) => command(folder, port), root, {
     ...environment,
     OPENSTUDIO_ADMIN_EMAIL: DANA.email,
     OPENSTUDIO_ADMIN_PASSWORD: PASSWORD,
     OPENSTUDIO_WORKSPACE: DANA.workspace,
+    OPENSTUDIO_SESSION_HOURS: '8',
   });
   const { stdout } = running.output();
   expect(stdout).toContain('\nMembers  1 (1 admins)\n');
@@ -195,6 +186,7 @@ test('the server starts with its admin and prints no setup code', async () => {
     body: new URLSearchParams({ email: DANA.email, password: PASSWORD }),
   });
   expect([response.status, response.headers.get('location')]).toEqual([303, '/']);
+  expect(response.headers.getSetCookie()[0]).toContain('; Max-Age=28800;');
 });
 
 test('passwords off with nobody to be the admin refuses the start and names the fix', async () => {

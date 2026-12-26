@@ -195,9 +195,16 @@ test('a member has no Change password item when the server turned passwords off'
   expect(await accountItems(studio, 'Bea')).toEqual(['Agent tokens', 'Sign out']);
 });
 
+test('a member who joined without a password has no Change password item', async () => {
+  await accountsServer({ as: 'member' });
+  network.use(answerWith('/me', (me) => ({ ...me, hasPassword: false })));
+  const studio = await renderStudio({ hash: '#/' });
+  expect(await accountItems(studio, 'Bea')).toEqual(['Agent tokens', 'Sign out']);
+});
+
 test('a server that does not report passwords still offers Change password', async () => {
   await accountsServer({ as: 'member' });
-  network.use(answerWith('/me', ({ passwords: _reported, ...me }) => me));
+  network.use(answerWith('/me', ({ passwords: _on, hasPassword: _set, ...me }) => me));
   const studio = await renderStudio({ hash: '#/' });
   expect(await accountItems(studio, 'Bea')).toEqual([
     'Agent tokens',

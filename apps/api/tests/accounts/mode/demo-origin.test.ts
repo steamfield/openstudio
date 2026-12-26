@@ -80,6 +80,7 @@ test('me hands a signed-in demo tab the private credential and version, with no 
     ...user.member,
     workspace: 'Metro Desk',
     passwords: true,
+    hasPassword: true,
     version: 'test',
     csrf: user.csrf,
   });
