@@ -140,7 +140,7 @@ Test cases:
 
 Demo: against a local provider shaped like Entra ID and Okta, a new colleague signs in and appears under Members; with organization-only sign-in there is no password form and the first admin comes from settings.
 Depends on: phase 1
-Scaffold: PENDING
+Scaffold: dbefa53c07ed50f981a29ad6aa3f44e3ed472260
 
 Each phase's scaffold registers its new settings in `cli/environment.ts` (known names, and `SECRET_SETTINGS` for secrets), in main.ts's redaction list and in `cli/args.ts`. `OPENSTUDIO_ADMIN_PASSWORD` is a secret.
 
