@@ -1,10 +1,14 @@
-/** Turns the one number column an author names into the operation calls that plot it. */
+/** Turns the number columns an author names, or could name, into what a chart type plots. */
 import type { ChartTypeId } from '../chart-type';
 import { encodingRows } from '../composition';
 import { pointsShareMapRows } from '../geography/predicates';
 import { cut } from '../geography/wording';
 import { columnInputSpec } from '../operations/columns';
-import type { OperationCall, OperationResult } from '../operations/types';
+import {
+  type OperationCall,
+  OperationRefusedError,
+  type OperationResult,
+} from '../operations/types';
 import type { StudioProject } from '../project';
 import { rowIdentities } from '../row-identities';
 import { mapOf } from '../spec-kind';
@@ -40,6 +44,45 @@ function numberColumnsLine(columns: ColumnProfile['columns']): string {
     .join(', ');
   const rest = numbers.length - MAX_LISTED_COLUMNS;
   return `Number columns: ${listed}${rest > 0 ? ` and ${rest} more` : ''}.`;
+}
+
+/**
+ * A type refused for having no Group by column when several Values would build it. `message` is the
+ * author's sentence; `choices` also names Values and lists the number columns that could fill it.
+ */
+export class SeveralValuesError extends OperationRefusedError {
+  override name = 'SeveralValuesError';
+  readonly choices: string;
+
+  constructor(message: string, choices: string, options?: ErrorOptions) {
+    super(message, options);
+    this.choices = choices;
+  }
+}
+
+/**
+ * The ways to build `def` when `assignment` has one value and lacks only its required Group by, and two or more number
+ * columns could be its Values instead, or undefined when that is not what is missing. Never lists a
+ * hidden or identity column.
+ */
+export function severalValuesChoices(
+  project: StudioProject,
+  def: ChartTypeDef,
+  profile: ColumnProfile,
+  assignment: ColumnAssignment,
+): string | undefined {
+  const values = def.roles.find(({ id }) => id === 'values');
+  const group = def.roles.find(({ id }) => id === 'groupBy');
+  if (!values?.stacks || !group || group.min < 1) return undefined;
+  if (assignment.groupBy?.length || assignment.values?.length !== 1) return undefined;
+  const assigned = [assignment.labels?.[0], assignment.values[0]];
+  if (!assigned.every((field) => profile.columns.some((column) => column.field === field)))
+    return undefined;
+  const numbers = publicColumns(project, profile).filter(
+    ({ field, type }) => type === 'number' && !assignment.labels?.includes(field),
+  );
+  if (numbers.length < 2) return undefined;
+  return `${def.plural} need ${group.label} or several ${values.label}. ${numberColumnsLine(numbers)}`;
 }
 
 /** Why `value` cannot be plotted, or undefined when it is a number column readers may see. */

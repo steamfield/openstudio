@@ -4,6 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { withheldColumns } from '@openstudio/core/assistant/withheld';
 import { readMeasure } from '@openstudio/core/chart-types/measure';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
+import type { ColumnAssignment } from '@openstudio/core/chart-types/types';
 import {
   valueAssignment,
   valueColumnCalls,
@@ -44,6 +45,34 @@ type BuiltChart =
 /** True for a spec or JSON document sent with no type, which keeps the drawing it came with. */
 const keepsOwnDrawing = (input: CreateInput) => input.fromJson && input.type === undefined;
 
+/**
+ * Why `assignment` cannot be used with the rest of the call, or which of its roles or columns the
+ * named type has no place for, since a build would leave those out without saying so.
+ */
+function refusedAssignment(input: CreateInput): Refusal | undefined {
+  if (input.assignment === undefined) return undefined;
+  const refused = (message: string): Refusal => ({ ok: false, reason: 'refused', message });
+  const named = CHART_TYPE_METADATA.find(({ id }) => id === input.type);
+  if (!named) return refused('Name a type with assignment, because its roles depend on the type.');
+  if (!named.roles.length)
+    return refused(`${named.plural} have no roles to assign. Leave out assignment.`);
+  if (input.value !== undefined)
+    return refused('Send value or assignment, not both. An assignment names its own values.');
+  // The tool's schema has checked the roles and their column lists.
+  const assignment = input.assignment as ColumnAssignment;
+  for (const [id, columns] of Object.entries(assignment)) {
+    if (!columns.length) continue;
+    const role = named.roles.find((candidate) => candidate.id === id);
+    if (!role) {
+      const roles = named.roles.map((candidate) => candidate.id).join(', ');
+      return refused(`${named.plural} have no ${id} role. Their roles: ${roles}.`);
+    }
+    if (columns.length > role.max && !role.stacks)
+      return refused(`${named.plural} take one column for ${id}.`);
+  }
+  return undefined;
+}
+
 /** Why `value` cannot be plotted, before the named type can be refused for another reason. */
 function refusedValue(input: CreateInput): Refusal | undefined {
   const value = readOptional(input, 'value', readString);
@@ -51,32 +80,39 @@ function refusedValue(input: CreateInput): Refusal | undefined {
   return named && value !== undefined ? valueRefusal(input.project, named.id, value) : undefined;
 }
 
+/** The operation that gives the chart its first type and, for a named one, its columns. */
+function initialTypeCall(input: CreateInput): OperationCall {
+  const { project, type, geography } = input;
+  if (type === undefined) return { name: 'chartType.applyFirstSuggestion', input: {} };
+  const value = readOptional(input, 'value', readString);
+  const named = CHART_TYPE_METADATA.find(({ id }) => id === type);
+  const assignment =
+    input.assignment ??
+    (named && value !== undefined ? valueAssignment(project, named.id, value) : undefined);
+  return {
+    name: 'chartType.choose',
+    input: {
+      type,
+      ...(geography === undefined ? {} : { geography }),
+      ...(assignment === undefined ? {} : { assignment }),
+    },
+  };
+}
+
 /**
- * The project in its first type: the named one, plotting `value` where the type has a role for it
- * and with its geography for a map once that set has loaded, or else the first suggestion. It
- * stays as imported when it keeps its own drawing, and stays a table when no type fits.
+ * The project in its first type: the named one, built from `assignment` when the call has one or
+ * plotting `value` where the type has a role for it, and with its geography for a map once that
+ * set has loaded, or else the first suggestion. It stays as imported when it keeps its own
+ * drawing, and stays a table when no type fits.
  * @throws {GeographyLoadError} When the map's set fails to load.
  */
 async function withInitialType(
   input: CreateInput,
   context: ToolContext,
 ): Promise<Refusal | { ok: true; project: StudioProject; suggested: Suggested }> {
-  const { project, type, geography } = input;
+  const { project, type } = input;
   if (keepsOwnDrawing(input)) return { ok: true, project, suggested: undefined };
-  const value = readOptional(input, 'value', readString);
-  const named = CHART_TYPE_METADATA.find(({ id }) => id === type);
-  const assignment = named && value !== undefined && valueAssignment(project, named.id, value);
-  const call: OperationCall =
-    type === undefined
-      ? { name: 'chartType.applyFirstSuggestion', input: {} }
-      : {
-          name: 'chartType.choose',
-          input: {
-            type,
-            ...(geography === undefined ? {} : { geography }),
-            ...(assignment && { assignment }),
-          },
-        };
+  const call = initialTypeCall(input);
   const needed = geographyNeededBy(project, call);
   if (needed !== undefined) await context.boundaries.ensure(needed);
   const chosen = applyOperation(project, call, operationContext(context));
@@ -118,7 +154,7 @@ async function buildChart(
   calls: readonly OperationCall[],
   context: ToolContext,
 ): Promise<BuiltChart> {
-  const refused = refusedValue(input);
+  const refused = refusedAssignment(input) ?? refusedValue(input);
   if (refused) return { ok: false, failure: refused };
   const typed = await withInitialType(input, context);
   if (!typed.ok) return { ok: false, failure: typed };
@@ -141,7 +177,10 @@ function measureNote(input: CreateInput, project: StudioProject): string | undef
   const measure = readMeasure(project, withheldColumns(project).rows);
   if (!measure) return undefined;
   const offersValue =
-    measure.hasAlternatives && input.value === undefined && !keepsOwnDrawing(input);
+    measure.hasAlternatives &&
+    input.value === undefined &&
+    input.assignment === undefined &&
+    !keepsOwnDrawing(input);
   return `Showing ${measure.sentence}${offersValue ? ' Pass value to plot another.' : ''}`;
 }
 
