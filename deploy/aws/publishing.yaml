@@ -12,7 +12,7 @@ Parameters:
     Default: ""
     Description: >-
       Hostname readers load charts from, such as charts-cdn.example.org. Not the editor's own hostname.
-      Empty uses the CloudFront hostname. Published charts keep the address they were published with,
+      Empty uses the CloudFront hostname, which is fine for a trial. Published charts keep the address they were published with,
       so choose before the first one.
     AllowedPattern: ^$|^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]([a-z0-9-]*[a-z0-9])$
     ConstraintDescription: must be a lowercase hostname without https:// or a path, or empty.
@@ -159,7 +159,8 @@ Resources:
           ContentSecurityPolicy:
             Override: true
             # Without a hostname of your own the policy says 'self', because CloudFront only assigns
-            # its hostname after this policy exists.
+            # its hostname after this policy exists. Safari doesn't draw a chart under 'self' when the
+            # embedding page puts the iframe in a sandbox without allow-same-origin.
             ContentSecurityPolicy:
               Fn::Sub:
                 - >-
