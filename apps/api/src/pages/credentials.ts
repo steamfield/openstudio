@@ -2,7 +2,7 @@
 import type { Context } from 'hono';
 import type { AccountsDeps } from '../accounts/deps';
 import { AccountInputError } from '../accounts/input';
-import { signInSettings } from '../accounts/oidc/settings';
+import { organizationOnly, PASSWORDS_OFF, signInSettings } from '../accounts/oidc/settings';
 import { completeSetup, SetupCodeError, SetupDoneError, workspaceName } from '../accounts/setup';
 import { document, escapeHtml, type FormState, field, formMessage } from './document';
 import { landingPage } from './landing';
@@ -20,36 +20,56 @@ export function setupPage(c: Context, state: FormState = {}): Response {
   });
 }
 
-/** Shows password sign-in, with organization sign-in below it while an admin has it turned on. One
- * script keeps the address's hash, or the chart in a link, for after signing in.
- * @throws Database errors when the workspace cannot be read.
+/** Shows password sign-in, with organization sign-in below it while that is turned on, or
+ * organization sign-in alone when passwords are off. One script keeps the address's hash, or the
+ * chart in a link, for after signing in.
+ * @throws Database errors when the workspace or sign-in settings cannot be read.
  */
 export function signInPage(c: Context, deps: AccountsDeps, state: FormState = {}): Response {
-  const { values = {}, issue, status = 200, retryAfterSeconds } = state;
+  const { values = {}, issue, status = 200 } = state;
   const workspace = workspaceName(deps.db) ?? 'OpenStudio';
+  const organization = organizationForm(values.next ?? '');
+  const forms = organizationOnly(deps)
+    ? organization
+    : `${passwordForm(state)}${organizationEnabled(deps) ? `<hr>${organization}` : ''}<p class="help footer">Forgot your password? Ask an admin for a reset link.</p>`;
   return document(c, `Sign in to ${workspace}`, {
-    content: `<p class="lede">OpenStudio on ${escapeHtml(deps.site.host)}</p>${formMessage(issue)}<form method="post" action="/sign-in">${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'current-password', value: '' }, issue)}<input id="next" name="next" type="hidden" value="${escapeHtml(values.next ?? '')}"><div class="actions"><button type="submit">Sign in</button>${retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${retryAfterSeconds}" role="status"></span>` : ''}</div></form>${organizationControl(deps, values.next ?? '')}<p class="help footer">Forgot your password? Ask an admin for a reset link.</p>${signInScript(deps.site.editorPath ?? '/')}`,
+    content: `<p class="lede">OpenStudio on ${escapeHtml(deps.site.host)}</p>${formMessage(issue)}${forms}${signInScript(deps.site.editorPath ?? '/')}`,
     status,
   });
 }
 
-/** Whether the configured provider is the one an admin turned on.
+/** Refuses a password form on the sign-in page, which offers the organization instead.
+ * @throws Database errors when the workspace cannot be read.
+ */
+export function passwordsOffPage(c: Context, deps: AccountsDeps, values: Fields = {}): Response {
+  return signInPage(c, deps, { values, issue: { message: PASSWORDS_OFF }, status: 403 });
+}
+
+/** The email and password form, with a countdown while the email has to wait. */
+function passwordForm({ values = {}, issue, retryAfterSeconds }: FormState): string {
+  return `<form method="post" action="/sign-in">${field('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, issue)}${field('password', 'Password', { type: 'password', autocomplete: 'current-password', value: '' }, issue)}<input id="next" name="next" type="hidden" value="${escapeHtml(values.next ?? '')}"><div class="actions"><button type="submit">Sign in</button>${retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${retryAfterSeconds}" role="status"></span>` : ''}</div></form>`;
+}
+
+/** Whether people can sign in with the configured provider.
  * @throws Database errors when the setting cannot be read.
  */
 function organizationEnabled(deps: AccountsDeps): boolean {
   return deps.oidc !== undefined && signInSettings(deps).enabled;
 }
 
-/** The organization sign-in form, carrying the same chart hash as the password form. */
-function organizationControl(deps: AccountsDeps, next: string): string {
-  if (!organizationEnabled(deps)) return '';
-  return `<hr><form method="post" action="/sign-in/oidc"><input id="organization-next" name="next" type="hidden" value="${escapeHtml(next)}"><div class="actions"><button type="submit">Sign in with your organization</button></div></form>`;
+/** The organization sign-in form.
+ * @param next - The chart hash to open after signing in, or empty for the library.
+ */
+export function organizationForm(next: string): string {
+  return `<form method="post" action="/sign-in/oidc"><input id="organization-next" name="next" type="hidden" value="${escapeHtml(next)}"><div class="actions"><button type="submit">Sign in with your organization</button></div></form>`;
 }
 
-/** Completes setup and signs in the new admin, or reports a typed field refusal.
+/** Completes setup and signs in the new admin, or reports a typed field refusal. Refused while
+ * passwords are off.
  * @throws Authentication, database, hashing and filesystem errors that prevent setup or sign-in.
  */
 export async function postSetup(c: Context, deps: AccountsDeps, values: Fields): Promise<Response> {
+  if (organizationOnly(deps)) return passwordsOffPage(c, deps);
   try {
     await completeSetup(
       { db: deps.db, auth: deps.auth, file: deps.setupFile },
@@ -78,7 +98,8 @@ export async function postSetup(c: Context, deps: AccountsDeps, values: Fields):
   return passwordSignIn(c, deps, { email: values.email ?? '', password: values.password ?? '' });
 }
 
-/** Signs in with the submitted credentials, forwarding all session cookies.
+/** Signs in with the submitted credentials, forwarding all session cookies. Refused while passwords
+ * are off, before the credentials are checked.
  * @throws Authentication, database and hashing errors other than credential mismatches.
  */
 export async function passwordSignIn(
@@ -86,6 +107,7 @@ export async function passwordSignIn(
   deps: AccountsDeps,
   values: Fields,
 ): Promise<Response> {
+  if (organizationOnly(deps)) return passwordsOffPage(c, deps, values);
   const result = await deps.sessions.signIn({
     email: (values.email ?? '').trim(),
     password: values.password ?? '',

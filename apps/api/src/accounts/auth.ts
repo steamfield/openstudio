@@ -13,7 +13,7 @@ import { admin } from 'better-auth/plugins/admin';
 import { SqliteDialect } from 'kysely';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './input';
 
-/** Sessions last 30 days and slide forward at most once a day. */
+/** Without a cap, sessions last 30 days and slide forward at most once a day. */
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;
 /** How long a signed session cookie answers a check without reading the database. */
 export const SESSION_CACHE_SECONDS = 5 * 60;
@@ -34,6 +34,8 @@ export interface AuthOptions {
   origin: string;
   /** False only for a loopback `http://` public URL, which drops `Secure` and the `__Host-` prefix. */
   secure: boolean;
+  /** Ends every session this many hours after sign-in, however active it is. */
+  sessionHours?: number;
   passwords: PasswordHasher;
 }
 
@@ -77,7 +79,7 @@ export function sessionCookieName(secure: boolean): string {
 
 /** Creates the auth instance; every call to it goes through `auth.api`. */
 export function createAuth(options: AuthOptions) {
-  const { secure } = options;
+  const { secure, sessionHours } = options;
   return betterAuth({
     database: authDatabase(options.database),
     secret: options.secret,
@@ -94,8 +96,9 @@ export function createAuth(options: AuthOptions) {
       },
     },
     session: {
-      expiresIn: SESSION_SECONDS,
+      expiresIn: sessionHours === undefined ? SESSION_SECONDS : sessionHours * 60 * 60,
       updateAge: 24 * 60 * 60,
+      disableSessionRefresh: sessionHours !== undefined,
       cookieCache: { enabled: true, maxAge: SESSION_CACHE_SECONDS, refreshCache: false },
     },
     advanced: {

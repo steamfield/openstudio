@@ -4,7 +4,7 @@ import { SignedOutError } from '@openstudio/library/errors';
 import { createAgentToken, listAgentTokens, revokeAgentToken } from '../accounts/agent-tokens';
 import type { AccountsDeps } from '../accounts/deps';
 import { AccountInputError, checkPassword } from '../accounts/input';
-import { organizationOnly } from '../accounts/oidc/settings';
+import { organizationOnly, requirePasswords } from '../accounts/oidc/settings';
 import { workspaceName } from '../accounts/setup';
 import { findMember, MemberNotFoundError, renameMember, setPassword } from '../accounts/users';
 import { AppError, errorResponse, NotFoundError } from '../errors';
@@ -82,6 +82,9 @@ const password = createRoute({
   responses: {
     204: { description: 'Password changed; replacement session cookie returned' },
     ...accountBodyRefusals,
+    403: errorResponse(
+      'csrf: refresh the page and retry; forbidden: passwords are turned off on this server',
+    ),
     404: errorResponse('Member no longer exists'),
     429: errorResponse('Wait before checking the current password again'),
   },
@@ -179,12 +182,13 @@ function profileRoutes(deps: AccountsDeps, version: string) {
   return router;
 }
 
-/** Builds password replacement with current-password verification.
+/** Builds password replacement with current-password verification, refused while passwords are off.
  * @throws Typed account refusals or database and authentication failures.
  */
 function passwordRoutes(deps: AccountsDeps) {
   const router = createRouter();
   router.openapi(password, async (c) => {
+    requirePasswords(deps);
     const member = currentMember(deps, c.get('member')?.id);
     const input = c.req.valid('json');
     checkNextPassword(input.next);

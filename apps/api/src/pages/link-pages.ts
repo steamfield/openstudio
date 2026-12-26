@@ -1,4 +1,7 @@
-/** Invite acceptance and password reset pages with single-use, recoverable link consumption. */
+/**
+ * Invite acceptance and password reset pages with single-use, recoverable link consumption. While
+ * passwords are off, an invite leads to organization sign-in and a reset link is refused.
+ */
 import type { Context } from 'hono';
 import type { AccountsDeps } from '../accounts/deps';
 import { AccountInputError, checkName, checkPassword } from '../accounts/input';
@@ -9,6 +12,7 @@ import {
   readLink,
   releaseLink,
 } from '../accounts/links';
+import { organizationOnly, PASSWORDS_OFF } from '../accounts/oidc/settings';
 import { revokeAccess } from '../accounts/revoke';
 import { workspaceName } from '../accounts/setup';
 import type { Role } from '../accounts/types';
@@ -20,7 +24,13 @@ import {
   setPassword,
 } from '../accounts/users';
 import { inTransaction } from '../db/sqlite';
-import { type Fields, passwordSignIn } from './credentials';
+import {
+  type Fields,
+  organizationForm,
+  passwordSignIn,
+  passwordsOffPage,
+  signInPage,
+} from './credentials';
 import { document, escapeHtml, type FormState, field, formMessage } from './document';
 
 /** The validated identity carried by a live invite or reset link. */
@@ -66,7 +76,8 @@ function unusablePage(
   });
 }
 
-/** Shows a live link's form or the corresponding unusable page, without consuming it.
+/** Shows a live link's form or the corresponding unusable page, without consuming it. A reset link
+ * shows the sign-in page while passwords are off.
  * @throws Database errors when the link, workspace or members cannot be read.
  */
 export function linkPage(
@@ -76,6 +87,8 @@ export function linkPage(
   state: FormState = {},
 ): Response {
   const { kind, code } = target;
+  if (kind === 'reset' && organizationOnly(deps))
+    return state.issue ? signInPage(c, deps, state) : passwordsOffPage(c, deps);
   const current = identity(deps, kind, code);
   if (!current)
     return unusablePage(c, deps, kind, { ...state, status: state.status === 429 ? 429 : 410 });
@@ -92,13 +105,15 @@ function livePage(
   state: FormState,
 ): Response {
   const { kind, code, current } = target;
+  if (kind === 'invite' && organizationOnly(deps))
+    return organizationInvitePage(c, deps, current, state);
   const { values = {}, issue, status = 200 } = state;
   const workspace = workspaceName(deps.db) ?? 'OpenStudio';
   const email = escapeHtml(current.email);
   const title = kind === 'invite' ? `Join ${workspace}` : 'Choose a new password';
   const introduction =
     kind === 'invite'
-      ? `<p class="lede">${escapeHtml(current.inviter)} invited <span class="identity">${email}</span> to OpenStudio on ${escapeHtml(deps.site.host)}, as ${current.role === 'admin' ? 'an admin' : 'a member'}.</p>`
+      ? invitation(deps, current)
       : `<p class="lede">For ${email} on ${escapeHtml(workspace)}. You were signed out everywhere when this link was made.</p>`;
   const name =
     kind === 'invite'
@@ -119,7 +134,28 @@ function livePage(
   });
 }
 
+/** Says who invited whom, and as what. */
+function invitation(deps: AccountsDeps, { inviter, email, role }: LinkIdentity): string {
+  return `<p class="lede">${escapeHtml(inviter)} invited <span class="identity">${escapeHtml(email)}</span> to OpenStudio on ${escapeHtml(deps.site.host)}, as ${role === 'admin' ? 'an admin' : 'a member'}.</p>`;
+}
+
+/** Shows a live invite as the way in through the organization, which creates the member.
+ * @throws Database errors when the workspace cannot be read.
+ */
+function organizationInvitePage(
+  c: Context,
+  deps: AccountsDeps,
+  current: LinkIdentity,
+  { issue, status = 200 }: FormState,
+): Response {
+  return document(c, `Join ${workspaceName(deps.db) ?? 'OpenStudio'}`, {
+    content: `${invitation(deps, current)}${formMessage(issue)}<p>Sign in as ${escapeHtml(current.email)} and your account is created.</p>${organizationForm('')}`,
+    status,
+  });
+}
+
 /** Validates before consuming, then creates the invited member or changes the reset password.
+ * While passwords are off it refuses both and leaves the link as it was.
  * @throws Authentication, hashing and database errors; failed account writes release the link.
  */
 export async function postLink(
@@ -129,8 +165,14 @@ export async function postLink(
   values: Fields,
 ): Promise<Response> {
   const { kind, code } = target;
+  if (kind === 'reset' && organizationOnly(deps)) return passwordsOffPage(c, deps);
   const current = identity(deps, kind, code);
   if (!current) return unusablePage(c, deps, kind);
+  if (organizationOnly(deps))
+    return organizationInvitePage(c, deps, current, {
+      issue: { message: PASSWORDS_OFF },
+      status: 403,
+    });
   try {
     if (kind === 'invite') checkName(values.name ?? '');
     checkPassword(values.password ?? '');
