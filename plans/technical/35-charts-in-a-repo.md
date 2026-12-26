@@ -131,7 +131,7 @@ The fidelity test belongs to the site, since only the site knows how it draws. L
 
 The command answers `tools/list` itself, from the same list the server registers, with `dataFile` added. It starts or joins a server on the first tool call. Clients list tools whenever a session opens, so starting then would run a server for every session in the repository and count its start against the client's timeout.
 
-A relative folder is resolved from the git root of the working directory, so the committed entry works from the root and from a subfolder such as `blog/`. A folder without `openstudio.json` is refused, never created: "No openstudio.json in <path>. Run openstudio init there."
+A relative folder is resolved from the git root of the checkout the session is in, so the committed entry works from the root and from a subfolder such as `blog/`. On each tool call the command asks a client that supports it for its roots, and takes the checkout from the first one. It uses its own working directory when the client has none. Tried on 26 December: Claude Code and Codex both start the server in the session's directory and list tools as soon as it opens. After Claude Code enters a worktree it keeps the same server, whose working directory is still the main checkout, but its roots name the worktree. Without the roots an agent in a worktree would write into the main checkout. A folder without `openstudio.json` is refused, never created: "No openstudio.json in <path>. Run openstudio init there."
 
 On the first tool call:
 
@@ -262,8 +262,6 @@ M1's fidelity test runs from a local tarball of the reader, so it doesn't wait f
 
 - `changedParts` mislabels a change, and an agent is stopped for something nobody set. The registry test covers known operations. The log of accepted refusals shows the rest.
 - Agent clients start stdio servers with different working directories and environments. `init` writes a relative path, tested in both clients.
-- The working directory each client gives a stdio server hasn't been tested, nor when each lists tools. Both are the first thing to try in M2.
-- Claude Code may keep a server started in the main checkout after entering a worktree. Not tested yet. The file path in each reply shows it. Test it first in M2.
 
 ## Open decisions
 

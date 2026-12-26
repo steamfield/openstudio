@@ -50,9 +50,9 @@ Scaffold: d3356285c470d8c86c342bf790773a8a7c8343cf
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/reader/, apps/api/tests/release/, docs/architecture.md, docs/test-map.md | contracts, packages/core/src/embed-document.ts, apps/api/scripts/bundle.ts | | gpt-6.3-astra | running | deliver/charts-in-a-repo-1a | the packed reader runs in plain Node outside the checkout |
-| b | M | apps/api/src/, apps/api/tests/folder-settings/, apps/api/tests/mcp/, apps/api/tests/routes/, apps/api/tests/cli/, apps/api/tests/helpers/, apps/api/biome-plugins/boundaries.grit, apps/api/tests/boundaries/, docs/local-mode.md, docs/agents.md | contracts, apps/api/src/file-store/watch.ts, apps/api/src/mcp/chart-tools.ts | | gpt-6.3-astra | running | deliver/charts-in-a-repo-1b | a chart made over MCP starts in the folder's theme, width and height |
-| c | M | apps/web/src/ | contracts, apps/web/src/themes/theme-library.ts, apps/web/src/store/open-store.ts | | opus | running | deliver/charts-in-a-repo-1c | a chart made in the editor starts in the folder's theme, width and height |
+| a | M | packages/reader/, apps/api/tests/release/, docs/architecture.md, docs/test-map.md | contracts, packages/core/src/embed-document.ts, apps/api/scripts/bundle.ts | | gpt-6.3-astra | running | deliver/charts-in-a-repo | the packed reader runs in plain Node outside the checkout |
+| b | M | apps/api/src/, apps/api/tests/folder-settings/, apps/api/tests/mcp/, apps/api/tests/routes/, apps/api/tests/cli/, apps/api/tests/helpers/, apps/api/biome-plugins/boundaries.grit, apps/api/tests/boundaries/, docs/local-mode.md, docs/agents.md | contracts, apps/api/src/file-store/watch.ts, apps/api/src/mcp/chart-tools.ts | | gpt-6.3-astra | running | deliver/charts-in-a-repo | a chart made over MCP starts in the folder's theme, width and height |
+| c | M | apps/web/src/ | contracts, apps/web/src/themes/theme-library.ts, apps/web/src/store/open-store.ts | | opus | running | deliver/charts-in-a-repo | a chart made in the editor starts in the folder's theme, width and height |
 
 #### Lane a brief
 
@@ -134,9 +134,95 @@ Depends on: phase 1
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/stdio/, apps/api/tests/stdio/ | contracts | | opus | pending | | one call on stdio starts or joins the folder's server |
-| b | M | apps/api/src/mcp/, apps/api/tests/mcp/, packages/core/src/chart-link/, packages/core/src/reading/ | contracts | | gpt-6.3-astra | pending | | an id, a spec and integer years work in create_chart |
-| c | M | apps/api/src/cli/, apps/api/tests/cli/, scripts/ | contracts | | gpt-6.3-astra | pending | | init sets up a repository and a second run changes nothing |
+| a | M | apps/api/src/main.ts, apps/api/src/background/, apps/api/src/cli/args.ts, apps/api/src/cli/environment.ts, apps/api/src/presence.ts, apps/api/src/server.ts, apps/api/src/app.ts, apps/api/src/routes/system.ts, apps/api/src/routes/health.ts, apps/api/tests/background/, apps/api/tests/cli/cli-arguments.test.ts, apps/api/tests/cli/cli-lifecycle.test.ts, apps/api/tests/cli/cli-startup.test.ts, apps/api/tests/system/, apps/api/tests/routes/, docs/local-mode.md | contracts, apps/api/src/file-store/folder-lock.ts, apps/api/tests/cli/cli.test-support.ts | | opus | pending | | two starts at once end with one server that stops when idle |
+| b | M | apps/api/src/stdio/, apps/api/tests/stdio/, apps/api/biome-plugins/boundaries.grit, apps/api/tests/boundaries/ | contracts, apps/api/src/mcp/server.ts, apps/api/src/mcp/tools.ts | | gpt-6.3-astra | pending | | a tool call on stdio reaches the folder's server with the file's rows |
+| c | M | apps/api/src/mcp/, apps/api/tests/mcp/, packages/core/src/chart-link/, packages/core/src/reading/, docs/agents.md, docs/mcp-architecture.md, apps/api/docs/mcp.md | contracts, packages/core/src/chart-link/linked-chart.ts, packages/core/src/chart-link/linked-years.ts | | gpt-6.3-astra | pending | | an id, a spec and integer years work in create_chart |
+| d | M | apps/api/src/cli/init.ts, apps/api/src/cli/help.ts, apps/api/tests/cli/init.test.ts, apps/api/tests/cli/cli-help.test.ts, scripts/install-local.ts, scripts/install-local.test.ts, apps/web/src/, README.md, apps/api/README.md | contracts, apps/web/src/store/folder-settings.ts, DESIGN.md | | opus | pending | | init sets up a repository, and Publish copies the line for the page |
+
+Contracts for this phase, in its scaffold:
+
+- `apps/api/src/background/server-record.ts`: `ServerRecord { url, pid, folder, version, build, startedBy: 'person' | 'agent' }`, stored as `.openstudio/server.json`; `readServerRecord(folder)`.
+- `apps/api/src/background/ensure.ts`: `ensureServer(folder, deps?): Promise<ServerRecord & { started: boolean }>`, throwing `ServerStartError` with a sentence. `attach(record): { beat(): Promise<void> }`.
+- `apps/api/src/stdio/command.ts`: `runStdio(argv, streams, deps)`. `apps/api/src/cli/init.ts`: `runInit(argv, deps)`. `apps/api/src/background/command.ts`: `runEnsure`, `runStop`. `main.ts` dispatches `mcp`, `init`, `stop` and `local --ensure --json` to them, so only lane a edits it afterwards.
+- `ToolContext.folder` (from phase 1) gives lane c the path and the `place` line.
+
+#### Lane a brief
+
+- Goal: a folder's server can be found, started without a terminal, joined, stopped, and stops itself when nobody uses it.
+- Interface: the contracts above; `--port auto`; `openstudio local <folder> --ensure --json`; `openstudio stop <folder>`.
+- Behavior:
+  - The server writes `server.json` (mode 0600) after it listens and removes it on every shutdown path, forced exits included, only while it still owns the folder lock, as the backup key does.
+  - `--port auto` tries the port of the folder's last `server.json`, then 6170, then any free one. The port is bound by the server, never probed first. Links, `mcpOrigin` and the start lines use the bound port. A numeric port behaves as today.
+  - The health route returns `folder` (real path) and `build` in local and shared-token mode. Accounts mode returns what it returns today.
+  - `ensureServer`: read the record, check that the pid runs and that health answers within 2 s and names this folder's real path, and join. Otherwise start `local <folder> --no-open --port auto` detached with the same executable (source, bundle and compiled binary all work), its output going to a log under `.openstudio/logs`, and wait up to 10 s for a record. Losing the folder lock to another starter means joining the winner.
+  - A joined server with another version or build is refused: "OpenStudio <a> is running for this folder and this command is <b>. Run openstudio stop <folder>, then try again."
+  - A folder locked by a live process with no record after 2 s: "This folder is open in an older OpenStudio (process N). Run openstudio stop <folder>."
+  - A start that takes over 10 s: "OpenStudio didn't start in 10 seconds. Its log is <path>."
+  - A background server stops after 30 minutes with no open editor event stream, no MCP or chart request and no attached command. Attached commands beat once a minute and count as gone after three minutes. A server a person started never stops itself. The clock is injected.
+  - `stop` ends the server of that folder by its record, or by the lock's pid for an older one, after checking that the pid belongs to a server of this folder. It waits for the exit and says "Stopped." With none running it says "Nothing is running for this folder." and exits 0.
+  - `local --ensure --json` prints `{"url","pid","folder","version","started"}` on one line on stdout and nothing else there. Failures go to stderr with exit 1.
+  - Shutdown becomes one function that signals, idle stop and `stop` all use. Its five-second deadline stays.
+- Entry points: every place that reads `args.port` or prints a URL, both exits in `main`, `forceExit`, `stopWithoutFolder`, `folderGone`.
+- Invalid inputs: a `server.json` that is damaged, names a dead pid, a reused pid, or another folder; a port taken between two starts; a folder that doesn't exist (ensure and stop never create one).
+- Mutations: leave the record on SIGTERM. Join without comparing the folder. Count an editor stream as idle. Let a person's server stop itself.
+- Decisions already made: shared-token mode puts the token file's path in no reply; the stdio command reads the folder's token file itself.
+- Out of scope: stdio, data files, `init`.
+- Done when: `bun test apps/api/tests/background apps/api/tests/cli apps/api/tests/system apps/api/tests/routes`, typecheck and lint pass. Process tests kill every child in a finalizer and use no fixed ports.
+
+#### Lane b brief
+
+- Goal: `openstudio mcp <folder>` is an MCP server on stdio that lists tools at once and forwards each call to the folder's server.
+- Behavior:
+  - It answers the handshake and `tools/list` itself from `MCP_TOOLS`, with `dataFile` added to the schemas of `create_chart` and `replace_data` and their "exactly one of" sentences. Listing starts nothing.
+  - On each `tools/call`, find the folder: the argument when absolute; otherwise relative to the git root of the client's first root, when it declares roots, or of the working directory. Not in a git checkout: relative to that directory. Keep the roots until the client says they changed. Claude Code keeps one server when a session enters a worktree and only its roots change, so this is what sends a chart to the right checkout. Check that roots still arrive in the protocol era the client negotiates; if the newer era has none, offer only the handshake era.
+  - A folder without `openstudio.json`: "No openstudio.json in <path>. Run openstudio init there." Nothing is created.
+  - Then `ensureServer(folder)` once per folder, and forward over HTTP with the client's name, so a person sees who edited. Under a token, read the folder's token file. Send a beat every minute while attached.
+  - A dropped connection: ensure again once and retry only tools that read. For a write: "The connection dropped. Read the chart before trying again."
+  - `dataFile` is replaced by `csv`, `rows` or `columnar` before forwarding, and never reaches the server. With another source beside it, or a relative path, a folder, or a file that isn't there, refuse with a sentence that names the path and never its contents.
+  - Files: `.csv` and `.tsv` as `csv`. JSON by shape: an OpenData result bare or under `body`, as `columnar`; a list of objects as `rows`; a saved result with `ok: false` is "That query failed, so there is nothing to chart: <path>". Anything else is refused by shape. The fixture is a real saved response: `/Users/riley/Projects/opendata/plans/articles/2026-09-17-stisd/results/` holds some; copy a small one in and remove nothing from its envelope but rows.
+  - Limits: 5 MB for a file, 20,000 rows, 4 MiB for the request, each with its own sentence before anything is sent.
+  - Stdout is protocol only. Everything else goes to stderr. Closing stdin ends the command within a second and leaves the server running.
+- Interface: `runStdio(argv, streams, deps)`, with `ensureServer`, `fetch`, the clock and the filesystem passed in; tests pass an `ensureServer` that returns a real local app started by the test support, not a mock.
+- Entry points: `create_chart`, `replace_data`. Every other tool passes through untouched, unknown ones included.
+- Invalid inputs: a BOM, CRLF, an empty file, a symlink to a regular file (allowed), a device file, 20,001 rows.
+- Mutations: start the server on `tools/list`. Retry a write. Ignore roots. Leave `dataFile` in the forwarded call.
+- Out of scope: `origin` (phase 3), starting servers, resources and prompts.
+- Done when: `bun test apps/api/tests/stdio apps/api/tests/boundaries`, typecheck and lint pass, and one test runs the real command as a child process with the SDK's stdio client.
+
+#### Lane c brief
+
+- Goal: an agent names its chart, may start from an OpenChart spec, gets years read as years, and is told where the file is and what to put in the page.
+- Behavior:
+  - `create_chart` and `duplicate_chart` take `id` (`CHART_ID_PATTERN`). In use: "A chart called <id> exists. Read it with read_chart and use change_chart." In Trash: "<id> is in Trash. The author can restore it in the editor, or choose another id." Decide both from the store before any work, and turn a lost race on `expectedRevision: null` into the first sentence.
+  - `spec` is a fourth source, through `linkedChart`. An unsupported graphic gets the sentence a link gets. `linkedChart` takes an optional `StartingTheme`: a spec without a theme starts in it, and one with its own keeps it. Its own height is kept, otherwise the folder's applies. `type` with `spec` applies after import, as it does for a JSON document.
+  - `suppliesOneSource`, `DATA_SOURCE_MESSAGE` and every description name the four sources.
+  - A columnar or rows column of integers is read as years when its name says so (`year`, `fiscal_year`, `school_year`, in any case and with separators) and every value is from 1000 to 2999 (values missing allowed). Put the rule beside `linked-years.ts` and share its naming rule. Columnar input types every column, so a declared integer type must not stop it. A column named `year` holding 1 to 12 stays a number. `{year, value}` rows with `type: "column"` work, and with no type suggest a time chart, not a scatter plot.
+  - `COLUMNAR_KEYS` gains `execution_time_ms`.
+  - With a folder: write replies gain "File: <absolute path>", and `create_chart` and `duplicate_chart` gain "For the page: <place line>" when the settings have one. Without a folder nothing is added.
+  - `list_charts` matches `query` against ids too.
+  - A reply for a chart that became a table because no type fits says to name a type.
+- Entry points: `createChart`, `duplicateChart`, `replaceData` for years and keys, `writeResult`.
+- Invalid inputs: an id with a dot, a slash, 65 characters or an empty string; two sources; a spec over the size limit; a spec with a remote `data.url`; a prototype key in a spec.
+- Mutations: check the id after saving. Drop the Trash case. Type a 1 to 12 `year` column as a year. Give a spec with its own theme the folder's.
+- Decisions already made: `docs/agents.md` says integer years stay numbers, and changes with this. `docs/mcp-architecture.md` and `apps/api/docs/mcp.md` describe these tools too.
+- Out of scope: `origin`, `accept`, data files.
+- Done when: `bun test apps/api/tests/mcp`, `bun run test -- packages/core/src/chart-link packages/core/src/reading`, typecheck and lint pass.
+
+#### Lane d brief
+
+- Goal: one command sets a repository up, one installs the build from this checkout, and the person can copy the page's line from the editor.
+- Behavior:
+  - `openstudio init <folder>`: creates the folder with `openstudio.json` (`{}` plus nothing it can't know) and `charts/` when missing, and adds an `openstudio` server to `.mcp.json`. Use the nearest one from the folder up to the git root, or create one at the root. The entry is `{"command":"openstudio","args":["mcp","<folder relative to the git root>"]}`. Other servers, key order and indentation stay.
+  - It prints what it changed, one line each, then the Codex command that does the same. A second run says "Already set up." and changes no bytes.
+  - It refuses a `.mcp.json` it can't parse, an existing `openstudio` entry that points elsewhere (it names both), a folder outside a git checkout, and a link that leaves it.
+  - When `openstudio` isn't on the PATH, it says so and how to install, and still finishes.
+  - `bun run install:local [--dir <bin>]` builds the binary and links it into `~/.local/bin`. It says when that folder isn't on the PATH, replaces only a link or file it made, and prints the version.
+  - `openstudio --help` and each command's page cover `mcp`, `init`, `stop` and `--ensure`.
+  - In the editor, Publish shows "For your page" with the folder's `place` line filled in for this chart and a Copy button, only when the folder sets one. Follow the row that copies a link. Copying says "Copied", as elsewhere.
+- Invalid inputs: a folder path with spaces, `.`, a trailing slash, a file where the folder should be; `.mcp.json` with comments, or `mcpServers` as a list.
+- Mutations: rewrite `.mcp.json` on a second run. Use an absolute path. Show the row with no `place`.
+- Out of scope: installing from npm, Windows.
+- Done when: `bun test apps/api/tests/cli/init.test.ts apps/api/tests/cli/cli-help.test.ts`, `bun run test -- scripts/install-local.test.ts` and the Publish tests in `apps/web/src/` pass, with typecheck and lint.
 
 ### Phase 3: what a person set (M3)
 
@@ -153,5 +239,6 @@ Depends on: phase 2
 
 - 26 December. The M1 go/no-go check ran before the scaffold, on a throwaway script: 648 of 648 layouts of 324 Labs charts matched. The plan goes ahead. Findings are in the RFC under "M1: the reader and the look".
 - 26 December. `docs/architecture.md` and `docs/test-map.md` belong to lane 1a. Lanes 1b and 1c report the rows they need, and the orchestrator adds them at landing.
+- 26 December. The lanes share the landing checkout instead of a worktree each. The orchestrator runs from the opendata repository, and its delegate tool only makes worktrees of that one. The lanes' files don't overlap, so the orchestrator commits each lane by path.
 
 ## Follow-ups
