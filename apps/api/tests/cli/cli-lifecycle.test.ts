@@ -128,6 +128,7 @@ test('a second command against a live folder refuses before listening with the e
   expect(JSON.parse(await readFile(join(folder, '.openstudio/lock'), 'utf8'))).toEqual({
     pid: first.child.pid,
     hostname: hostname(),
+    id: expect.any(String),
   });
 });
 

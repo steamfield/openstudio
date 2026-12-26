@@ -17,6 +17,8 @@ Messages containing a path or process number below show `/data` and `123` as exa
 | “Local mode listens on this computer only. Use --host 127.0.0.1.” | A native server was given another bind address | Remove `--host` or use `127.0.0.1`. |
 | HTTP 421, empty body | Host isn't a loopback name | Use `http://127.0.0.1:6170/`. To serve a domain, set a public URL as [Run it with Docker](/docs/self-hosting/docker/) shows. |
 | “Another OpenStudio is using this folder (process 123). Stop it first.” | Another server owns the folder lock | Stop that process before starting another. |
+| “Another OpenStudio on web-2 is using this folder. Stop it first. Only one server can use a data folder.” | A container or machine named web-2 is running on the same data folder | Run one replica per data folder, and stop the old container before starting the new one. |
+| “Another OpenStudio took over /data. Stopping so only one server writes to it.” | This server was paused or cut off for 20 seconds, and another one started on its folder | Keep the newer server, and check why two were started. |
 | “Cannot write to /data. Choose a folder you can write to.” | Folder is read-only or belongs to another user | Choose a writable folder or fix its ownership. |
 | “This chart is open in another tab. Take over to edit here.” | Another tab holds the chart lock | Close that chart there or press **Take over** here. |
 | “Open the link the terminal printed to use OpenStudio.” | The browser lacks the token session cookie | Open the printed token link again. |
