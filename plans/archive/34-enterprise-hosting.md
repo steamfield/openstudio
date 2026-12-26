@@ -297,6 +297,7 @@ Test cases:
 Demo: a fresh agent given only the docs' Markdown sets up a team server; the manifest runs on a local k3s; `cfn-lint` passes on the AWS template.
 Depends on: phase 3
 Scaffold: 89ef4362
+Tag: 34-enterprise-hosting-phase-4
 
 Rules:
 
