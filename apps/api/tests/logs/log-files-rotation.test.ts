@@ -140,3 +140,21 @@ test('restarting the server preserves the previous run in the first generation',
     await Promise.all(names.map((name) => readFile(join(dir, `${name}.1.log`), 'utf8'))),
   ).toEqual(before);
 });
+
+test('the audit log keeps growing across restarts and rotates only by size', async () => {
+  const folder = tempFolder('openstudio-audit-log-');
+  const dir = join(folder, '.openstudio/logs');
+  const line = (run: number) => `${JSON.stringify({ event: 'audit', run, pad: 'a'.repeat(80) })}\n`;
+  for (const run of [1, 2, 3]) {
+    const logs = await openLogFiles(folder, {
+      level: 'silent',
+      now: () => 100,
+      maxBytes: 250,
+      audit: true,
+    });
+    logs.audit?.write(line(run));
+    await logs.close();
+  }
+  expect(await readFile(join(dir, 'audit.1.log'), 'utf8')).toBe(line(1) + line(2));
+  expect(await readFile(join(dir, 'audit.log'), 'utf8')).toBe(line(3));
+});

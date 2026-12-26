@@ -1,5 +1,6 @@
 /** What accounts mode's guard, pages and routes share; built once by `main.ts`. */
 import type { AssistantDeps } from '../assistant-proxy/deps';
+import type { Audit } from '../audit';
 import type { SqlDatabase } from '../db/sqlite';
 import type { Site } from '../public-url';
 import type { Auth } from './auth';
@@ -15,6 +16,7 @@ export interface AccountsDeps {
   /** Public account-page fonts keyed by their source file names. */
   pageFonts: ReadonlyMap<string, Uint8Array>;
   assistant: AssistantDeps;
+  audit: Audit;
   mail?: LinkMailer;
   oidc?: OidcSettings;
   backupKey?: string;

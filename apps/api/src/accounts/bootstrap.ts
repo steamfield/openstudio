@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createModelClient } from '@openstudio/assistant/providers';
 import { createKeyring } from '../assistant-proxy/keyring';
+import type { Audit } from '../audit';
 import { type LocalArgs, UsageError } from '../cli/args';
 import { migrate } from '../db/migrate';
 import { MIGRATIONS } from '../db/migrations';
@@ -30,6 +31,7 @@ interface BootstrapOptions {
   sessionHours?: number;
   folder: string;
   passwords: PasswordHasher;
+  audit: Audit;
   env: Record<string, string | undefined>;
   fontDirectory: string;
   now?: () => number;
@@ -76,6 +78,7 @@ export async function accountsDependencies({
   sessionHours,
   folder,
   passwords,
+  audit,
   env,
   fontDirectory,
   now = Date.now,
@@ -95,6 +98,7 @@ export async function accountsDependencies({
     db,
     auth,
     backoff,
+    audit,
     site,
     pageFonts: await loadPageFonts(fontDirectory),
     assistant: {

@@ -16,6 +16,7 @@ import type { Member, Role } from '../../src/accounts/types';
 import { createMember } from '../../src/accounts/users';
 import type { AssistantDeps } from '../../src/assistant-proxy/deps';
 import { createKeyring } from '../../src/assistant-proxy/keyring';
+import type { AuditEntry } from '../../src/audit';
 import { migrate } from '../../src/db/migrate';
 import { MIGRATIONS } from '../../src/db/migrations';
 
@@ -45,7 +46,7 @@ export function memorySetupFile(contents: string | null = SETUP_CODE): SetupCode
 /**
  * Accounts deps for one test server. `secure` picks the `__Host-` cookie and an https origin;
  * `now` is wall-clock milliseconds the test may move (Better Auth itself reads Date.now).
- * Close `db` in the test's finalizer.
+ * `audited` collects what the audit trail records. Close `db` in the test's finalizer.
  */
 export function accountsDeps(
   options: { secure?: boolean; now?: () => number; connect?: AssistantDeps['connect'] } = {},
@@ -69,8 +70,15 @@ export function accountsDeps(
   const backoff = createBackoff(now);
   const sessions = createSessions({ auth, db, backoff, secret: SECRET, now });
   const url = new URL(origin);
-  const deps: AccountsDeps & { db: Database; setupFile: ReturnType<typeof memorySetupFile> } = {
+  const audited: AuditEntry[] = [];
+  const deps: AccountsDeps & {
+    db: Database;
+    setupFile: ReturnType<typeof memorySetupFile>;
+    audited: AuditEntry[];
+  } = {
     db,
+    audited,
+    audit: { record: (entry) => audited.push(entry) },
     pageFonts: new Map(
       [
         'SchibstedGrotesk-Variable.woff2',

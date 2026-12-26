@@ -36,13 +36,13 @@ export interface Holdable {
 /** A server's backup destination and snapshot operation. */
 export interface Backups {
   readonly directory: string;
-  /** Writes a completed snapshot.
+  /** Writes a completed snapshot. A scheduled one goes in the destination's `scheduled` folder.
    * @throws Unexpected source, database, hold and programming errors.
    * @throws {BackupRunningError} When another backup is running.
    * @throws {BackupFailedError} When the destination cannot be written.
    * @throws {StoreFullError} With "There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk." when full.
    */
-  take(): Promise<BackupManifest & { name: string; path: string }>;
+  take(options?: { scheduled?: true }): Promise<BackupManifest & { name: string; path: string }>;
 }
 /** Refuses overlapping backups. */
 export class BackupRunningError extends Error {

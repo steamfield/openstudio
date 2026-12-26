@@ -51,6 +51,7 @@ export async function openAccounts(folder: string, settings: StartSettings = {})
       hash: (value) => Bun.password.hash(value, { algorithm: 'argon2id' }),
       verify: (value, hash) => Bun.password.verify(value, hash),
     },
+    audit: { record: () => undefined },
     env: {},
     fontDirectory: resolve(import.meta.dirname, '../../../src'),
     now: () => Date.now(),
