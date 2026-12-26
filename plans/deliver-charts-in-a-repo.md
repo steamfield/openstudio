@@ -233,9 +233,86 @@ Depends on: phase 2
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/changed-parts.ts, packages/core/src/changed-parts.test.ts, packages/core/src/changed-parts-operations.test.ts | contracts | | opus | pending | | every operation reports exactly the parts it changed |
-| b | M | apps/api/src/file-store/, apps/api/src/attribution/, apps/api/tests/file-store/, apps/api/tests/attribution/ | contracts | | gpt-6.3-astra | pending | | a person's parts survive undo, a delete and a branch switch |
-| c | M | apps/api/src/mcp/, apps/api/tests/mcp/, packages/core/src/operations/data.ts | contracts | | opus | pending | | an agent's change to a person's part is refused until accepted |
+| a | M | packages/core/src/changed-parts.ts, packages/core/src/changed-parts/ | contracts, packages/core/src/project-format/types.ts, packages/core/src/operations/registry.ts | | opus | pending | | every operation reports exactly the parts it changed |
+| b | M | apps/api/src/file-store/, apps/api/src/attribution/, apps/api/tests/file-store/, apps/api/tests/accounts/attribution/ | contracts | | gpt-6.3-astra | pending | | a person's parts survive undo, a delete and a branch switch |
+| c | M | apps/api/src/mcp/, apps/api/tests/mcp/, docs/agents.md, docs/mcp-architecture.md, apps/api/docs/mcp.md | contracts | | opus | pending | | an agent's change to a person's part is refused until accepted |
+| d | S | packages/core/src/opendata/, packages/core/src/operations/, apps/api/src/stdio/, apps/api/tests/stdio/ | contracts, packages/core/src/project-format/data-origin.ts | | gpt-6.3-astra | pending | | a chart made from a saved query keeps the query, and a hand edit drops it |
+
+Contracts for this phase, in its scaffold:
+
+- `packages/core/src/changed-parts.ts`: `CHART_PARTS`, `ChartPart` (one of the list, or `note:<id>`), `isChartPart`, `changedParts(before, after): ChartPart[]` in list order, `partGroups(parts): PartGroup[]` (`{ part, includes }`, the table of what a part stands for), `describeParts(parts): string`. The scaffold's version compares the text parts and the chart type and calls everything else `other`, so lanes b and c can test with titles from the start.
+- `apps/api/src/file-store/person-parts.ts`: `PersonPart { part, at, revision }`; `PersonParts` is `{ status: 'none' }`, `{ status: 'known', parts: PersonPart[] }` or `{ status: 'unreadable' }`. `FileStore.personParts(id)`, optional on `RouteStore`. No reader on the store means `none`.
+- `packages/core/src/opendata/query-origin.ts`: `QueryOriginInput { sql, title?, params?, retrievedAt? }`, `queryOrigin(input, now): { ok: true, origin } | { ok: false, reason }`. The reason is a sentence for the reply.
+- `PutOptions.origin` with an empty `changes` list means an agent saved and nothing needs announcing.
+
+#### Lane a brief
+
+- Goal: given two versions of a chart, name what differs in words an agent and a person share.
+- Behavior:
+  - The names and what each stands for are in the RFC under "M3: what a person set". Every key of `StudioProject` and of each spec type maps to one name. `writtenBy`, `version` and differences that only normalize (absent against default, key order, a rebuilt snapshot of the same theme) are ignored.
+  - `changedParts` returns full names, never groups. `partGroups` groups for wording only: a head part that is present takes the parts it usually drags along; those without their head stand alone.
+  - Notes are compared by id. A note that moved, changed or went is `note:<id>`. Annotations without ids are matched by position and named by it.
+  - Prepared rows inside the spec follow from the source and the recipe, so they never report on their own. `dataOrigin` belongs to `data`.
+  - `describeParts` reads as a phrase: "title, chart type (with its columns and legend), note “2020 peak”" when the note's text is known from the group's input, otherwise its id. Keep it to words an author uses.
+- Tests: one table over every operation in the registry, with a real project, the call and the exact set. The test fails when an operation is missing from the table. A second test walks the saved keys (from the parser's own field lists, and from the types if the lists don't cover them) and fails on one without a name. Opening and saving each sample unchanged reports nothing.
+- Invalid inputs: a chart that became a table; a different theme with the same colors; two projects in different saved versions; a spec with unknown extension keys (`other`).
+- Mutations: return the groups. Drop `legend` from a type change. Report `data` when only the recipe changed. Report `theme` after a rebuild of the same theme.
+- Out of scope: storing or refusing anything.
+- Done when: `bun run test -- packages/core/src/changed-parts`, typecheck and lint pass.
+
+#### Lane b brief
+
+- Goal: the folder's store knows which parts of a chart a person set since an agent last saved it, without asking who made each save.
+- Behavior:
+  - One file for each chart, `.openstudio/person-parts/<chart id>.json`: `{ agentSave, held, seen }`. `agentSave` is the project text the last agent save left. `held` is the parts kept from before it. `seen` is when the store first saw each later difference. Both map a part to `{ at, revision }`.
+  - A person's parts are `held` plus `changedParts(agentSave, current)`. A difference the person undid is gone. A `seen` entry for it goes too.
+  - A put with `origin` starts the record when there is none, creation and duplication included. Otherwise it works out the person's parts from the version it replaces, takes away `changedParts(previous, saved)`, stores the rest as `held`, and replaces `agentSave`. Do this in the chart's queue, with the save, so a failed or stale put changes nothing.
+  - A put without `origin` never starts a record. When there is one, it updates `seen`, and writes the file only if the set of parts changed, because the editor saves often and `agentSave` can be large.
+  - An edit in a text editor, a checkout and an edit while the server was off are found the next time the chart is read or refreshed. Their time is then.
+  - `personParts(id)` compares with the version on disk now, not a cached one. The tools call it between reading a chart and a save guarded by that revision.
+  - Delete keeps the record and so does a file that vanishes. Restore finds it again. Only purging removes it, `purgeRemoved` and `only` included. A new chart under a purged id starts with none.
+  - A record that can't be read or parsed is logged once with its cause and answers `unreadable`. The next agent save replaces it.
+  - A record that can't be written is logged and doesn't fail the chart's save. The chart is already saved, and the agent would retry it.
+  - `memberStore` forwards `personParts`. The record is about the chart, not a member.
+- Entry points: `put`, `writeRecord`, `refresh`, `changed`, `purge`, `purgeRemoved`, `restore`, the shadow file rules in trash.
+- Invalid inputs: an `agentSave` in an older saved version, a record with an unknown part name (kept, since a newer OpenStudio may have written it), a record for a damaged chart (`unreadable`, nothing thrown), an id that differs only in case.
+- Mutations: work out `held` from the new version instead of the replaced one. Drop the record on delete. Start a record on a person's save. Update it before the chart's write succeeds.
+- Out of scope: refusing changes, reply wording, the editor.
+- Done when: `bun test apps/api/tests/file-store apps/api/tests/accounts/attribution`, typecheck and lint pass, with the cases above run against a real folder.
+
+#### Lane c brief
+
+- Goal: an agent can't undo a person's work by accident, and can when the person asks it to.
+- Behavior:
+  - `create_chart` and `duplicate_chart` always save with `origin`, its list empty when no operations ran.
+  - `read_chart` lists what a person set, with times: "A person set: title (26 Dec, 14:05 UTC), legend. Ask before changing these." With `unreadable`: "OpenStudio can't tell what a person changed on this chart." With none, or no store reader, it adds nothing.
+  - `change_chart` takes `accept`, a list of part names. Inside `saveBatch`, on each attempt, compare the live project with the result. A part that is a person's and isn't accepted stops the save: "A person set the title and the legend. Nothing was saved. If they asked for this, send the same call with accept: ["title","legend"]." The list holds every blocked part, so one retry is enough.
+  - Accepting a part also accepts what it stands for in `partGroups`. A name that the change doesn't touch is refused and named: "accept lists labels, which this change doesn't touch." A name that isn't a part is refused with the valid ones.
+  - `replace_data` runs the same check on its result. Its `accept` holds consequence codes and part names: split them first, match codes exactly as today, and check parts as above. When both are needed, one reply lists both, and one retry carries both. Today `accept` needs the chart's id and revision. Keep that for codes and for parts here. `change_chart` doesn't need a revision to accept.
+  - `preview_changes` and `preview: true` report which parts would be refused, and never fail over it.
+  - `create_chart` and `replace_data` take `origin` (`sql`, `title`, `params`, `retrievedAt`). `queryOrigin` completes it and the project stores it with the save. When it can't, the chart is saved without one and the reply gives the reason. A replacement without `origin` clears the old one, as today. Say what the input is for in the schema: the query behind the rows.
+  - `mcp/columnar.ts` and `docs/agents.md` tell agents to leave the SQL out. Both change.
+  - The tool call's log record gains `refusedParts` and `acceptedParts`, whatever the log settings. Names only, never values. An accepted part counts only when it was a person's.
+- Entry points: `applyAndSave`, `saveBatch`, `replacementFeedback`, `previewChanges`, `saveCopy`, `createChart`, `readChart`, `recordToolCall`. Sequence tools go through `change_chart`.
+- Invalid inputs: `accept: []`, a duplicate name, `note:` with an unknown id, a code where a part belongs; `origin` with an empty `sql`, a bad date, SQL that reads no dataset.
+- Mutations: check once before the retry loop. Accept everything when one part is accepted. Save `origin` on a refused replacement. Log an accepted part nobody set.
+- Decisions already made: refusing, not warning, until two articles show how often a refusal is then accepted.
+- Out of scope: how parts are found or stored, data files.
+- Done when: `bun test apps/api/tests/mcp`, typecheck and lint pass, with these run end to end over a real folder: create, a person's retitle, a refused title, an accepted one; an edit between the agent's read and its write; a type change that would drop a legend a person set.
+
+#### Lane d brief
+
+- Goal: a chart made from a query says which query, and stops saying so once its rows are no longer that query's.
+- Behavior:
+  - `queryOrigin`: `kind: 'opendata'`; datasets from `outlineQuery(sql).sources`, without a `:view`, once each; `title` as given or the first dataset's name; `params` as given or empty; `retrievedAt` as given or now, in ISO form; `url` the first dataset's page on tryopendata.ai, built as the editor builds it for a query it runs itself (find that code and share it). SQL that names no dataset, and a date that isn't one, give a reason. The result passes `checkDataOrigin`.
+  - Operations that change the imported rows drop `dataOrigin`: editing cells, adding or deleting rows or columns, `data.editSource`, the header row and transpose. Reading a column as another type, renaming or hiding one, filters and recipe steps keep it. The query's rows are still there under those.
+  - The stdio command fills `origin` from a `dataFile` that holds SQL, for both tools, unless the agent sent its own. `retrievedAt` is the saved result's time, or the file's modified time. `params` come from the file when it has them.
+- Entry points: every operation in `source-cells.ts`, `source-rows.ts`, `source-columns.ts`, `source-reading.ts` and `editSource` in `data.ts`, which `data.setColumnType` also uses.
+- Invalid inputs: SQL with a comment or a string naming a dataset, a CTE named like one, two statements, quotes around `"provider/dataset:view"`, a saved result whose `sql` is empty.
+- Mutations: leave the origin on after a cell edit. Drop it on a rename. Use now when the file has a time.
+- Decisions already made: undo restores the origin with the rest of the project, so nothing special is needed.
+- Out of scope: the tools' schemas (lane c), showing the origin anywhere new.
+- Done when: `bun run test -- packages/core/src/opendata packages/core/src/operations`, `bun test apps/api/tests/stdio`, typecheck and lint pass.
 
 ## Log
 
@@ -244,5 +321,6 @@ Depends on: phase 2
 - 26 December. The lanes share the landing checkout instead of a worktree each. The orchestrator runs from the opendata repository, and its delegate tool only makes worktrees of that one. The lanes' files don't overlap, so the orchestrator commits each lane by path.
 - 1a. The brief asked that no withheld value appear in the query's own fields. The lane did it by refusing such a file. Dropped: filtering by a state and then hiding the state column is ordinary, and the SQL names the value anyway. The README says what printing the query publishes.
 - Phase 1 review. Five findings, all fixed: a changed brand line now makes a chart out of date, a backup holds the browser's own themes and default, a map on uploaded shapes starts at the folder's height, a changed number no longer announces a theme change, and one function in core turns a folder's theme into a starting theme. A theme that drops its brand line doesn't mark charts out of date, because a chart can carry a line of its own.
+- Phase 3 got a fourth lane, d, for the query behind a chart. It was spread over the tools lane and `operations/data.ts`, and it touches neither the store nor the refusals.
 
 ## Follow-ups
