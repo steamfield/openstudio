@@ -62,4 +62,4 @@ Without `PUBLIC_POSTHOG_KEY` the SDK never loads (dev, tests, previews). Consent
 - `outbound_clicked` records an activation of a link to OpenStudio on GitHub, with the repository, page surface and link kind.
 - `cta_clicked` records an activation of a same-origin editor link, with the page surface.
 - `install_copied` records a successful copy of the Git clone command in Run Options, with the method and section.
-- `chart_link_opened` comes from the hosted editor's `apps/web/src/app/link-analytics.ts`, which posts directly without the SDK or storage. It reports the source label, form and outcome, plus the external referring host for the first link when available. It never sends the address, chart or error message.
+- `chart_link_opened` comes from the hosted editor's `apps/web/src/app/link-analytics.ts`, which posts directly without the SDK or storage. It reports the source label, form and outcome, plus the referring host when the page was opened from a link on another site. It never sends the address, chart or error message.

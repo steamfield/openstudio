@@ -9,7 +9,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const hosted = 'https://studio.steamfield.io';
 const endpoint = 'https://us.i.posthog.com/i/v0/e/';
 const key = 'phc_ci_probe';
-const opened = { source: 'opendata-ask', form: 'spec', outcome: 'opened' } as const;
+const LINK = `source=opendata-ask&spec=${vectors[0].payloads.node}`;
+const opened = {
+  source: 'opendata-ask',
+  form: 'spec',
+  outcome: 'opened',
+  includeReferrer: true,
+} as const;
 
 beforeEach(() => {
   // Each page starts with its own referrer.
@@ -68,19 +74,28 @@ it.each([
 
 it('uses a fresh id for each link and only the first gets the referring host', async () => {
   const log = capture();
-  const { reportLinkOpened } = await import('./link-analytics');
-  await reportLinkOpened(opened);
-  await reportLinkOpened(opened);
+  const { openLink } = await import('../library/open-link');
+  await openLink(LINK);
+  await openLink(LINK);
+  await expect.poll(() => log.sent()).toEqual([event('ask.example'), event()]);
   const sent = await log.sent();
-  expect(sent).toEqual([event('ask.example'), event()]);
   const ids = sent.map(({ body }) => (body as { distinct_id: string }).distinct_id);
   expect(ids[0]).not.toEqual(ids[1]);
+});
+
+it('gives no referring host to a link pasted into a page that loaded without one', async () => {
+  const log = capture();
+  vi.stubGlobal('location', new URL(`${hosted}/app/#/`));
+  const { openLink } = await import('../library/open-link');
+  vi.stubGlobal('location', new URL(`${hosted}/app/#/open?${LINK}`));
+  await openLink(LINK);
+  await expect.poll(() => log.sent()).toEqual([event()]);
 });
 
 it('keeps the referrer on the first link when a later link finishes first', async () => {
   const log = capture();
   const { openLink } = await import('../library/open-link');
-  const first = openLink(`source=opendata-ask&spec=${vectors[0].payloads.node}`);
+  const first = openLink(LINK);
   await openLink(`source=opendata-ask&json=${vectors[0].text}`);
   await first;
   await expect.poll(() => log.sent()).toEqual([event(undefined, 'json'), event('ask.example')]);

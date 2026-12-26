@@ -83,7 +83,7 @@ For a self-hosted or local install, replace `https://studio.steamfield.io/app/` 
 
 To tell which app or page sent a link, add a label such as `source=opendata-ask`. Put it before `json`, as in `#/open?openchart=10&source=opendata-ask&json=…`. Start with a lowercase letter or digit. Use up to 64 characters in all, with only lowercase English letters, digits, dots, dashes and underscores. Use a public label shared by everyone who follows that kind of link. Leave out names, IDs and chart details.
 
-The hosted editor sends PostHog one event when it reads a link, even if the chart can't open. It reports the label (`none` if missing or invalid), the link format and whether the chart opened or why it failed. For the first link on a page, it also reports the referring host if the browser supplies one outside Studio. A link forwarded from the old editor address keeps its label but loses the referring host.
+The hosted editor sends PostHog one event when it reads a link, even if the chart can't open. It reports the label (`none` if missing or invalid), the link format and whether the chart opened or why it failed. When someone follows the link from another site, it also reports that site's host if the browser supplies it. A link pasted into an open editor has none. A link forwarded from the old editor address keeps its label but loses the referring host.
 
 The event uses a fresh random ID and leaves out the link address, chart and error message. It uses no cookies or browser storage. The editor sends it whether you accept or decline analytics on the site. PostHog sees your IP address when the request arrives. Our project discards it. Blockers can stop the request, so use the counts to compare sources. Local and self-hosted editors send no link events.
 

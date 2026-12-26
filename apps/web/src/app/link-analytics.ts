@@ -8,18 +8,24 @@ const DEFAULT_HOST = 'https://us.i.posthog.com';
 
 interface LinkOpened {
   source: string | undefined;
-  includeReferrer?: boolean;
+  /** What `claimLinkReferrer` answered when this link started to open. */
+  includeReferrer: boolean;
   form: ReturnType<typeof linkForm>;
   outcome: 'opened' | ChartLinkReason | 'refused' | 'limit' | 'unexpected';
 }
 
-let firstLink = true;
+// The referrer sent the page, so it is true only of a link the page loaded on, not of one
+// pasted later. Read as the editor starts, while the address is still that link.
+let unclaimed = location.hash.startsWith('#/open?');
 
-/** Reserves the page referrer before decompression can let another link finish first. */
+/**
+ * Whether this link is the one the page's referrer sent. True at most once. Ask before decoding
+ * the link, since a later link can finish first.
+ */
 export function claimLinkReferrer(): boolean {
-  if (!firstLink) return false;
-  firstLink = false;
-  return true;
+  const claimed = unclaimed;
+  unclaimed = false;
+  return claimed;
 }
 
 function referrerHost(): string | undefined {
@@ -30,7 +36,7 @@ function referrerHost(): string | undefined {
 
 /** Sends one anonymous event. A blocked request never changes the result of opening a link. */
 export async function reportLinkOpened(
-  { source, form, outcome, includeReferrer = claimLinkReferrer() }: LinkOpened,
+  { source, form, outcome, includeReferrer }: LinkOpened,
   send = globalThis.fetch,
 ): Promise<void> {
   const key = import.meta.env.VITE_POSTHOG_KEY;

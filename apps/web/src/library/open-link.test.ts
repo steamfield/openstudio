@@ -7,7 +7,12 @@ import { network } from '@openstudio/test-network/node';
 import { logRequests } from '@openstudio/test-network/request-log';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { openLink } from './open-link';
+
+/** Loads the reader once the page's address is in place, as a browser does. */
+async function openLink(parameters: string) {
+  const reader = await import('./open-link');
+  return reader.openLink(parameters);
+}
 
 const endpoint = 'https://us.i.posthog.com/i/v0/e/';
 const bar = JSON.parse(vectors[0].text);
