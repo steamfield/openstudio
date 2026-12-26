@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { workspaceName } from '../../../src/accounts/setup';
-import { createMember, listMembers } from '../../../src/accounts/users';
+import { createMember, insertMember, listMembers } from '../../../src/accounts/users';
 import { UsageError } from '../../../src/cli/args';
 import { printedErrors, processHarness } from '../../helpers/process';
 import { tempFolder } from '../../helpers/temp-folder';
@@ -130,6 +130,16 @@ test.each([
   expect(started.state).toEqual({ setupCode: null, members: 1, admins: 1 });
   expect(people(started)).toEqual(created);
   if (settings === withPassword) expect(await signInKind(started, PASSWORD)).toBe('signed-in');
+});
+
+test('a start that stopped before saving the password sets it on the next start', async () => {
+  const folder = folderFor();
+  const stopped = await openAccounts(folder);
+  insertMember(stopped.db, { name: 'dana', email: DANA.email, role: 'member' }, stopped.deps.clock);
+  stopped.db.close();
+  const started = await startAccounts(folder, withPassword);
+  expect(people(started)).toEqual(created);
+  expect(await signInKind(started, PASSWORD)).toBe('signed-in');
 });
 
 test('an address only the authentication service refuses names the setting', async () => {

@@ -2,9 +2,11 @@
  * Talks to the operator's OpenID Connect provider through openid-client: discovery on first use,
  * the authorization URL with PKCE, state and nonce, and the code exchange whose ID token must be
  * signed by the provider's keys, issued by the configured issuer and addressed to this client.
+ * When that token leaves out the email or its verification, UserInfo is asked for them.
  * Plain HTTP is allowed only for a loopback issuer, and then only to that issuer's own origin.
  */
 import * as client from 'openid-client';
+import { needsUserInfo, type Profile, type ProfileClaims, profileFrom } from './claims';
 import type { OidcSettings } from './settings';
 
 /** Seconds allowed for each request to the provider, discovery included. */
@@ -26,14 +28,10 @@ export class OidcRejectedError extends Error {
   }
 }
 
-/** What a verified ID token says about the person. */
-export interface VerifiedIdentity {
+/** Who signed in at the provider. `emailVerified` accounts for UserInfo and the operator's trust. */
+export interface VerifiedIdentity extends Profile {
   issuer: string;
   subject: string;
-  /** Present only when the token carries a string email. */
-  email: string | null;
-  /** True only when the token's `email_verified` claim is exactly `true`. */
-  emailVerified: boolean;
 }
 
 /** Values the browser's attempt holds and the callback must match. */
@@ -51,7 +49,7 @@ export interface OidcProvider {
    */
   authorizationUrl(redirectUri: string, checks: AttemptChecks): Promise<URL>;
   /**
-   * Exchanges the callback's code and verifies the ID token.
+   * Exchanges the callback's code, verifies the ID token and fills its gaps from UserInfo.
    * @throws {OidcUnavailableError} When the provider cannot be reached in time.
    * @throws {OidcRejectedError} When the response or token fails any check.
    */
@@ -73,7 +71,7 @@ export function createOidcProvider(settings: OidcSettings): OidcProvider {
       const config = await configuration();
       return client.buildAuthorizationUrl(config, {
         redirect_uri: redirectUri,
-        scope: 'openid email',
+        scope: 'openid email profile',
         response_type: 'code',
         state: checks.state,
         nonce: checks.nonce,
@@ -84,7 +82,16 @@ export function createOidcProvider(settings: OidcSettings): OidcProvider {
     async verify(callbackUrl, checks) {
       const config = await configuration();
       const tokens = await exchange(config, callbackUrl, checks);
-      return identityOf(tokens.claims());
+      const claims = tokens.claims();
+      if (!claims) throw new OidcRejectedError({ cause: new Error('no ID token') });
+      const userInfo = needsUserInfo(claims)
+        ? await fetchUserInfo(config, tokens.access_token, claims.sub)
+        : null;
+      return {
+        issuer: claims.iss,
+        subject: claims.sub,
+        ...profileFrom(claims, userInfo, settings.trustEmail === true),
+      };
     },
   };
 }
@@ -139,17 +146,24 @@ async function exchange(config: client.Configuration, callbackUrl: URL, checks: 
 }
 
 /**
- * Projects the ID token claims the sign-in uses.
- * @throws {OidcRejectedError} When the grant returned no ID token.
+ * Asks UserInfo about `subject`, or returns null when the provider lists no such endpoint.
+ * @throws {OidcUnavailableError} When the request fails or gets anything but a 200.
+ * @throws {OidcRejectedError} When the answer is about someone else or can't be read.
  */
-function identityOf(claims: client.IDToken | undefined): VerifiedIdentity {
-  if (!claims) throw new OidcRejectedError({ cause: new Error('no ID token') });
-  return {
-    issuer: claims.iss,
-    subject: claims.sub,
-    email: typeof claims.email === 'string' ? claims.email : null,
-    emailVerified: claims.email_verified === true,
-  };
+async function fetchUserInfo(
+  config: client.Configuration,
+  accessToken: string,
+  subject: string,
+): Promise<ProfileClaims | null> {
+  if (config.serverMetadata().userinfo_endpoint === undefined) return null;
+  try {
+    return await client.fetchUserInfo(config, accessToken, subject);
+  } catch (error) {
+    if (isTransportFailure(error) || isErrorStatus(error))
+      throw new OidcUnavailableError({ cause: error });
+    if (isProtocolFailure(error)) throw new OidcRejectedError({ cause: error });
+    throw error;
+  }
 }
 
 /** A provider URL that this server will not contact or send a browser to. */
@@ -188,6 +202,14 @@ function isTransportFailure(error: unknown): boolean {
     error.code === 'OAUTH_TIMEOUT' ||
     error.code === 'OAUTH_ABORT' ||
     error.cause instanceof InsecureUrlError
+  );
+}
+
+/** UserInfo answered with a status other than 200, with or without an authentication challenge. */
+function isErrorStatus(error: unknown): boolean {
+  return (
+    error instanceof client.WWWAuthenticateChallengeError ||
+    (error instanceof client.ClientError && error.code === 'OAUTH_RESPONSE_IS_NOT_CONFORM')
   );
 }
 

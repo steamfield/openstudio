@@ -4,6 +4,7 @@ import { inTransaction, type SqlDatabase } from '../db/sqlite';
 import type { Auth } from './auth';
 import { checkEmail, checkName, checkPassword } from './input';
 import { type LinkClock, newId } from './links';
+import { rememberRemoval } from './removed';
 import { revokeAccess } from './revoke';
 import type { Member, Role } from './types';
 
@@ -223,16 +224,20 @@ export function renameMember(db: SqlDatabase, id: string, name: string, now: Now
 }
 
 /**
- * Removes a member, their access and reset links, and their unused invites in one transaction.
+ * Removes a member, their access and reset links, and the unused invites from them or for their
+ * email, in one transaction. The removal is remembered, so only a later invite lets them back in.
  * @throws {MemberNotFoundError} When the member doesn't exist.
  * @throws {LastAdminError} When they are the last admin.
  * @throws Database or notification errors when removal cannot complete.
  */
 export function removeMember(db: SqlDatabase, id: string, accessChanged: AccessChanged): void {
   inTransaction(db, () => {
-    protectLastAdmin(db, requireMember(db, id));
+    const member = requireMember(db, id);
+    protectLastAdmin(db, member);
+    rememberRemoval(db, id);
     revokeAccess(db, id);
     revokeUnusedInvites(db, id);
+    revokeInvitesFor(db, member.email);
     db.prepare('DELETE FROM "link" WHERE userId = ?').run(id);
     db.prepare('DELETE FROM "user" WHERE id = ?').run(id);
   });
@@ -248,9 +253,19 @@ function revokeUnusedInvites(db: SqlDatabase, id: string): void {
   );
 }
 
+/** Revokes unused invites for an email, so an invite older than a removal can't undo it.
+ * @throws Database errors when the invites cannot be deleted.
+ */
+function revokeInvitesFor(db: SqlDatabase, email: string): void {
+  db.prepare(
+    'DELETE FROM "link" WHERE email = lower(?) AND kind = \'invite\' AND usedAt IS NULL',
+  ).run(email);
+}
+
 /**
- * Replaces a member's password through the injected hasher and ends their other sessions,
- * stamping the credential's `updatedAt` from the server's clock.
+ * Sets a member's password through the injected hasher and ends their other sessions, stamping
+ * the credential from the server's clock. A member who joined through the organization's provider
+ * has no credential until now, so this creates it.
  * @throws Database, hashing or notification errors when the change cannot complete.
  * @throws {MemberNotFoundError} When the member doesn't exist.
  * @throws {AccountInputError} When the password is invalid.
@@ -262,14 +277,25 @@ export async function setPassword(
 ): Promise<void> {
   requireMember(deps.db, id);
   const checked = checkPassword(password);
-  const hash = await (await deps.auth.$context).password.hash(checked);
+  const context = await deps.auth.$context;
+  const hash = await context.password.hash(checked);
   inTransaction(deps.db, () => {
     requireMember(deps.db, id);
-    deps.db
+    const at = timestamp(deps.now);
+    const replaced = deps.db
       .prepare(
         `UPDATE account SET password = ?, updatedAt = ? WHERE userId = ? AND providerId = 'credential'`,
       )
-      .run(hash, timestamp(deps.now), id);
+      .run(hash, at, id);
+    if (replaced.changes === 0) {
+      const accountId = context.generateId({ model: 'account' });
+      if (!accountId) throw new Error('Better Auth generated no account id.');
+      deps.db
+        .prepare(
+          `INSERT INTO account (id, accountId, providerId, userId, password, createdAt, updatedAt) VALUES (?, ?, 'credential', ?, ?, ?, ?)`,
+        )
+        .run(accountId, id, id, hash, at, at);
+    }
     deps.db.prepare('DELETE FROM "session" WHERE userId = ?').run(id);
   });
   deps.accessChanged(id);

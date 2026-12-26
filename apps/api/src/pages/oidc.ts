@@ -1,8 +1,8 @@
 /**
  * The two organization sign-in pages: the POST that sends the browser to the provider, and the
  * callback that checks the provider's answer, signs the member in and lands them on a same-origin
- * page. Every refusal shows the sign-in page with a fixed sentence, so the password form stays
- * one step away and nothing the provider sent is shown back.
+ * page. Every refusal shows the sign-in page with a fixed sentence, so nothing the provider sent
+ * is shown back, and while passwords are on their form stays one step away.
  */
 import type { Context } from 'hono';
 import { getCookie } from 'hono/cookie';
@@ -16,7 +16,12 @@ import {
   OidcUnavailableError,
   type VerifiedIdentity,
 } from '../accounts/oidc/provider';
-import { CALLBACK_PATH, type OidcSettings, signInSettings } from '../accounts/oidc/settings';
+import {
+  CALLBACK_PATH,
+  type OidcSettings,
+  organizationOnly,
+  signInSettings,
+} from '../accounts/oidc/settings';
 import {
   attemptCookie,
   attemptCookieName,
@@ -31,15 +36,18 @@ interface Refusal {
   status: ContentfulStatusCode;
   title: string;
   message: string;
+  /** Also suggests the password form, on a server that has one. */
+  offersPassword?: true;
 }
 
 const PASSWORD_INSTEAD = 'Sign in with your email and password instead.';
 const REFUSALS = {
-  off: { status: 403, title: 'Organization sign-in is off', message: PASSWORD_INSTEAD },
+  off: { status: 403, title: 'Organization sign-in is off', message: '', offersPassword: true },
   unavailable: {
     status: 503,
     title: "Your organization's sign-in isn't responding",
-    message: `Try again in a few minutes. ${PASSWORD_INSTEAD}`,
+    message: 'Try again in a few minutes.',
+    offersPassword: true,
   },
   expired: {
     status: 400,
@@ -49,7 +57,8 @@ const REFUSALS = {
   rejected: {
     status: 401,
     title: "Your organization's sign-in didn't go through",
-    message: `Start again from this page. ${PASSWORD_INSTEAD}`,
+    message: 'Start again from this page.',
+    offersPassword: true,
   },
   unverified: {
     status: 403,
@@ -126,7 +135,7 @@ export function organizationSignIn(deps: AccountsDeps): OrganizationSignIn {
 }
 
 /**
- * Verifies the provider's answer, matches it to a member and starts their session.
+ * Verifies the provider's answer, finds or creates its member and starts their session.
  * @throws Database and authentication errors, and unexpected provider errors.
  */
 async function memberFor(
@@ -139,7 +148,10 @@ async function memberFor(
   if ('status' in identity) return identity;
   // The exchange took a round trip; an admin may have turned sign-in off meanwhile.
   if (!enabledSettings(deps)) return REFUSALS.off;
-  const match = matchMember(deps.db, identity);
+  const match = matchMember(deps.db, identity, {
+    clock: deps.clock,
+    allowedDomains: deps.oidc?.allowedDomains ?? [],
+  });
   if (match.kind !== 'member') return refusalFor(match);
   return (await deps.sessions.startSession(match.userId)) ?? REFUSALS.stranger;
 }
@@ -152,11 +164,12 @@ function enabledSettings(deps: AccountsDeps): OidcSettings | null {
   return deps.oidc && signInSettings(deps).enabled ? deps.oidc : null;
 }
 
-/** Keeps one discovered provider, replacing it when the configured registration changes. */
+/** Keeps one discovered provider, replacing it when the settings it was built from change. */
 function providerCache(): (settings: OidcSettings) => OidcProvider {
   let current: { key: string; provider: OidcProvider } | null = null;
   return (settings) => {
-    const key = JSON.stringify([settings.issuer, settings.clientId, settings.clientSecret]);
+    const { issuer, clientId, clientSecret, trustEmail } = settings;
+    const key = JSON.stringify([issuer, clientId, clientSecret, trustEmail]);
     if (current?.key !== key) current = { key, provider: createOidcProvider(settings) };
     return current.provider;
   };
@@ -212,8 +225,10 @@ function refusalFor(match: Exclude<MemberMatch, { kind: 'member' }>): Refusal {
  * @throws Database errors when the page details cannot be read.
  */
 function refuse(c: Context, deps: AccountsDeps, refusal: Refusal, landing = '/'): Response {
+  const suggestion = refusal.offersPassword && !organizationOnly(deps) ? PASSWORD_INSTEAD : '';
+  const message = [refusal.message, suggestion].filter(Boolean).join(' ');
   return signInPage(c, deps, {
-    issue: { title: refusal.title, message: refusal.message },
+    issue: { title: refusal.title, message },
     status: refusal.status,
     values: { next: landing.slice(1) },
   });

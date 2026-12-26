@@ -158,7 +158,7 @@ Rules:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/accounts/oidc/provider.ts, apps/api/src/accounts/oidc/identity.ts, apps/api/src/accounts/removed.ts, apps/api/src/accounts/users.ts, apps/api/src/pages/oidc.ts, apps/api/tests/pages/oidc-provider.ts, apps/api/tests/pages/oidc-members.test.ts, apps/api/tests/pages/oidc-flow.test.ts, apps/api/tests/accounts/identity/users.test.ts | | | opus | running | deliver/enterprise-hosting-2a | |
+| a | M | apps/api/src/accounts/oidc/claims.ts, apps/api/tests/pages/oidc.test-support.ts, apps/api/src/accounts/oidc/provider.ts, apps/api/src/accounts/oidc/identity.ts, apps/api/src/accounts/removed.ts, apps/api/src/accounts/users.ts, apps/api/src/pages/oidc.ts, apps/api/tests/pages/oidc-provider.ts, apps/api/tests/pages/oidc-members.test.ts, apps/api/tests/pages/oidc-flow.test.ts, apps/api/tests/accounts/identity/users.test.ts | | | opus | merged | deliver/enterprise-hosting-2a | |
 | b | M | apps/api/src/accounts/first-admin.ts, apps/api/src/accounts/existing-sessions.ts, apps/api/tests/accounts/identity/start.test-support.ts, apps/api/src/accounts/bootstrap.ts, apps/api/src/accounts/auth.ts, apps/api/src/accounts/sessions.ts, apps/api/src/accounts/oidc/settings.ts, apps/api/src/pages/credentials.ts, apps/api/src/pages/link-pages.ts, apps/api/src/pages/index.ts, apps/api/src/routes/accounts.ts, apps/api/src/routes/admin.ts, apps/api/src/routes/sign-in.ts, apps/api/tests/accounts/identity/first-admin.test.ts, apps/api/tests/pages/organization-only.test.ts, apps/api/tests/accounts/identity/sessions.test.ts | | | opus | merged | deliver/enterprise-hosting-2b | |
 | c | S | apps/web/src/admin/SignInPage.tsx, apps/web/src/admin/MemberMenu.tsx, apps/web/src/admin/MembersPage.tsx, apps/web/src/admin/MembersTable.tsx, apps/web/src/accounts/api.ts, apps/web/src/library/account-menu/, apps/web/src/admin/sign-in.browser.test.tsx, apps/web/src/admin/member-actions.browser.test.tsx | | | sonnet | merged | deliver/enterprise-hosting-2c | |
 
@@ -367,6 +367,7 @@ Inline: version 0.2.0 in every workspace, CHANGELOG, docs/releasing.md, docs/tes
 - Phase 1 review: six findings, all fixed. `bun --watch` waited 20 s for its own lock, Kubernetes service variables were reported as unread settings, a failing refresh was silent, a server that had lost its folder could delete the new owner's backup key, the wait at start was silent and ignored SIGTERM, and one test depended on disk space.
 - Lane 2c read the profile a second time for the member menu; the admin screen now passes it down. Its test helper moved to `test/network/studio-server.ts`.
 - Lane 2b: turning passwords off ends every session once, at the first such start. A member who already has the configured admin email is promoted and takes the configured password. The first admin's role is granted last, so an interrupted start finishes on the next one.
+- Lane 2a: removing a member also deletes open invites for their email, or an old one would undo the removal. An email that differs between the ID token and UserInfo is refused even when the operator trusts the provider's emails.
 
 ## Follow-ups
 
