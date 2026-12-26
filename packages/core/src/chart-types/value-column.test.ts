@@ -12,7 +12,7 @@ import { newChartFromText } from '../new-chart';
 import type { StudioProject } from '../project';
 import { readAssignment } from './assign';
 import type { ColumnAssignment, GalleryTypeId } from './types';
-import { valueColumnCalls } from './value-column';
+import { valueColumnCalls, valueRefusal } from './value-column';
 
 const ELECTIONS = newChartFromText(
   [
@@ -173,6 +173,11 @@ describe('refusals', () => {
         "“price_2025” was not plotted, because this map's symbols have rows of their own. Leave out value to keep them as they are.",
       ),
     );
+    const project = { ...symbols, spec: { ...map, points } };
+    expect(valueRefusal(project, 'symbolMap', 'price')).toBeUndefined();
+    expect(valueRefusal(project, 'point', 'price')).toMatchObject({
+      message: expect.stringContaining('There is no “price” column in the data.'),
+    });
   });
 
   test('a table refuses any column, since it shows them all', () => {

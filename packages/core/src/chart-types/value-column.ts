@@ -63,8 +63,8 @@ function valueProblem(
 
 /**
  * Why no chart of `type` could plot `value` from the data as it arrived, so the reason comes before
- * any the type itself gives. Undefined when it could, and for a table or a map whose symbols have
- * rows of their own, which {@link valueColumnCalls} refuses in their own words.
+ * any the type itself gives. Undefined when it could, and for a table or a symbol map whose symbols
+ * have rows of their own, which {@link valueColumnCalls} refuses in their own words.
  * @throws {Error} When the project's rows cannot be prepared or its transforms cannot run.
  */
 export function valueRefusal(
@@ -72,9 +72,11 @@ export function valueRefusal(
   type: ChartTypeId,
   value: string,
 ): Refusal | undefined {
-  const ownPoints =
-    mapOf(project.spec)?.points && !pointsShareMapRows(project.spec, project.geography);
-  if (type === 'table' || ownPoints) return undefined;
+  const ownSymbols =
+    type === 'symbolMap' &&
+    mapOf(project.spec)?.points &&
+    !pointsShareMapRows(project.spec, project.geography);
+  if (type === 'table' || ownSymbols) return undefined;
   const problem = valueProblem(project, profileColumns(columnInputSpec(project)), value);
   return problem === undefined ? undefined : refusal(problem);
 }
