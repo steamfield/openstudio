@@ -9,6 +9,7 @@ import { lastActiveLabel } from './member-times';
 export function MembersTable({
   members,
   me,
+  passwords,
   now,
   onRole,
   onReset,
@@ -16,6 +17,7 @@ export function MembersTable({
 }: {
   members: MemberSummary[];
   me: string;
+  passwords: boolean;
   now: number;
   onRole: (member: MemberSummary) => void;
   onReset: (member: MemberSummary) => void;
@@ -62,6 +64,7 @@ export function MembersTable({
               {member.id !== me && (
                 <MemberMenu
                   member={member}
+                  passwords={passwords}
                   onRole={() => onRole(member)}
                   onReset={() => onReset(member)}
                   onRemove={() => onRemove(member)}

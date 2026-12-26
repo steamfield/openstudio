@@ -2,7 +2,7 @@
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { accountsServer } from '../../test/local-server';
 import { network } from '../../test/network/browser';
-import { holdStudioRequest } from '../../test/network/studio-server';
+import { answerWith, holdStudioRequest } from '../../test/network/studio-server';
 import { renderStudio } from '../../test/studio';
 
 test('Ada opens the account header and ordered actions with an Admin group', async () => {
@@ -158,4 +158,74 @@ test('a sign-out that cannot reach the server stays in the library and asks to t
   expect(logged.mock.calls.filter(([message]) => message === 'Could not sign out.')).toEqual([
     ['Could not sign out.', expect.any(TypeError)],
   ]);
+});
+
+const PASSWORDS_OFF = (me: Record<string, unknown>) => ({ ...me, passwords: false });
+
+/** Reads the account menu's item names after opening it from the trigger named `trigger`. */
+async function accountItems(studio: Awaited<ReturnType<typeof renderStudio>>, trigger: string) {
+  await studio.getByRole('button', { name: trigger, exact: true }).click();
+  const menu = studio.getByRole('menu', { name: 'Account', exact: true });
+  await expect.element(menu.getByRole('menuitem', { name: 'Agent tokens' })).toBeVisible();
+  return menu
+    .getByRole('menuitem')
+    .elements()
+    .map((item) => item.textContent);
+}
+
+test('an admin has no Change password item when the server turned passwords off', async () => {
+  await accountsServer();
+  network.use(answerWith('/me', PASSWORDS_OFF));
+  const studio = await renderStudio({ hash: '#/' });
+  expect(await accountItems(studio, 'Ada')).toEqual([
+    'Agent tokens',
+    'Members',
+    'Published',
+    'Sign-in',
+    'Assistant',
+    'System',
+    'Sign out',
+  ]);
+});
+
+test('a member has no Change password item when the server turned passwords off', async () => {
+  await accountsServer({ as: 'member' });
+  network.use(answerWith('/me', PASSWORDS_OFF));
+  const studio = await renderStudio({ hash: '#/' });
+  expect(await accountItems(studio, 'Bea')).toEqual(['Agent tokens', 'Sign out']);
+});
+
+test('a server that does not report passwords still offers Change password', async () => {
+  await accountsServer({ as: 'member' });
+  network.use(answerWith('/me', ({ passwords: _reported, ...me }) => me));
+  const studio = await renderStudio({ hash: '#/' });
+  expect(await accountItems(studio, 'Bea')).toEqual([
+    'Agent tokens',
+    'Change password',
+    'Sign out',
+  ]);
+});
+
+test('a profile whose passwords is not a boolean is unreadable and shows no account menu', async () => {
+  await accountsServer();
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => logged.mockRestore());
+  network.use(answerWith('/me', (me) => ({ ...me, passwords: 'no' })));
+  const studio = await renderStudio({ hash: '#/' });
+  await expect
+    .poll(() =>
+      logged.mock.calls.filter(([message]) => message === 'Could not load the account menu.'),
+    )
+    .toEqual([
+      [
+        'Could not load the account menu.',
+        expect.objectContaining({
+          name: 'StoreUnavailableError',
+          message: 'OpenStudio could not complete the request. Try again, or reload the page.',
+        }),
+      ],
+    ]);
+  await expect
+    .element(studio.getByRole('button', { name: 'Ada', exact: true }))
+    .not.toBeInTheDocument();
 });

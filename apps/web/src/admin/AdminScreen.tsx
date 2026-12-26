@@ -51,7 +51,7 @@ export function AdminScreen({ tab }: { tab: AdminTab }) {
             ))}
           </TabList>
           <TabPanel id="members">
-            <MembersPage api={api} me={account.status === 'ready' ? account.me.id : null} />
+            <MembersPage api={api} me={account.status === 'ready' ? account.me : null} />
           </TabPanel>
           <TabPanel id="published">
             <PublishedPage api={api} />

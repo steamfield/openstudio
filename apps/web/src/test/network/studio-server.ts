@@ -283,3 +283,19 @@ export function answerLastAgentEdit(
 export function refusalAnswer(refusal: Refusal): Response {
   return refusalResponse(refusal);
 }
+
+/**
+ * A handler that sends `GET {path}` to the real server and answers with the JSON body `change`
+ * returns for it, for a server state the test server isn't in, such as an older server's answer.
+ * Add it with `network.use(...)`.
+ */
+export function answerWith(path: string, change: (body: Record<string, unknown>) => unknown) {
+  return localRoute(
+    'GET',
+    (requested) => requested === `${STUDIO_V1}${path}`,
+    async ({ request }) => {
+      const body = (await (await forwardToServer(request)).json()) as Record<string, unknown>;
+      return Response.json(change(body));
+    },
+  );
+}
