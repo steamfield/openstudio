@@ -61,7 +61,7 @@ test('local-mode guidance includes logging flags, MCP bearer auth and the log di
       '| `--trust-proxy` | Trust forwarded headers; requires a public URL. |',
       "| `--token` | Require the terminal's token link for the first editor visit and `Authorization: Bearer <token>` for `/mcp`. Accounts mode refuses this flag. |",
       '| `--host <address>` | Docker-only override: `0.0.0.0` is accepted only with `OPENSTUDIO_DOCKER=1`. Native local mode always uses `127.0.0.1`. |',
-      '| `--log-level <level>` | Server file level: `trace`, `debug`, `info` (default), `warn`, `error`, `fatal` or `silent`. Stderr stays at `warn`. |',
+      '| `--log-level <level>` | Server file level: `trace`, `debug`, `info` (default), `warn`, `error`, `fatal` or `silent`. Stderr stays at `warn`; with `OPENSTUDIO_LOG_STDOUT=1` records go to stdout at this level instead. |',
       '| `--log-mcp-args` | Include up to 4 KB of arguments per tool call in the MCP log. |',
       '| `--version` or `-v` | Print the installed version; use without `local`. |',
     ].join('\n'),
