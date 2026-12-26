@@ -2,6 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Status: done 2026-12-26, merged to main.
 Started: 2026-12-25. Timebox: none. Landing branch: deliver/link-friction.
 Gate: `rr gate`. Filtered tests: `bun run test -- <path>`, server `cd apps/api && bun test <path>`. Typecheck: `bun run typecheck`.
 Runner: `rr` for the orchestrator's runs; lanes run filtered tests locally.

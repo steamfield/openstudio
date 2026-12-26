@@ -34,6 +34,7 @@ Phase 3 includes [17 · Stories and scrollytelling](17-stories-and-scrollytellin
 
 ## Recent deliveries
 
+- **26 December** · [Chart links that open well](archive/deliver-link-friction.md): years in linked tables get line, area and column suggestions, phones can copy the link, and the sign-in page says a chart is waiting.
 - **25 December** · [Chart links](archive/33-chart-links.md) open an OpenChart spec in Studio from any site, and survive sign-in. OpenChart moved to 10.0.0-rc.4.
 - **20 December, local main** · [Self-hosted accounts](archive/12-self-hosted-server.md) now support optional organization sign-in and SMTP. Passwords and manual links still work without either service. [Hosted embeds](archive/13-publish-and-hosted-embeds.md) include version links, correction and takedown.
 
