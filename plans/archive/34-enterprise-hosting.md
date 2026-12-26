@@ -394,6 +394,7 @@ Inline: version 0.2.0 in every workspace, CHANGELOG, docs/releasing.md, docs/tes
 - The release job ran the whole suite on one runner with a 30 minute limit, and had never run. It now checks that CI passed on the commit and tests only the packed builds.
 - Docs trial: an agent given only the Markdown set up a team server over HTTPS, with a first admin from settings, a daily backup and a restore, and one command failed on the way (a sign-in by `curl` without an `Origin` header). It had to read ahead for the admin settings, which now come before the start step.
 - Final review: eight findings, all fixed. A chart taken down or corrected on a bucket came back in its old form when the server was set back to its disk; backups held a world-readable copy of the accounts database; upgrading and moving to a bucket in one restart lost the disk's charts; the page that replaces a chart could name a runtime that wasn't in the bucket; the header that stops proxies buffering had no test; a second bucket move redirected to the wrong bucket; the image could be released from a commit CI had failed; and a server that doesn't own its database file couldn't start.
+- Fix review: the eight fixes hold, and it found two regressions in them, both fixed. Upgrading a server that had already moved to a bucket put its old disk copies back in front of readers, takedowns included; and a chart taken down on the disk after moving back lost its `embed.js`, so articles loading it got a 404.
 
 ## Follow-ups
 
@@ -402,3 +403,4 @@ Inline: version 0.2.0 in every workspace, CHANGELOG, docs/releasing.md, docs/tes
 - Replacing an Entra app registration changes everyone's subject, so each member has to be removed and invited again. An admin action to unlink a member's organization sign-in would do.
 - Files published on the server's disk stay there after a chart is taken down from a server that has moved to a bucket. Readers can't reach them, on the disk or after moving back.
 - The Datawrapper alternative blog post still says OpenStudio has no accounts, maps or hosted publishing.
+- A numbered version published to one bucket redirects to the next bucket once its chart is published again there, where that version may not exist.

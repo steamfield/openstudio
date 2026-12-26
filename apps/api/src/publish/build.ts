@@ -33,22 +33,26 @@ async function readerAssets(source: AssetSource) {
   return { manifest, assets };
 }
 
-/** The runtime this server ships, as the shared files a page loads, and the key of its module.
+/**
+ * What a chart's replacement page needs where it is written: the runtime this server ships, and the
+ * chart's loader, which articles keep loading. Also the key of the runtime's module.
+ * @param folder - The chart's stable folder, `c/<public id>/`.
  * @throws {Error} When the build is missing, malformed or changing.
  */
-export async function currentRuntime(source: AssetSource) {
+export async function replacementAssets(source: AssetSource, folder: string) {
   const { manifest, assets } = await readerAssets(source);
   const key = (path: string) => `runtime/${manifest.runtime}/${path.replace(/^runtime\//, '')}`;
   const files = assets
-    .filter(({ path }) => path.startsWith('runtime/'))
-    .map(
-      ({ path, bytes }): PublishedFile => ({
-        key: key(path),
+    .filter(({ path }) => path.startsWith('runtime/') || path === manifest.loader)
+    .map(({ path, bytes }): PublishedFile => {
+      const loader = path === manifest.loader;
+      return {
+        key: loader ? `${folder}embed.js` : key(path),
         contents: bytes,
-        cache: 'shared',
+        cache: loader ? 'stable' : 'shared',
         contentType: publishedContentType(path),
-      }),
-    );
+      };
+    });
   return { entry: key(manifest.entry), files };
 }
 

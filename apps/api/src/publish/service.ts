@@ -15,7 +15,8 @@ import type { Member } from '../accounts/types';
 import type { Logger } from '../logging';
 import type { RouteStore } from '../routes/charts';
 import { diskReaderBase, type ReaderAddresses } from './addresses';
-import { buildPublication, currentRuntime, type ReaderBuild } from './build';
+import { buildPublication, type ReaderBuild, replacementAssets } from './build';
+import { storedFile } from './inventory';
 import {
   commitFiles,
   type PublicationStore,
@@ -180,11 +181,13 @@ async function takedown(
   if (version !== row.version) throw new StaleVersionError(row.version);
   const prefix = `c/${row.publicId}/`;
   const pinned = editions(db, id);
-  // The page reports its height through a runtime, which has to be where the page is written.
+  // After a move, the runtime the page reports its height through and the chart's loader have to
+  // follow it.
   const own = `runtime/${pinned[0].runtime}/runtime.js`;
-  const runtime = (await sharedHere(state, own, currentLocation(db)))
-    ? { entry: own, files: [] }
-    : await currentRuntime(assets);
+  const here = currentLocation(db);
+  const complete =
+    storedFile(db, `${prefix}embed.js`)?.location === here && (await sharedHere(state, own, here));
+  const runtime = complete ? { entry: own, files: [] } : await replacementAssets(assets, prefix);
   const page: PublishedFile = {
     key: `${prefix}index.html`,
     cache: 'stable',

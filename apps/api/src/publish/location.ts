@@ -33,8 +33,7 @@ export function currentLocation(db: SqlDatabase): string {
 export function noteStorageLocation(db: SqlDatabase, location: string, logger: Logger): void {
   const recorded = currentLocation(db);
   if (recorded === location) return;
-  // Before locations were recorded, a chart's own address says whether it was on this disk.
-  const previous = recorded || (publishedOnDisk(db) ? DISK : '');
+  const previous = recorded || (claimDiskCharts(db) ? DISK : '');
   const published = db
     .prepare("SELECT 1 FROM publish_object WHERE cache != 'shared' LIMIT 1")
     .get();
@@ -49,24 +48,30 @@ export function noteStorageLocation(db: SqlDatabase, location: string, logger: L
     LOCATION_KEY,
     location,
   );
-  // Files and work from a version that didn't record locations belong to the one it ran with. When
-  // that isn't known, publishing looks for a shared file before it relies on it.
+  // Whatever is still unplaced belongs to the location it was written under. When that isn't known,
+  // publishing looks for a shared file before it relies on it.
+  const unplaced = recorded || location;
   db.prepare(
     "UPDATE publish_object SET location = ? WHERE location = '' AND (? != '' OR cache != 'shared')",
-  ).run(previous || location, previous);
-  db.prepare("UPDATE publish_journal SET location = ? WHERE location = ''").run(
-    previous || location,
-  );
+  ).run(unplaced, recorded);
+  db.prepare("UPDATE publish_journal SET location = ? WHERE location = ''").run(unplaced);
 }
 
-/** Whether any chart's address is under `/p/`, which only a server's own disk answers at. */
-function publishedOnDisk(db: SqlDatabase): boolean {
-  const ending = "'/p/c/' || publicId || '/'";
-  return Boolean(
+/**
+ * Places charts from before locations were recorded. A live chart whose address is under `/p/`,
+ * which only a server's own disk answers at, is on the disk.
+ * @returns Whether there were any.
+ */
+function claimDiskCharts(db: SqlDatabase): boolean {
+  const ownedByDiskChart = `EXISTS (
+    SELECT 1 FROM chart_publish WHERE published = 1
+    AND substr(url, -length('/p/c/' || publicId || '/')) = '/p/c/' || publicId || '/'
+    AND substr(key, 1, length('c/' || publicId || '/')) = 'c/' || publicId || '/'
+  )`;
+  const claim = (table: string) =>
     db
-      .prepare(
-        `SELECT 1 FROM chart_publish WHERE substr(url, -length(${ending})) = ${ending} LIMIT 1`,
-      )
-      .get(),
-  );
+      .prepare(`UPDATE ${table} SET location = ? WHERE location = '' AND ${ownedByDiskChart}`)
+      .run(DISK).changes;
+  claim('publish_journal');
+  return Number(claim('publish_object')) > 0;
 }

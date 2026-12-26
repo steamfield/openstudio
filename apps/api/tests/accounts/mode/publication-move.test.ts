@@ -185,6 +185,14 @@ describe('a chart published on the disk before the server moved to a bucket', ()
       expect(await atOldAddress('v/1/')).toEqual({ status: 404, location: null });
     });
 
+    test('keeps its loader when it is taken down on the disk', async () => {
+      await result(await f.publish(1));
+      moveBack();
+      await result(await f.request(`${f.path}?expectedVersion=2`, f.admin, { method: 'DELETE' }));
+      expect(await (await f.readerGet(embedded)).text()).toContain('no longer available');
+      expect(await atOldAddress('embed.js')).toEqual(served);
+    });
+
     test('keeps its correction when it was published again in between', async () => {
       await result(await f.publish(1));
       moveBack();
@@ -215,4 +223,20 @@ test('upgrading and moving to a bucket in one restart keeps charts on the disk r
   f.useBucket('https://cdn.example.org/', emptyStorage());
   expect(await loadedBy(url ?? '')).toEqual(complete);
   expect((await result(await f.request(f.path))).url).toBe(url);
+});
+
+test('upgrading a server that already moved to a bucket leaves its takedown in place', async () => {
+  const { url } = await result(await f.publish(0));
+  const bucket = emptyStorage();
+  f.useBucket('https://cdn.example.org/', bucket);
+  await result(await f.request(`${f.path}?expectedVersion=1`, f.admin, { method: 'DELETE' }));
+  // As a version that recorded neither locations nor where a takedown was written left them.
+  f.db.run("UPDATE publish_object SET location = ''");
+  f.db.prepare('UPDATE chart_publish SET url = ?').run(url ?? '');
+  noteStorageLocation(f.db, 'bucket', createLogger('silent'));
+  const old = await f.readerGet(url ?? '');
+  expect([old.status, old.headers.get('location')]).toEqual([
+    302,
+    `https://cdn.example.org${new URL(url ?? '').pathname.slice('/p'.length)}`,
+  ]);
 });
