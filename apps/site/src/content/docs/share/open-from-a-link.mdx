@@ -110,6 +110,8 @@ A link can't carry a Studio project, an OpenData chart result, CSV, a workbook o
 
 Studio supports links up to 500,000 characters in Chromium, Firefox and WebKit. The decoded JSON can be up to 5 MB (5,000,000 UTF-8 bytes) with up to 20,000 rows. Compression shortens the address but doesn't change those two limits.
 
+For a table of more than a few hundred rows, add `pagination: {pageSize: 10}` to the spec. Studio lays out every visible row, so a table that shows thousands at once can make the editor stop responding for a minute.
+
 Electron's `shell.openExternal` accepts up to 2,081 characters on Windows. Chat and mail apps can also cut links short. Offer a way to copy the whole link so people can paste it directly into the address bar.
 
 ## If the chart doesn't open
