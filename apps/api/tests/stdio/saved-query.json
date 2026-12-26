@@ -1,0 +1,14 @@
+{
+  "hash": "dd2d04aaf0b89a24",
+  "sql": "SELECT COUNT(*) AS n, SUM(contributionamount) AS total\nFROM \"tec/campaign-contributions:enriched\"\nWHERE filerident = 88252 AND contributionamount > 0 AND contributiondt BETWEEN '2026-07-01' AND '2026-09-24'",
+  "status": 200,
+  "ok": true,
+  "body": {
+    "columns": ["n", "total"],
+    "types": ["integer", "float"],
+    "rows": [[9, 4705347]],
+    "row_count": 1,
+    "execution_time_ms": 84.83,
+    "truncated": false
+  }
+}

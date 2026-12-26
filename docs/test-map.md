@@ -162,6 +162,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/release` | The packed server and binaries, and the reader tarball in an isolated Node and TypeScript project (outside the gate, `bun run test:release`). |
 | `apps/api/tests/routes` | Chart and assistant routes and the admin requirement. |
 | `apps/api/tests/routes/accounts` | Account routes: members, invites, profile, tokens and their contract. |
+| `apps/api/tests/stdio` | `openstudio mcp`: listing without a server, finding the folder from roots, data files, forwarding, retries and one run of the real command. |
 | `apps/api/tests/system` | The system routes: status, storage and the guard. |
 | `apps/api/tests/theme-routes` | Theme routes: validation, preconditions, fonts, OpenAPI and file safety. |
 | `apps/api/tests/theme-store` | The file theme store: integrity, lifetimes, publishing and workspace settings. |
