@@ -25,7 +25,7 @@ No app imports another app, and packages import no app. Nothing imports from `ap
 `@openstudio/core/<path>`; relative paths stay within a package. Core exports TypeScript
 source and needs no build step. `APP_VERSION` reads `packages/core/package.json`.
 Every workspace carries the root's version. `packages/core/src/assistant/` holds what the model sees and may do; it stays pure. Core tests may also import Vitest,
-Ajv, Node built-ins and OpenChart's static renderer.
+Ajv, Node built-ins, OpenChart's static renderer and its spec schema.
 
 The reader uses `parseProject` and `embedDocument` from core. It imports no app,
 mount, embed runtime or geography loader. `bun run pack:reader` bundles the

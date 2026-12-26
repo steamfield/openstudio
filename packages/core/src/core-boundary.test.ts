@@ -34,7 +34,12 @@ const FORBIDDEN: readonly [string, RegExp][] = [
 const TEST_ALLOWED_OUTSIDE = [path.join(PACKAGE, 'test'), path.join(PACKAGE, 'samples')];
 
 /** Packages only test files use: the static renderer that migration tests draw with and Ajv for tool schema checks. */
-const TEST_ALLOWED_PACKAGES = new Set(['vitest', '@opendata-ai/openchart-vanilla/static', 'ajv']);
+const TEST_ALLOWED_PACKAGES = new Set([
+  'vitest',
+  '@opendata-ai/openchart-vanilla/static',
+  '@opendata-ai/openchart-core/schema/vizspec.schema.json',
+  'ajv',
+]);
 
 // The lookbehind skips a quoted word such as the SQL keyword in `isWord(token, 'from')`.
 const SPECIFIER = /(?:(?<!['"])\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
