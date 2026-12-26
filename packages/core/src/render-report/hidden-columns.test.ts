@@ -4,7 +4,6 @@ import { tableSpec } from '../../test/generate/tables-custom';
 import { newProject } from '../project';
 import { renderReport } from './report';
 import { sizes } from './report.test-support';
-import { tableReport } from './table-map';
 
 const phone = sizes[1];
 
@@ -31,7 +30,10 @@ it('names five detail headings and counts the rest only at widths that hide them
 });
 
 it('keeps identity and withheld headings out of both the warning and column list', () => {
-  const spec = tableSpec([{ City: 'A', ID: 'a', Private: 4, Sales: 1 }], { rowKey: 'ID' });
+  const spec = tableSpec([{ City: 'A', ID: 'a', Private: 4, Sales: 1 }], {
+    rowKey: 'ID',
+    mobileLayout: 'priority',
+  });
   spec.columns[2].label = 'Secret';
   const project = { ...newProject(spec), columns: { Private: { hidden: true } } };
   const [view] = renderReport(project, [phone]).sizes;
@@ -40,7 +42,10 @@ it('keeps identity and withheld headings out of both the warning and column list
 });
 
 it('keeps static column positions aligned when an earlier heading is withheld', () => {
-  const spec = tableSpec([{ ID: 'a', City: 'A', Sales: 1 }], { rowKey: 'ID' });
+  const spec = tableSpec([{ ID: 'a', City: 'A', Sales: 1 }], {
+    rowKey: 'ID',
+    mobileLayout: 'priority',
+  });
   spec.columns[1].priority = 1;
   const [view] = renderReport(newProject(spec), [phone], undefined, () => ({
     spec,
@@ -53,18 +58,21 @@ it('keeps static column positions aligned when an earlier heading is withheld', 
 });
 
 it('reports no detail columns for an empty column list', () => {
-  const spec = tableSpec([{ City: 'A' }], { columns: [] });
-  expect(tableReport(spec, phone).report.checks).toEqual([]);
+  const spec = tableSpec([{ City: 'A' }], { columns: [], mobileLayout: 'priority' });
+  expect(renderReport(newProject(spec), [phone]).sizes[0].checks).toEqual([]);
 });
 
-it('reports no detail columns for a scrolling table', () => {
-  const spec = tableSpec([{ City: 'A', Sales: 1 }], { mobileLayout: 'scroll' });
-  expect(tableReport(spec, phone).report.checks).toEqual([]);
-});
+it.each(['scroll', 'cards', undefined] as const)(
+  'reports no detail columns for a %s layout',
+  (mobileLayout) => {
+    const spec = tableSpec([{ City: 'A', Sales: 1 }], { mobileLayout });
+    expect(renderReport(newProject(spec), [phone]).sizes[0].checks).toEqual([]);
+  },
+);
 
-it('withholds the row key when checking a table without a project', () => {
-  const spec = tableSpec([{ City: 'A', ID: 'a' }], { rowKey: 'ID' });
-  const { report } = tableReport(spec, phone);
-  expect(report.checks).toEqual([]);
-  expect(report.table?.columns).toEqual([{ name: 'City' }]);
+it('gives no warning when only the row key is hidden', () => {
+  const spec = tableSpec([{ City: 'A', ID: 'a' }], { rowKey: 'ID', mobileLayout: 'priority' });
+  const [view] = renderReport(newProject(spec), [phone]).sizes;
+  expect(view.checks).toEqual([]);
+  expect(view.table?.columns).toEqual([{ name: 'City' }]);
 });

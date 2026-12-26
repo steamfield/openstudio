@@ -3,7 +3,7 @@ import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap, compileTable } from '@opendata-ai/openchart-engine';
 import { withheldColumns } from '../assistant/withheld';
 import type { GeographyRef } from '../geography/types';
-import { newProject, type StudioProject } from '../project';
+import type { StudioProject } from '../project';
 import { overflowsPhone } from '../table/phone-fit';
 import { chromeReport, legendReport } from './chart';
 import { hiddenColumnWarnings } from './hidden-columns';
@@ -18,8 +18,8 @@ import type { MeasureText, ReportSize, SizeReport } from './report';
 export function tableReport(
   table: TableSpec,
   size: ReportSize,
-  measure?: MeasureText,
-  project: StudioProject = newProject(table),
+  measure: MeasureText | undefined,
+  project: StudioProject,
   tableColumns?: number[],
 ) {
   const withheld = withheldColumns(project).rows;

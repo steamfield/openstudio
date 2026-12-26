@@ -126,5 +126,13 @@ Test cases: listed as Behavior in each brief. Each lane writes the tests for its
 ## Log
 
 - Plan critique (2026-12-26): six findings on this plan, all applied. Lane c was split into warnings and table defaults; lane b took the release test and a lane review; a pending table's default layout and the type-switch rule are now written down.
+- Lane a review: four blocks and a follow-up. Fixed: `value` is reserved before the named type is built; a spec that already plots it is left alone; maps whose symbols have their own rows; a refused operation keeps its call number; a table made by an operation is not called a suggestion. Rejected: carrying an authored width when the measure changes, since the editor's column picker drops it too.
+- Gate: the embed's chart file grew 8 kB, because the mount imported one text helper from `sequence.ts`, which brings the whole report. The helper now has its own file and the embed is its old size.
+- Final review: one block and two follow-ups, all fixed. The hidden-column warning also fired for the cards layout, which shows every column. A misspelled `value` could be refused for a reason of the named type instead. `tableReport` had a default project only tests used.
+- Exercise: one `create_chart` call each made a map, a bar chart and a table with the asked column; each warning's suggested fix cleared the warning.
 
 ## Follow-ups
+
+- OpenChart: a percent map's legend prints a second line holding only "%"; a table's "Showing 1–10 of 51" sits against the left edge; a symbol map's size key slightly overlaps the map at phone width.
+- `create_chart` with `type: grouped-bar` on wide data still needs a `chartType.choose` call in `operations`.
+- `labels.overlap` warns once per panel of small multiples.

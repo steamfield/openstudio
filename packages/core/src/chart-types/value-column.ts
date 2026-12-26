@@ -7,6 +7,7 @@ import { columnInputSpec } from '../operations/columns';
 import type { OperationCall, OperationResult } from '../operations/types';
 import type { StudioProject } from '../project';
 import { rowIdentities } from '../row-identities';
+import { mapOf } from '../spec-kind';
 import { autoAssign, profileColumns, readAssignment } from './assign';
 import { chartTypeDef } from './registry';
 import type { ChartTypeDef, ColumnAssignment, ColumnProfile, RoleId } from './types';
@@ -58,6 +59,24 @@ function valueProblem(
   if (rowIdentities(project).has(value) || project.columns?.[value]?.hidden)
     return `${quoted(value)} is hidden or identifies rows, so it cannot be the value. ${choices}`;
   return `There is no ${quoted(value)} column in the data. ${choices}`;
+}
+
+/**
+ * Why no chart of `type` could plot `value` from the data as it arrived, so the reason comes before
+ * any the type itself gives. Undefined when it could, and for a table or a map whose symbols have
+ * rows of their own, which {@link valueColumnCalls} refuses in their own words.
+ * @throws {Error} When the project's rows cannot be prepared or its transforms cannot run.
+ */
+export function valueRefusal(
+  project: StudioProject,
+  type: ChartTypeId,
+  value: string,
+): Refusal | undefined {
+  const ownPoints =
+    mapOf(project.spec)?.points && !pointsShareMapRows(project.spec, project.geography);
+  if (type === 'table' || ownPoints) return undefined;
+  const problem = valueProblem(project, profileColumns(columnInputSpec(project)), value);
+  return problem === undefined ? undefined : refusal(problem);
 }
 
 /** The current roles with `value` alone in `role`, taken out of any other role that held it. */

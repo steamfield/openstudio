@@ -229,6 +229,7 @@ it('reports the complete layout summary for a small table', () => {
   // Keep these authored columns and their settings when reading the table.
   const spec: TableSpec = {
     type: 'table',
+    mobileLayout: 'priority',
     watermark: false,
     data: dataTable([{ region: 'North', value: 12 }]).rows,
     columns: [

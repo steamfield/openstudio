@@ -4,7 +4,11 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { withheldColumns } from '@openstudio/core/assistant/withheld';
 import { readMeasure } from '@openstudio/core/chart-types/measure';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
-import { valueAssignment, valueColumnCalls } from '@openstudio/core/chart-types/value-column';
+import {
+  valueAssignment,
+  valueColumnCalls,
+  valueRefusal,
+} from '@openstudio/core/chart-types/value-column';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
 import { readOptional, readString } from '@openstudio/core/operations/define';
 import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
@@ -39,6 +43,13 @@ type BuiltChart =
 
 /** True for a spec or JSON document sent with no type, which keeps the drawing it came with. */
 const keepsOwnDrawing = (input: CreateInput) => input.fromJson && input.type === undefined;
+
+/** Why `value` cannot be plotted, before the named type can be refused for another reason. */
+function refusedValue(input: CreateInput): Refusal | undefined {
+  const value = readOptional(input, 'value', readString);
+  const named = CHART_TYPE_METADATA.find(({ id }) => id === input.type);
+  return named && value !== undefined ? valueRefusal(input.project, named.id, value) : undefined;
+}
 
 /**
  * The project in its first type: the named one, plotting `value` where the type has a role for it
@@ -107,6 +118,8 @@ async function buildChart(
   calls: readonly OperationCall[],
   context: ToolContext,
 ): Promise<BuiltChart> {
+  const refused = refusedValue(input);
+  if (refused) return { ok: false, failure: refused };
   const typed = await withInitialType(input, context);
   if (!typed.ok) return { ok: false, failure: typed };
   const valued = withValue(typed.project, input, context);

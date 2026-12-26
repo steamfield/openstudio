@@ -19,6 +19,7 @@ const routes = tableSpec(
     totalRow: true,
     pagination: { pageSize: 1 },
     search: true,
+    mobileLayout: 'priority',
   },
 );
 const operation = {

@@ -6,12 +6,16 @@ import type { SizeReport } from './report';
 const MAX_HEADINGS = 5;
 const MAX_HEADING_LENGTH = 120;
 
-/** Lists only public headings absent from the unexpanded table at this width. */
+/**
+ * Lists only public headings absent from the unexpanded table at this width. Only the `priority`
+ * layout hides columns: cards, which is also the default, and scroll show every one.
+ */
 export function hiddenColumnWarnings(
   table: TableSpec,
   width: number,
   withheld: ReadonlySet<string>,
 ): SizeReport['checks'] {
+  if (table.mobileLayout !== 'priority') return [];
   const visible = new Set(staticColumns(table, width));
   const hidden = table.columns.filter(
     ({ key }, index) => !visible.has(index) && !withheld.has(key),

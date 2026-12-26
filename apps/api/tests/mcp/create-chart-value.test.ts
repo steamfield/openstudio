@@ -73,6 +73,15 @@ test('value is kept out of the other roles while the named type is built', async
   expect(axes(await saved())).toEqual({ x: 'Week', y: 'Sales' });
 });
 
+test('a misspelled value is the reason given, ahead of one the named type has', async () => {
+  const { create, store } = await creator();
+  const csv = 'Sales,Week\n10,1\n10,2\n20,3';
+  expect(await create({ csv, type: 'line', value: 'Slaes' })).toEqual(
+    refusal('There is no “Slaes” column in the data. Number columns: Sales, Week.'),
+  );
+  expect(await store.list()).toEqual([]);
+});
+
 test('a spec that already plots value in the named type keeps its own drawing', async () => {
   const { create, saved } = await creator();
   const spec = {
