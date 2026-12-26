@@ -3,7 +3,8 @@ import { contrastRatio, resolveTheme } from '@opendata-ai/openchart-core';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, onTestFinished, test } from 'vitest';
+import { render } from 'vitest-browser-react/pure';
 import { choose } from '../../../test/data-step';
 import {
   expectUndo,
@@ -13,6 +14,7 @@ import {
 } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { chooseSample, preview, sectionHead } from '../../../test/visualize-step';
+import { ContrastNote } from './ContrastNote';
 
 const orange = '#d9622b';
 
@@ -80,6 +82,40 @@ test('a color below 3 to 1 reports the exact contrast and a dark color clears it
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(warning).not.toBeInTheDocument();
 });
+test.each([
+  ['bar', 'Bar color', 'Color by', 'Highlight color'],
+  ['line', 'Acme color', 'Color mode', 'Acme color'],
+] as const)(
+  'a transparent background omits contrast for %s colors and highlights',
+  async (type, label, mode, highlight) => {
+    const project = authored(type, (chart) => {
+      chart.theme = { colors: { background: 'transparent' } };
+    });
+    const studio = await renderStudio({ project });
+    const warning = studio.getByText('Low contrast', { exact: true });
+    await expect.element(studio.getByRole('textbox', { name: label, exact: true })).toBeVisible();
+    await expect.element(warning).not.toBeInTheDocument();
+    await pressChoice(studio, mode, 'Highlight');
+    await expect
+      .element(studio.getByRole('radio', { name: 'Highlight', exact: true }))
+      .toBeChecked();
+    await expect
+      .element(studio.getByRole('textbox', { name: highlight, exact: true }))
+      .toBeVisible();
+    await expect.element(warning).not.toBeInTheDocument();
+  },
+);
+
+// The color picker accepts only opaque hex colors.
+test.each(['#ffffff80', 'unreadable'])('contrast clears for a foreground of %s', async (color) => {
+  const note = await render(<ContrastNote color="#ffffff" background="#ffffff" />);
+  onTestFinished(() => note.unmount());
+  const warning = note.getByText('Low contrast, 1.0:1 on the background.', { exact: true });
+  await expect.element(warning).toBeVisible();
+  await note.rerender(<ContrastNote color={color} background="#ffffff" />);
+  await expect.element(note.getByText('Low contrast', { exact: true })).not.toBeInTheDocument();
+});
+
 test('line shape, point symbols and endpoint affixes each have a named undo', async () => {
   const studio = await renderStudio();
   await expect
