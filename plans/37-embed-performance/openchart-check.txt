@@ -1,0 +1,33 @@
+$ node scripts/check-tree-shaking.mjs
+Residue of a bare import (budget 1024 bytes of own code per entry unless noted)
+  ok   @opendata-ai/openchart-core              own        0 bytes
+  ok   @opendata-ai/openchart-core/internal     own        0 bytes
+  ok   @opendata-ai/openchart-engine            own      921 bytes  (pulls in: core 5.2 kB)
+  ok   @opendata-ai/openchart-engine/internal   own      137 bytes
+  ok   @opendata-ai/openchart-vanilla           own      193 bytes
+  ok   @opendata-ai/openchart-vanilla/static    own       31 bytes
+  ok   @opendata-ai/openchart-vanilla/static-png own     1093 bytes (budget 1280)
+  ok   @opendata-ai/openchart-vanilla/story     own      166 bytes
+  ok   @opendata-ai/openchart-vanilla/sequence  own       31 bytes
+  ok   @opendata-ai/openchart-react             own        0 bytes
+  ok   @opendata-ai/openchart-vue               own        0 bytes
+
+Single named import, minified
+  ok   chartSequence from vanilla/sequence   658.1 kB (221.7 kB gzip), budget 690.0 kB
+  ok   renderSequenceStepSVG from vanilla/static   622.0 kB (211.1 kB gzip), budget 670.0 kB
+  ok   renderStaticSVG from vanilla/static  1016.0 kB (351.0 kB gzip), budget 1017.0 kB
+  ok   renderStaticPNG from vanilla/static-png  1025.6 kB (354.9 kB gzip), budget 1027.0 kB
+  ok   createFontMeasure from vanilla/static-png     4.4 kB (2.2 kB gzip), budget 4.5 kB
+  ok   createSankey from vanilla            250.3 kB (88.2 kB gzip), budget 252.0 kB
+  ok   createTable from vanilla             229.8 kB (79.2 kB gzip), budget 232.0 kB
+  ok   createBarList from vanilla           243.8 kB (85.2 kB gzip), budget 246.0 kB
+  ok   createGraph from vanilla             277.4 kB (97.2 kB gzip), budget 279.0 kB
+  ok   createTileMap from vanilla           305.3 kB (107.7 kB gzip), budget 307.0 kB
+  ok   createGeoMap from vanilla            588.0 kB (208.3 kB gzip), budget 590.0 kB
+  ok   createChart from vanilla             874.0 kB (296.0 kB gzip), budget 885.0 kB
+  ok   Sankey from react                    258.9 kB (91.0 kB gzip), budget 260.0 kB
+  ok   DataTable from react                 239.9 kB (82.5 kB gzip), budget 241.0 kB
+  ok   Chart from react                     927.0 kB (313.9 kB gzip), budget 928.0 kB
+  ok   Sankey from vue                      258.1 kB (90.9 kB gzip), budget 260.0 kB
+  ok   Chart from vue                       927.2 kB (314.0 kB gzip), budget 928.0 kB
+  ok   Chart from svelte                    925.7 kB (313.7 kB gzip), budget 926.0 kB
