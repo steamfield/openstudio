@@ -98,7 +98,7 @@ Bun does not intercept requests through MSW. In `apps/api/tests`, declare each m
 
 ## Playwright keep list
 
-Wall-clock timings (the median list time in `apps/web/src/store/capacity.test.ts`, the frame rate in `e2e/data-grid.spec.ts`) depend on the runner, so they report and do not gate, as bundle size does. Tests keep the functional assertions beside them.
+Wall-clock timings (the median list time in `apps/web/src/store/capacity.test.ts`, the frame rate in `e2e/data-grid.spec.ts`) depend on the runner, so they report and do not gate, as bundle size does. The report opens a 20,000-row grid (`DATA_GRID_ROWS`); the gate opens 5,000. Tests keep the functional assertions beside them.
 
 Add a Playwright case only when it needs a reload, a second tab, a real download or upload, deployment wiring, or layout measurements such as overflow at a specific viewport. Test editor interactions in Vitest at a laptop viewport. Name the boundary in the migration lane's brief. [Phase 7 plan](../plans/archive/sprint-operations-library.md#phase-7-tests-on-the-trophy-runs-between-phases-2-and-3)
 

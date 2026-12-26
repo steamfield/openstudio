@@ -56,6 +56,9 @@ export function requireTimings(
 /** The ids the measured runs print, in report order. */
 const EXPECTED_IDS = ['store-list-200-charts', 'data-grid-flick'] as const;
 
+/** The data grid's size for the report; in the gate `e2e/data-grid.spec.ts` opens a smaller one. */
+const MEASURED_SIZES = { DATA_GRID_ROWS: '20000' };
+
 /** The commands that print timing lines. Playwright builds the app itself through its web server. */
 const MEASURED_RUNS: readonly (readonly string[])[] = [
   // Vitest hides a passing test's console output unless told otherwise.
@@ -73,7 +76,11 @@ const MEASURED_RUNS: readonly (readonly string[])[] = [
 
 /** Runs one measured command and returns what it printed. @throws When it exits non-zero. */
 function outputOf([command, ...args]: readonly string[]): string {
-  const run = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const run = spawnSync(command, args, {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, ...MEASURED_SIZES },
+  });
   const output = `${run.stdout}${run.stderr}`;
   if (run.status !== 0) {
     throw new Error(`${[command, ...args].join(' ')} exited with ${run.status}:\n${output}`);

@@ -2,14 +2,19 @@ import { expect, type Page, test } from '@playwright/test';
 import { throttle } from './support/fixtures';
 import { goToStep } from './support/shell';
 
-const ROWS = 20_000;
+/**
+ * Rows in the project; the flick ends near row 200. `bun run report:timings` asks for 20,000,
+ * the size the frame rate bar is set for. Opening that many takes about 5 s of CPU on a CI
+ * runner, which is as long as a wait may last.
+ */
+const ROWS = Number(process.env.DATA_GRID_ROWS ?? 5000);
 const COLUMNS = 30;
 /** The flick the bar is set for: 2,000 pixels a second for 3 seconds from the top. */
 const SCROLL_PIXELS_PER_SECOND = 2000;
 const SCROLL_SECONDS = 3;
 
 /**
- * A saved project file of 20,000 rows by 30 number columns, in the format version 2 envelope
+ * A saved project file of `ROWS` rows by 30 number columns, in the format version 2 envelope
  * with a table chart. A text import cannot carry that many columns, since its rows as JSON are
  * limited to 5 MB, so the new-chart screen opens it as a project, which has a 20 MB limit.
  */
@@ -38,7 +43,7 @@ function bigProject(): string {
       data: rows,
       columns,
       pagination: { pageSize: 10 },
-      chrome: { title: 'Twenty thousand rows' },
+      chrome: { title: 'A long table' },
     },
     source: rows,
     sourceKey: '_rowId',
@@ -116,7 +121,7 @@ async function flick(page: Page): Promise<Flick> {
 // Boundary: the built app's windowed layout during a real browser scroll, which guards it
 // against react-aria-components upgrades. Frame rate is reported by `bun run report:timings`,
 // not asserted: it depends on the host.
-test('a 20,000 by 30 grid scrolls a 2,000 px/s flick with no blank area', async ({
+test('a grid of thousands of rows scrolls a 2,000 px/s flick with no blank area', async ({
   page,
 }, info) => {
   test.setTimeout(180_000);
