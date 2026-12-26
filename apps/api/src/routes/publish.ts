@@ -1,6 +1,7 @@
 /** Members publish a saved revision. Only administrators see the management controls. */
 import { createRoute, z } from '@hono/zod-openapi';
 import { isChartId } from '@openstudio/library/chart-id';
+import type { AccountsDeps } from '../accounts/deps';
 import type { Member } from '../accounts/types';
 import { recordRequest } from '../audit';
 import { AppError, errorResponse } from '../errors';
@@ -155,8 +156,7 @@ function actor(member: Member | null) {
 }
 
 /** The session guard supplies the member and verifies write origins and CSRF. */
-export function publishRoutes(service: Publishing) {
-  const { accounts } = service;
+export function publishRoutes(service: Publishing, accounts: AccountsDeps) {
   const router = createRouter();
   router.use('/admin/published', requireAdmin());
   router.openapi(list, (c) => c.json(service.list(), 200));

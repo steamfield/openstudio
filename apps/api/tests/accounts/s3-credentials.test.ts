@@ -105,6 +105,19 @@ test('credentials within five minutes of expiring are replaced before the next r
   expect(endpoint.fetches).toBe(2);
 });
 
+test('credentials that still work outlast a failed renewal, and the next request renews again', async () => {
+  containerCredentials((n) => issued(n, n === 1 ? 4 : HOUR));
+  const { storage, signedWith } = roleBucket();
+  await storage.remove(PAGE);
+  const endpoint = process.env.AWS_CONTAINER_CREDENTIALS_FULL_URI;
+  // With no provider to ask, the renewal fails at once.
+  delete process.env.AWS_CONTAINER_CREDENTIALS_FULL_URI;
+  await storage.remove(PAGE);
+  process.env.AWS_CONTAINER_CREDENTIALS_FULL_URI = endpoint;
+  await storage.remove(PAGE);
+  expect(signedWith).toEqual([signedBy(1), signedBy(1), signedBy(2)]);
+});
+
 test('two publishes at once fetch credentials once', async () => {
   const endpoint = containerCredentials((n) => issued(n, HOUR));
   const { storage, signedWith } = roleBucket();

@@ -47,7 +47,10 @@ async function roleKeys(): Promise<RoleKeys> {
   return fromNodeProviderChain()();
 }
 
-/** Caches fetched keys until they near expiry. A failed fetch is forgotten, so the next call retries. */
+/**
+ * Caches fetched keys until they near expiry. A failed fetch is forgotten, so the next call retries;
+ * until the cached keys really expire, a failed renewal goes on using them.
+ */
 function renewedBeforeExpiry(fetchKeys: () => Promise<RoleKeys>): () => Promise<SigningKeys> {
   let current: RoleKeys | undefined;
   let pending: Promise<RoleKeys> | undefined;
@@ -55,19 +58,22 @@ function renewedBeforeExpiry(fetchKeys: () => Promise<RoleKeys>): () => Promise<
     try {
       current = await fetchKeys();
       return current;
+    } catch (error) {
+      if (current && !expiresWithin(current, 0)) return current;
+      throw error;
     } finally {
       pending = undefined;
     }
   }
   return async () => {
-    if (current && !nearExpiry(current)) return current;
+    if (current && !expiresWithin(current, RENEW_BEFORE_EXPIRY_MS)) return current;
     pending ??= renew();
     return pending;
   };
 }
 
-function nearExpiry({ expiration }: RoleKeys): boolean {
-  return expiration !== undefined && expiration.getTime() - Date.now() < RENEW_BEFORE_EXPIRY_MS;
+function expiresWithin({ expiration }: RoleKeys, ms: number): boolean {
+  return expiration !== undefined && expiration.getTime() - Date.now() <= ms;
 }
 
 /** Stops waiting after the timeout. The chain takes no abort signal, so its own work may finish later. */

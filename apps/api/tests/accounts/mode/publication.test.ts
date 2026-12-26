@@ -125,10 +125,9 @@ test('a changed chart has one winning correction, a retained version, and an adm
   };
   const meta = await f.store.put({ meta: f.meta, body: serializeProject(changed) });
   expect((await result(await f.request(f.path))).changed).toBe(true);
-  const [response, stale] = await Promise.all([
-    f.publish(1, meta.revision),
-    f.publish(1, meta.revision),
-  ]);
+  const both = await Promise.all([f.publish(1, meta.revision), f.publish(1, meta.revision)]);
+  // Either request can reach the writer first; exactly one wins.
+  const [response, stale] = both.toSorted((a, b) => a.status - b.status);
   const next = await result(response);
   expect([stale.status, (await stale.json()).error.code]).toEqual([409, 'stale_version']);
   expect(next).toMatchObject({ url: first.url, changed: false, version: 2, title: 'Correction' });

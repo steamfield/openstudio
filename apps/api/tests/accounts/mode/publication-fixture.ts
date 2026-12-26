@@ -121,6 +121,7 @@ export async function fixture() {
     logs,
     embedded,
     storage,
+    db: accounts.db,
     site,
     runtime,
     restart(origin = site.origin) {

@@ -310,7 +310,8 @@ function mountResourceRoutes(
   app.route('/_studio/v1', presenceRoutes(presence));
   mountEventRoutes(app, options, presence, dependencies.streams);
   if (options.mode === 'accounts' && options.accounts) {
-    if (dependencies.publish) app.route('/_studio/v1', publishRoutes(dependencies.publish));
+    if (dependencies.publish)
+      app.route('/_studio/v1', publishRoutes(dependencies.publish, options.accounts));
     app.route('/_studio/v1', accountRoutes(options.accounts, options.version));
     app.route('/_studio/v1', adminRoutes(options.accounts));
     app.route('/_studio/v1', assistantSettingsRoutes(options.accounts));

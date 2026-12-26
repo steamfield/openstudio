@@ -29,7 +29,9 @@ function server() {
   });
   return {
     store: (key: string, cache: string) =>
-      db.prepare('INSERT INTO publish_object VALUES (?, 1, ?, ?)').run(key, 'text/html', cache),
+      db
+        .prepare('INSERT INTO publish_object(key, bytes, contentType, cache) VALUES (?, 1, ?, ?)')
+        .run(key, 'text/html', cache),
     start(location: string) {
       noteStorageLocation(db, location, logger);
       return lines.splice(0);
