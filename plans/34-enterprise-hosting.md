@@ -306,7 +306,7 @@ Rules:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | deploy/kubernetes/, deploy/aws/, deploy/publishing/README.md, deploy/publishing/verify.ts, apps/api/tests/deploy/kubernetes-manifest.test.ts, apps/api/tests/deploy/aws-template.test.ts | | | opus | running | deliver/enterprise-hosting-4a | |
+| a | M | deploy/kubernetes/, deploy/aws/, deploy/publishing/README.md, deploy/publishing/verify.ts, apps/api/tests/deploy/kubernetes-manifest.test.ts, apps/api/tests/deploy/aws-template.test.ts | | | opus | merged | deliver/enterprise-hosting-4a | |
 | b | M | apps/site/src/content/docs/self-hosting/set-up-for-a-team.mdx, apps/site/src/content/docs/self-hosting/organization-sign-in.mdx, apps/site/src/content/docs/self-hosting/docker.mdx, apps/site/src/content/docs/self-hosting/back-up-and-upgrade.mdx, apps/site/src/content/docs/configuration/, apps/site/src/lib/docs.ts, apps/site/src/lib/docs.test.ts | | | opus | running | deliver/enterprise-hosting-4b | |
 | c | M | apps/site/src/content/docs/self-hosting/kubernetes.mdx, apps/site/src/content/docs/self-hosting/aws.mdx, apps/site/src/content/docs/self-hosting/publish-to-your-cdn.mdx, apps/site/src/content/docs/choose-how-to-run/compare.mdx, apps/site/src/content/docs/share/embed-on-your-site.mdx, docs/hosting-for-customers.md, README.md | | | opus | running | deliver/enterprise-hosting-4c | |
 
