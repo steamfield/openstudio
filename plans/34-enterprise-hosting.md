@@ -295,6 +295,7 @@ Test cases:
 
 Demo: a fresh agent given only the docs' Markdown sets up a team server; the manifest runs on a local k3s; `cfn-lint` passes on the AWS template.
 Depends on: phase 3
+Scaffold: 89ef4362
 
 Rules:
 
@@ -305,9 +306,9 @@ Rules:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | deploy/kubernetes/, deploy/aws/, deploy/publishing/README.md, deploy/publishing/verify.ts, apps/api/tests/deploy/kubernetes-manifest.test.ts, apps/api/tests/deploy/aws-template.test.ts | | | opus | pending | | |
-| b | M | apps/site/src/content/docs/self-hosting/set-up-for-a-team.mdx, apps/site/src/content/docs/self-hosting/organization-sign-in.mdx, apps/site/src/content/docs/self-hosting/docker.mdx, apps/site/src/content/docs/self-hosting/back-up-and-upgrade.mdx, apps/site/src/content/docs/configuration/, apps/site/src/lib/docs.ts, apps/site/src/lib/docs.test.ts | | | opus | pending | | |
-| c | M | apps/site/src/content/docs/self-hosting/kubernetes.mdx, apps/site/src/content/docs/self-hosting/aws.mdx, apps/site/src/content/docs/self-hosting/publish-to-your-cdn.mdx, apps/site/src/content/docs/choose-how-to-run/compare.mdx, apps/site/src/content/docs/share/embed-on-your-site.mdx, docs/hosting-for-customers.md, README.md | | | opus | pending | | |
+| a | M | deploy/kubernetes/, deploy/aws/, deploy/publishing/README.md, deploy/publishing/verify.ts, apps/api/tests/deploy/kubernetes-manifest.test.ts, apps/api/tests/deploy/aws-template.test.ts | | | opus | running | deliver/enterprise-hosting-4a | |
+| b | M | apps/site/src/content/docs/self-hosting/set-up-for-a-team.mdx, apps/site/src/content/docs/self-hosting/organization-sign-in.mdx, apps/site/src/content/docs/self-hosting/docker.mdx, apps/site/src/content/docs/self-hosting/back-up-and-upgrade.mdx, apps/site/src/content/docs/configuration/, apps/site/src/lib/docs.ts, apps/site/src/lib/docs.test.ts | | | opus | running | deliver/enterprise-hosting-4b | |
+| c | M | apps/site/src/content/docs/self-hosting/kubernetes.mdx, apps/site/src/content/docs/self-hosting/aws.mdx, apps/site/src/content/docs/self-hosting/publish-to-your-cdn.mdx, apps/site/src/content/docs/choose-how-to-run/compare.mdx, apps/site/src/content/docs/share/embed-on-your-site.mdx, docs/hosting-for-customers.md, README.md | | | opus | running | deliver/enterprise-hosting-4c | |
 
 Contracts, implemented in the scaffold:
 
@@ -315,6 +316,19 @@ Contracts, implemented in the scaffold:
 - `apps/api/tests/deploy/publish-config.test.ts`: the compose default tag is the package's minor version; every name in `.env.example` is a setting the server or Compose reads.
 - The six self-hosting pages exist with frontmatter, title and order, so links between lanes b and c resolve: static-build 1, set-up-for-a-team 2, docker 3, organization-sign-in 4, publish-to-your-cdn 5, kubernetes 6, aws 7, back-up-and-upgrade 8.
 - File names lane c's pages link to: `deploy/kubernetes/openstudio.yaml`, `deploy/aws/publishing.yaml`.
+
+Facts the lanes rely on, true in the scaffold:
+
+- Health: `GET /_studio/v1/health` answers 200 with `{"version":"0.2.0"}` for any Host header.
+- `OPENSTUDIO_ADMIN_EMAIL` with `OPENSTUDIO_WORKSPACE` and a password, or with organization-only sign-in, creates the first admin at start. Then no setup code is printed.
+- Secrets take a `_FILE` form. The full list is `SECRET_SETTINGS` in `cli/environment.ts`.
+- The image logs to stdout as JSON lines, with start-up text in between. Audit lines have `"event":"audit"`, contain member emails, and also go to `/data/.openstudio/logs/audit.log`, which keeps six files of 20 MB. Attempts past the form budget aren't audited.
+- Scheduled backups go to `<backup directory>/scheduled/`, the first one 10 seconds after start. They hold the folder's charts and database, but not a bucket's files.
+- With `OPENSTUDIO_S3_AUTH=aws` the server uses AWS's default provider chain. A failed publication logs `Publication failed` with `storage`, `causeName` and `causeCode`.
+- Moving publication storage: charts published before stay where they were and can't be taken down until the server is set back. The start logs a warning naming both places. New publications work in the new place.
+- An upgrade stops the old server first. A new container on the same folder waits for the old one's lock for up to 20 seconds, then refuses to start.
+- `.env` values with `$` or `#` need single quotes.
+- The unpublished page in a CDN is cached for a minute, numbered versions for a day.
 
 Test cases:
 
