@@ -305,6 +305,7 @@ Inline: version 0.2.0 in every workspace, CHANGELOG, docs/releasing.md, docs/tes
 - Lanes write their own tests from the case lists instead of the scaffold. The user's standing rule is one review per phase and none per lane, so auth lanes carry no `review: lane`.
 - Lane 1a put its public health cases in `tests/mcp/guards.test.ts`; they moved to `tests/public-mode/public-mode-guards.test.ts` when it landed, since they test public mode.
 - Lane 1b: a missing `.openstudio` folder is retried rather than reported as a lost lock, so the "served folder is gone" message still appears. The abandoned window is counted in looks, not elapsed time.
+- Phase 1 review: six findings, all fixed. `bun --watch` waited 20 s for its own lock, Kubernetes service variables were reported as unread settings, a failing refresh was silent, a server that had lost its folder could delete the new owner's backup key, the wait at start was silent and ignored SIGTERM, and one test depended on disk space.
 
 ## Follow-ups
 
