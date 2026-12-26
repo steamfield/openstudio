@@ -133,5 +133,7 @@ Test cases: listed as Behavior in each brief. Each lane writes the tests for its
 
 ## Follow-ups
 
-- OpenChart: a percent map's legend prints a second line holding only "%"; a table's "Showing 1–10 of 51" sits against the left edge; a symbol map's size key slightly overlaps the map at phone width.
-- `create_chart` with `type: grouped-bar` on wide data still needs a `chartType.choose` call in `operations`.
+- Percent and dollar map legends print the symbol on its own line: tryopendata/openchart#258.
+- A table's pagination row sits 16 px outside its cells: tryopendata/openchart#259.
+- `create_chart` refuses grouped and stacked types for wide data: steamfield/openstudio#67.
+- A symbol map's size key can cover part of the map on a phone. OpenChart chose this in tryopendata/openchart#202.
