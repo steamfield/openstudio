@@ -2,6 +2,8 @@
 
 import { createRoute } from '@hono/zod-openapi';
 import { ForbiddenError } from '@openstudio/library/errors';
+import type { AccountsDeps } from '../accounts/deps';
+import { recordRequest } from '../audit';
 import type { Backups } from '../backup';
 import { errorResponse } from '../errors';
 import { createRouter } from '../router';
@@ -23,16 +25,18 @@ const take = createRoute({
   },
 });
 
-/** Builds the live backup route.
+/** Builds the live backup route. A snapshot the backup command took is recorded with no actor.
  * @throws {ForbiddenError} When the caller is neither an admin nor the backup key holder.
  * @throws Backup errors when a snapshot cannot be taken.
  */
-export function backupRoutes(backups: Backups) {
+export function backupRoutes(backups: Backups, accounts: AccountsDeps) {
   const router = createRouter();
   router.openapi(take, async (c) => {
     if (!c.get('backupKey') && c.get('member')?.role !== 'admin')
       throw new ForbiddenError('Only admins can take backups.');
-    return c.json(await backups.take(), 201);
+    const snapshot = await backups.take();
+    recordRequest(accounts, c, { action: 'backup_taken' });
+    return c.json(snapshot, 201);
   });
   return router;
 }

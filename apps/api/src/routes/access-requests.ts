@@ -7,6 +7,7 @@ import {
   pendingRequests,
 } from '../access-requests/store';
 import type { AccountsDeps } from '../accounts/deps';
+import { recordRequest } from '../audit';
 import { AppError, errorResponse, NotFoundError } from '../errors';
 import { createRouter } from '../router';
 import { adminRefusals, adminWriteRefusals, emptyQuery, jsonContent } from './openapi';
@@ -84,9 +85,15 @@ export function accessRoutes(deps: AccountsDeps) {
       const now = deps.clock.now();
       deleteExpiredRequests(deps.db, now);
       const by = c.get('member')?.id ?? '';
+      const request = pendingRequests(deps.db).find((pending) => pending.id === id);
       const recorded = decideRequest(deps.db, { id, status, by, at: now });
       if (recorded === 'missing') throw new NotFoundError();
       if (recorded === 'decided') throw new RequestDecidedError();
+      recordRequest(deps, c, {
+        action: 'access_request_decided',
+        target: request?.email,
+        detail: { decision: status },
+      });
       return c.json({ id, status }, 200);
     });
   }

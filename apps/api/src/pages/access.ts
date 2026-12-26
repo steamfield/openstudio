@@ -13,6 +13,7 @@ import {
   requestByToken,
 } from '../access-requests/store';
 import type { AccountsDeps } from '../accounts/deps';
+import { recordRequest } from '../audit';
 import type { Fields } from './credentials';
 import { document, escapeHtml, type FormState, field, formMessage } from './document';
 
@@ -85,6 +86,11 @@ export function postRequestInvite(c: Context, deps: AccountsDeps, token: string)
   if (outcome.kind === 'unknown') return unknownRequestPage(c);
   if (outcome.kind === 'refused')
     return stagePage(c, { token, stage: outcome.stage }, { status: 409 });
+  recordRequest(deps, c, {
+    action: 'invite_created',
+    target: outcome.invite.email ?? undefined,
+    detail: { role: outcome.invite.role },
+  });
   c.header('Referrer-Policy', 'no-referrer');
   return c.redirect(`/invite/${outcome.code}`, 303);
 }

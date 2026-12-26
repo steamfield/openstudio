@@ -5,6 +5,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AccountsDeps } from '../accounts/deps';
 import { CALLBACK_PATH, organizationOnly } from '../accounts/oidc/settings';
+import { recordRequest } from '../audit';
 import { type AppEnv, createRouter } from '../router';
 import { clientAddress } from '../token-limit';
 import { postRequest, postRequestInvite, requestFormPage, requestPage } from './access';
@@ -32,6 +33,7 @@ export function accountPages(deps: AccountsDeps) {
     if (c.req.method === 'POST') {
       if (!sameOrigin(c, deps)) return c.body(null, 403);
       // Sign-out guesses nothing, so it never spends or meets the shared form budget.
+      // The audit trail skips these refusals, or one network could rotate its history away.
       if (c.req.path !== '/sign-out' && !deps.backoff.formPosted(clientAddress(c, deps.site)))
         return limitedPage(c, deps);
     }
@@ -49,7 +51,8 @@ export function accountPages(deps: AccountsDeps) {
   app.post('/sign-in/oidc', async (c) => organization.start(c, await formFields(c)));
   app.get(CALLBACK_PATH, (c) => organization.callback(c));
   app.post('/sign-out', async (c) => {
-    const { headers } = await deps.sessions.signOut(c.req.raw.headers);
+    const { headers, sessionId } = await deps.sessions.signOut(c.req.raw.headers);
+    if (sessionId) recordRequest(deps, c, { action: 'sign_out' });
     for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
     return c.redirect('/sign-in', 303);
   });
