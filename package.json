@@ -114,7 +114,7 @@
     "vite": "8.4.4",
     "vitest": "5.1.2",
     "vitest-browser-react": "2.3.0",
-    "hono": "4.13.23",
+    "hono": "5.0.5",
     "@hono/zod-openapi": "1.6.3",
     "zod": "4.6.7",
     "pino": "10.4.0",
