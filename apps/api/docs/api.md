@@ -3,7 +3,7 @@
 ## Modules
 
 - `src/main.ts` is the import-safe process entry. `parseLocalArgs` parses `local [folder]` and its flags; startup takes the folder lock (`.openstudio/lock`; a live owner prints "Another OpenStudio is using this folder (process <pid>). Stop it first."; the owner refreshes the file every 5 s, a lock from another host counts as abandoned after 20 s without a refresh, and an owner that loses its lock exits 1), opens the file store (which creates the folder layout and opens a new library empty), reads or creates the token, purges trash past 30 days at start and every 24 hours, checks the editor build, then starts the server. Startup failures print one stderr line and exit 1. SIGINT and SIGTERM close the chart watcher and events streams, stop accepting connections, drain requests for up to five seconds, flush the store, release the lock and exit 0.
-- `src/server.ts` serves the app with `Bun.serve`. Bun globals and runtime imports stay in `src/main.ts` and `src/server.ts`; only `main.ts` reads `process`. Node built-ins (`node:*`) are allowed in `main.ts`, `server.ts`, `token.ts`, `assets.ts`, `guards.ts`, `file-store/**` and `theme-store/**`.
+- `src/server.ts` serves the app with `Bun.serve`. Bun globals and runtime imports stay in `src/main.ts` and `src/server.ts`; only `main.ts` reads `process`. Node built-ins (`node:*`) are allowed in `main.ts`, `server.ts`, `token.ts`, `assets.ts`, `guards.ts`, `file-store/**`, `folder-settings/**` and `theme-store/**`.
 - `src/app.ts` builds the app from its options (folder, token, version, assets, logger and a required chart store). It must stay a plain fetch handler, so the same app runs in `app.request()` tests and could run on another runtime.
 - `src/router.ts` exports `createRouter()`. Every route module builds its router with it.
 - `src/geography.ts` loads bundled map boundaries and attaches a copy of a saved map for pictures and reports. It is the only module that imports `@openstudio/geography`; the Grit plugin refuses the import anywhere else in `src/`.
@@ -120,6 +120,7 @@ Projects group charts in the library without changing chart bodies or revisions.
 | `PATCH /projects/:id`     | 200     | The changed project; accepts any of `{ name?, note?, archived? }`                                                                                                       |
 | `DELETE /projects/:id`    | 200     | `{ receipt }`; the project's charts stay in the library, unfiled                                                                                                        |
 | `POST /projects/restore`  | 200     | The original project, same id, creator, note and archive state; accepts `{ receipt }`                                                                                   |
+| `GET /folder-settings`    | 200     | The folder's settings, its theme and any problem with either file. Local and shared-token modes only; accounts mode answers 404 |
 | `PUT /charts/:id/project` | 204     | Empty. Accepts `{ projectId, undoFrom? }`, with null to unfile. Undo requires the current filing to match and allows returning to the previous archive in this session. |
 
 Invalid names and notes, duplicate names, missing or archived destinations and expired or used receipts are `ProjectError` refusals: 422 with code `invalid_project` and the store's sentence. A missing or invalid chart id on filing returns 404. The receipt is opaque, single use and lives only while the server runs; it travels in the body so it stays out of paths and request records. Restore puts back the project only: the caller refiles charts it still considers safe to move.
@@ -189,6 +190,9 @@ queue, including when a tool preserved the stat values. A notification without a
 restore emit after their index changes land; refresh emits only for changed bytes
 or a changed location. The rename notification from an editor save finds the same
 revision and emits nothing. Touching unchanged bytes also emits nothing.
+
+`folder-settings/watch.ts` checks `openstudio.json` and the theme it names a few times a second, and
+emits `folderSettings` when what they give changes.
 
 A watcher refresh retries a missing file after 500 ms before forgetting it, so
 backup-rename saves keep `createdAt` and emit one change. A file still absent

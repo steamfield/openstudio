@@ -55,4 +55,6 @@ if (providerUrl) {
   );
 }
 const { run } = await import('../../src/main');
+// The disk shim has read its setting. Keep it out of the CLI's unknown-setting warnings.
+delete process.env.OPENSTUDIO_TEST_DISK_USED;
 await run();

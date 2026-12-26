@@ -16,6 +16,8 @@ import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project'
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { NewerProjectError } from '@openstudio/core/project-format/version';
 import { sequenceWithheld } from '@openstudio/core/sequence';
+import { hasDarkColors } from '@openstudio/core/theme/chart-theme';
+import type { StartingTheme, StudioTheme } from '@openstudio/core/theme/types';
 import { isChartId } from '@openstudio/library/chart-id';
 import { type LibraryProject, ProjectError } from '@openstudio/library/projects';
 import { NO_VISIBLE_EDITOR, readLiveChart, resolveChartId, saveChart } from './chart-target';
@@ -32,7 +34,7 @@ import {
   writeResult,
 } from './results';
 import { rowsText } from './rows-csv';
-import type { ToolContext } from './run';
+import { operationContext, type ToolContext } from './run';
 import { tableSummary } from './table-summary';
 import { themeSummary } from './theme-summary';
 
@@ -224,6 +226,7 @@ function stepDetail(
  */
 function createInput(
   input: unknown,
+  theme?: StartingTheme,
 ): Record<string, unknown> & { project: StudioProject; fromJson: boolean } {
   if (!isPlainObject(input) || !suppliesOneSource(input))
     throw new ImportRefusedError(DATA_SOURCE_MESSAGE);
@@ -232,14 +235,14 @@ function createInput(
   if (input.columnar !== undefined)
     return {
       ...input,
-      project: tableProject(importedFromColumnar(input.columnar)),
+      project: tableProject(importedFromColumnar(input.columnar), theme),
       fromJson: false,
     };
   const text = input.csv === undefined ? rowsText(input.rows) : input.csv;
   if (typeof text !== 'string') throw new ImportRefusedError('Supply CSV as text.');
   if (new TextEncoder().encode(text).byteLength > MAX_PROJECT_BYTES)
     throw new ImportRefusedError('Choose a document smaller than 20 MB.');
-  return { ...input, project: newChartFromText(text), fromJson: isJsonDocument(text) };
+  return { ...input, project: newChartFromText(text, theme), fromJson: isJsonDocument(text) };
 }
 
 /**
@@ -264,11 +267,12 @@ async function chooseInitialType(
         };
   const needed = geographyNeededBy(project, call);
   if (needed !== undefined) await context.boundaries.ensure(needed);
-  return applyOperation(project, call, {
-    now: () => context.now(),
-    newId: () => context.newId(),
-    geography: context.boundaries.lookup,
-  });
+  return applyOperation(project, call, operationContext(context));
+}
+
+function startingTheme(theme?: StudioTheme | null): StartingTheme | undefined {
+  if (!theme) return;
+  return { ...theme, darkMode: hasDarkColors(theme.config) ? 'auto' : undefined };
 }
 
 /** The notes a new chart's result carries about how it was made, before the editor note. */
@@ -276,9 +280,11 @@ function createdNotes(
   input: Record<string, unknown>,
   project: StudioProject,
   noSuggestion: boolean,
+  problem?: string | null,
 ): string[] {
   return [
     themeSummary(project),
+    ...(problem ? [problem] : []),
     ...(noSuggestion ? ['No chart type fits these columns, so it stays a table.'] : []),
     ...(input.type === undefined && input.geography !== undefined
       ? ['geography was ignored: set type to choropleth or symbolMap to make a map.']
@@ -286,9 +292,11 @@ function createdNotes(
   ];
 }
 
+/** Starts a chart from data in the folder's theme or opens an existing JSON document. */
 export async function createChart(raw: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
-    const input = createInput(raw);
+    const { theme, problem } = context.folder?.settings() ?? {};
+    const input = createInput(raw, startingTheme(theme));
     const { fromJson } = input;
     // `input.project` is the imported StudioProject, so the destination name is read from `raw`.
     const destination = await requestedDestination(context, raw);
@@ -305,14 +313,14 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
       const renamed = applyOperation(
         project,
         { name: 'document.rename', input: { title: input.title } },
-        context,
+        operationContext(context),
       );
       if (!renamed.ok) return operationFailure(renamed, context.logger);
       project = renamed.project;
     }
     const id = context.newId();
     if (!isChartId(id)) throw new Error('The chart id generator returned an invalid id.');
-    const notes = createdNotes(input, project, noSuggestion);
+    const notes = createdNotes(input, project, noSuggestion, problem);
     const measure = measureSummary(project, withheldColumns(project).rows);
     if (measure) notes.push(`Showing ${measure}`);
     const meta = await saveChart(context, id, project, { expectedRevision: null });

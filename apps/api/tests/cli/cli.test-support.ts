@@ -46,7 +46,8 @@ export function launch(
   const child = spawn(
     process.execPath,
     [
-      resolve(import.meta.dirname, '../../src/main.ts'),
+      // Startup output should not depend on how full the test runner's disk is.
+      resolve(import.meta.dirname, '../helpers/redirected-provider-main.ts'),
       'local',
       folder,
       '--port',
@@ -56,7 +57,14 @@ export function launch(
       ...(options.env?.OPENSTUDIO_DOCKER === '1' ? ['--host', '0.0.0.0'] : []),
       ...(options.devProxy === undefined ? [] : ['--dev-proxy', options.devProxy]),
     ],
-    { env: { ...process.env, OPENSTUDIO_ASSETS: assets, ...options.env } },
+    {
+      env: {
+        ...process.env,
+        OPENSTUDIO_ASSETS: assets,
+        OPENSTUDIO_TEST_DISK_USED: '0.5',
+        ...options.env,
+      },
+    },
   );
   processes.push(child);
   let stdout = '';

@@ -1,6 +1,34 @@
 /** Output geometry belongs to the drawing. The raster cap applies after layout. */
 import { largestScale } from '@openstudio/core/export-options';
-import type { Frame } from '@openstudio/core/render-report/frames';
+import type { StudioProject } from '@openstudio/core/project';
+import { type Frame, imageFrame, type Requested } from '@openstudio/core/render-report/frames';
+import type { MeasureText } from '@openstudio/core/render-report/report';
+import { reportSizes } from '@openstudio/core/render-report/sizes';
+
+/** Gives core's project-only playback and layout checks a temporary width, never saved. */
+export function atFolderWidth(project: StudioProject, width?: number): StudioProject {
+  const { spec } = project;
+  if (width === undefined || ('type' in spec && spec.type === 'table') || spec.width !== undefined)
+    return project;
+  return { ...project, spec: { ...spec, width } };
+}
+
+/**
+ * Sizes a chart picture without forcing a fixed height or putting a width on a table spec.
+ * @throws {OperationInputError} When the requested destination cannot be compiled.
+ * @throws {TableImageSizeError} When a table exceeds the image budget.
+ */
+export function pictureFrame(
+  project: StudioProject,
+  request: Requested = 'chart',
+  measure: MeasureText,
+  width?: number,
+): Frame {
+  if (request !== 'chart' || width === undefined) return imageFrame(project, request, measure);
+  if ('type' in project.spec && project.spec.type === 'table')
+    return imageFrame(project, reportSizes(project, width)[0], measure);
+  return imageFrame(atFolderWidth(project, width), request, measure);
+}
 
 type Box = { width: number; height: number };
 

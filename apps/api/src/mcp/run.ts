@@ -2,8 +2,10 @@
 
 import type { z } from '@hono/zod-openapi';
 import type { CallToolResult } from '@modelcontextprotocol/server';
+import type { OperationContext } from '@openstudio/core/operations/types';
 import type { MeasureText } from '@openstudio/core/render-report/report';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import type { FolderSettingsState } from '@openstudio/library/folder-settings';
 import type { ServerGeography } from '../geography';
 import type { Logger } from '../logging';
 import type { RouteStore } from '../routes/charts';
@@ -30,6 +32,7 @@ export interface RenderDeps {
 
 /** Dependencies and request state for one member-bound tool call. */
 export interface ToolContext {
+  folder: { path: string; settings(): FolderSettingsState } | null;
   member: string | null;
   store: RouteStore;
   clientName: string;
@@ -48,6 +51,18 @@ export interface ToolContext {
   requestId?: string;
   signal?: AbortSignal;
   logArgs?: boolean;
+}
+
+/**
+ * Supplies the same id source, loaded maps and starting height for writes and previews.
+ */
+export function operationContext(context: ToolContext): OperationContext {
+  return {
+    now: () => context.now(),
+    newId: () => context.newId(),
+    geography: context.boundaries.lookup,
+    newChartHeight: context.folder?.settings().settings.height,
+  };
 }
 
 /** A registered tool and its public input schema. */

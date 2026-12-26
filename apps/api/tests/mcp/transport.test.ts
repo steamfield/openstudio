@@ -259,7 +259,7 @@ test('log flush failures exit through the stderr fallback without writing to clo
         process.execPath,
         '--preload',
         preload,
-        resolve(import.meta.dirname, '../../src/main.ts'),
+        resolve(import.meta.dirname, '../helpers/redirected-provider-main.ts'),
         'local',
         join(folder, 'charts'),
         '--port',
@@ -267,7 +267,11 @@ test('log flush failures exit through the stderr fallback without writing to clo
         '--no-open',
       ],
       process.cwd(),
-      { ...process.env, OPENSTUDIO_ASSETS: resolve(import.meta.dirname, '../fixtures/assets') },
+      {
+        ...process.env,
+        OPENSTUDIO_TEST_DISK_USED: '0.5',
+        OPENSTUDIO_ASSETS: resolve(import.meta.dirname, '../fixtures/assets'),
+      },
     );
     running.child.kill('SIGTERM');
     expect(await running.exited).toBe(1);

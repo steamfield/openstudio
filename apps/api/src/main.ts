@@ -8,6 +8,7 @@ import { readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
+import { FolderOnServerError } from '@openstudio/library/folder-settings';
 import { type DestinationStream, multistream, type StreamEntry } from 'pino';
 import {
   accountsDependencies,
@@ -36,6 +37,7 @@ import type { FileStore } from './file-store/file-store';
 import { type FolderLock, FolderLockedError, takeFolderLock } from './file-store/folder-lock';
 import { diskPublications } from './file-store/publications';
 import { watchCharts } from './file-store/watch';
+import { createFolderSettings, type LiveFolderSettings } from './folder-settings/watch';
 import { FONT_FACES } from './fonts';
 import { createServerGeography } from './geography';
 import { openAccountsThemeStore, openLocalStore } from './local-store';
@@ -87,6 +89,7 @@ function announceStart(
   server: {
     folder: string;
     charts: number;
+    settingsProblem?: string | null;
     port: number;
     token: string;
     site?: Site;
@@ -185,6 +188,23 @@ async function bundledFaces() {
     })),
   );
 }
+
+/** Opens folder defaults only for servers whose users share a folder token.
+ * @throws {UsageError} When this version cannot open a server-backed folder.
+ * @throws {Error} When the folder cannot be opened.
+ */
+async function localFolderSettings(folder: string, args: LocalArgs) {
+  if (args.accounts) return;
+  try {
+    return await createFolderSettings(folder, {
+      onError: (error) => logFailure(error, 'folder settings refresh failed'),
+    });
+  } catch (error) {
+    if (error instanceof FolderOnServerError) throw new UsageError(error.message, { cause: error });
+    throw error;
+  }
+}
+
 async function localMcp(
   args: LocalArgs,
   bundled?: Awaited<ReturnType<typeof bundledFaces>>,
@@ -263,6 +283,7 @@ async function main(
   const lock = await waitForFolder(args.folder);
   let logs: Awaited<ReturnType<typeof openLogFiles>> | undefined;
   let store: FileStore | undefined;
+  let folderSettings: LiveFolderSettings | undefined;
   let watcher: ReturnType<typeof watchCharts> | undefined;
   let db: Database | undefined;
   let themes: FileThemeStore | undefined;
@@ -289,6 +310,7 @@ async function main(
     failureLogs = logs;
     failureLogger = logger;
 
+    folderSettings = await localFolderSettings(folder, args);
     db = openAccountsDatabase(folder, args.accounts, Database);
     store = await openLocalStore(folder, { logger, now, db }).catch((error: unknown) =>
       folderFailure(args.folder, error),
@@ -353,6 +375,7 @@ async function main(
       operations,
       folder,
       folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
+      folderSettings,
       token,
       requireEditorToken: args.token,
       site,
@@ -422,6 +445,7 @@ async function main(
         stopping = true;
         clearInterval(dailyPurge);
         scheduledBackups?.stop();
+        folderSettings?.close();
         watcher?.close();
         events.abort();
         const deadline = setTimeout(() => {
@@ -453,8 +477,17 @@ async function main(
           );
       });
     }
-    announceStart(args, { folder, charts, port: server.port, token, site, accounts: accountStart });
+    announceStart(args, {
+      folder,
+      charts,
+      port: server.port,
+      token,
+      site,
+      accounts: accountStart,
+      settingsProblem: folderSettings?.current().problem,
+    });
   } catch (error) {
+    folderSettings?.close();
     watcher?.close();
     events.abort();
     try {

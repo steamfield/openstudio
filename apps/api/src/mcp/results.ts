@@ -6,7 +6,6 @@ import { OperationInputError, type OperationResult } from '@openstudio/core/oper
 import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
 import { formatReport } from '@openstudio/core/render-report/format';
-import { imageFrame } from '@openstudio/core/render-report/frames';
 import { measureFor } from '@openstudio/core/render-report/measure';
 
 import { sequenceReport } from '@openstudio/core/sequence';
@@ -17,6 +16,7 @@ import { stdSerializers } from 'pino';
 import type { Logger } from '../logging';
 import { pictureLeftOut } from './map-weight';
 import { matchSummary } from './match-summary';
+import { atFolderWidth, pictureFrame } from './picture-size';
 import { measuredReport, pngResult } from './render';
 import type { ToolContext } from './run';
 import { tableSummary } from './table-summary';
@@ -104,7 +104,7 @@ export function reportParts(
     formatReport(report),
     tableSummary(project),
     match ?? '',
-    sequenceReport(project, report),
+    sequenceReport(atFolderWidth(project, report.sizes[0]?.size.width), report),
   ].filter(Boolean);
 }
 
@@ -158,7 +158,8 @@ export async function writeResult(
   const shown = await shownProject(context, written.project);
   if (!shown.ok) return textResult(...saved, shown.note);
   const project = shown.project;
-  const report = measuredReport(project, context.render);
+  const width = context.folder?.settings().settings.width;
+  const report = measuredReport(project, context.render, width);
   const parts = [...saved, ...reportParts(project, report)];
   const drawsPicture = context.render && written.image !== false && !report.failure;
   const leftOut = drawsPicture ? pictureLeftOut(project) : undefined;
@@ -166,7 +167,12 @@ export async function writeResult(
   const result = textResult(...parts);
   if (context.render && drawsPicture) {
     try {
-      const frame = imageFrame(project, 'chart', measureFor(project.spec, context.render.measure));
+      const frame = pictureFrame(
+        project,
+        'chart',
+        measureFor(project.spec, context.render.measure),
+        width,
+      );
       result.content.push(await pngResult(context.render, frame.spec, frame.dimensions, false));
     } catch (error) {
       let note: string;

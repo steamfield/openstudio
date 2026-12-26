@@ -257,3 +257,52 @@ test.each([false, true])('Docker exposes MCP only with token (token=%s)', async 
   expect([editor.status, (await editor.text()).includes('Editor')]).toEqual([200, true]);
   expect(running.output().stdout.includes('MCP needs --token in Docker.')).toBe(!tokenFlag);
 });
+
+test('a server key stops local startup before a second chart library is opened', async () => {
+  const folder = await temp();
+  await writeFile(join(folder, 'openstudio.json'), '{"server":"workspace"}');
+  const running = launch(folder, await freePort(), await assetsIn(folder));
+  await Promise.race([running.exited, running.ready]);
+  expect(running.output()).toEqual({
+    stdout: '',
+    stderr: "This folder's charts live on a server. Update OpenStudio.\n",
+  });
+  expect(await running.exited).toBe(1);
+  expect(await Bun.file(join(folder, '.openstudio/library.json')).exists()).toBe(false);
+});
+
+test('a startup warning clears over the local events stream when settings are repaired', async () => {
+  const folder = await temp();
+  const file = join(folder, 'openstudio.json');
+  await writeFile(file, '{');
+  const running = await launchAvailable(folder, await assetsIn(folder));
+  const { port } = running;
+  const base = `http://127.0.0.1:${port}`;
+  const headers = {
+    'x-openstudio-token': await readFile(join(folder, '.openstudio/token'), 'utf8'),
+  };
+  expect(running.output()).toEqual({
+    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   ${await realpath(folder)}/charts (0 charts)\nFolder settings: openstudio.json is not valid JSON.\nEditor   ${base}/\nMCP      ${base}/mcp\nclaude mcp add --transport http openstudio ${base}/mcp\nLogs     ${await realpath(folder)}/.openstudio/logs\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
+    stderr: '',
+  });
+  const stream = await fetch(`${base}/_studio/v1/events`, { headers });
+  if (!stream.body) throw new Error('Missing events stream');
+  const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
+  try {
+    expect(await reader.read()).toEqual({ done: false, value: ': ping\n\n' });
+    await writeFile(file, '{"width":650}');
+    expect(await reader.read()).toEqual({
+      done: false,
+      value: 'data: {"type":"folderSettings"}\n\n',
+    });
+    const response = await fetch(`${base}/_studio/v1/folder-settings`, { headers });
+    expect([response.status, await response.json()]).toEqual([
+      200,
+      { settings: { width: 650 }, theme: null, problem: null },
+    ]);
+    running.child.kill('SIGTERM');
+    expect(await running.exited).toBe(0);
+  } finally {
+    await reader.cancel();
+  }
+}, 8000);

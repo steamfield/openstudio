@@ -2,12 +2,11 @@
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import type { StudioProject } from '@openstudio/core/project';
-import { imageFrame } from '@openstudio/core/render-report/frames';
 import type { MeasureText, ReportFrame, ReportSize } from '@openstudio/core/render-report/report';
 import { tableOf } from '@openstudio/core/spec-kind';
 import { staticColumns } from '@openstudio/core/table/static-image';
 import { pictureLeftOut, renderRefusal } from './map-weight';
-import { pictureSize } from './picture-size';
+import { pictureFrame, pictureSize } from './picture-size';
 import type { RenderDeps } from './run';
 import { tablePictureNotes } from './table-summary';
 
@@ -28,7 +27,7 @@ export function exportProof(project: StudioProject, render: RenderDeps, measure:
     if (refused) return viewport(`Image unavailable. ${refused}`);
     if (deferred) return viewport('Image not checked. Use render_chart for a map this large.');
     try {
-      const frame = imageFrame(project, size.id, measure);
+      const frame = pictureFrame(project, size.id, measure, size.width);
       const { spec, dimensions } = frame;
       const table = tableOf(spec);
       const { bounds } = render.svg(spec, dimensions, false);

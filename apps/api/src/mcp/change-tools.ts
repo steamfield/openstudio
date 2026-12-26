@@ -17,7 +17,6 @@ import {
 import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
 import {
   type OperationCall,
-  type OperationContext,
   OperationInputError,
   type OperationResult,
 } from '@openstudio/core/operations/types';
@@ -39,10 +38,11 @@ import {
   saveChart,
 } from './chart-target';
 import { DATA_SOURCE_MESSAGE, importedFromColumnar, suppliesOneSource } from './columnar';
+import { atFolderWidth } from './picture-size';
 import { measuredReport } from './render';
 import { agentInput, operationFailure, reportParts, textResult, writeResult } from './results';
 import { rowsText } from './rows-csv';
-import type { ToolContext } from './run';
+import { operationContext, type ToolContext } from './run';
 
 /** One applied call: its operation, label, chart reference and notice. */
 export interface AppliedChange {
@@ -103,11 +103,7 @@ export async function applyCalls(
   calls: readonly OperationCall[],
   context: ToolContext,
 ): Promise<AppliedBatch> {
-  const operationContext: OperationContext = {
-    now: () => context.now(),
-    newId: () => context.newId(),
-    geography: context.boundaries.lookup,
-  };
+  const batchContext = operationContext(context);
   const changes: AppliedChange[] = [];
   for (const [index, call] of calls.entries()) {
     try {
@@ -116,7 +112,7 @@ export async function applyCalls(
       if (!(error instanceof GeographyLoadError)) throw error;
       return { ok: false, failure: error, call: { index, name: call.name } };
     }
-    const applied = applyOperation(project, call, operationContext);
+    const applied = applyOperation(project, call, batchContext);
     if (!applied.ok) return { ok: false, failure: applied, call: { index, name: call.name } };
     project = applied.project;
     const ref = callRef(call, project);
@@ -145,7 +141,12 @@ async function applyReplacement(
   const candidate = preparationProblem(applied.project)
     ? applied.project
     : await context.boundaries.attachedCopy(applied.project);
-  const review = reviewReplacement(project, candidate, input, 'agent');
+  const review = reviewReplacement(
+    project,
+    atFolderWidth(candidate, context.folder?.settings().settings.width),
+    input,
+    'agent',
+  );
   const feedback = replacementFeedback(id, revision, request, review);
   if (feedback) return { feedback };
   // Editor notices can name withheld fields. Send only the agent-safe notices on a write.
@@ -263,7 +264,13 @@ async function previewChanges(
     if (picture.isError) return picture;
     return { ...picture, content: [...textResult(...label).content, ...picture.content] };
   }
-  return textResult(...label, ...reportParts(project, measuredReport(project, context.render)));
+  return textResult(
+    ...label,
+    ...reportParts(
+      project,
+      measuredReport(project, context.render, context.folder?.settings().settings.width),
+    ),
+  );
 }
 
 /**

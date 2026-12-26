@@ -96,6 +96,7 @@ The folder defaults to `~/OpenStudio`. Its layout is:
 
 ```text
 OpenStudio/
+  openstudio.json         # optional folder settings
   charts/                 # <id>.studio.json files
   .openstudio/
     library.json          # chart metadata
@@ -132,10 +133,43 @@ Take over to edit here.” Close that chart in the first tab or press **Take ove
 to edit in the second. This browser lock is separate from the folder lock that
 prevents two servers from opening one folder.
 
-Themes and uploaded fonts stay in this browser's storage. A different port or
-browser starts with separate themes. Each chart file includes a snapshot of its
-theme. MCP reports the theme name and ID when available and leaves the snapshot
-out of chart settings. A missing uploaded font draws with a fallback font.
+Each chart file includes a snapshot of its theme. MCP reports the theme name
+and ID when available and leaves the snapshot out of chart settings.
+
+Your personal themes and uploaded fonts stay in this browser's storage,
+separate for each port. To share a starting theme across browsers and with
+agents, keep it in the chart folder.
+
+### Folder settings
+
+Save `openstudio.json` beside the `charts/` directory in local or shared-token
+mode. For example, a site with a 720 px column could use this file.
+
+```json
+{
+  "version": 1,
+  "theme": "themes/desk.theme.json",
+  "width": 720,
+  "height": 500
+}
+```
+
+All fields are optional. Export a theme from OpenStudio and save it at the
+relative path in `theme`. Leave `..` out of the path. Keep both files inside
+the folder, including the targets of any symbolic links. The theme file can
+be up to 12 MB. Choose a unique theme ID and bundled fonts. A missing font
+draws in a fallback font.
+
+The canvas, agent reports and pictures use `width` (320 to 2400 px) when the
+chart has no width of its own. A table takes `height` (200 to 2400 px) when it
+becomes a chart or map. Use whole pixels. The optional `place` field holds a
+single line of site markup containing `{id}`.
+
+OpenStudio watches both files. Changing the theme leaves existing charts alone.
+If the settings are damaged, the server starts with defaults. If only the theme
+is damaged, the other settings still apply. Check the startup message, the
+library or the agent's creation reply for the problem. A `server` key means the
+charts live elsewhere and stops startup until you update OpenStudio.
 
 ## Back up and update
 

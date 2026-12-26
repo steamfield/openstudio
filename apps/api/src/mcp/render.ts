@@ -21,7 +21,8 @@ import { hasRasterPixels, pngScale } from './picture-size';
 import { exportProof } from './proof';
 import type { RenderDeps } from './run';
 
-function families(stack: string): string[] {
+/** Splits a CSS font stack, keeping commas inside a quoted family name. */
+export function families(stack: string): string[] {
   return (stack.match(/"[^"]*"|'[^']*'|[^,]+/g) ?? []).map((name) =>
     name.trim().replace(/^["']|["']$/g, ''),
   );
@@ -80,12 +81,13 @@ export function createRenderDeps(fonts: StaticFont[]): RenderDeps {
   };
 }
 
-export function measuredReport(project: StudioProject, render: RenderDeps | null) {
-  if (!render) return renderReport(project, reportSizes(project));
+/** Measures chart and phone layouts using the folder width when the chart has none. */
+export function measuredReport(project: StudioProject, render: RenderDeps | null, width?: number) {
+  if (!render) return renderReport(project, reportSizes(project, width));
   const measure = measureFor(project.spec, render.measure);
   const report = renderReport(
     project,
-    reportSizes(project),
+    reportSizes(project, width),
     measure,
     exportProof(project, render, measure),
   );

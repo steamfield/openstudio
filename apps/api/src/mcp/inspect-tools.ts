@@ -8,7 +8,6 @@ import { readNumber, readOptional, readString } from '@openstudio/core/operation
 import { OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
-import { imageFrame } from '@openstudio/core/render-report/frames';
 import { measureFor } from '@openstudio/core/render-report/measure';
 import { starterTitleWarning } from '@openstudio/core/starter-title';
 import { changeChart } from './change-tools';
@@ -21,6 +20,7 @@ import {
 } from './chart-target';
 import { renderRefusal } from './map-weight';
 import { operationsIn, unknownAreaMessage } from './operation-areas';
+import { atFolderWidth, pictureFrame } from './picture-size';
 import { measuredReport, pngResult } from './render';
 import { operationFailure, reportParts, textResult } from './results';
 import type { ToolContext } from './run';
@@ -34,7 +34,7 @@ export async function checkChart(input: unknown, context: ToolContext): Promise<
     return changeChart(
       input,
       context,
-      stepId ? (project) => checkStep(project, context.render, stepId) : true,
+      stepId ? (project) => checkStep(project, context, stepId) : true,
     );
   const supplied = readOptional(input, 'id', readString);
   const revision = readOptional(input, 'revision', readNumber);
@@ -45,19 +45,31 @@ export async function checkChart(input: unknown, context: ToolContext): Promise<
   });
   const project = await attachedInspection(context, current.project);
   const label = [`Chart: ${current.id}`, `Revision: ${current.revision}`];
-  if (stepId) return checkStep(project, context.render, stepId, label);
-  return textResult(...label, ...reportParts(project, measuredReport(project, context.render)));
+  if (stepId) return checkStep(project, context, stepId, label);
+  return textResult(
+    ...label,
+    ...reportParts(
+      project,
+      measuredReport(project, context.render, context.folder?.settings().settings.width),
+    ),
+  );
 }
 
 async function checkStep(
   project: StudioProject,
-  render: ToolContext['render'],
+  context: ToolContext,
   stepId: string,
   label: string[] = [],
 ): Promise<CallToolResult> {
+  const { render } = context;
   if (!render)
     return { ...textResult('Chart rendering is not available on this server.'), isError: true };
-  const views = settledPicture(project, render, stepId, { requests: ['chart', 'phone'] });
+  const views = settledPicture(
+    atFolderWidth(project, context.folder?.settings().settings.width),
+    render,
+    stepId,
+    { requests: ['chart', 'phone'] },
+  );
   return textResult(
     ...label,
     `Settled step ${JSON.stringify(stepId)} (SVG only).`,
@@ -155,21 +167,24 @@ async function renderProject(
         type: 'text',
         text: `Drawn with ${drawn} in place of ${wanted}.`,
       }));
+    const width = context.folder?.settings().settings.width;
+    const sized = atFolderWidth(project, width);
     if (stepId) {
       if (format === 'png')
         return {
           ...textResult('Choose SVG for a sequence step. PNG shows the base chart.'),
           isError: true,
         };
-      const [view] = settledPicture(project, render, stepId, { requests: [size ?? 'chart'], dark });
+      const [view] = settledPicture(sized, render, stepId, { requests: [size ?? 'chart'], dark });
       content.push({ type: 'text', text: view.description }, { type: 'text', text: view.svg });
       return { content };
     }
-    const { problem } = checkedSequence(project);
-    const { spec, dimensions } = imageFrame(
+    const { problem } = checkedSequence(sized);
+    const { spec, dimensions } = pictureFrame(
       project,
       size,
       measureFor(project.spec, render.measure),
+      width,
     );
     if (problem)
       content.push({
@@ -227,7 +242,7 @@ function renderFailure(
     error instanceof OperationInputError
   )
     return operationFailure({ ok: false, reason: 'input', message: error.message }, context.logger);
-  const report = measuredReport(project, context.render);
+  const report = measuredReport(project, context.render, context.folder?.settings().settings.width);
   if (report.failure)
     return operationFailure(
       { ok: false, reason: 'invalid', message: report.failure.message },

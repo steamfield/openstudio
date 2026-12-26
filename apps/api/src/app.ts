@@ -5,6 +5,7 @@
 
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
+import { NO_FOLDER_SETTINGS } from '@openstudio/library/folder-settings';
 import type { ServerTag } from '@openstudio/library/location';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import type { Context, MiddlewareHandler } from 'hono';
@@ -18,6 +19,7 @@ import { type Attribution, createAttribution } from './attribution/attribution';
 import type { Backups } from './backup';
 import { installErrorHandlers } from './error-handlers';
 import { AppError, envelope } from './errors';
+import type { LiveFolderSettings } from './folder-settings/watch';
 import { createServerGeography, type ServerGeography } from './geography';
 import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
@@ -37,6 +39,7 @@ import { assistantUsageRoutes } from './routes/assistant-usage';
 import { backupRoutes } from './routes/backups';
 import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
+import { folderSettingsRoutes } from './routes/folder-settings';
 import { healthRoutes } from './routes/health';
 import { presenceRoutes } from './routes/presence';
 import { projectRoutes } from './routes/projects';
@@ -64,6 +67,7 @@ export interface AppOptions {
   operations?: OperationsDeps;
   folder: string;
   folderLabel?: string;
+  folderSettings?: LiveFolderSettings;
   token: string;
   requireEditorToken?: boolean;
   version: string;
@@ -83,6 +87,7 @@ export interface AppOptions {
   presence?: Presence;
   mcp?: Omit<
     McpDeps,
+    | 'folder'
     | 'store'
     | 'logger'
     | 'token'
@@ -310,6 +315,8 @@ function mountResourceRoutes(
   app.route('/_studio/v1', projectRoutes(options.store, { attribution: dependencies.attribution }));
   if (options.mode === 'accounts' && options.themes)
     app.route('/_studio/v1', themeRoutes(options.themes));
+  if (options.mode === 'local' && options.folderSettings)
+    app.route('/_studio/v1', folderSettingsRoutes(options.folderSettings));
   app.route('/_studio/v1', presenceRoutes(presence));
   mountEventRoutes(app, options, presence, dependencies.streams);
   if (options.mode === 'accounts' && options.accounts) {
@@ -359,6 +366,13 @@ function mountMcpRoutes(
     '/mcp',
     mcpRoutes({
       ...options.mcp,
+      folder:
+        options.mode === 'accounts'
+          ? null
+          : {
+              path: options.folder,
+              settings: () => options.folderSettings?.current() ?? NO_FOLDER_SETTINGS,
+            },
       now: dependencies.now,
       origin: options.site?.origin ?? options.mcp.origin,
       openChart: presence.openChart,
@@ -390,11 +404,16 @@ function mountEventRoutes(
             const unsubscribeProjects = options.store.subscribeProjects?.(() =>
               listener({ type: 'projects' }),
             );
+            const unsubscribeSettings =
+              options.mode === 'local'
+                ? options.folderSettings?.subscribe(() => listener({ type: 'folderSettings' }))
+                : undefined;
             const unsubscribePresence = presence.events(member, listener);
             return () => {
               unsubscribeStore();
               unsubscribeProjects?.();
               unsubscribePresence();
+              unsubscribeSettings?.();
             };
           },
         },

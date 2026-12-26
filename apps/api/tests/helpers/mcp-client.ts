@@ -2,6 +2,7 @@
 
 import { resolve } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { NO_FOLDER_SETTINGS } from '@openstudio/library/folder-settings';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { type AppOptions, createApp } from '../../src/app';
 import {
@@ -48,6 +49,7 @@ export const TOOL_NAMES = [
 ];
 
 interface McpTestOptions {
+  folderSettings?: AppOptions['folderSettings'];
   store?: RouteStore;
   render?: RenderDeps | null;
   logArgs?: boolean;
@@ -79,6 +81,7 @@ export function mcpTestApp(options: McpTestOptions = {}) {
   const app = createApp({
     mode: 'local',
     folder: '/tmp/example',
+    folderSettings: options.folderSettings,
     token: 'test-token',
     version: 'test-version',
     assets: { dir: resolve(import.meta.dirname, '../fixtures/assets') },
@@ -91,6 +94,10 @@ export function mcpTestApp(options: McpTestOptions = {}) {
   });
   const context: ToolContext = {
     ...mcp,
+    folder: {
+      path: '/tmp/example',
+      settings: () => options.folderSettings?.current() ?? NO_FOLDER_SETTINGS,
+    },
     now: options.now ?? (() => 100),
     store,
     logger,

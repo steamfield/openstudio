@@ -101,6 +101,18 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
 
+### What a new chart starts with
+
+In local or shared-token mode, `create_chart` uses the [folder settings](local-mode.md#folder-settings)
+for CSV, rows and columnar results. New charts start in the folder's theme or
+Clarity if there is no usable folder theme. With dark colors in the theme, the
+chart follows the reader's device. An imported JSON document keeps its own
+theme. The creation reply names any problem with the settings or theme file.
+
+The folder's height applies when a table becomes a chart or map, including in
+a later edit. Reports, previews and pictures use the folder's width unless
+the chart has a saved width or you request a specific size.
+
 ## Organize charts into projects
 
 Projects group charts in the library without changing them. Filing a chart, moving it or deleting its project never edits the chart, its revision or its history, and editing a chart keeps it where it is filed. Call `list_projects` for names and IDs, then `move_charts` with chart IDs from `list_charts` and a project ID, or `null` to unfile them. A move reports each chart it could not move, such as one in the Trash, and moves the rest. Charts can't be moved into an archived project; unarchive it with `update_project` first.
@@ -482,7 +494,7 @@ title: "Revenue grew in every region"; 2 lines
 
 When rendering is available, the check draws an SVG at each size and calculates PNG dimensions from it. For a map over the automatic drawing limit, use `render_chart` on the same revision. For example, a CSS variable without a fallback can work on a page and fail in a standalone file.
 
-Read the SVG line for the complete picture, including any space added for the title, notes and footer. The input is the layout budget. The chart-size line assumes the saved dimensions or a 768 by 480 frame for charts and 768 by 500 for maps. The editor’s Chart size follows its live preview width. Use a named width for comparisons. Phone, Tablet and Desktop let the content set the height unless you saved one. A table always follows its rows. To request a fixed frame for a chart, send `"size":{"width":320,"height":400}` to `render_chart`. Browser PNG dimensions at 1x drop fractional pixels. The MCP image uses up to 2x and caps the longest side at 1,568 px. If the renderer or fonts are unavailable, check the estimate or substitution notice before comparing with a browser download.
+Read the SVG line for the complete picture, including any space added for the title, notes and footer. The input is the layout budget. The chart-size line uses the saved dimensions. Without them it uses the folder width or 768 px, with a height of 480 px for charts and 500 px for maps. The editor’s Chart size follows its live preview width. Use a named width for comparisons. Phone, Tablet and Desktop let the content set the height unless you saved one. A table always follows its rows. To request a fixed frame for a chart, send `"size":{"width":320,"height":400}` to `render_chart`. Browser PNG dimensions at 1x drop fractional pixels. The MCP image uses up to 2x and caps the longest side at 1,568 px. If the renderer or fonts are unavailable, check the estimate or substitution notice before comparing with a browser download.
 
 For example, send `{"id":"rates","revision":4,"stepId":"zoom"}` to `check_chart` for the two SVG sizes, then add `"format":"svg","size":"phone"` to the same request in `render_chart`. Omit the step ID for the base picture. The playback checks still validate every destination in their own viewports.
 

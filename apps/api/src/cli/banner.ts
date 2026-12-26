@@ -7,6 +7,7 @@ export function startLines(args: {
   version: string;
   folder: string;
   charts: number;
+  settingsProblem?: string | null;
   port: number;
   token?: string;
   folderLabel?: string;
@@ -16,8 +17,9 @@ export function startLines(args: {
   accounts?: { setupCode: string | null; members: number; admins: number };
 }): string[] {
   if (args.accounts && args.site) return accountsStartLines(args, args.site, args.accounts);
-  if (args.site) return publicStartLines(args, args.site);
-  return localStartLines(args);
+  const lines = args.site ? publicStartLines(args, args.site) : localStartLines(args);
+  if (args.settingsProblem) lines.splice(2, 0, `Folder settings: ${args.settingsProblem}`);
+  return lines;
 }
 
 /** Builds local startup lines for the selected token source and container settings. */

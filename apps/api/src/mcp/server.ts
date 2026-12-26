@@ -20,6 +20,7 @@ import { MCP_TOOLS } from './tools';
 
 /** Shared server dependencies with presence lookups scoped at request time. */
 export interface McpDeps {
+  folder?: ToolContext['folder'];
   store: RouteStore;
   attribution?: Attribution;
   token: string | null;
@@ -126,6 +127,7 @@ export function mcpRoutes(deps: McpDeps): Hono<AppEnv> {
     const member = c.get('member')?.id ?? null;
     const context: ToolContext = {
       ...deps,
+      folder: deps.folder ?? null,
       store:
         deps.attribution && member ? deps.attribution.storeFor(deps.store, member) : deps.store,
       member,
