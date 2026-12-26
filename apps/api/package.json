@@ -39,6 +39,7 @@
     "buffer": "catalog:",
     "nodemailer": "catalog:",
     "aws4fetch": "catalog:",
+    "@aws-sdk/credential-providers": "catalog:",
     "openid-client": "catalog:",
     "better-auth": "catalog:",
     "kysely": "catalog:"

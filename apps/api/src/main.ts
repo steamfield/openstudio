@@ -19,9 +19,11 @@ import { createLinkMailer } from './accounts/mail';
 import { type AppOptions, createApp, type OperationsDeps } from './app';
 import type { AssetSource } from './assets';
 import { createAttribution } from './attribution/attribution';
+import { type Audit, createAudit } from './audit';
 import { type Backups, createBackups } from './backup';
 import { runBackupCommand } from './backup-command';
 import { backupDirectory, backupKeyPath } from './backup-format';
+import { startBackupSchedule } from './backup-schedule';
 import { type LocalArgs, mcpOrigin, parseLocalArgs, UsageError } from './cli/args';
 import { editorUrl, startLines } from './cli/banner';
 import { checkAssets } from './cli/check-assets';
@@ -42,6 +44,7 @@ import { createLogger, type Logger } from './logging';
 import { createRenderDeps } from './mcp/render';
 import type { Site } from './public-url';
 import { recoverFiles } from './publish/journal';
+import { noteStorageLocation, storageLocation } from './publish/location';
 import { withCachePurge } from './publish/purge';
 import { s3Publications } from './publish/s3';
 import { publicationWriter } from './publish/writer';
@@ -50,7 +53,8 @@ import { startServer } from './server';
 import { readDiskSpace, storageWarning } from './system';
 import type { FileThemeStore } from './theme-store/file-theme-store';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 const RETENTION_MS = 30 * DAY_MS;
 
 function isRunning(pid: number): boolean {
@@ -128,9 +132,9 @@ function terminalLog(args: LocalArgs): StreamEntry<string | number> {
   };
 }
 
-/** Redacts credentials from every process log sink, including structured string values. */
-function processLogger(sinks: StreamEntry<string | number>[], secrets: string[]): Logger {
-  const redact = (stream: DestinationStream): DestinationStream => ({
+/** Replaces credentials in each line, including inside structured string values. */
+function redacted(stream: DestinationStream, secrets: string[]): DestinationStream {
+  return {
     write(line) {
       stream.write(
         secrets.reduce(
@@ -142,9 +146,28 @@ function processLogger(sinks: StreamEntry<string | number>[], secrets: string[])
         ),
       );
     },
-  });
+  };
+}
+
+/** Writes the audit trail to its file, and to stdout for a collector, whatever the log level is. */
+function processAudit(file: DestinationStream, args: LocalArgs, secrets: string[]): Audit {
+  return createAudit(
+    redacted(
+      {
+        write(line) {
+          file.write(line);
+          if (args.logStdout) process.stdout.write(line);
+        },
+      },
+      secrets,
+    ),
+  );
+}
+
+/** Redacts credentials from every process log sink. */
+function processLogger(sinks: StreamEntry<string | number>[], secrets: string[]): Logger {
   const destination = multistream(
-    sinks.map((entry) => ({ ...entry, stream: redact(entry.stream) })),
+    sinks.map((entry) => ({ ...entry, stream: redacted(entry.stream, secrets) })),
   );
   // Keep every sink eligible: each multistream entry owns its own level threshold.
   return createLogger('trace', destination);
@@ -191,6 +214,7 @@ async function localServices(
   const base = publishing?.bucket?.base ?? `${accounts.site.origin}/p/`;
   const files = publishing?.bucket ? s3Publications(publishing.bucket) : diskPublications(folder);
   const storage = withCachePurge(files, base, publishing?.purge);
+  noteStorageLocation(accounts.db, storageLocation(publishing?.bucket), options.logger);
   await recoverFiles({ db: accounts.db, storage }, options.logger);
   const reader = {
     bundled,
@@ -239,15 +263,18 @@ async function main(
   try {
     await rm(backupKeyPath(args.folder), { force: true });
     const folder = await realpath(args.folder);
-    logs = await openLogFiles(folder, { level: args.logLevel ?? 'info', now: Date.now });
+    logs = await openLogFiles(folder, {
+      level: args.logLevel ?? 'info',
+      now: Date.now,
+      audit: args.accounts !== undefined,
+    });
     const secrets = [
       args.accounts?.secret,
       args.accounts?.smtp?.auth?.pass,
       args.accounts?.oidc?.clientSecret,
       args.accounts?.firstAdmin?.password,
       args.accounts?.publishing?.originSecret,
-      args.accounts?.publishing?.bucket?.secretAccessKey,
-      args.accounts?.publishing?.bucket?.accessKeyId,
+      ...bucketSecrets(args),
       args.accounts?.publishing?.purge?.token,
     ].filter((value): value is string => Boolean(value));
     const logger = processLogger([...logs.streams, terminalLog(args)], secrets);
@@ -271,7 +298,7 @@ async function main(
         }
       : undefined;
     let accountStart: Parameters<typeof startLines>[0]['accounts'];
-    if (args.accounts && site && db) {
+    if (args.accounts && site && db && logs.audit) {
       createAttribution(db, { logger }).prune(
         new Set((await store.list({ includeDeleted: true })).map(({ id }) => id)),
       );
@@ -285,6 +312,7 @@ async function main(
           hash: (password) => Bun.password.hash(password, { algorithm: 'argon2id' }),
           verify: (password, hash) => Bun.password.verify(password, hash),
         },
+        audit: processAudit(logs.audit, args, secrets),
         env: process.env,
         fontDirectory: import.meta.dirname,
         now: runtime.now,
@@ -302,18 +330,19 @@ async function main(
       args.devProxy === undefined ? localAssets(embedded) : { devProxy: args.devProxy };
     if ('dir' in assets) await checkAssets(assets.dir);
     const publications = publicationWriter();
+    const operations = operationsDependencies(args, {
+      folder,
+      db,
+      store,
+      themes,
+      logger,
+      now,
+      publications,
+    });
     const app = createApp({
       ...(accounts ? { mode: 'accounts', accounts } : { mode: 'local', now }),
       themes,
-      operations: operationsDependencies(args, {
-        folder,
-        db,
-        store,
-        themes,
-        logger,
-        now,
-        publications,
-      }),
+      operations,
       folder,
       folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
       token,
@@ -373,12 +402,18 @@ async function main(
       void warnDiskSpace(folder, logger);
     }, DAY_MS);
     dailyPurge.unref();
+    const scheduledBackups = scheduleBackups(args, operations, {
+      now,
+      audit: accounts?.audit,
+      logger,
+    });
     let stopping = false;
     for (const signal of ['SIGINT', 'SIGTERM'] as const) {
       process.once(signal, () => {
         if (stopping) return;
         stopping = true;
         clearInterval(dailyPurge);
+        scheduledBackups?.stop();
         watcher?.close();
         events.abort();
         const deadline = setTimeout(() => {
@@ -424,6 +459,14 @@ async function main(
     }
     throw error;
   }
+}
+
+/** The bucket's key pair, which role credentials don't have. */
+function bucketSecrets(args: LocalArgs): string[] {
+  const credentials = args.accounts?.publishing?.bucket?.credentials;
+  return credentials && credentials !== 'aws'
+    ? [credentials.secretAccessKey, credentials.accessKeyId]
+    : [];
 }
 
 /** Writes credentials only for the listening accounts server.
@@ -558,7 +601,7 @@ function operationsDependencies(
     },
     backups: {
       directory,
-      take() {
+      take(options) {
         backups ??= createBackups({
           folder,
           directory,
@@ -570,12 +613,31 @@ function operationsDependencies(
           version: APP_VERSION,
           logger,
         });
-        return backups.take();
+        return backups.take(options);
       },
     },
     backupDirectory: directory,
     docker: process.env.OPENSTUDIO_DOCKER === '1',
   };
+}
+
+/** Starts the configured backup schedule, or does nothing without one. */
+function scheduleBackups(
+  args: LocalArgs,
+  operations: OperationsDeps | undefined,
+  { now, audit, logger }: { now: () => number; audit?: Audit; logger: Logger },
+) {
+  const schedule = args.accounts?.backupSchedule;
+  if (!schedule || !operations?.backups) return undefined;
+  return startBackupSchedule({
+    backups: operations.backups,
+    everyMs: schedule.hours * HOUR_MS,
+    keep: schedule.keep,
+    now,
+    taken: () => audit?.record({ action: 'backup_taken', actor: null, address: null }),
+    setTimeout,
+    logger,
+  });
 }
 
 /** Logs a capacity warning when the folder's disk is at least ninety percent used. */

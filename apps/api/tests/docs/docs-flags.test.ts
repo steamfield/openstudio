@@ -26,6 +26,7 @@ test('the reference lists exactly the server environment variables', async () =>
     ...[
       'main.ts',
       'cli/args.ts',
+      'cli/backups.ts',
       'cli/first-admin.ts',
       'cli/mail.ts',
       'cli/oidc.ts',

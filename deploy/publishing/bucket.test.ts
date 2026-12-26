@@ -13,8 +13,7 @@ const bucket = {
   endpoint: `http://127.0.0.1:${port}`,
   region: 'us-east-1',
   bucket: 'reader',
-  accessKeyId: 'S3RVER',
-  secretAccessKey: 'S3RVER',
+  credentials: { accessKeyId: 'S3RVER', secretAccessKey: 'S3RVER' },
 };
 const reader = 'https://charts.example.org';
 const id = 'offsite';
@@ -31,8 +30,8 @@ test('a plain S3 publication survives an offline editor, restart, correction and
       env: {
         OPENSTUDIO_S3_ENDPOINT: bucket.endpoint,
         OPENSTUDIO_S3_BUCKET: bucket.bucket,
-        OPENSTUDIO_S3_ACCESS_KEY_ID: bucket.accessKeyId,
-        OPENSTUDIO_S3_SECRET_ACCESS_KEY: bucket.secretAccessKey,
+        OPENSTUDIO_S3_ACCESS_KEY_ID: bucket.credentials.accessKeyId,
+        OPENSTUDIO_S3_SECRET_ACCESS_KEY: bucket.credentials.secretAccessKey,
         OPENSTUDIO_PUBLISH_URL: reader,
       },
     });

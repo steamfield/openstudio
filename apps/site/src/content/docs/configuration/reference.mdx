@@ -35,6 +35,8 @@ An option wins over its variable, and an empty variable counts as unset.
 | `OPENSTUDIO_DOCKER` | Local mode | `1` allows `--host 0.0.0.0` and turns `/mcp` off outside accounts or token mode. The Docker image sets it |
 | `OPENSTUDIO_ACCOUNTS` | Local mode | `1` enables accounts mode; off by default. Requires a public URL and `OPENSTUDIO_SECRET`. Unset `OPENSTUDIO_TOKEN` and omit `--token`. Use HTTPS, or `http://127.0.0.1` or `http://localhost` to try it on one machine. First start prints a setup code, also saved in `.openstudio/setup-code`; open `/setup`. Accounts data lives in `.openstudio/server.db`; the shared token file is left untouched |
 | `OPENSTUDIO_BACKUP_DIR` | Local mode | Absolute backup destination outside `charts/` and `.openstudio/`; defaults to `<folder>/backups` |
+| `OPENSTUDIO_BACKUP_HOURS` | Accounts mode | Takes a backup every this many hours, from 1 to 720, into `scheduled/` inside the backup destination. Unset, the server takes none by itself |
+| `OPENSTUDIO_BACKUP_KEEP` | Accounts mode | How many scheduled backups to keep, from 1 to 365. Defaults to 7. Backups you take yourself are never deleted |
 | `OPENSTUDIO_SECRET` | Accounts mode | At least 32 characters with no whitespace. Keep it private and stable across restarts: it signs session cookies |
 | `OPENSTUDIO_SESSION_HOURS` | Accounts mode | Whole hours from 1 to 720. People sign in again this long after they last signed in, however active they are. Unset, a session ends after 30 days without use |
 | `OPENSTUDIO_ADMIN_EMAIL` | Accounts mode | Creates the first admin at start, so nobody needs the setup code. Set it with the workspace and either a password or organization-only sign-in. It does nothing once the server has an admin |
@@ -54,11 +56,13 @@ An option wins over its variable, and an empty variable counts as unset.
 | `OPENSTUDIO_PUBLISH_DAILY` | Accounts mode | Successful editions per member per UTC day. Defaults to 50. |
 | `OPENSTUDIO_PUBLISH_BYTES` | Accounts mode | Total stored bytes for publications. Defaults to 8,000,000,000. |
 | `OPENSTUDIO_PUBLISH_WRITES` | Accounts mode | Object writes per UTC month. Defaults to 800,000. Takedowns remain available. |
-| `OPENSTUDIO_PUBLISH_URL` | Accounts mode | HTTPS origin for the bucket’s public files. Use a different host from the editor and the storage endpoint. |
+| `OPENSTUDIO_PUBLISH_URL` | Accounts mode | HTTPS address of the bucket’s public files, such as `https://cdn.example.org/charts/`. Use a different host from the editor and the storage endpoint. |
 | `OPENSTUDIO_R2_ACCOUNT_ID` | Accounts mode | Optional Cloudflare R2 shortcut. Use the account ID instead of an S3 endpoint. |
-| `OPENSTUDIO_S3_ENDPOINT` | Accounts mode | HTTPS S3 API origin for a dedicated publication bucket. Leave all bucket settings unset to publish on disk. |
-| `OPENSTUDIO_S3_REGION` | Accounts mode | Signing region. Defaults to `auto` for Cloudflare R2 and `us-east-1` elsewhere. |
-| `OPENSTUDIO_S3_BUCKET` | Accounts mode | Name of the dedicated bucket. |
+| `OPENSTUDIO_S3_ENDPOINT` | Accounts mode | HTTPS S3 API origin for the publication bucket. Unneeded for Amazon S3 with `OPENSTUDIO_S3_AUTH=aws`. Leave all bucket settings unset to publish on disk. |
+| `OPENSTUDIO_S3_AUTH` | Accounts mode | `keys`, the default, uses the two access key settings. `aws` uses the credentials AWS gives the machine, task or pod. |
+| `OPENSTUDIO_S3_REGION` | Accounts mode | Signing region. Required with `OPENSTUDIO_S3_AUTH=aws`. Otherwise defaults to `auto` for Cloudflare R2 and `us-east-1` elsewhere. |
+| `OPENSTUDIO_S3_BUCKET` | Accounts mode | Name of the bucket. |
+| `OPENSTUDIO_S3_PREFIX` | Accounts mode | Folder inside the bucket for every published file, such as `team/charts`. Readers’ addresses don’t include it unless your host adds it. |
 | `OPENSTUDIO_S3_ACCESS_KEY_ID` | Accounts mode | Access key ID scoped to this bucket. |
 | `OPENSTUDIO_S3_SECRET_ACCESS_KEY` | Accounts mode | Secret for that key. Keep it on the server. |
 | `OPENSTUDIO_CF_ZONE_ID` | Accounts mode | Optional Cloudflare zone ID for purging cached files on unpublish. Set with the purge token. |

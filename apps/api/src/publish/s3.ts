@@ -21,8 +21,10 @@ export interface BucketSettings {
   endpoint: string;
   region: string;
   bucket: string;
-  accessKeyId: string;
-  secretAccessKey: string;
+  /** Folder inside the bucket that holds every object, without outer slashes. */
+  prefix?: string;
+  /** A fixed key pair, or `aws` for whatever the platform's role provides. */
+  credentials: { accessKeyId: string; secretAccessKey: string } | 'aws';
   /** Defaults to 15 seconds per request. */
   timeoutMs?: number;
 }
@@ -71,9 +73,9 @@ function signedSender(settings: BucketSettings): Send {
   if (!BUCKET_NAME.test(settings.bucket)) throw new Error('Publication bucket name is malformed');
   const endpoint = serviceUrl(settings.endpoint, 'Publication storage endpoint');
   const root = `${endpoint.origin}${endpoint.pathname.replace(/\/$/, '')}/${settings.bucket}/`;
+  if (settings.credentials === 'aws') throw new Error('AWS role credentials are not built yet.');
   const client = new AwsClient({
-    accessKeyId: settings.accessKeyId,
-    secretAccessKey: settings.secretAccessKey,
+    ...settings.credentials,
     service: 's3',
     region: settings.region,
     retries: 0,

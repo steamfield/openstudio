@@ -25,8 +25,7 @@ test('a stable page is uploaded to one exact key with a short cache lifetime and
       endpoint: server.url.origin,
       region: 'auto',
       bucket: 'publications',
-      accessKeyId: 'test',
-      secretAccessKey: 'private',
+      credentials: { accessKeyId: 'test', secretAccessKey: 'private' },
     });
     expect(bucket.purge).toBeUndefined();
     await bucket.put({

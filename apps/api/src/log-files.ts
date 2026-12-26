@@ -15,6 +15,7 @@ type LogFs = Pick<
   | 'writeSync'
   | 'fsyncSync'
   | 'closeSync'
+  | 'fstatSync'
 >;
 
 const generation = (name: string, index: number) => name.replace(/\.log$/, `.${index}.log`);
@@ -49,6 +50,11 @@ function rotateFile(
   else fs.unlinkSync(join(dir, name));
 }
 
+/**
+ * Opens the folder's log files. Each start begins new files except for the audit log, which only
+ * rotates by size, so restarting a server can't push its history out.
+ * @throws Filesystem errors when the log folder or a file cannot be opened.
+ */
 export async function openLogFiles(
   folder: string,
   options: {
@@ -56,9 +62,15 @@ export async function openLogFiles(
     now(): number;
     fs?: LogFs;
     maxBytes?: number;
+    /** Opens `audit.log` too; accounts mode has one. */
+    audit?: boolean;
     onError?(error: unknown, name: string): void;
   },
-): Promise<{ streams: StreamEntry<string | number>[]; close(): Promise<void> }> {
+): Promise<{
+  streams: StreamEntry<string | number>[];
+  audit?: DestinationStream;
+  close(): Promise<void>;
+}> {
   const fs = options.fs ?? nodeFs;
   const dir = join(folder, '.openstudio/logs');
   const names = ['server.log', 'errors.log', 'mcp.log'];
@@ -69,7 +81,7 @@ export async function openLogFiles(
   const files: { close(): void }[] = [];
   function destination(name: string, toolOnly = false): DestinationStream {
     let fd = fs.openSync(join(dir, name), 'a', 0o600);
-    let bytes = 0;
+    let bytes = fs.fstatSync(fd).size;
     let closed = false;
     let failed = false;
     files.push({
@@ -120,8 +132,10 @@ export async function openLogFiles(
       { level: 'warn', stream: destination('errors.log') },
       { level: 'info', stream: destination('mcp.log', true) },
     ];
+    const audit = options.audit ? destination('audit.log') : undefined;
     return {
       streams,
+      ...(audit ? { audit } : {}),
       async close() {
         const results = await Promise.allSettled(files.map(async (file) => file.close()));
         const failures = results.filter((result) => result.status === 'rejected');
