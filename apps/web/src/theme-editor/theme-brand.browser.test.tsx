@@ -402,3 +402,13 @@ test('leaving during a held logo read keeps the newly selected theme clean', asy
     .toHaveValue('Herald Sport');
   await expectNotices(studio, []);
 });
+
+test("the samples draw the theme's brand line", async () => {
+  const branded = { ...herald, footer: { attribution: true, brand: 'herald.example' } };
+  const studio = await renderStudio({
+    themes: { stored: [branded] },
+    hash: `#/themes/${herald.id}`,
+  });
+  const line = studio.getByRole('region', { name: 'Line preview', exact: true });
+  await expect.element(line.getByText('herald.example', { exact: true })).toBeVisible();
+});

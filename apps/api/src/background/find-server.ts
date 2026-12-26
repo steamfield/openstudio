@@ -2,7 +2,7 @@
 import { realpath, stat } from 'node:fs/promises';
 import { hasCode } from '../file-store/io';
 import { HEALTH_PATH } from '../paths';
-import type { ServerProcesses } from './ensure';
+import type { ServerProcesses } from './processes';
 import { readServerRecord, type ServerRecord } from './server-record';
 
 const HEALTH_TIMEOUT_MS = 2_000;

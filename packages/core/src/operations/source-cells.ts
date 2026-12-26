@@ -7,7 +7,7 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
-import { fieldType, MAX_IMPORT_ROWS } from '../document';
+import { fieldType, MAX_IMPORT_ROWS, sameJson } from '../document';
 import { lockedIdentityField, prepareProject, type StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import type { ColumnMeta } from '../project-format/types';
@@ -182,6 +182,9 @@ function preparedWithSource(project: StudioProject, source: DataRow[]): StudioPr
   });
   if (!checked.valid)
     throw new OperationRefusedError(checked.errors.map(({ message }) => message).join('\n'));
+  // Writing the same values back leaves the rows as the query returned them.
+  if (sameJson(source, project.source))
+    return prepareProject({ ...project, source }, project.recipe);
   const { dataOrigin: _origin, ...edited } = project;
   return prepareProject({ ...edited, source }, project.recipe);
 }

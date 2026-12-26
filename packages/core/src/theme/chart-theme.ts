@@ -117,12 +117,15 @@ export function hasDarkColors(config: ThemeInput['config']): boolean {
       ? value.some(setsDark)
       : isPlainObject(value) &&
         (typeof value.dark === 'string' || Object.values(value).some(setsDark));
-  return setsDark(config.colors) || setsDark(config.chrome);
+  return setsDark(config.colors) || setsDark(config.chrome) || setsDark(config.rule);
 }
 
 /** A folder's theme as new charts start in it: one with dark colors was made for a site with a dark mode. */
 export function folderStartingTheme(theme: StudioTheme): StartingTheme {
-  return hasDarkColors(theme.config) ? { ...theme, darkMode: 'auto' } : theme;
+  // A theme file may carry keys this build doesn't know, so only the ones it does are passed on.
+  const { id, name, config, footer } = theme;
+  const starting = { id, name, config, footer };
+  return hasDarkColors(config) ? { ...starting, darkMode: 'auto' } : starting;
 }
 
 /** Public resolved theme fields that describe the light and dark drawing. */

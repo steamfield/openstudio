@@ -222,6 +222,15 @@ test('a server that never gets ready is given up on after ten seconds', async ()
   expect(started).toEqual([['local', folder, '--no-open', '--port', 'auto']]);
 });
 
+test("a server that is still watching another host's old lock is waited for", async () => {
+  const { folder } = await chartFolder();
+  await leave(folder, 'lock', lockOf(EXITED_PID, 'a-container'));
+  const processes = steppedProcesses({ start: unrelatedProcess });
+  await expect(ensureServer(folder, processes)).rejects.toThrow(
+    "OpenStudio didn't start in 30 seconds.",
+  );
+});
+
 test('a server that refuses to start is reported at once, with its reason in the log', async () => {
   const { folder, env } = await chartFolder();
   await writeFile(join(folder, 'openstudio.json'), '{"server":"workspace"}');

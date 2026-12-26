@@ -25,9 +25,15 @@ export interface PersonPart {
 export type PersonParts =
   { status: 'none' } | { status: 'known'; parts: PersonPart[] } | { status: 'unreadable' };
 
+/** The furthest a JavaScript date reaches either way. A time past it can't be shown. */
+const MAX_TIME_MS = 8.64e15;
+
 const stamps = z.record(
   z.string(),
-  z.object({ at: z.number(), revision: z.number().int().positive() }),
+  z.object({
+    at: z.number().min(-MAX_TIME_MS).max(MAX_TIME_MS),
+    revision: z.number().int().positive(),
+  }),
 );
 const recordSchema = z.object({ agentSave: z.string(), held: stamps, seen: stamps });
 type PartsRecord = z.infer<typeof recordSchema>;

@@ -5,10 +5,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { BEAT_PATH } from './beat-route';
 import { answeringServer, existingFolder, MissingFolderError } from './find-server';
-import { type LockHolder, lockHolder } from './lock-holder';
+import { foreignLockHost, type LockHolder, lockHolder } from './lock-holder';
+import type { ServerProcesses } from './processes';
 import { readLastServer, type ServerRecord } from './server-record';
 
 const START_TIMEOUT_MS = 10_000;
+/** A new server watches another host's lock for twenty seconds before it takes the folder. */
+const FOREIGN_LOCK_TIMEOUT_MS = 30_000;
 /** How long a server without a record may still be one that is only now starting. */
 const OLDER_SERVER_MS = 2_000;
 const POLL_MS = 50;
@@ -22,23 +25,6 @@ export class ServerStartError extends Error {
 /** A running server, and whether this call started it. */
 export interface EnsuredServer extends ServerRecord {
   started: boolean;
-}
-
-/** The process services that finding and starting a server need. */
-export interface ServerProcesses {
-  fetch: typeof globalThis.fetch;
-  now(): number;
-  /** This program's own build, compared with the running server's. */
-  build(): string;
-  isRunning(pid: number): boolean;
-  /** Asks a process to stop, as SIGTERM does. A process that is already gone is not an error. */
-  stop(pid: number): void;
-  /**
-   * Starts this same program with `args`, detached, with its output appended to `logPath`.
-   * @returns The new process's pid.
-   * @throws When the process can't be started.
-   */
-  start(args: string[], logPath: string): number;
 }
 
 /** One client's use of a server that would otherwise stop when idle. */
@@ -64,7 +50,7 @@ export async function ensureServer(
   for (;;) {
     const server = await answeringServer(root, processes);
     if (server) {
-      refuseOtherBuild(server, processes.build());
+      refuseOtherBuild(server, processes.build);
       return { ...server, started: server.pid === started };
     }
     const holder = await lockHolder(root, processes);
@@ -144,10 +130,11 @@ async function refuseHopelessWait(
       `OpenStudio stopped while it was starting. Its log is ${startLog(root)}.`,
     );
   if (waitedMs < START_TIMEOUT_MS) return;
+  if (waitedMs < FOREIGN_LOCK_TIMEOUT_MS && (await foreignLockHost(root)) !== null) return;
   throw new ServerStartError(
     othersServer !== null
       ? `OpenStudio (process ${othersServer}) has this folder open but can't be joined. Run ${stopCommand(root)}, then try again.`
-      : `OpenStudio didn't start in 10 seconds. Its log is ${startLog(root)}.`,
+      : `OpenStudio didn't start in ${Math.floor(waitedMs / 1000)} seconds. Its log is ${startLog(root)}.`,
   );
 }
 

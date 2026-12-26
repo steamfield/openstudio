@@ -369,6 +369,12 @@ it.each([
     'Sort by Rent, smallest first',
   ],
   ['data.setHeaderRow', rents, { on: true }, 'Use the first row as the header'],
+  [
+    'data.editSource',
+    rents,
+    { source: rents.source, sourceFields: rents.sourceFields },
+    'Edit the data',
+  ],
 ] as const)('keeps the saved query on %s', (name, project, change, label) => {
   const edited = applyOk({ ...project, dataOrigin: origin }, name, change);
   expect({ label: edited.label, origin: edited.project.dataOrigin }).toEqual({ label, origin });

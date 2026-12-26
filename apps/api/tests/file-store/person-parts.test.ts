@@ -117,6 +117,39 @@ test('the live comparison catches an edit between a read and a stale agent write
   expect(await fs.readFile(record, 'utf8')).toBe(before);
 });
 
+test('an edit saved while an agent is writing is kept, and refuses the agent', async () => {
+  let edits = 0;
+  let writing = false;
+  const { store, chart } = await fixture({
+    ...fs,
+    readFile: reads(
+      async () => {},
+      async (path) => {
+        // The first read after the agent asks is the revision check. The edit lands just after it.
+        if (!writing || !path.endsWith('chart-1.studio.json') || edits++) return;
+        await fs.writeFile(path, edit('Mine').body);
+      },
+    ),
+  });
+  const draft = await store.put(edit('Draft'), { origin });
+  writing = true;
+  const save = store.put(edit('Lost'), { expectedRevision: draft.revision, origin });
+  await expect(save).rejects.toMatchObject({ current: { revision: 2, title: 'Mine' } });
+  expect(await fs.readFile(chart, 'utf8')).toBe(edit('Mine').body);
+  expect(await store.personParts(id)).toEqual(mine);
+});
+
+test('a time no date can hold makes the record unreadable', async () => {
+  const { store, record } = await fixture();
+  await store.put(edit('Draft'), { origin });
+  const saved = JSON.parse(await fs.readFile(record, 'utf8'));
+  await fs.writeFile(
+    record,
+    JSON.stringify({ ...saved, held: { title: { at: 1e20, revision: 1 } } }),
+  );
+  expect(await store.personParts(id)).toEqual({ status: 'unreadable' });
+});
+
 test('a checkout can remove a file and bring it back with a new edit', async () => {
   const { store, clock, chart } = await fixture();
   await store.put(edit('Draft'), { origin });

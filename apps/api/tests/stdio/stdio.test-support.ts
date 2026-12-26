@@ -7,7 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { startServer } from '../../src/server';
-import { runStdio, type StdioDeps } from '../../src/stdio/command';
+import { runStdio } from '../../src/stdio/command';
+import type { StdioDeps } from '../../src/stdio/deps';
 import { mcpTestApp } from '../helpers/mcp-client';
 import { tempFolder } from '../helpers/temp-folder';
 

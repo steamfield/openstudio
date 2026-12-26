@@ -95,18 +95,18 @@ export function ThemeSheet({
     () =>
       themeSheetSpecs.map((sample) => ({
         ...sample,
-        ...(theme.config.chrome?.source?.prefix && typeof sample.chrome?.source === 'string'
-          ? {
-              chrome: {
-                ...sample.chrome,
-                source: sample.chrome.source.replace(/^Source:/i, '').trim(),
-              },
-            }
-          : {}),
+        chrome: {
+          ...sample.chrome,
+          ...(theme.config.chrome?.source?.prefix &&
+            typeof sample.chrome?.source === 'string' && {
+              source: sample.chrome.source.replace(/^Source:/i, '').trim(),
+            }),
+          ...(theme.footer.brand !== undefined && { brand: theme.footer.brand }),
+        },
         theme: theme.config,
         watermark: theme.footer.attribution,
       })),
-    [theme.config, theme.footer.attribution],
+    [theme.config, theme.footer.attribution, theme.footer.brand],
   );
   const fontsReady = fonts !== null && readyFonts === fonts;
   const loading = useLoadingTransition(!fontsReady);

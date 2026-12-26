@@ -303,6 +303,22 @@ describe('a stepped map with a total beside its regions', () => {
   });
 });
 
+it('typed breaks that happen to be evenly spaced are a color choice', () => {
+  const places = ['Alabama', 'California', 'Georgia', 'Texas', 'Ohio', 'Iowa', 'Utah'];
+  const rates = [0, 2, 3, 4, 30, 60, 90];
+  const map = after(
+    pastedProject(dataTable(places.map((State, index) => ({ State, Rate: rates[index] })))),
+    { name: 'chartType.choose', input: { type: 'choropleth', geography: 'us-states' } },
+  );
+  const stepped = (breaks: number[]) =>
+    after(map, {
+      name: 'map.setColorScale',
+      input: { mode: 'stepped', method: 'custom', breaks },
+    });
+  // Both sets cut the values from one of them to another: 0 to 30, and 0 to 60.
+  expect(changedParts(stepped([10, 20]), stepped([20, 40]))).toEqual(['colors']);
+});
+
 it('an edit to a chart whose recipe names a missing column is not a change to its data', () => {
   const broken = brokenFilterChart();
   const renamed = after(broken, { name: 'document.rename', input: { title: 'Sales' } });

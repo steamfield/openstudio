@@ -706,26 +706,47 @@ class DiskStore implements FileStore {
       meta.revision = (previous?.revision ?? this.removedRevisions.get(id) ?? 0) + 1;
       if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
       const sidecar = previous ? assistant : (assistant ?? null);
-      return this.writeRecord(meta, body, sidecar, { origin, editor, assistant: sidecarOption });
+      return this.writeRecord(meta, body, sidecar, {
+        expectedRevision,
+        origin,
+        editor,
+        assistant: sidecarOption,
+      });
     });
   }
 
+  /**
+   * Writes a chart and what is kept beside it, inside the chart's queue after a refresh.
+   * @throws {StaleWriteError} When the file changed since the refresh, which would otherwise lose
+   * that change and count it as nobody's.
+   * @throws Filesystem errors when the chart can't be written.
+   */
   private async writeRecord(
     meta: ChartMeta,
     body: string,
     assistant?: AssistantRecord | null,
     {
+      expectedRevision,
       origin,
       editor,
       assistant: sidecarOption,
-    }: Pick<PutOptions, 'origin' | 'editor'> & { assistant?: false } = {},
+    }: PutOptions & { assistant?: false } = {},
   ): Promise<ChartMeta> {
     const { id } = meta;
-    if (assistant !== undefined && sidecarOption !== false)
-      await writeAssistant(this.folder, id, assistant, this.fs);
     const path = this.path(id, meta.deletedAt !== undefined);
     const previous = origin ? this.entry(id)?.meta : undefined;
     const previousBody = previous?.status === 'ok' ? await readProjectText(path, this.fs) : null;
+    if (
+      typeof expectedRevision === 'number' &&
+      previousBody !== null &&
+      hashText(previousBody) !== this.entry(id)?.sha256
+    )
+      throw new StaleWriteError(
+        'The chart changed before it could be saved.',
+        await this.refresh(id, true),
+      );
+    if (assistant !== undefined && sidecarOption !== false)
+      await writeAssistant(this.folder, id, assistant, this.fs);
     const stat = await atomicWrite(this.folder, path, body, this.fs);
     const { thumbnail, projectId: _projectId, ...indexedMeta } = meta;
     await this.save(

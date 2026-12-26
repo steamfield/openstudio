@@ -3,6 +3,7 @@ import { sequenceCapability } from '@opendata-ai/openchart-engine';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { SequenceSnapshot } from '@openstudio/mount';
 import { useMemo, useRef, useState } from 'react';
+import { useFolderSettings } from '../store/folder-settings';
 import { Button, Dialog, Field, Segmented, Slider, Switch } from '../ui';
 import { CHART_HOST_CLASSES } from './canvas/Preview';
 import { OPERATION_CONTEXT } from './commands/run-operation';
@@ -65,6 +66,7 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
     durationMs: preview.intro?.durationMs ?? 0,
     spec: preview.intro?.spec ?? {},
   };
+  const folderWidth = useFolderSettings().settings.width;
   const destination = selected === 'intro' ? openingView : step;
   const revising = !!sequence && editing === sequence && !!destination && capability.ok;
   const openView = () => {
@@ -179,7 +181,8 @@ export default function SequenceSteps({ replay, close }: { replay: boolean; clos
           <div className="min-w-0 border border-line bg-panel">
             <div
               ref={target}
-              className={`${CHART_HOST_CLASSES} bg-canvas ${phone ? 'mx-auto w-80 max-w-full' : 'w-full'}`}
+              className={`${CHART_HOST_CLASSES} bg-canvas ${phone ? 'mx-auto w-80 max-w-full' : 'mx-auto w-full'}`}
+              style={phone ? undefined : { maxWidth: folderWidth }}
             />
           </div>
           {description && <p className="type-caption">{description}</p>}

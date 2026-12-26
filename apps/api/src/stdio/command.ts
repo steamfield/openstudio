@@ -5,16 +5,13 @@ import { ProtocolError, Server } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
-import { type Attachment, type EnsuredServer, ServerStartError } from '../background/ensure';
-import type { ServerRecord } from '../background/server-record';
+import { ServerStartError } from '../background/ensure';
 import { createLogger, logUnhandledError } from '../logging';
 import { textResult } from '../mcp/results';
+import type { StdioDeps } from './deps';
 import { folderLookup } from './folder';
 import { toolForwarder } from './forward';
 import { listedTools } from './tools';
-
-/** Read-only filesystem operations available to the command. */
-export type FileAccess = Pick<typeof fs, 'stat' | 'readFile'>;
 
 /** The client's side of the connection. `output` carries protocol messages only. */
 export interface StdioStreams {
@@ -22,18 +19,6 @@ export interface StdioStreams {
   output: Writable;
   /** Prints one line for a person, on stderr. */
   log(line: string): void;
-}
-
-/** What the command needs from the process. */
-export interface StdioDeps {
-  /** Where a relative folder starts when the client names no roots. */
-  cwd: string;
-  files?: FileAccess;
-  /** @throws {ServerStartError} With a sentence the agent can act on. */
-  ensureServer(folder: string): Promise<EnsuredServer>;
-  attach(server: ServerRecord): Attachment;
-  fetch: typeof globalThis.fetch;
-  setInterval(callback: () => void, delay: number): ReturnType<typeof setInterval>;
 }
 
 function stdioServer(argument: string, streams: StdioStreams, deps: StdioDeps) {

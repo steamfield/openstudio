@@ -94,6 +94,11 @@ export function onThemeChartsChanged(
   };
 }
 
+/** What applying a theme would replace that an author can also set. */
+function themedSpec({ spec }: StudioProject) {
+  return { theme: spec.theme, brand: spec.chrome?.brand };
+}
+
 /** Revalidates the confirmed theme, then updates each target under its own revision-aware claim. */
 export async function applyThemeToAll(
   theme: StudioTheme,
@@ -163,8 +168,8 @@ export async function applyThemeToAll(
         result.alreadyCurrent.push(chart);
         continue;
       }
-      // Preserve a newer snapshot or a theme choice made after confirmation.
-      if (!sameJson(opened.project.spec.theme, target.project.spec.theme)) {
+      // Preserve a newer snapshot, brand line or theme choice made after confirmation.
+      if (!sameJson(themedSpec(opened.project), themedSpec(target.project))) {
         result.changed.push(chart);
         continue;
       }

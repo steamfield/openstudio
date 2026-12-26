@@ -6,20 +6,37 @@ import { startInBackground } from '../../src/background/program';
 import { tempFolder } from '../helpers/temp-folder';
 import { until } from '../helpers/until';
 
-test('a background server gets no token of its own, so it uses the one in the folder', async () => {
+test("a background server ignores a shell's settings for another kind of server", async () => {
   const folder = tempFolder('openstudio-program-');
   const executable = join(folder, 'openstudio');
   const log = join(folder, 'background.log');
-  await writeFile(executable, '#!/bin/sh\nprintenv OPENSTUDIO_TOKEN || echo none\n', {
+  await writeFile(executable, '#!/bin/sh\nprintenv | grep ^OPENSTUDIO_ | sort\necho done\n', {
     mode: 0o755,
   });
   startInBackground(
-    { executable, script: '/$bunfs/root/openstudio', env: { OPENSTUDIO_TOKEN: 'mine' } },
+    {
+      executable,
+      script: '/$bunfs/root/openstudio',
+      env: {
+        PATH: process.env.PATH,
+        OPENSTUDIO_TOKEN: 'mine',
+        OPENSTUDIO_TOKEN_FILE: '/run/token',
+        OPENSTUDIO_PUBLIC_URL: 'https://charts.example.org',
+        OPENSTUDIO_TRUST_PROXY: '1',
+        OPENSTUDIO_ACCOUNTS: '1',
+        OPENSTUDIO_DOCKER: '1',
+        OPENSTUDIO_LOG_LEVEL: 'debug',
+      },
+    },
     [],
     log,
   );
-  await until('the program to finish', async () => (await readFile(log, 'utf8')).endsWith('\n'));
-  expect(await readFile(log, 'utf8')).toBe('none\n');
+  await until('the program to finish', async () =>
+    (await readFile(log, 'utf8')).endsWith('done\n'),
+  );
+  expect(await readFile(log, 'utf8')).toBe(
+    'OPENSTUDIO_LOG_LEVEL=debug\nOPENSTUDIO_STARTED_BY=agent\ndone\n',
+  );
 });
 
 test('a compiled binary is started without a script, and its output follows what the log holds', async () => {

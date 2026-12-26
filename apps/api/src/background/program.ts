@@ -6,6 +6,20 @@ import { closeSync, openSync, readFileSync } from 'node:fs';
 /** The environment variable that tells a server an agent started it. Commands set it, not people. */
 export const STARTED_BY_SETTING = 'OPENSTUDIO_STARTED_BY';
 
+/**
+ * Settings that turn a local server into one that agents on this computer can't join: a fixed
+ * token, a public address, accounts or a container's port. A shell can hold them for another server.
+ */
+const OTHER_SERVER_SETTINGS = [
+  // Clients read the token from the folder's file, which a server given its own never writes.
+  'OPENSTUDIO_TOKEN',
+  'OPENSTUDIO_TOKEN_FILE',
+  'OPENSTUDIO_PUBLIC_URL',
+  'OPENSTUDIO_TRUST_PROXY',
+  'OPENSTUDIO_ACCOUNTS',
+  'OPENSTUDIO_DOCKER',
+];
+
 /** Where a compiled binary keeps its own code. The path exists only inside its process. */
 const COMPILED_ROOT = '/$bunfs/';
 
@@ -42,8 +56,11 @@ export function startInBackground(program: Program, args: string[], logPath: str
     const server = spawn(program.executable, compiled ? args : [program.script, ...args], {
       detached: true,
       stdio: ['ignore', log, log],
-      // Clients read the token from the folder's file, which a server given its own never writes.
-      env: { ...program.env, OPENSTUDIO_TOKEN: undefined, [STARTED_BY_SETTING]: 'agent' },
+      env: {
+        ...program.env,
+        ...Object.fromEntries(OTHER_SERVER_SETTINGS.map((name) => [name, undefined])),
+        [STARTED_BY_SETTING]: 'agent',
+      },
     });
     // A failed start has no pid, which is reported below. Unhandled, the event would also crash us.
     server.on('error', () => undefined);

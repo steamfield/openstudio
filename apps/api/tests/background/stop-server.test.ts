@@ -104,6 +104,14 @@ test("another host's server is refused, since its pid means nothing here", async
   expect(isRunning(pid)).toBe(true);
 });
 
+test("a server is still stopped after this computer's hostname changes", async () => {
+  const { folder, env } = await chartFolder();
+  const pid = await startServer(folder, env);
+  await leave(folder, 'lock', { ...(await json(folder, 'lock')), hostname: 'old-name.local' });
+  expect(await openstudio(['stop', folder])).toEqual(STOPPED);
+  expect(isRunning(pid)).toBe(false);
+});
+
 test('a folder that does not exist is refused and not created', async () => {
   const { root } = await chartFolder();
   const missing = join(root, 'missing');

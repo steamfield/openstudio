@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Server } from '@modelcontextprotocol/server';
 import { FOLDER_SETTINGS_FILE } from '@openstudio/library/folder-settings';
 import { ServerStartError } from '../background/ensure';
-import type { FileAccess } from './command';
+import type { FileAccess } from './deps';
 
 async function exists(path: string, files: FileAccess) {
   try {

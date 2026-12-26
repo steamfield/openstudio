@@ -387,3 +387,27 @@ test('keeps a chart snapshot changed since confirmation and names it for review'
   );
   expect(await store.get(before.meta.id)).toEqual(external);
 });
+
+test('keeps a brand line written since confirmation', async () => {
+  const studio = await renderStudio({
+    project: named('Branded chart'),
+    themes: { stored: [changed] },
+    hash: '#/themes/herald',
+  });
+  const { store } = await openStore();
+  const [before] = await records(store);
+  const dialog = await confirm(studio, 'Herald', 1);
+  const project = parseProject(before.body);
+  project.spec.chrome = { ...project.spec.chrome, brand: 'Written by hand' };
+  await store.put(
+    { ...before, body: serializeProject(project) },
+    { expectedRevision: before.meta.revision },
+  );
+  const external = await store.get(before.meta.id);
+  await dialog.getByRole('button', { name: 'Apply to charts', exact: true }).click();
+  await result(
+    studio,
+    'Updated 0 charts.Changed since confirmation: Branded chart. Review them and apply again.',
+  );
+  expect(await store.get(before.meta.id)).toEqual(external);
+});

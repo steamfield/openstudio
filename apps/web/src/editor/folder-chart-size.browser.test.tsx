@@ -2,6 +2,7 @@
 
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 import { expect, test } from 'vitest';
 import { currentFolderSettings } from '../store/folder-settings';
 import { assistantTable } from '../test/assistant-projects';
@@ -46,4 +47,19 @@ test("the first chart type takes the folder's height, and one Undo takes both ba
   expect(await readDocument(studio)).toMatchObject({ height: 460 });
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   expect(await readDocument(studio)).toEqual(before);
+});
+
+test("the sequence preview draws at the folder's width", async () => {
+  const studio = await renderFolder(
+    { width: 340 },
+    {
+      hash: '#/visualize/layout',
+      project: { ...monthlyRates(), sequence: springSequence() },
+    },
+  );
+  await studio.getByRole('button', { name: 'Steps', exact: true }).click();
+  const dialog = await studio.getByRole('dialog', { name: 'Sequence steps' }).findElement();
+  await expect
+    .poll(() => dialog.querySelector('.studio-chart svg')?.getBoundingClientRect().width)
+    .toBe(340);
 });

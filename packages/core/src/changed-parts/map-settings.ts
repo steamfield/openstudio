@@ -6,6 +6,7 @@ import { cutsEqualRangesOfSome } from '../geography/equal-ranges';
 import { sharedPointChannels } from '../geography/map-rows';
 import type { GeographyRef } from '../geography/types';
 import { isPlainObject } from '../project-format/fields';
+import { STEP_BREAKS } from './compare';
 import { DOCUMENT_KEYS } from './document-settings';
 import { type KeyOf, type KeyPart, type Setting, settingsByKey } from './settings';
 
@@ -42,17 +43,26 @@ function layerSettings(layer: object | undefined, path: string): Setting[] {
   });
 }
 
+interface ReadScale {
+  model: ColorScaleModel | undefined;
+  /** Breaks that look like equal ranges of some rows, which an author could also have typed. */
+  unsureBreaks?: number[];
+}
+
 /**
  * The scale's model. A saved map has no boundaries, so its breaks are read against every row, and
  * a total beside the regions would make equal ranges look like breaks an author typed.
  */
-function colorModel(map: GeoMapSpec): ColorScaleModel | undefined {
+function colorModel(map: GeoMapSpec): ReadScale {
   const model = readColorScale(map);
   const field = map.encoding.color?.field;
-  if (model?.mode !== 'stepped' || model.method !== 'custom' || !field) return model;
+  if (model?.mode !== 'stepped' || model.method !== 'custom' || !field) return { model };
   const values = map.data.flatMap((row) => measureValue(row[field]) ?? []);
-  if (!cutsEqualRangesOfSome(values, model.breaks)) return model;
-  return { mode: 'stepped', method: 'equal', classes: model.breaks.length + 1 };
+  if (!cutsEqualRangesOfSome(values, model.breaks)) return { model };
+  return {
+    model: { mode: 'stepped', method: 'equal', classes: model.breaks.length + 1 },
+    unsureBreaks: model.breaks,
+  };
 }
 
 /**
@@ -61,7 +71,7 @@ function colorModel(map: GeoMapSpec): ColorScaleModel | undefined {
  */
 function chosenColorScale(map: GeoMapSpec): unknown {
   const scale = map.encoding.color?.scale;
-  const model = colorModel(map);
+  const { model } = colorModel(map);
   if (!model) return scale;
   const { type, domain: _domain, domainMid: _midpoint, ...kept } = scale ?? {};
   return { ...kept, model, ...(model.mode === 'continuous' && { type }) };
@@ -88,6 +98,7 @@ export function mapSettings(map: GeoMapSpec, geography: GeographyRef | undefined
   return [
     ...settingsByKey(map, MAP_KEYS, 'spec'),
     ...layerSettings(encodingOf(map), 'spec.encoding'),
+    { part: 'colors', path: STEP_BREAKS, value: colorModel(map).unsureBreaks },
     ...layerSettings(pointsOf(map, geography), 'spec.points'),
     ...layerSettings(map.lines, 'spec.lines'),
   ];

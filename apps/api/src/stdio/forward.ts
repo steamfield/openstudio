@@ -14,8 +14,8 @@ import {
 } from '@modelcontextprotocol/server';
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { type EnsuredServer, ServerStartError } from '../background/ensure';
-import type { FileAccess, StdioDeps } from './command';
 import { fileArguments } from './data-file';
+import type { FileAccess, StdioDeps } from './deps';
 import { acceptsFile } from './tools';
 
 const HTTP_VERSION = '2026-07-28';
@@ -37,13 +37,14 @@ type Params = CallToolRequest['params'];
 
 async function requestBody(params: Params, client: Implementation, files: FileAccess) {
   const args = params.arguments;
+  const sent = args && (await fileArguments(params.name, args, files));
   const body = JSON.stringify({
     jsonrpc: '2.0',
     id: 1,
     method: 'tools/call',
     params: {
       ...params,
-      arguments: args && (await fileArguments(params.name, args, files)),
+      arguments: sent?.args,
       _meta: {
         ...params._meta,
         [PROTOCOL_VERSION_META_KEY]: HTTP_VERSION,
@@ -58,7 +59,7 @@ async function requestBody(params: Params, client: Implementation, files: FileAc
       `The request${path ? ` for ${path}` : ''} exceeds 4 MiB. Send fewer rows or columns.`,
     );
   }
-  return body;
+  return { body, note: sent?.note };
 }
 
 async function authorization(folder: string, files: FileAccess): Promise<Record<string, string>> {
@@ -189,7 +190,7 @@ async function retryAfterDrop(
 export function toolForwarder(deps: StdioDeps, files: FileAccess) {
   const servers = connections(deps);
   async function call(folder: string, params: Params, client: Implementation, signal: AbortSignal) {
-    const body = await requestBody(params, client, files);
+    const { body, note } = await requestBody(params, client, files);
     signal.throwIfAborted();
     async function attempt() {
       const server = await servers.ensure(folder);
@@ -203,7 +204,10 @@ export function toolForwarder(deps: StdioDeps, files: FileAccess) {
       };
       return send(server, { method: 'POST', headers, body, signal, redirect: 'error' }, deps.fetch);
     }
-    return retryAfterDrop(params.name, attempt, () => servers.ensure(folder));
+    const reply = await retryAfterDrop(params.name, attempt, () => servers.ensure(folder));
+    return note && !reply.isError
+      ? { ...reply, content: [...reply.content, { type: 'text' as const, text: note }] }
+      : reply;
   }
   return { call, close: servers.close };
 }

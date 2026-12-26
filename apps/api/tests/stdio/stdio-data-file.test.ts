@@ -126,6 +126,31 @@ test('an explicit origin wins over every field in a bare saved result', async ()
   ]);
 });
 
+test.each([
+  [
+    'params that are not a list',
+    { params: { year: 2025 } },
+    (path: string) =>
+      `The query was not saved with the chart because its params in ${path} are not a list of text, numbers, true, false or null.`,
+  ],
+  [
+    'a time that is not a date',
+    { retrievedAt: 1735689600 },
+    () => 'The query was not saved with the chart. The project\'s "dataOrigin.retrievedAt" field',
+  ],
+])('a saved query with %s costs a note, not the chart', async (_case, change, note) => {
+  const { call, cwd, store } = await session();
+  const dataFile = join(cwd, 'odd.json');
+  await writeFile(dataFile, JSON.stringify({ ...query, ...change }));
+  const reply = await call('create_chart', { ...create, dataFile });
+  const saved = await store.get('chart-1');
+  if (!saved) throw new Error('Missing OpenData chart');
+  expect(parseProject(saved.body)).not.toHaveProperty('dataOrigin');
+  expect(reply.content).toContainEqual(
+    expect.objectContaining({ type: 'text', text: expect.stringContaining(note(dataFile)) }),
+  );
+});
+
 test('empty SQL still saves the rows and reports the missing dataset', async () => {
   const { call, cwd, store } = await session();
   const dataFile = join(cwd, 'empty-sql.json');

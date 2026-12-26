@@ -6,6 +6,7 @@ import { newProject } from '../project';
 import { CLARITY_SNAPSHOT } from './built-in';
 import {
   chartTheme,
+  folderStartingTheme,
   hasDarkColors,
   RENDERED_THEME_KEYS,
   startedInTheme,
@@ -482,6 +483,16 @@ describe('starting a chart in a theme', () => {
     expect(startedInTheme(chart, herald)).toEqual(withTheme(chart, herald));
   });
 
+  it("ignores a dark mode written in the folder's theme file", () => {
+    const { id, name, config, footer } = herald;
+    expect(folderStartingTheme({ ...herald, ...{ darkMode: 'force' } })).toEqual({
+      id,
+      name,
+      config,
+      footer,
+    });
+  });
+
   it.each([
     ['a color pair', { colors: { text: { light: '#000', dark: '#fff' } } }, true],
     ['a palette of pairs', { colors: { categorical: [{ light: '#111', dark: '#eee' }] } }, true],
@@ -490,6 +501,7 @@ describe('starting a chart in a theme', () => {
       { chrome: { title: { color: { light: '#000', dark: '#fff' } } } },
       true,
     ],
+    ['a rule color pair', { rule: { color: { light: '#000', dark: '#fff' } } }, true],
     ['light colors only', { colors: { text: '#000', categorical: ['#111'] } }, false],
     ['no colors', { fonts: { family: 'Inter' } }, false],
   ])('reads whether a theme has dark colors: %s', (_case, config, expected) => {

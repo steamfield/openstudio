@@ -3,8 +3,9 @@ import { parseArgs } from 'node:util';
 import { UsageError } from '../cli/args';
 import type { LineOutput } from '../cli/line-output';
 import { ForeignFolderLockError } from '../file-store/folder-lock';
-import { ensureServer, type ServerProcesses, ServerStartError } from './ensure';
+import { ensureServer, ServerStartError } from './ensure';
 import { MissingFolderError } from './find-server';
+import type { ServerProcesses } from './processes';
 import { ServerStopError, stopServer } from './stop';
 
 const ENSURE_USAGE = 'Use openstudio local <folder> --ensure [--json].';

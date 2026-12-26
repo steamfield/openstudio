@@ -3,9 +3,9 @@ import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { checkFolderLockHost } from '../file-store/folder-lock';
-import type { ServerProcesses } from './ensure';
 import { answeringServer, existingFolder } from './find-server';
-import { type LockHolder, lockActivity, lockHolder } from './lock-holder';
+import { type LockHolder, lockActivity, lockHolder, lockNames } from './lock-holder';
+import type { ServerProcesses } from './processes';
 
 /** A server forces its own exit after five seconds, so one that takes longer is stuck. */
 const EXIT_TIMEOUT_MS = 8_000;
@@ -27,7 +27,6 @@ export class ServerStopError extends Error {
  */
 export async function stopServer(folder: string, processes: ServerProcesses): Promise<boolean> {
   const root = await existingFolder(folder);
-  await checkFolderLockHost(root, hostname());
   const pid = await verifiedServer(root, processes);
   if (pid === null) return false;
   processes.stop(pid);
@@ -38,10 +37,14 @@ export async function stopServer(folder: string, processes: ServerProcesses): Pr
 /**
  * The lock's process, once the folder's address answers for it or it is seen refreshing the lock.
  * @returns Null when nothing is running.
+ * @throws {ForeignFolderLockError} When another host has the lock and no server here answers.
  * @throws {ServerStopError} When a running process has the lock's pid but does neither, or is a
  * backup.
  */
 async function verifiedServer(root: string, processes: ServerProcesses): Promise<number | null> {
+  const answering = await answeringServer(root, processes);
+  if (answering && (await lockNames(root, answering.pid))) return answering.pid;
+  await checkFolderLockHost(root, hostname());
   const holder = await lockHolder(root, processes);
   if (holder === null) return null;
   const { pid } = holder;
@@ -49,7 +52,6 @@ async function verifiedServer(root: string, processes: ServerProcesses): Promise
     throw new ServerStopError(
       `This folder is being backed up (process ${pid}), and no server is running for it. Nothing was stopped.`,
     );
-  if ((await answeringServer(root, processes))?.pid === pid) return pid;
   const activity = await lockActivity(root);
   if (activity === 'gone') return null;
   // The lock may have changed hands while it was watched.

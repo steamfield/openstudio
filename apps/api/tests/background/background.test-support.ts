@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
-import type { ServerProcesses } from '../../src/background/ensure';
+import type { ServerProcesses } from '../../src/background/processes';
 import { assetsIn, temp } from '../cli/cli.test-support';
 import { freePort } from '../helpers/process';
 import { until } from '../helpers/until';
@@ -121,7 +121,7 @@ export function steppedProcesses(overrides: Partial<ServerProcesses> = {}): Serv
       time += 1000;
       return time;
     },
-    build: () => 'source',
+    build: 'source',
     isRunning,
     stop: () => {
       throw new Error('Nothing should be stopped.');

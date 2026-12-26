@@ -22,9 +22,10 @@ import type { AssetSource } from './assets';
 import { createAttribution } from './attribution/attribution';
 import { type Audit, createAudit } from './audit';
 import { runEnsure, runStop } from './background/command';
-import { attach, ensureServer, type ServerProcesses } from './background/ensure';
+import { attach, ensureServer } from './background/ensure';
 import { releaseFolder, removeServerFiles, startServerFiles } from './background/folder-files';
 import { createActivity, stopWhenIdle } from './background/idle';
+import type { ServerProcesses } from './background/processes';
 import { buildId, STARTED_BY_SETTING, startInBackground } from './background/program';
 import { writeLastServer, writeServerRecord } from './background/server-record';
 import { createShutdown } from './background/shutdown';
@@ -796,7 +797,6 @@ function runCommand(
 
 /** Runs any command but the server itself, returning its exit status, or nothing for `local`. */
 function oneShotCommand(argv: string[], runtime: ServerRuntime): Promise<number> | undefined {
-  const processes = serverProcesses(runtime);
   switch (argv[0]) {
     case 'backup':
     case 'restore':
@@ -811,7 +811,8 @@ function oneShotCommand(argv: string[], runtime: ServerRuntime): Promise<number>
       });
     case 'init':
       return runInit(argv, { ...TERMINAL, cwd: process.cwd(), path: process.env.PATH });
-    case 'mcp':
+    case 'mcp': {
+      const processes = serverProcesses(runtime);
       return runStdio(
         argv,
         { input: process.stdin, output: process.stdout, log: TERMINAL.stderr },
@@ -822,11 +823,15 @@ function oneShotCommand(argv: string[], runtime: ServerRuntime): Promise<number>
           fetch,
           setInterval: runtime.setInterval,
         },
-      );
+        // The client has gone, so a call still waiting for a server has nobody to answer.
+      ).then((status) => process.exit(status));
+    }
     case 'stop':
-      return runStop(argv, TERMINAL, processes);
+      return runStop(argv, TERMINAL, serverProcesses(runtime));
     case 'local':
-      return argv.includes('--ensure') ? runEnsure(argv, TERMINAL, processes) : undefined;
+      return argv.includes('--ensure')
+        ? runEnsure(argv, TERMINAL, serverProcesses(runtime))
+        : undefined;
     default:
       return undefined;
   }
@@ -847,7 +852,7 @@ function serverProcesses(runtime: ServerRuntime): ServerProcesses {
   return {
     fetch,
     now: runtime.now,
-    build: () => buildId(import.meta.path),
+    build: buildId(import.meta.path),
     isRunning,
     stop: (pid) => {
       try {

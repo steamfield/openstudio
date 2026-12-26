@@ -2,7 +2,7 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
-import type { FieldType, ImportedData } from '../document';
+import { type FieldType, type ImportedData, sameJson } from '../document';
 import { ProjectFormatError } from '../errors';
 import { type Preparation, prepareProject, type StudioProject } from '../project';
 import { checkColumnMeta } from '../project-format/column-meta';
@@ -240,7 +240,12 @@ export const dataOperations = [
     callInput: callInput<{ source: DataRow[]; sourceFields?: StudioProject['sourceFields'] }>(),
     parse: readSourceEdit,
     label: () => 'Edit the data',
-    run: ({ dataOrigin: _origin, ...project }, edit) => editSource(project, edit),
+    run: (project, edit) => {
+      const edited = editSource(project, edit);
+      if (sameJson(edit.source, project.source)) return edited;
+      const { dataOrigin: _origin, ...withoutQuery } = edited;
+      return withoutQuery;
+    },
   }),
   defineOperation({
     name: 'data.setColumnType',

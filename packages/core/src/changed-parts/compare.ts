@@ -26,6 +26,9 @@ const DEFAULTS: Readonly<Record<string, unknown>> = {
   'spec.mobileLayout': 'cards',
 };
 
+/** The breaks of map steps that may be equal ranges, which move with the rows and their places. */
+export const STEP_BREAKS = 'spec.encoding.color.breaks';
+
 type Values = Map<string, Setting>;
 
 /** The settings that say something, by part and path: neither empty nor what absent means. */
@@ -44,10 +47,13 @@ function authored(settings: readonly Setting[]): Values {
 /**
  * Whether another change wrote this setting, so it isn't a choice of its own. A highlight colors
  * each bar by its own name, which is how the rest are muted, and a table that becomes a chart
- * gets the settings that fit a chart to its width, which have no control.
+ * gets the settings that fit a chart to its width, which have no control. Equal steps are cut
+ * again whenever the map's rows change.
  */
 function setByAnotherChange({ path }: Setting, changed: readonly Setting[]): boolean {
   if (path.endsWith(`.${PAINTED_AXIS}`)) return changed.some(({ part }) => part === 'highlight');
+  if (path === STEP_BREAKS)
+    return changed.some(({ part }) => part === 'data' || part === 'recipe' || part === 'map');
   return path === 'spec.responsive' && changed.some((other) => other.path === 'spec.type');
 }
 
