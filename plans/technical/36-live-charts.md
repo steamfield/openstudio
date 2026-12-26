@@ -293,7 +293,25 @@ An instance without purge keeps the 60 seconds.
 
 **Recommendation for the project's instance:** Cloudflare with R2. The zone, the rules and the purge code exist, traffic costs nothing, and the change above removes most of what is metered. Its weakness is that R2 has no spending cap. Requests for made-up addresses always miss, so a flood of a billion would cost about $360. The guards are the zone's rate-limiting rule, an alert at 50% of the allowance, and a rehearsed step that takes the reader host off the bucket. Articles keep their text and titles when that happens. Cloudflare's terms also let it limit a site that serves "a disproportionate percentage of pictures, audio files, or other large files" ([terms](https://www.cloudflare.com/service-specific-terms-application-services/)). Charts are pages, scripts and small pictures, so this is unlikely to apply.
 
-**Staying free to move.** Embeds hold the reader hostname, so it must be one the operator owns. Changing the CDN in front of the same bucket is then a DNS and rules change, and no article is touched. Purging is already one optional function on the storage adapter (`publish/storage.ts`), so another provider is another implementation. Add CloudFront or Bunny when someone runs an instance on it. `verify.ts` already checks any host.
+**Swapping the CDN.** The CDN is a setting, and three things make it one:
+
+1. The reader hostname belongs to the operator, and embeds hold only that. Moving to another CDN is a DNS change, and no article is touched.
+2. Files carry ordinary `Cache-Control` headers, so any CDN in front of the bucket works with no OpenStudio code. The hour at the edge is a rule in the CDN's own configuration. `deploy/publishing/` ships that rule for Cloudflare and states it in words for the others.
+3. Clearing the cache is the only step that calls the CDN. It is already one optional function on the storage adapter, `purge(keys)` (`publish/storage.ts`). A setting picks who does it:
+
+| `OPENSTUDIO_CDN` | Purges through | Also needs |
+| --- | --- | --- |
+| unset | Nothing. Edge copies expire after 60 seconds | |
+| `cloudflare` | Cloudflare's API, the code in `publish/purge.ts` | The zone id and token |
+| `webhook` | A signed POST to the operator's own address | `OPENSTUDIO_CDN_WEBHOOK_URL`, `OPENSTUDIO_CDN_WEBHOOK_SECRET` |
+
+A named provider is one file with one function that takes absolute URLs, plus its settings. Bunny, Fastly and CloudFront get one each when someone runs an instance on them. The existing `OPENSTUDIO_CF_*` variables without `OPENSTUDIO_CDN` keep meaning `cloudflare`.
+
+The webhook is for custom logic: an unlisted CDN, two CDNs at once, or a company's own purge service. It sends `{ "type": "cache.purge", "urls": [...] }`, signed the way [Standard Webhooks](https://www.standardwebhooks.com/) describes, so a receiver can check it with an existing library. Any 2xx answer counts as done. Anything else is a failed purge and goes through the same retry as Cloudflare's. A URL may arrive more than once, and purging twice is harmless. Following Cloudflare's code, the secret and the response body are never logged.
+
+Loading an operator's JavaScript into the server was the alternative. It would run with the database and every secret in reach, wouldn't work in the compiled binary, and would make internal modules a public API. A webhook does the same job in any language.
+
+The purge contract is tested once and run against each provider: every URL is sent, one failed batch doesn't stop the rest, a timeout counts as a failure, and no secret reaches a log. `verify.ts` already checks any reader host.
 
 **What the operator sees.** The System page shows files, storage and writes, which the server knows. It can't see reads, so it links to the provider's usage page and says who is charged. The setup guide gains the table above, without the recommendation.
 
@@ -358,4 +376,5 @@ S1 needs `changedParts` from RFC 35's third milestone. S1 and S2 both change `pu
 
 - Agents may publish and republish. Decided 26 December.
 - Whoever runs an instance pays for its readers. Decided 26 December.
-- Cloudflare and R2 for the project's own instance. Recommended, and needed before S5.
+- The CDN is configurable, with a webhook for custom logic. Decided 26 December. Built in S5 with hosting.
+- Cloudflare and R2 for the project's own instance. Very likely, and needed before S5.

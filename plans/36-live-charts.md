@@ -186,7 +186,7 @@ Each version in the list has **View** and **Restore**. Restoring version 2 publi
 - Not anonymous publishing or open sign-up.
 - Not reader analytics. The embed sends nothing about readers.
 - Not a way to style someone's page. The chart's look comes from its theme.
-- Not tied to one CDN. Files go to a disk or any S3-compatible bucket, and the person running the server picks and pays for what stands in front.
+- Not tied to one CDN. Files go to a disk or any S3-compatible bucket, and the person running the server picks and pays for what stands in front. A setting names the CDN whose cache to clear after a republish, or a webhook for one we don't support.
 - Not a hosted business. The project runs one server for itself and its guests. Others run their own.
 
 ## Research
