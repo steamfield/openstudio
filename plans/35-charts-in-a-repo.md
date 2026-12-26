@@ -251,7 +251,7 @@ M1 is a gate. If ten real Labs charts can't be made to match, stop and rethink, 
 | Decision | State |
 | --- | --- |
 | Charts are files in the site's repository in this phase | Decided 26 December |
-| Publish the reader to npm | Decided 26 December. It needs the npm setup that 0.2.0 also waits for (`docs/releasing.md`) |
+| Publish the reader to npm | Decided, but npm publishing won't be set up yet (26 December). Until then a site commits the packed reader, and phase 1 doesn't wait |
 | Per-size export settings stay in OpenStudio | Decided 26 December |
 | Protect what a person set by refusing, rather than warning | Recommended. Easy to change after M4 |
 

@@ -59,21 +59,28 @@ flowchart LR
   %%@send site -> page "Title, alt, sizes"
   %%@send bucket -> page "Chart"
   %%@state page done
-  %%@step fix "Later, the agent fixes a label. That saves a draft"
-  %%@send agent -> command "change_chart"
+  %%@step fix "Later, the agent fixes a label and republishes. The site isn't touched"
+  %%@send agent -> command "change_chart, publish_chart"
   %%@then
-  %%@send command -> server "New label"
+  %%@send command -> server "Revision 3"
   %%@then
   %%@send server -> charts "Revision 3"
-  %%@step refuse "It may not update what is live"
+  %%@send server -> bucket "Version 2"
+  %%@then
+  %%@send bucket -> page "Chart"
+  %%@step waiting "The author starts rewriting the title and hasn't published it"
+  %%@send person -> server "Save"
+  %%@then
+  %%@send server -> charts "Revision 4"
+  %%@step refuse "The agent may not publish the author's unfinished title"
   %%@send agent -> command "publish_chart"
   %%@then
-  %%@send command -> server "Revision 3" blocked
+  %%@send command -> server "Revision 4" blocked
   %%@state agent waiting "For the author"
-  %%@step correct "The author reviews the change and republishes. The site isn't touched"
+  %%@step correct "The author finishes and republishes"
   %%@send person -> server "Republish"
   %%@then
-  %%@send server -> bucket "Version 2"
+  %%@send server -> bucket "Version 3"
   %%@then
   %%@send bucket -> page "Chart"
 ```
@@ -138,7 +145,7 @@ sequenceDiagram
   participant bucket as Public files
   tools->>publisher: Publish revision 9, expect version 3
   publisher->>db: Undo anything left half done
-  publisher->>db: May this token update it, and is version 3 live?
+  publisher->>db: Is version 3 live, and is a person's change waiting?
   alt Allowed
     publisher->>store: Read revision 9
     publisher->>publisher: Render page, images, heights
@@ -150,7 +157,7 @@ sequenceDiagram
     publisher->>bucket: Retire versions past 20, purge the edge
     publisher-->>tools: Version 4 is live
   else Not allowed
-    publisher-->>tools: Saved, not live. Review link
+    publisher-->>tools: Not published. Whose changes are waiting
   end
 ```
 
@@ -254,10 +261,10 @@ flowchart LR
 
   %%@relay 1
   %%@view studio.bucket
-  %%@subtitle stable "c/ID/, 60 s"
-  %%@subtitle loader "embed/v1.js, 60 s"
-  %%@subtitle manifest "c/ID/, 60 s"
-  %%@subtitle images "c/ID/, light and dark, 60 s"
+  %%@subtitle stable "c/ID/, an hour"
+  %%@subtitle loader "embed/v1.js, an hour"
+  %%@subtitle manifest "c/ID/, an hour"
+  %%@subtitle images "c/ID/, light and dark"
   %%@subtitle version "c/ID/v/4/, a day"
   %%@subtitle parts "Own fonts, CSV, a day"
   %%@subtitle runtime "runtime/HASH/, a year"
@@ -310,6 +317,8 @@ flowchart LR
   %%@subtitle creds "Never in the repository"
 ```
 
+The times are how long the edge keeps each file when purging is set up. Browsers keep the hour-long ones for a minute.
+
 The stable page is a copy of the newest version's page. It points at that version's own files, so replacing one small page moves every reader.
 
 ## A chart's life
@@ -333,7 +342,7 @@ stateDiagram-v2
   %%@view life "A chart's life"
 ```
 
-A live chart can't be deleted until it is unpublished. An agent with `publish` can make the first move only. Every other arrow into Live needs `update_live` or a person.
+A live chart can't be deleted until it is unpublished. An agent with `publish` can publish, republish and publish again. If a person's changes are waiting, it has to name them. Restore and unpublish need a person.
 
 ## Two people publish at once
 
@@ -400,7 +409,7 @@ flowchart TB
 | The Studio container | Can't edit, preview or publish | Nothing changes |
 | The tunnel or edge router | The same | Nothing changes |
 | The bucket, during a publish | "Not published", and the undo journal restores the old files on the next try | Usually nothing. If the undo is also blocked, stable files can be from two versions until it runs, with the page itself written last |
-| The purge service | Nothing | The old version for up to two minutes |
+| The purge service | "Some readers may see version 3 until 15:02". Retried every minute | The old version for up to an hour |
 | The CDN | Publish works | The article's text, titles and alt text, without charts |
 | The site's scheduled refresh | Nothing | The current chart, with the page's older title and alt text |
 | The database | Restore from the daily backup. Public ids are in it, so losing it breaks the link between a chart and its address | Nothing changes |

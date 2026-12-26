@@ -3,7 +3,7 @@
 > **Status:** DRAFT, 26 December 2026, revised after review
 > **Product plan:** [35 Charts in a site's repository](../35-charts-in-a-repo.md)
 > **Design boards:** none yet. The Copy line in Publish and the settings notice need boards before M2's interface work
-> **Depends on:** npm publishing for `@opendata-ai/*`, set up as `docs/releasing.md` describes, before a site can install the reader from the registry
+> **Depends on:** nothing outside this repository. npm publishing isn't set up yet, so a site commits the packed reader until it is
 > **Written against:** main at `a8edf4cc`, OpenChart 10.0.0-rc.4
 
 ## Summary
@@ -158,6 +158,8 @@ The path must be absolute and a regular file. The limits are the existing ones: 
 
 **`openstudio init <folder>`** writes `openstudio.json` if there is none, and adds the server to the nearest `.mcp.json` at or above the folder and inside the git root, creating one at the git root if there is none. It edits by parsing JSON, keeps other servers, and refuses a file it can't parse. The entry uses a path relative to the repository.
 
+**The reader without npm.** `bun run pack:reader` builds `opendata-ai-openstudio-reader-<version>.tgz`. A site commits it and depends on it by path, so its host needs no registry and no copy of this repository. The package name and imports are the final ones, so moving to npm changes one line. The file name carries the version and the commit, since package managers cache by name.
+
 **Install.** Until npm is set up, `bun run install:local` builds the binary and links it into `~/.local/bin`. After that it is `npm install -g @opendata-ai/openstudio`, which needs Bun 1.4.2 (`apps/api/package.json`), or the compiled binary from the GitHub release, which needs nothing. `init` checks that the command it writes can be found on the PATH.
 
 ### M3: what a person set
@@ -239,7 +241,7 @@ The record doesn't travel. `.openstudio/` is separate in each clone and each git
 | M3 | A person's title survives an agent's next change | `changedParts` · person-parts store and tool checks · `origin` |
 | M4 | Two Labs articles published this way | In opendata |
 
-M1's fidelity test runs from a local tarball of the reader, so it doesn't wait for npm. A site can deploy only after the reader is published and its OpenChart version matches. M1 blocks everything. M2 and M3 touch `chart-tools.ts` and `change-tools.ts` and land in order.
+M1's fidelity test runs from a local tarball of the reader, so it doesn't wait for npm. A site can deploy with the committed tarball once its OpenChart version matches. M1 blocks everything. M2 and M3 touch `chart-tools.ts` and `change-tools.ts` and land in order.
 
 ## Alternatives considered
 

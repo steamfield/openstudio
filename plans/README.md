@@ -23,11 +23,11 @@ Two phases, both drafts. They share the agent's calls, the chart ids and the lin
 | Phase | Plan | At its end |
 | --- | --- | --- |
 | 1 | [35 · Charts in a site's repository](35-charts-in-a-repo.md) · [RFC](technical/35-charts-in-a-repo.md) | An agent and a person make a chart in a folder of the site's repository, and the site draws the file. OpenData Labs is the first user. Lands first. |
-| 2 | [36 · Live charts](36-live-charts.md) · [RFC](technical/36-live-charts.md) · [architecture](technical/36-architecture.md) | The chart is published from OpenStudio and embedded, and a republish updates every page. Adds agent publishing with permissions, embeds that follow the page, previews and restore. Its last stage finishes plan 28's public host. |
+| 2 | [36 · Live charts](36-live-charts.md) · [RFC](technical/36-live-charts.md) · [architecture](technical/36-architecture.md) | The chart is published from OpenStudio and embedded, and a republish updates every page. Adds agent publishing, including updates to live charts, embeds that follow the page, previews and restore. Its last stage finishes plan 28's public host. |
 
 Live data, import and teams follow phase 2 for a full alternative to Datawrapper. Live data can start sooner, since it needs only today's publishing path.
 
-[Plan 13](archive/13-publish-and-hosted-embeds.md) and plan 28 share a [delivery record](archive/deliver-hosted-publishing.md). The [access and account boards](design/mocks/AccountPublishing.dc.html) accompany [Publish](design/mocks/PublishHosted.dc.html). A public rollout needs a hostname and a decision about who pays for public reads.
+[Plan 13](archive/13-publish-and-hosted-embeds.md) and plan 28 share a [delivery record](archive/deliver-hosted-publishing.md). The [access and account boards](design/mocks/AccountPublishing.dc.html) accompany [Publish](design/mocks/PublishHosted.dc.html). A public rollout needs a hostname. Whoever runs an instance pays for its readers, and [plan 36's RFC](technical/36-live-charts.md#cost-and-cdn) compares CDNs.
 
 ## Other open work
 

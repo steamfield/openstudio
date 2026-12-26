@@ -55,7 +55,7 @@ Publishing, accounts, storage and backups have shipped, so what remains is the p
 When something in my live chart is wrong, I want to fix it where I made it and have every page follow, so a correction takes a minute and I'm not afraid of it.
 
 - **Functional:** make, preview in place, publish, correct, undo.
-- **Emotional:** nothing changes in public unless I decided it, and I can put it back.
+- **Emotional:** nothing changes in public unless I or an agent I allowed did it, and I can put it back.
 
 ### Principles
 
@@ -63,7 +63,7 @@ When something in my live chart is wrong, I want to fix it where I made it and h
 2. **One chart has one home.** It is a file in the repository or a chart on the server, never both.
 3. **Phase 1's seam doesn't move.** The agent's calls, the id and the line in the page stay the same when a site switches.
 4. **Readers never depend on the editor's server.** Published files are static.
-5. **An agent can add to the public web but not change it,** unless someone turned that on.
+5. **An agent may publish and republish, but never someone else's unfinished work.** Its connection says so, every change it makes is named, and any of them can be undone.
 
 ### Core experience
 
@@ -96,7 +96,7 @@ To show a draft to someone without an account, press **Copy preview link** in th
 
 #### Publish
 
-The author presses Publish, or tells the agent to ship the article. An agent whose connection may publish can publish a chart that has never been public:
+The author presses Publish, or tells the agent to ship the article. An agent whose connection may publish does it in one call:
 
 ```text
 Published "Spending doubled in ten years", version 1.
@@ -126,15 +126,24 @@ Sites without a component use the snippet from the Publish step. It follows a pa
 3. The Publish step lists it, with the live chart and the draft side by side: "Label on 2021 changed".
 4. They press Republish. Every page shows the new version, usually within a minute and at most two.
 
-An agent asked for the same fix makes the edit and stops:
+An agent asked for the same fix does all of it:
 
 ```text
-Saved revision 9. Version 3 is live and unchanged.
+Republished "Spending doubled in ten years", version 4.
 Changed since version 3: label "2021".
-To make it live, the author presses Republish: https://studio.example.org/#/chart/budget--by-year/publish
 ```
 
-A member can allow a connection to update live charts, for a nightly script or a trusted agent. It is off by default and says what it does.
+The library and the editor show "Republished by Claude on my laptop, 14:02".
+
+One case stops it. If the author has changes in the draft that aren't live yet, republishing would put their unfinished work in public:
+
+```text
+Saved revision 9. Version 3 is still live.
+A person changed these since version 3, and they aren't live: title, note "Pandemic year".
+If the author wants them published too, send this again with "accept": ["title", "note"].
+```
+
+New connections may publish unless the member unticks it. Connections made before this plan may not, until someone allows it.
 
 #### Undo
 
@@ -156,7 +165,7 @@ Each version in the list has **View** and **Restore**. Restoring version 2 publi
 | --- | --- | --- |
 | A chart was unpublished on purpose | The site still builds, with a warning. The page shows the panel its readers already see | Republish, or take the line out |
 | The connection may not publish | "This connection can edit charts but not publish them. The author can publish from the editor, or allow it under Connections" | Either |
-| An agent tries to update a live chart | The reply above. The draft is saved | The author republishes |
+| An agent republishes while a person's changes are waiting | The reply above. The draft is saved, and the live chart is unchanged | The author says to include them, or republishes |
 | The chart changed after the author reviewed it | "This chart has changed since you opened it. Look again before publishing" | Review again |
 | Someone else published first | "Republished elsewhere as version 4" (shipped) | Review again |
 | Publishing fails | "Not published. The previous version is still live" with the reason (shipped) | Retry |
@@ -177,6 +186,7 @@ Each version in the list has **View** and **Restore**. Restoring version 2 publi
 - Not anonymous publishing or open sign-up.
 - Not reader analytics. The embed sends nothing about readers.
 - Not a way to style someone's page. The chart's look comes from its theme.
+- Not tied to one CDN. Files go to a disk or any S3-compatible bucket, and the person running the server picks and pays for what stands in front.
 - Not a hosted business. The project runs one server for itself and its guests. Others run their own.
 
 ## Research
@@ -211,7 +221,7 @@ Each stage ships on its own. A site should switch its folder to a server after S
 - [ ] **S2, the embed belongs.** Page theme, reserved height, fallback for light, dark, no scripts and print, lazy loading, oEmbed
 - [ ] **S3, drafts in place.** Previews in a development page, and preview links to share
 - [ ] **S4, fearless corrections.** What changed, side by side, Restore, Use as draft
-- [ ] **S5, live.** The public server and reader host, with backups, monitoring and a takedown tried out. Labs publishes two articles with it
+- [ ] **S5, live.** The public server and reader host, with long edge caching, cost alerts, backups, monitoring and a takedown tried out. Labs publishes two articles with it
 
 S5's server work can start with S1. It needs an owner's accounts and decisions, not code.
 
@@ -254,14 +264,15 @@ S5's server work can start with S1. It needs an owner's accounts and decisions, 
 | --- | --- | --- |
 | Labs wants corrections without a deploy more than charts reviewed in git | Medium | Phase 1 runs first. If two articles need no correction after going live, delay S4 |
 | A frame can match the page closely enough | Medium | S2 starts with a real Labs article in both modes |
-| "New charts yes, live charts no" is the limit people want for agents | Medium | Count how often people turn on the second |
+| Protecting a person's waiting changes is enough of a limit on agents | Medium | Count restores that follow an agent's republish |
 | Desks will run their own server | Low | Talk to three before plan 15 |
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
 | A live article changes with nobody reviewing its words | Medium | High | Review lists what changed. Labs refreshes link files daily, so each change also appears as a commit |
-| An agent is tricked into publishing something private | Low | High | Permission to publish, or to make preview links, is off by default, and the dialog says "Can put data it can read on the public web". A chart's hidden columns don't stop an agent that copies them into a new chart. Every publish by an agent is named in the library and the audit log, and one press takes it down |
+| An agent is tricked into publishing something private | Low | High | The dialog lists what a connection may do before it is made, and says "Can put data it can read on the public web". A chart's hidden columns don't stop an agent that copies them into a new chart. Every publish by an agent is named in the library and the audit log, and one press takes it down |
 | An article with eight charts loads slowly | Medium | Medium | Lazy loading and one shared runtime. A cold chart was measured at about 0.9 to 1.1 MB on 20 December, and cutting that is separate work already drafted on `plan/embed-performance` |
+| A popular article costs the operator money | Low | Medium | Charts are cached at the edge for an hour and cleared on republish, so traffic barely reaches the bucket. Alerts at half the free allowance, and a way to switch the reader host off |
 | The public host is abused | Low | High | Invited members only, limits per member, a report link, and one owner for takedowns |
 | Phase 1 and 2 confuse people about where a chart lives | Medium | Medium | One home per chart, checked by the build. Every reply says which |
 
@@ -271,9 +282,10 @@ S5's server work can start with S1. It needs an owner's accounts and decisions, 
 | --- | --- |
 | Charts can be edited and published in OpenStudio and embedded elsewhere | Decided 26 December |
 | Phase 1 ships first | Decided 26 December |
-| Agents may publish new charts but not update live ones, unless allowed | Recommended |
+| Agents may publish charts and update live ones | Decided 26 December. The stop for a person's waiting changes is recommended with it |
 | Members publish on `prod-local`, readers load from `cdn.steamfield.io` | Decided 11 December, in plan 28 |
-| Who pays if public reads pass the free allowance | **Open.** Needed before S5. Cloudflare can't cap it, so someone has to own the bill |
+| Who pays for public reads | Decided 26 December: whoever runs the instance. For the project's own, that is Riley |
+| Which CDN the project's instance uses | Recommended: Cloudflare with R2, set up so that reads stay inside the free allowance. The [RFC](technical/36-live-charts.md#cost-and-cdn) compares the options |
 | Labs keeps "Made with OpenStudio" under each chart | Recommended |
 
 ## Handoff
@@ -287,7 +299,7 @@ S5's server work can start with S1. It needs an owner's accounts and decisions, 
 
 A `ce:devils-advocate` pass on 26 December read this plan, its RFC, the diagrams and the Labs half against the code. It confirmed the publishing base, the version checks and the outage claim. It found nine problems to fix before building, and all nine were accepted:
 
-- Preview links let an agent put private data at an open address without the permission to publish. They have their own permission, off by default, and end with the token.
+- Preview links let an agent put private data at an open address without the permission to publish. They have their own permission and end with the token. (Later that day Riley decided agents may publish, so new connections list it as on.)
 - Agents lost access to phase 1 files once a folder pointed at a server. Calls now go to wherever the chart lives.
 - S1 relied on records planned for S4. They moved to S1, so every version from then on can be restored.
 - Publishing from the editor left the site's build failing. The public address is now reserved before the first publish, and a refresh needs no token.
