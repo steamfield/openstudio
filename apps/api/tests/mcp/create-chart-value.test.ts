@@ -514,6 +514,26 @@ test('change_chart gives the advice for the call it refuses', async () => {
   });
 });
 
+test('an assignment can group by a number column', async () => {
+  const { create, saved } = await creator();
+  const long = { labels: ['state'], values: ['a'], groupBy: ['district'] };
+  await create({
+    csv: 'state,district,a\nTexas,1,5\nTexas,2,6',
+    type: 'grouped-bar',
+    assignment: long,
+  });
+  const { spec, recipe } = await saved();
+  expect(readAssignment(spec, recipe)).toEqual(long);
+});
+
+test('empty roles beside several values are left out', async () => {
+  const { create, saved } = await creator();
+  const assignment = { ...WIDE, groupBy: [], x: [] };
+  await create({ csv: WIDE_CSV, type: 'grouped-bar', assignment });
+  const { spec, recipe } = await saved();
+  expect(readAssignment(spec, recipe)).toEqual(WIDE);
+});
+
 test('an assignment of one value names the other columns without offering value', async () => {
   const { create } = await creator();
   const assignment = { labels: ['state'], values: ['price_2025'] };
@@ -552,12 +572,12 @@ test.each([
   [
     'an assigned role the type lacks',
     { type: 'grouped-bar', assignment: { ...WIDE, x: ['price_2019'] } },
-    'Grouped bar charts have no X.',
+    'Grouped bar charts have no x role. Their roles: labels, values, groupBy.',
   ],
   [
     'several values for a type that takes one',
     { type: 'bar', assignment: WIDE },
-    'Bar charts take one Values column.',
+    'Bar charts take one column for values.',
   ],
   [
     'an assignment of one value and no group',
