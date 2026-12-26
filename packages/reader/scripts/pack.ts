@@ -42,8 +42,10 @@ async function stage(folder: string) {
     '--minify',
     '--define',
     `__OPENCHART_VERSION__=${JSON.stringify(OPENCHART_VERSION)}`,
-    '--outfile',
-    join(folder, 'index.js'),
+    '--splitting',
+    '--chunk-naming=[name].[ext]',
+    '--outdir',
+    folder,
   ]);
   await copyFile(join(root, 'LICENSE'), join(folder, 'LICENSE'));
   await copyFile(join(reader, 'README.md'), join(folder, 'README.md'));

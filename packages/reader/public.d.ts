@@ -52,15 +52,21 @@ export declare class EmbedRefusedError extends Error {
   constructor(column: string, options?: ErrorOptions);
 }
 
+/** A bundled boundary set could not be loaded. */
+export declare class GeographyLoadError extends Error {
+  readonly setName: string;
+  constructor(setName: string, options?: ErrorOptions);
+}
+
 /** The chart exceeds an import limit. */
 export declare class ImportRefusedError extends Error {}
 
 /**
  * Reads a saved chart for a site build.
  * @throws NewerProjectError When the file requires a newer reader.
- * @throws ProjectFormatError When the file is invalid, the recipe fails or a map needs
- * boundaries.
+ * @throws ProjectFormatError When the file is invalid, its geography is unknown or the recipe fails.
+ * @throws GeographyLoadError When the map's bundled boundaries cannot load.
  * @throws EmbedRefusedError When a required column is withheld.
  * @throws ImportRefusedError When the file exceeds an import limit.
  */
-export declare function readChart(text: string): ReadChart;
+export declare function readChart(text: string): Promise<ReadChart>;
