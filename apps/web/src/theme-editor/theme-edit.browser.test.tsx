@@ -114,7 +114,8 @@ test('default is written immediately and clearing it names Clarity', async () =>
   const studio = await editor();
   await expectNotices(studio, []);
   await studio.getByText('Use for new charts', { exact: true }).click();
-  await expect.poll(async () => defaultTheme(await store())).toEqual(herald);
+  const { id, name, config, footer } = herald;
+  await expect.poll(async () => defaultTheme(await store())).toEqual({ id, name, config, footer });
   await expect
     .element(studio.getByRole('checkbox', { name: 'Use for new charts', exact: true }))
     .toBeChecked();
