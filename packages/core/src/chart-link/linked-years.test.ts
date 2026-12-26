@@ -60,15 +60,26 @@ it('leaves other headings, other date patterns and empty columns alone', () => {
   expect(withLinkedYears(project)).toBe(project);
 });
 
-it('keeps authored types, identities and representations', () => {
+it('keeps every column whose author said what it holds', () => {
   const spec = tableSpec(
-    [{ year: 2020, 'id year': 2020, 'row year': 2020, 'percent year': 2020 }],
+    [
+      {
+        year: 2020,
+        'id year': 2020,
+        'row year': 2020,
+        'percent year': 2020,
+        'response time': 1200,
+        'wait time': 1500,
+      },
+    ],
     {
       rowKey: 'row year',
       fields: {
         year: { type: 'number' },
         'id year': { role: 'identity' },
         'percent year': { representation: 'percent' },
+        'response time': { unit: 'ms' },
+        'wait time': { measure: 'latency' },
       },
     },
   );

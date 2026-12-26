@@ -4,7 +4,7 @@ import vectors from '@openstudio/core/test/fixtures/chart-links.json';
 import { network } from '@openstudio/test-network/node';
 import { logRequests } from '@openstudio/test-network/request-log';
 import { HttpResponse, http } from 'msw';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 
 const hosted = 'https://studio.steamfield.io';
 const endpoint = 'https://us.i.posthog.com/i/v0/e/';
@@ -111,6 +111,15 @@ it.each(['not a URL', `${hosted}/`])('omits the referrer for %s', async (referre
   expect(await log.sent()).toEqual([{ ...event(), url }]);
 });
 
+it('keeps the path of a proxied host', async () => {
+  const url = 'https://site.example/ingest/i/v0/e/';
+  const log = capture(url);
+  vi.stubEnv('VITE_POSTHOG_HOST', 'https://site.example/ingest');
+  const { reportLinkOpened } = await import('./link-analytics');
+  await reportLinkOpened(opened);
+  expect(await log.sent()).toEqual([{ ...event('ask.example'), url }]);
+});
+
 it('ignores a rejected request', async () => {
   network.use(http.post(endpoint, () => HttpResponse.error()));
   const log = logRequests(network, () => true);
@@ -121,15 +130,13 @@ it('ignores a rejected request', async () => {
 
 it('ignores a synchronous refusal even on a keepalive request', async () => {
   // MSW can reject fetch but cannot throw before it returns a promise.
+  const blocked = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+    throw new Error('Blocked');
+  });
+  onTestFinished(() => blocked.mockRestore());
   const { reportLinkOpened } = await import('./link-analytics');
-  let options: RequestInit | undefined;
-  await expect(
-    reportLinkOpened(opened, (_, init) => {
-      options = init;
-      throw new Error('Blocked');
-    }),
-  ).resolves.toBeUndefined();
-  expect(options).toMatchObject({
+  await expect(reportLinkOpened(opened)).resolves.toBeUndefined();
+  expect(blocked.mock.calls[0]?.[1]).toMatchObject({
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
     keepalive: true,

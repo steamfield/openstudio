@@ -21,11 +21,23 @@ function hasNumericDisplay(column: TableSpec['columns'][number]): boolean {
   );
 }
 
+/** Whether the author said what the column holds, which a guess from its name must not override. */
+function isDescribed(field: NonNullable<TableSpec['fields']>[string]): boolean {
+  return Boolean(
+    field.type ||
+      field.role === 'identity' ||
+      field.representation ||
+      field.unit ||
+      field.measure ||
+      field.interval,
+  );
+}
+
 function authoredFields(table: TableSpec): Set<string> {
   const excluded = new Set(table.columns.filter(hasNumericDisplay).map((column) => column.key));
   if (table.rowKey !== undefined) excluded.add(table.rowKey);
   for (const [key, field] of Object.entries(table.fields ?? {})) {
-    if (field.type || field.role === 'identity' || field.representation) excluded.add(key);
+    if (isDescribed(field)) excluded.add(key);
   }
   return excluded;
 }

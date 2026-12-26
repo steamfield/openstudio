@@ -6,7 +6,7 @@ import vectors from '@openstudio/core/test/fixtures/chart-links.json';
 import { network } from '@openstudio/test-network/node';
 import { logRequests } from '@openstudio/test-network/request-log';
 import { HttpResponse, http } from 'msw';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 
 /** Loads the reader once the page's address is in place, as a browser does. */
 async function openLink(parameters: string) {
@@ -73,6 +73,26 @@ it.each([
     await expect.poll(() => log.sent()).toEqual([expectedRequest(form, outcome)]);
   },
 );
+
+it('opens or refuses a link while its event is still unanswered', async () => {
+  const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
+  onTestFinished(() => answer());
+  network.use(
+    http.post(endpoint, async () => {
+      await answered;
+      return HttpResponse.json({ status: 1 });
+    }),
+  );
+  const log = logRequests(network, () => true);
+  const project = await openLink(`spec=${vectors[0].payloads.node}`);
+  expect(project.spec).toEqual(bar);
+  await expect(openLink('json=private')).rejects.toBeInstanceOf(ChartLinkError);
+
+  answer();
+  await expect
+    .poll(() => log.sent())
+    .toEqual([expectedRequest('spec', 'opened'), expectedRequest('json', 'json')]);
+});
 
 it('reports an unexpected failure without its message and rethrows it', async () => {
   const log = logRequests(network, () => true);

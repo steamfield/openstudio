@@ -35,15 +35,18 @@ function referrerHost(): string | undefined {
 }
 
 /** Sends one anonymous event. A blocked request never changes the result of opening a link. */
-export async function reportLinkOpened(
-  { source, form, outcome, includeReferrer }: LinkOpened,
-  send = globalThis.fetch,
-): Promise<void> {
+export async function reportLinkOpened({
+  source,
+  form,
+  outcome,
+  includeReferrer,
+}: LinkOpened): Promise<void> {
   const key = import.meta.env.VITE_POSTHOG_KEY;
   if (!key || location.origin !== HOSTED_ORIGIN) return;
   const host = import.meta.env.VITE_POSTHOG_HOST || DEFAULT_HOST;
   try {
-    await send(new URL('/i/v0/e/', host), {
+    // Appended, because a proxied host can have a path.
+    await fetch(`${host.replace(/\/+$/, '')}/i/v0/e/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'omit',
