@@ -332,3 +332,45 @@ test('a member inserted without a password has the row Better Auth writes, and n
     insertMember(db, { name: 'Z', email: 'Zoe@example.org', role: 'member' }, clock),
   ).toThrow(EmailTakenError);
 });
+
+test('a first password for a member without one writes the credential Better Auth would', async () => {
+  const deps = fixture();
+  const clock = { now: deps.now, randomBytes: (length: number) => new Uint8Array(length).fill(10) };
+  const created = await createMember(deps.auth, {
+    name: 'Zoe',
+    email: 'zoe@example.org',
+    password,
+    role: 'admin',
+  });
+  const inserted = insertMember(
+    deps.db,
+    { name: 'Amy', email: 'amy@example.org', role: 'member' },
+    clock,
+  );
+  expect(await deps.sessions.signIn({ email: inserted.email, password })).toEqual({
+    kind: 'mismatch',
+  });
+  const changing = { ...deps, accessChanged: deps.sessions.accessChanged };
+  await setPassword(changing, inserted.id, password);
+  const credentials = () =>
+    deps.db.prepare('SELECT * FROM account WHERE userId = ?').all(inserted.id) as object[];
+  const at = new Date(deps.now()).toISOString();
+  const first = {
+    ...(deps.db.prepare('SELECT * FROM account WHERE userId = ?').get(created.id) as object),
+    id: expect.stringMatching(/^[A-Za-z0-9]{32}$/),
+    accountId: inserted.id,
+    userId: inserted.id,
+    password: expect.stringMatching(/^\$argon2id\$/),
+    createdAt: at,
+    updatedAt: at,
+  };
+  expect(credentials()).toEqual([first]);
+  expect(await deps.sessions.signIn({ email: inserted.email, password })).toEqual({
+    kind: 'signed-in',
+    member: inserted,
+    headers: expect.any(Headers),
+  });
+  deps.advance(1000);
+  await setPassword(changing, inserted.id, 'a replacement password');
+  expect(credentials()).toEqual([{ ...first, updatedAt: new Date(deps.now()).toISOString() }]);
+});

@@ -1,7 +1,8 @@
 /**
  * A small but real OpenID Connect provider on a loopback port: discovery, an authorization
  * endpoint that redirects back with a code, a token endpoint that checks the client secret, the
- * redirect URI and the PKCE verifier, and RS256 ID tokens verifiable through its JWKS.
+ * redirect URI and the PKCE verifier, RS256 ID tokens verifiable through its JWKS, and a UserInfo
+ * endpoint that answers the access token's owner.
  */
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 
@@ -12,6 +13,8 @@ export interface ProviderIdentity {
   email_verified?: unknown;
   /** Claims that replace the token's own, such as a wrong `nonce`, `aud` or `iss`. */
   claims?: Record<string, unknown>;
+  /** What UserInfo says besides the subject, or in its place. */
+  userinfo?: Record<string, unknown>;
   /** Corrupts the ID token's signature. */
   tamper?: boolean;
 }
@@ -27,6 +30,10 @@ export interface ProviderOptions {
   delayDiscovery?: Promise<void>;
   /** Runs while the token request is in progress, before the response is sent. */
   duringToken?: () => void;
+  /** Runs while the UserInfo request is in progress, before the response is sent. */
+  duringUserinfo?: () => void;
+  /** Status for UserInfo; 200 unless set. */
+  userinfoStatus?: number;
 }
 
 interface PendingCode {
@@ -39,6 +46,8 @@ interface PendingCode {
 /** A running provider; `stop` must be called when the test ends. */
 export interface TestProvider {
   issuer: string;
+  /** The path of every request so far, in order. */
+  requests: string[];
   /** Authorizes `identity` at the URL the app redirected to and returns the callback URL. */
   authorize(authorizationUrl: string, identity: ProviderIdentity): Promise<string>;
   stop(): void;
@@ -51,12 +60,15 @@ export function startProvider(options: ProviderOptions): TestProvider {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid: KEY_ID, alg: 'RS256', use: 'sig' };
   const codes = new Map<string, PendingCode>();
+  const grants = new Map<string, ProviderIdentity>();
+  const requests: string[] = [];
   let next: ProviderIdentity | null = null;
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     async fetch(request): Promise<Response> {
       const url = new URL(request.url);
+      requests.push(url.pathname);
       if (url.pathname === '/.well-known/openid-configuration') {
         await options.delayDiscovery;
         return Response.json(discovery(issuer, options), {
@@ -71,14 +83,22 @@ export function startProvider(options: ProviderOptions): TestProvider {
         if (!pending) return Response.json({ error: 'invalid_grant' }, { status: 400 });
         options.duringToken?.();
         const idToken = signedIdToken(privateKey, issuer, options.clientId, pending);
-        return Response.json({ access_token: 'opaque', token_type: 'Bearer', id_token: idToken });
+        const accessToken = randomBytes(16).toString('hex');
+        grants.set(accessToken, pending.identity);
+        return Response.json({
+          access_token: accessToken,
+          token_type: 'Bearer',
+          id_token: idToken,
+        });
       }
+      if (url.pathname === '/userinfo') return userinfoEndpoint(request, options, grants);
       return new Response(null, { status: 404 });
     },
   });
   const issuer: string = `http://127.0.0.1:${server.port}`;
   return {
     issuer,
+    requests,
     async authorize(authorizationUrl, identity) {
       next = identity;
       const response = await fetch(authorizationUrl, { redirect: 'manual' });
@@ -98,6 +118,7 @@ function discovery(issuer: string, options: ProviderOptions) {
     issuer,
     authorization_endpoint: `${issuer}/authorize`,
     token_endpoint: `${issuer}/token`,
+    userinfo_endpoint: `${issuer}/userinfo`,
     jwks_uri: `${issuer}/jwks`,
     response_types_supported: ['code'],
     subject_types_supported: ['public'],
@@ -157,6 +178,20 @@ function redeem(
     form.get('redirect_uri') === pending.redirectUri &&
     challenge === pending.challenge;
   return valid ? pending : null;
+}
+
+/** Answers with the claims of whoever the bearer token was issued to. */
+function userinfoEndpoint(
+  request: Request,
+  options: ProviderOptions,
+  grants: Map<string, ProviderIdentity>,
+): Response {
+  options.duringUserinfo?.();
+  const token = request.headers.get('authorization')?.slice('Bearer '.length) ?? '';
+  const owner = grants.get(token);
+  if (!owner) return new Response(null, { status: 401 });
+  const status = options.userinfoStatus ?? 200;
+  return Response.json({ sub: owner.sub, ...owner.userinfo }, { status });
 }
 
 /** An RS256 ID token for the pending authorization. */
