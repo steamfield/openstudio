@@ -219,7 +219,7 @@ Resources:
             # The server writes under this folder and leaves it out of reader addresses.
             OriginPath: { Fn::Sub: "/${KeyPrefix}" }
             OriginAccessControlId: { Fn::GetAtt: [OriginAccessControl, Id] }
-            S3OriginConfig: {}
+            S3OriginConfig: { OriginAccessIdentity: "" }
         DefaultCacheBehavior:
           TargetOriginId: published-files
           ViewerProtocolPolicy: redirect-to-https
