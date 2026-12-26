@@ -55,7 +55,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `packages/core/src/evaluation` | Assistant evaluation cases and their runner. |
 | `packages/core/src/geography` | Matching places to regions and Region id keys, map data checks (`data-checks-*`), coverage (`map-data`) and legend values (`colored-rows`), attaching and saving bundled boundaries (`reference-*`), the feature index and shipped keys. |
 | `packages/core/src/import` | Importing delimited and pasted tables, and import limits. |
-| `packages/core/src/opendata` | OpenData SQL query outlines and chart result validation. |
+| `packages/core/src/opendata` | OpenData SQL query outlines, the record of a chart's query, and chart result validation. |
 | `packages/core/src/operations` | Every operation, one family per file prefix: `map-*`, `columns-*`, `annotat*`, `axis-*`, `refine-*`, `recipe-*`, `should-*`, `source-*`, `table-*`, chart type, layout, publish, plus `apply` and refusals. |
 | `packages/core/src/project-format` | Parsing, migrating (v1, render) and saving project files, annotation ids, data origin and source reading. |
 | `packages/core/src/reading` | Reading cells and columns: dates, numbers, alternatives, column detection, summary and usage. |

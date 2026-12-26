@@ -205,8 +205,9 @@ function readAddColumn(input: unknown): AddColumnInput {
 export function addColumn(project: StudioProject, input: AddColumnInput): StudioProject {
   const name = checkedHeading(project, addedColumnName(project, input));
   const before = input.at === undefined ? undefined : dataColumns(project)[input.at];
+  const { dataOrigin: _origin, ...edited } = project;
   const next: StudioProject = {
-    ...project,
+    ...edited,
     source: project.source.map((row) => rowWithColumn(row, name, before)),
     sourceFields: { ...project.sourceFields, [name]: { type: 'text' } },
     columns: { ...project.columns, [name]: {} },
@@ -262,8 +263,9 @@ export function deleteSourceColumn(
   refuseIfMapMatches(project, column);
   refuseIfStepReads(project.recipe, column);
   const { sourceFields, columns, sourceColumns, published } = project;
+  const { dataOrigin: _origin, ...edited } = project;
   const next: StudioProject = {
-    ...project,
+    ...edited,
     source: project.source.map((row) => withoutKey(row, column)),
     ...(sourceFields && { sourceFields: withoutKey(sourceFields, column) }),
     ...(columns && { columns: withoutKey(columns, column) }),

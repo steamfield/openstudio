@@ -15,7 +15,7 @@ function checkRows(path: string, count: number) {
     throw new ImportRefusedError(`More than 20,000 rows in ${path}. Supply fewer rows.`);
 }
 
-function jsonTable(path: string, text: string) {
+function jsonTable(path: string, text: string, modified: Date) {
   const shape = `Use an OpenData result or a JSON array of row objects in ${path}.`;
   let saved: unknown;
   try {
@@ -24,24 +24,43 @@ function jsonTable(path: string, text: string) {
     if (!(cause instanceof SyntaxError)) throw cause;
     throw new ImportRefusedError(shape, { cause });
   }
-  if (isPlainObject(saved) && saved.ok === false)
-    throw new ImportRefusedError(`That query failed, so there is nothing to chart: ${path}`);
   if (isPlainObjectList(saved)) {
     checkRows(path, saved.length);
     if (cellProblem(saved)) throw new ImportRefusedError(shape);
     return { rows: saved };
   }
-  const columnar = isPlainObject(saved) && 'body' in saved ? saved.body : saved;
+  if (!isPlainObject(saved)) throw new ImportRefusedError(shape);
+  return savedQuery(path, saved, modified);
+}
+
+/**
+ * Separates the query from a bare response or a saved wrapper with a response under body.
+ * @throws ImportRefusedError when the query failed or its rows cannot be charted.
+ */
+function savedQuery(path: string, saved: Record<string, unknown>, modified: Date) {
+  if (saved.ok === false)
+    throw new ImportRefusedError(`That query failed, so there is nothing to chart: ${path}`);
+  const { sql, params, sql_params, retrievedAt, ...response } = saved;
+  const columnar = 'body' in saved ? saved.body : response;
   if (isPlainObject(columnar) && Array.isArray(columnar.rows))
     checkRows(path, columnar.rows.length);
   const problem = columnarProblem(columnar);
   if (problem) throw new ImportRefusedError(`${path}: ${problem}`);
-  return { columnar };
+  if (typeof sql !== 'string') return { columnar };
+  return {
+    columnar,
+    origin: {
+      sql,
+      params: params ?? sql_params ?? undefined,
+      retrievedAt: retrievedAt ?? modified.toISOString(),
+    },
+  };
 }
 
-function tableSource(path: string, text: string) {
+function tableSource(path: string, text: string, modified: Date) {
   if (!text.trim()) throw new ImportRefusedError(`The file is empty: ${path}`);
-  if (!['.csv', '.tsv'].includes(extname(path).toLowerCase())) return jsonTable(path, text);
+  if (!['.csv', '.tsv'].includes(extname(path).toLowerCase()))
+    return jsonTable(path, text, modified);
   let cells: string[][];
   try {
     cells = delimitedCells(text);
@@ -62,7 +81,8 @@ async function readTable(path: string, files: FileAccess) {
     if (!info.isFile()) throw new ImportRefusedError(`Choose a regular file: ${path}`);
     if (info.size > MAX_IMPORT_BYTES)
       throw new ImportRefusedError(`The file exceeds 5 MB: ${path}`);
-    return (await files.readFile(path, 'utf8')).replace(/^\uFEFF/, '');
+    const text = (await files.readFile(path, 'utf8')).replace(/^\uFEFF/, '');
+    return { text, modified: info.mtime };
   } catch (cause) {
     if (cause instanceof ImportRefusedError) throw cause;
     throw new ImportRefusedError(`Cannot read ${path}. Check the path and permissions.`, { cause });
@@ -85,5 +105,6 @@ export async function fileArguments(
   if (!isAbsolute(path)) throw new ImportRefusedError(`Use an absolute path for dataFile: ${path}`);
   if (['csv', 'rows', 'columnar', 'spec'].some((key) => key in rest))
     throw new ImportRefusedError(`Supply only one data source with dataFile: ${path}`);
-  return { ...rest, ...tableSource(path, await readTable(path, files)) };
+  const { text, modified } = await readTable(path, files);
+  return { ...tableSource(path, text, modified), ...rest };
 }

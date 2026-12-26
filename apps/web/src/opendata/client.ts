@@ -5,6 +5,7 @@
  */
 
 import { isDatasetRef } from '@openstudio/core/assistant/find-data';
+import { datasetPageUrl } from '@openstudio/core/opendata/query-origin';
 import { isQueryParam } from '@openstudio/core/project-format/data-origin';
 import { isStringList } from '@openstudio/core/project-format/fields';
 
@@ -147,11 +148,6 @@ const FALLBACK_MESSAGES: Record<OpenDataErrorKind, string> = {
   unavailable: 'OpenData had a problem answering. Try again.',
   network: 'Couldn’t reach OpenData.',
 };
-
-/** The page for a dataset on OpenData's website. */
-export function datasetPageUrl(ref: string): string {
-  return `${OPENDATA_SITE}/datasets/${ref}`;
-}
 
 function isAbort(error: unknown, signal: AbortSignal | undefined): boolean {
   return Boolean(signal?.aborted) || (error instanceof DOMException && error.name === 'AbortError');

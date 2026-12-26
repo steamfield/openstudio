@@ -121,10 +121,10 @@ export function insertRows(
   if (project.source.length + count > MAX_IMPORT_ROWS)
     throw new OperationRefusedError(ROW_LIMIT_SENTENCE);
   const addressed = withRowIdentity(project, context);
-  const { source } = addressed;
+  const { source, dataOrigin: _origin, ...edited } = addressed;
   const added = emptyRows(addressed, sourceColumnNames(addressed), count, context.newId);
   const next = [...source.slice(0, at), ...added, ...source.slice(at)];
-  return prepareProject({ ...addressed, source: next }, addressed.recipe);
+  return prepareProject({ ...edited, source: next }, addressed.recipe);
 }
 
 /**
@@ -145,7 +145,8 @@ export function deleteRows(project: StudioProject, { rows }: DeleteRowsInput): S
   const next = project.source.filter((row) => !gone.has(String(row[identity ?? ''])));
   if (next.length === 0)
     throw new OperationRefusedError('A table needs at least one row. Clear the cells instead.');
-  return prepareProject({ ...project, source: next }, project.recipe);
+  const { dataOrigin: _origin, ...edited } = project;
+  return prepareProject({ ...edited, source: next }, project.recipe);
 }
 
 /** "Delete row 4" for one row, by its number in the source; "Delete 3 rows" for several. */

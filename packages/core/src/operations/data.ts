@@ -240,7 +240,7 @@ export const dataOperations = [
     callInput: callInput<{ source: DataRow[]; sourceFields?: StudioProject['sourceFields'] }>(),
     parse: readSourceEdit,
     label: () => 'Edit the data',
-    run: editSource,
+    run: ({ dataOrigin: _origin, ...project }, edit) => editSource(project, edit),
   }),
   defineOperation({
     name: 'data.setColumnType',
@@ -295,8 +295,7 @@ export const dataOperations = [
     parse: readReplacement,
     label: () => 'Replace data',
     run: (project, { imported, mapping, ...choices }) => {
-      const { dataOrigin: _origin, ...withoutOrigin } = project;
-      const { project: replaced, notice } = replacedData(withoutOrigin, imported, mapping, choices);
+      const { project: replaced, notice } = replacedData(project, imported, mapping, choices);
       return notice === undefined ? replaced : { project: replaced, notice };
     },
   }),

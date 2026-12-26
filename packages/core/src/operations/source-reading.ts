@@ -148,7 +148,7 @@ function withSource(
   imported: ImportedData,
   reading: SourceReading,
 ): StudioProject {
-  const { sourceReading: _previous, ...rest } = project;
+  const { sourceReading: _previous, dataOrigin: _origin, ...rest } = project;
   const isDefault =
     reading.headerRow === DEFAULT_READING.headerRow &&
     reading.transposed === DEFAULT_READING.transposed;

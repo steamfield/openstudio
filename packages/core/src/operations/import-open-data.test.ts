@@ -1,6 +1,7 @@
 /** The accepted plan is one replacement edit, with its provenance and agency credit. */
 import { expect, it } from 'vitest';
-import { expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { applyOk, expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { filteredPublication } from '../../test/fixtures/phase-3-projects';
 import { dataTable } from '../../test/generate/tables-custom';
 import { assistantTools, WONT_EXPOSE } from '../assistant/tools';
 import { importDelimited } from '../document';
@@ -152,6 +153,12 @@ it('data.replaceData clears earlier provenance while preserving the rest of the 
     replacedData(before, imported, mapping).project,
     'Replace data',
   );
+});
+
+it('a replacement discards the old query even before a fresh origin is attached', () => {
+  const before = tableProject(imported);
+  const replacement = replacedData({ ...before, dataOrigin: origin }, imported, mapping);
+  expect(replacement.project).not.toHaveProperty('dataOrigin');
 });
 
 it('registers the import for editor commands and deliberately excludes it from model tools', () => {
@@ -313,4 +320,56 @@ it('refuses replacement choices on a first import that would show every field', 
     reason: 'refused',
     message: 'A first import uses every heading. Remove the replacement choices.',
   });
+});
+
+const rents = tableProject(imported);
+const withNote = filteredPublication();
+
+it.each([
+  [
+    'data.setCells',
+    rents,
+    { start: { row: 0, column: 'Rent' }, cells: [['1240']] },
+    'Edit Rent, row 1',
+  ],
+  ['data.insertRows', rents, { at: 1, count: 1 }, 'Add a row'],
+  ['data.deleteRows', rents, { rows: ['rent-1'] }, 'Delete row 1'],
+  ['data.addColumn', rents, { name: 'Note' }, 'Add the column “Note”'],
+  ['data.deleteColumn', withNote, { column: 'Note' }, 'Delete the column Note'],
+  [
+    'data.editSource',
+    rents,
+    { source: rents.source.slice(1), sourceFields: rents.sourceFields },
+    'Edit the data',
+  ],
+  ['data.setHeaderRow', rents, { on: false }, 'Read the first row as data'],
+  ['data.transpose', rents, {}, 'Swap rows and columns'],
+] as const)('drops the saved query on %s', (name, project, change, label) => {
+  const before = { ...project, dataOrigin: origin };
+  const edited = applyOk(before, name, change);
+  expect(edited.label).toBe(label);
+  expect(edited.project).not.toHaveProperty('dataOrigin');
+  expect(before.dataOrigin).toEqual(origin);
+});
+
+it.each([
+  ['data.renameColumn', rents, { column: 'Rent', name: 'Cost' }, 'Rename Rent to Cost'],
+  [
+    'data.setColumnHidden',
+    withNote,
+    { column: 'Note', hidden: true },
+    'Hide Note from the chart and from readers',
+  ],
+  ['data.setColumnType', rents, { column: 'Rent', type: 'text' }, 'Read Rent as text'],
+  ['data.setFilter', rents, { column: 'State', value: 'Iowa' }, 'Filter to State Iowa'],
+  [
+    'recipe.setSort',
+    rents,
+    { by: [{ column: 'Rent', direction: 'ascending' }] },
+    'Sort by Rent, smallest first',
+  ],
+  ['data.setHeaderRow', rents, { on: true }, 'Use the first row as the header'],
+] as const)('keeps the saved query on %s', (name, project, change, label) => {
+  const edited = applyOk({ ...project, dataOrigin: origin }, name, change);
+  expect({ label: edited.label, origin: edited.project.dataOrigin }).toEqual({ label, origin });
 });

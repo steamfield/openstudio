@@ -1,6 +1,6 @@
 /** Checks local file expansion on both tools and the exact inputs that crossed HTTP. */
 import { expect, test } from 'bun:test';
-import { symlink, writeFile } from 'node:fs/promises';
+import { stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseProject } from '@openstudio/core/project';
 import query from './saved-query.json';
@@ -40,18 +40,108 @@ test('saved and bare OpenData results preserve every column and value', async ()
   for (const path of [dataFile, bare]) {
     expect((await call('create_chart', { ...create, dataFile: path })).isError).not.toBe(true);
   }
-  expect(requests).toEqual(
-    Array(2).fill({
-      name: 'create_chart',
-      arguments: { ...create, columnar: query.body },
-      token: null,
-    }),
-  );
+  const origin = { sql: query.sql, retrievedAt: (await stat(dataFile)).mtime.toISOString() };
+  expect(requests).toEqual([
+    { name: 'create_chart', arguments: { ...create, columnar: query.body, origin }, token: null },
+    { name: 'create_chart', arguments: { ...create, columnar: query.body }, token: null },
+  ]);
   const saved = await store.get('chart-1');
   if (!saved) throw new Error('Missing OpenData chart');
+  expect(parseProject(saved.body).dataOrigin).toEqual({
+    ...origin,
+    kind: 'opendata',
+    title: 'tec/campaign-contributions',
+    datasets: ['tec/campaign-contributions'],
+    params: [],
+    url: 'https://tryopendata.ai/datasets/tec/campaign-contributions',
+  });
   expect(parseProject(saved.body).source.map(({ _rowId, ...row }) => row)).toEqual([
     { n: 9, total: 4705347 },
   ]);
+});
+
+test('replacement keeps the saved retrieval time and query parameters', async () => {
+  const { call, cwd, requests, store } = await session();
+  const dataFile = join(cwd, 'replacement.json');
+  const origin = {
+    sql: 'SELECT n, total FROM tec/totals WHERE year = ?',
+    params: [2025],
+    retrievedAt: '2025-01-02T03:04:05Z',
+  };
+  await writeFile(dataFile, JSON.stringify({ body: query.body, ...origin }));
+  await call('create_chart', { ...create, columnar: query.body });
+  await call('replace_data', { ...replace, dataFile });
+  expect(requests).toEqual([
+    { name: 'create_chart', arguments: { ...create, columnar: query.body }, token: null },
+    { name: 'replace_data', arguments: { ...replace, columnar: query.body, origin }, token: null },
+  ]);
+  const saved = await store.get('chart-1');
+  if (!saved) throw new Error('Missing replacement');
+  expect(parseProject(saved.body).dataOrigin).toEqual({
+    ...origin,
+    kind: 'opendata',
+    title: 'tec/totals',
+    datasets: ['tec/totals'],
+    url: 'https://tryopendata.ai/datasets/tec/totals',
+  });
+});
+
+test('bare OpenData results carry sql_params only when bound', async () => {
+  const { call, cwd, requests } = await session();
+  const dataFile = join(cwd, 'bound.json');
+  const retrievedAt = '2025-01-02T03:04:05Z';
+  const sql = 'SELECT n, total FROM tec/totals WHERE year = ?';
+  for (const sql_params of [[2024], null]) {
+    await writeFile(dataFile, JSON.stringify({ ...query.body, sql, sql_params, retrievedAt }));
+    await call('create_chart', { ...create, dataFile });
+  }
+  expect(requests).toEqual(
+    [
+      { sql, retrievedAt, params: [2024] },
+      { sql, retrievedAt },
+    ].map((origin) => ({
+      name: 'create_chart',
+      arguments: { ...create, columnar: query.body, origin },
+      token: null,
+    })),
+  );
+});
+
+test('an explicit origin wins over every field in a bare saved result', async () => {
+  const { call, cwd, requests } = await session();
+  const dataFile = join(cwd, 'bare.json');
+  const origin = { sql: 'SELECT * FROM tec/totals', title: 'Totals' };
+  await writeFile(
+    dataFile,
+    JSON.stringify({
+      ...query.body,
+      sql: query.sql,
+      params: [1],
+      retrievedAt: '2025-01-02T03:04:05Z',
+    }),
+  );
+  await call('create_chart', { ...create, dataFile, origin });
+  expect(requests).toEqual([
+    { name: 'create_chart', arguments: { ...create, columnar: query.body, origin }, token: null },
+  ]);
+});
+
+test('empty SQL still saves the rows and reports the missing dataset', async () => {
+  const { call, cwd, store } = await session();
+  const dataFile = join(cwd, 'empty-sql.json');
+  await writeFile(dataFile, JSON.stringify({ ...query, sql: '' }));
+  const reply = await call('create_chart', { ...create, dataFile });
+  const saved = await store.get('chart-1');
+  if (!saved) throw new Error('Missing OpenData chart');
+  expect(parseProject(saved.body)).not.toHaveProperty('dataOrigin');
+  expect(reply.content).toContainEqual(
+    expect.objectContaining({
+      type: 'text',
+      text: expect.stringContaining(
+        'The query was not saved with the chart because it names no OpenData dataset in FROM or JOIN.',
+      ),
+    }),
+  );
 });
 
 test('JSON objects become keyed rows with nulls and booleans intact', async () => {

@@ -1,7 +1,8 @@
 /** The find-data request a search result hands to the editor on first open. */
 
 import { isDatasetRef } from '@openstudio/core/assistant/find-data';
-import { type DatasetSummary, datasetPageUrl } from './client';
+import { datasetPageUrl } from '@openstudio/core/opendata/query-origin';
+import type { DatasetSummary } from './client';
 
 /** What the assistant is asked to find when the chart opens. */
 export interface FindDataRequest {

@@ -1,6 +1,7 @@
 /** The public-data plan an author reviews before importing. */
+
+import { datasetPageUrl } from '@openstudio/core/opendata/query-origin';
 import type { QueryOutline } from '@openstudio/core/opendata/query-outline';
-import { datasetPageUrl } from '../opendata/client';
 import { SHOW_QUERY_COPY, VIEW_OPENDATA_COPY } from '../opendata/copy';
 import { sandboxUrl } from '../opendata/sandbox-link';
 import type { ProposedData } from '../opendata/tools';

@@ -69,14 +69,14 @@ export function defineImportOpenData(readReplacement: (input: unknown) => Replac
 }
 
 /**
- * The project with `imported` as its data. A project with data columns replaces them through
+ * Replaces the data and discards the old query. A project with data columns replaces them through
  * {@link replacedSource}; a pending table, which has none, takes every imported column through
  * {@link importedTable}.
  * @throws OperationRefusedError when a pending table receives replacement choices.
  * @throws ProjectFormatError and TypeError as {@link replacedSource} does.
  */
 export function replacedData(
-  project: StudioProject,
+  { dataOrigin: _origin, ...project }: StudioProject,
   imported: ImportedData,
   mapping: Record<string, string>,
   choices: ReplacementChoices = {},

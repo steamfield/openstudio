@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { checkDataOrigin } from '../project-format/data-origin';
+import { queryOrigin } from './query-origin';
 import { outlineQuery } from './query-outline';
 
 /** The outline of a query as an author sees it on a data plan: sources, filters, grouping, ordering, limit. */
@@ -367,6 +369,79 @@ describe('outlining statements, CASE, FROM lists, OR and set operations', () => 
       sources: ['fred/gdp', 'bls/cpi-u'],
       ordering: ['state DESC'],
       limit: 5,
+    });
+  });
+});
+
+describe('the query saved with a chart', () => {
+  it('credits each dataset once across views, keeping the supplied query details', () => {
+    const sql =
+      'WITH "local/alias" AS (SELECT * FROM "hud/rents:raw") SELECT * FROM "local/alias" JOIN hud/rents USING (id) JOIN bls/cpi USING (id) WHERE year = ?';
+    const input = {
+      sql,
+      title: 'Rent and prices',
+      params: [2024],
+      retrievedAt: '2025-03-01T01:02:03-06:00',
+    };
+    const saved = queryOrigin(input, 0);
+    expect(saved).toEqual({
+      ok: true,
+      origin: {
+        ...input,
+        kind: 'opendata',
+        datasets: ['hud/rents', 'bls/cpi'],
+        url: 'https://tryopendata.ai/datasets/hud/rents',
+      },
+    });
+    if (saved.ok) checkDataOrigin(saved.origin);
+  });
+
+  it('does not mistake a selected column for another CTE declaration', () => {
+    const sql = 'WITH a AS (SELECT 1) SELECT id, "fred/gdp" AS amount FROM "fred/gdp"';
+    expect(outlineQuery(sql)).toEqual({ ...EMPTY, sources: ['fred/gdp'] });
+  });
+
+  it('ignores nested CTE aliases only inside their own query', () => {
+    const sql =
+      'SELECT * FROM (WITH a AS (SELECT 1), "local/alias"(x) AS (SELECT * FROM a) SELECT * FROM "LOCAL/alias") q JOIN local/alias USING (x)';
+    expect(outlineQuery(sql)).toEqual({ ...EMPTY, sources: ['local/alias'] });
+  });
+
+  it('defaults to the first dataset, empty bindings and the supplied clock', () => {
+    const sql = 'SELECT * FROM "fred/gdp:annual"; SELECT * FROM ignored/other';
+    expect(queryOrigin({ sql }, 1000)).toEqual({
+      ok: true,
+      origin: {
+        kind: 'opendata',
+        sql,
+        title: 'fred/gdp',
+        datasets: ['fred/gdp'],
+        params: [],
+        retrievedAt: '1970-01-01T00:00:01.000Z',
+        url: 'https://tryopendata.ai/datasets/fred/gdp',
+      },
+    });
+  });
+
+  it.each([
+    ['a comment', 'SELECT 1 /* FROM fred/gdp */'],
+    ['a string', "SELECT 'JOIN fred/gdp'"],
+    ['a CTE name', 'WITH "fred/gdp" AS (SELECT 1) SELECT * FROM "fred/gdp"'],
+    ['a later statement', 'SELECT 1; SELECT * FROM fred/gdp'],
+    ['empty SQL', ''],
+  ])('leaves out the query when the only possible source is %s', (_, sql) => {
+    expect(queryOrigin({ sql }, 0)).toEqual({
+      ok: false,
+      reason:
+        'The query was not saved with the chart because it names no OpenData dataset in FROM or JOIN.',
+    });
+  });
+
+  it('explains why an invalid retrieval time cannot be saved', () => {
+    expect(queryOrigin({ sql: 'SELECT * FROM fred/gdp', retrievedAt: 'yesterday' }, 0)).toEqual({
+      ok: false,
+      reason:
+        'The query was not saved with the chart. The project\'s "dataOrigin.retrievedAt" field must be a date and time such as 2026-12-02T09:30:00Z.',
     });
   });
 });

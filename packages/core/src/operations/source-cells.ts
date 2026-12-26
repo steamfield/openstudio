@@ -182,7 +182,8 @@ function preparedWithSource(project: StudioProject, source: DataRow[]): StudioPr
   });
   if (!checked.valid)
     throw new OperationRefusedError(checked.errors.map(({ message }) => message).join('\n'));
-  return prepareProject({ ...project, source }, project.recipe);
+  const { dataOrigin: _origin, ...edited } = project;
+  return prepareProject({ ...edited, source }, project.recipe);
 }
 
 /**

@@ -1,9 +1,9 @@
 /** Reconstructs the source of an accepted plan without saving discovery responses or credentials. */
 import { isDatasetRef } from '@openstudio/core/assistant/find-data';
 import { openDataImportCall } from '@openstudio/core/opendata/import-call';
+import { datasetPageUrl } from '@openstudio/core/opendata/query-origin';
 import type { StudioProject } from '@openstudio/core/project';
 import { replacementTargets } from '@openstudio/core/replace-source';
-import { datasetPageUrl } from '../opendata/client';
 import type { FindDataRequest } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
 

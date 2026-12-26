@@ -113,6 +113,11 @@ function startsLikeQuery(tokens: Token[]): boolean {
 
 // Sources
 
+interface WithClause {
+  declaring: boolean;
+  names: Set<string>;
+}
+
 /**
  * Every dataset named right after FROM or JOIN, or after a comma in a FROM list, at any depth,
  * once each in first-seen order.
@@ -120,14 +125,37 @@ function startsLikeQuery(tokens: Token[]): boolean {
 function sourcesOf(tokens: Token[]): string[] {
   const sources = new Set<string>();
   const fromListDepths = new Set<number>();
+  const ctes = new Map<number, WithClause>();
   tokens.forEach((token, index) => {
+    trackCommonTables(ctes, tokens, index);
     trackFromList(fromListDepths, token);
     if (!startsTableReference(token, fromListDepths)) return;
     const next = tokens[index + 1];
     const ref = next && datasetRefOf(next);
-    if (ref) sources.add(ref);
+    if (ref && ![...ctes.values()].some(({ names }) => names.has(ref.toLowerCase())))
+      sources.add(ref);
   });
   return [...sources];
+}
+
+/**
+ * A WITH name can look like a dataset. It shadows that name until the containing query ends.
+ * Only declarations at the start of a WITH list or after a comma can introduce one.
+ */
+function trackCommonTables(ctes: Map<number, WithClause>, tokens: Token[], index: number) {
+  const token = tokens[index];
+  const { depth } = token;
+  if (token.kind === 'close') ctes.delete(depth + 1);
+  const starts = isWord(token, 'with');
+  if (starts) ctes.set(depth, { declaring: true, names: new Set() });
+  const clause = ctes.get(depth);
+  if (!clause?.declaring) return;
+  if (isWord(token, 'select')) clause.declaring = false;
+  if (!starts && token.kind !== 'comma') return;
+  const next = tokens[index + 1];
+  const alias = next && isWord(next, 'recursive') ? tokens[index + 2] : next;
+  const name = alias && datasetRefOf(alias);
+  if (name) clause.names.add(name.toLowerCase());
 }
 
 /** Records which parenthesis depths are inside a FROM list after `token`. */
