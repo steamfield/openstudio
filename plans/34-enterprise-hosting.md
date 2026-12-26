@@ -79,6 +79,7 @@ heartbeatMs?: number; abandonedMs?: number;
 
 Demo: `docker build` the image, then `curl -H 'Host: 10.0.0.1' .../_studio/v1/health` answers 200, `docker logs` shows request lines, a second container on the same folder exits 1, and `OPENSTUDIO_SECRET_FILE` starts accounts mode.
 Scaffold: 32fae1d5eeb5611bf7f756069755f98ed81a4044
+Tag: 34-enterprise-hosting-phase-1
 Test cases:
 
 - Health answers 200 to a foreign Host, with `X-Forwarded-Proto: http` on an https site, and with an origin secret set. Every other path still answers 421 to a foreign Host. Local mode's Host rule is unchanged.
@@ -139,6 +140,7 @@ Test cases:
 
 Demo: against a local provider shaped like Entra ID and Okta, a new colleague signs in and appears under Members; with organization-only sign-in there is no password form and the first admin comes from settings.
 Depends on: phase 1
+Scaffold: 5c9c3616335f40178d32d2e9f76a35f4e91a39d2
 
 Each phase's scaffold registers its new settings in `cli/environment.ts` (known names, and `SECRET_SETTINGS` for secrets), in main.ts's redaction list and in `cli/args.ts`. `OPENSTUDIO_ADMIN_PASSWORD` is a secret.
 
@@ -156,9 +158,9 @@ Rules:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/accounts/oidc/provider.ts, apps/api/src/accounts/oidc/identity.ts, apps/api/src/accounts/removed.ts, apps/api/src/accounts/users.ts, apps/api/src/pages/oidc.ts, apps/api/tests/pages/oidc-provider.ts, apps/api/tests/pages/oidc-members.test.ts, apps/api/tests/pages/oidc-flow.test.ts, apps/api/tests/accounts/identity/users.test.ts | | | opus | pending | | |
-| b | M | apps/api/src/accounts/first-admin.ts, apps/api/src/accounts/bootstrap.ts, apps/api/src/accounts/auth.ts, apps/api/src/accounts/sessions.ts, apps/api/src/accounts/oidc/settings.ts, apps/api/src/pages/credentials.ts, apps/api/src/pages/link-pages.ts, apps/api/src/pages/index.ts, apps/api/src/routes/accounts.ts, apps/api/src/routes/admin.ts, apps/api/src/routes/sign-in.ts, apps/api/tests/accounts/identity/first-admin.test.ts, apps/api/tests/pages/organization-only.test.ts, apps/api/tests/accounts/identity/sessions.test.ts | | | opus | pending | | |
-| c | S | apps/web/src/admin/SignInPage.tsx, apps/web/src/admin/MemberMenu.tsx, apps/web/src/admin/MembersPage.tsx, apps/web/src/admin/MembersTable.tsx, apps/web/src/accounts/api.ts, apps/web/src/library/account-menu/, apps/web/src/admin/sign-in.browser.test.tsx, apps/web/src/admin/member-actions.browser.test.tsx | | | sonnet | pending | | |
+| a | M | apps/api/src/accounts/oidc/provider.ts, apps/api/src/accounts/oidc/identity.ts, apps/api/src/accounts/removed.ts, apps/api/src/accounts/users.ts, apps/api/src/pages/oidc.ts, apps/api/tests/pages/oidc-provider.ts, apps/api/tests/pages/oidc-members.test.ts, apps/api/tests/pages/oidc-flow.test.ts, apps/api/tests/accounts/identity/users.test.ts | | | opus | running | deliver/enterprise-hosting-2a | |
+| b | M | apps/api/src/accounts/first-admin.ts, apps/api/src/accounts/bootstrap.ts, apps/api/src/accounts/auth.ts, apps/api/src/accounts/sessions.ts, apps/api/src/accounts/oidc/settings.ts, apps/api/src/pages/credentials.ts, apps/api/src/pages/link-pages.ts, apps/api/src/pages/index.ts, apps/api/src/routes/accounts.ts, apps/api/src/routes/admin.ts, apps/api/src/routes/sign-in.ts, apps/api/tests/accounts/identity/first-admin.test.ts, apps/api/tests/pages/organization-only.test.ts, apps/api/tests/accounts/identity/sessions.test.ts | | | opus | running | deliver/enterprise-hosting-2b | |
+| c | S | apps/web/src/admin/SignInPage.tsx, apps/web/src/admin/MemberMenu.tsx, apps/web/src/admin/MembersPage.tsx, apps/web/src/admin/MembersTable.tsx, apps/web/src/accounts/api.ts, apps/web/src/library/account-menu/, apps/web/src/admin/sign-in.browser.test.tsx, apps/web/src/admin/member-actions.browser.test.tsx | | | sonnet | running | deliver/enterprise-hosting-2c | |
 
 Contracts, implemented in the scaffold: `OidcSettings` gains `trustEmail?: true`, `allowedDomains?: string[]` (lowercase) and `only?: true`. `organizationOnly(deps): boolean` in `accounts/oidc/settings.ts`. `LocalArgs.accounts` gains `sessionHours?: number` and `firstAdmin?: { email; workspace; password? }`. Migration `removed-members` creates `removed_member (email text not null, issuer text, subject text, removedAt integer not null)`. `AccountProfile` gains `passwords: boolean` and `SignInSettings` gains `only: boolean`, on the wire and in `apps/web/src/accounts/api.ts` types.
 
