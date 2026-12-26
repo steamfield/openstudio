@@ -16,7 +16,7 @@ The Docker image runs `openstudio local /data --host 0.0.0.0 --no-open`, so ever
 
 | Option | Value | Default | What it does | When to use it |
 | --- | --- | --- | --- | --- |
-| `--port` | 1 to 65535 | `6170` | The port the server listens on | Another program already uses 6170, or you run two folders at once |
+| `--port` | 1 to 65535, or `auto` | `6170` | The port the server listens on | Another program already uses 6170, or you run two folders at once |
 | `--no-open` | none | opens | Doesn't open a browser; use the editor address the server prints | Running headless, over SSH, or in a container |
 | `--token` | none | off | Requires the printed token link on the first editor visit, and `Authorization: Bearer <token>` on `/mcp`. The token is kept in `.openstudio/token` in the folder | A shared computer. Accounts mode refuses this option. In Docker, `/mcp` answers in accounts mode with a member's agent token, or in shared-token mode with this option, `OPENSTUDIO_TOKEN` or a public URL |
 | `--public-url` | An HTTP or HTTPS origin with no path, credentials, query or fragment | none | Serves the editor at that address; enables token mode outside accounts mode, which requires it. The Host check accepts that host and no other | Putting the server behind a domain; see [Run it with Docker](/docs/self-hosting/docker/) |
@@ -113,6 +113,10 @@ The server refuses to start when both forms are set (`Set OPENSTUDIO_SECRET or O
 
 - `openstudio backup [folder]` takes a snapshot. A running accounts server backs up live; stop other servers first.
 - `openstudio restore <backup folder> <new folder>` restores a snapshot into a new or empty folder.
+- `openstudio init <folder>` sets up a chart folder in a site's git repository, with an entry for agents in `.mcp.json`.
+- `openstudio mcp <folder>` serves a chart folder to an agent over stdio. The entry `init` writes runs it.
+- `openstudio local <folder> --ensure` joins the folder's server or starts one in the background. `--json` prints its address for a script.
+- `openstudio stop <folder>` stops the folder's server.
 
 In Docker, the command is `bun /app/main.js` in place of `openstudio`. [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/) has the full commands.
 

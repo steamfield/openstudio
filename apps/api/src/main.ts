@@ -3,7 +3,7 @@
 import { Database } from 'bun:sqlite';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -23,6 +23,11 @@ import { createAttribution } from './attribution/attribution';
 import { type Audit, createAudit } from './audit';
 import { runEnsure, runStop } from './background/command';
 import { attach, ensureServer, type ServerProcesses } from './background/ensure';
+import { releaseFolder, removeServerFiles, startServerFiles } from './background/folder-files';
+import { createActivity, stopWhenIdle } from './background/idle';
+import { buildId, STARTED_BY_SETTING, startInBackground } from './background/program';
+import { writeLastServer, writeServerRecord } from './background/server-record';
+import { createShutdown } from './background/shutdown';
 import { type Backups, createBackups } from './backup';
 import { runBackupCommand } from './backup-command';
 import { backupDirectory, backupKeyPath } from './backup-format';
@@ -56,7 +61,7 @@ import { withCachePurge } from './publish/purge';
 import { s3Publications } from './publish/s3';
 import { publicationWriter } from './publish/writer';
 import { purgeExpiredCharts } from './retention';
-import { startServer } from './server';
+import { listen, type RunningServer } from './server';
 import { runStdio } from './stdio/command';
 import { readDiskSpace, storageWarning } from './system';
 import type { FileThemeStore } from './theme-store/file-theme-store';
@@ -64,6 +69,7 @@ import type { FileThemeStore } from './theme-store/file-theme-store';
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const RETENTION_MS = 30 * DAY_MS;
+const DEFAULT_PORT = 6170;
 
 function isRunning(pid: number): boolean {
   try {
@@ -210,14 +216,14 @@ async function localFolderSettings(folder: string, args: LocalArgs) {
   }
 }
 
+/** Everything the MCP tools need but their origin, which waits for the bound port. */
 async function localMcp(
   args: LocalArgs,
   bundled?: Awaited<ReturnType<typeof bundledFaces>>,
-): Promise<AppOptions['mcp']> {
+): Promise<Omit<NonNullable<AppOptions['mcp']>, 'origin'> | undefined> {
   if (process.env.OPENSTUDIO_DOCKER === '1' && !args.token && !args.accounts) return undefined;
   return {
     newId: randomUUID,
-    origin: mcpOrigin(args),
     render: createRenderDeps(bundled ?? (await bundledFaces())),
     logArgs: args.logMcpArgs,
   };
@@ -292,11 +298,13 @@ async function main(
   let watcher: ReturnType<typeof watchCharts> | undefined;
   let db: Database | undefined;
   let themes: FileThemeStore | undefined;
-  let server: Awaited<ReturnType<typeof startServer>> | undefined;
+  let server: RunningServer | undefined;
+  const startedBy = process.env[STARTED_BY_SETTING] === 'agent' ? 'agent' : 'person';
+  const build = buildId(import.meta.path);
   const events = new AbortController();
   try {
-    await rm(backupKeyPath(args.folder), { force: true });
     const folder = await realpath(args.folder);
+    const lastPort = await startServerFiles(folder, process.pid);
     logs = await openLogFiles(folder, {
       level: args.logLevel ?? 'info',
       now: Date.now,
@@ -374,7 +382,14 @@ async function main(
       now,
       publications,
     });
-    const app = createApp({
+    const activity = createActivity(now);
+    const { mcp, ...services } = await localServices(args, folder, accounts, {
+      assets,
+      themes,
+      logger,
+      writer: publications,
+    });
+    const appOptions: AppOptions = {
       ...(accounts ? { mode: 'accounts', accounts } : { mode: 'local', now }),
       themes,
       operations,
@@ -389,18 +404,15 @@ async function main(
       store,
       logger,
       events: { signal: events.signal },
-      ...(await localServices(args, folder, accounts, {
-        assets,
-        themes,
-        logger,
-        writer: publications,
-      })),
-    });
+      identity: { folder, build },
+      activity,
+      ...services,
+    };
     const activeStore = store;
     const activeLogs = logs;
     const folderGone = () => {
       process.stderr.write(`The served folder ${folder} is gone. Restore it and start again.\n`);
-      process.exit(1);
+      forceExit(lock, args.folder);
     };
     watcher = watchCharts(
       folder,
@@ -417,17 +429,16 @@ async function main(
       },
     );
     const charts = (await store.list()).length;
-    try {
-      server = await startServer(app, args.port, args.host);
-    } catch (error) {
-      if (!hasCode(error, 'EADDRINUSE')) throw error;
-      throw new UsageError(`Port ${args.port} is in use. Stop the other program or pass --port.`, {
-        cause: error,
-      });
-    }
+    server = await listenForLocal(
+      args,
+      (port) =>
+        createApp({ ...appOptions, mcp: mcp && { ...mcp, origin: mcpOrigin({ ...args, port }) } }),
+      lastPort,
+    );
     const activeServer = server;
     const activeThemes = themes;
     await writeBackupKey(accounts, args.folder, server.port);
+    writeLastServer(folder, { pid: process.pid, port: server.port });
     const dailyPurge = runtime.setInterval(() => {
       purgeExpiredCharts(
         activeStore,
@@ -443,45 +454,41 @@ async function main(
       audit: accounts?.audit,
       logger,
     });
-    let stopping = false;
-    for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-      process.once(signal, () => {
-        if (stopping) return;
-        stopping = true;
-        clearInterval(dailyPurge);
+    const shutDown = createShutdown({
+      stopWork() {
+        for (const timer of [dailyPurge, idleCheck]) clearInterval(timer);
         scheduledBackups?.stop();
         folderSettings?.close();
         watcher?.close();
         events.abort();
-        const deadline = setTimeout(() => {
-          logFailure(new Error('Shutdown did not finish within five seconds.'), 'close timed out');
-          forceExit(lock, args.folder);
-        }, 5_000);
-        deadline.unref();
+      },
+      close: () =>
         activeServer
           .close()
           .then(() => activeThemes?.close())
           .finally(() => db?.close())
           .then(() => activeStore.close())
-          .finally(() => releaseFolder(lock, args.folder))
-          .then(() => closeLogFiles(activeLogs))
-          .then(
-            () => process.exit(0),
-            (error: unknown) => {
-              logFailure(error, 'close failed');
-              closeLogFiles(activeLogs).then(
-                () => process.exit(1),
-                (failure: unknown) => {
-                  process.stderr.write(
-                    `Could not close log files: ${failure instanceof Error ? failure.name : typeof failure}\n`,
-                  );
-                  process.exit(1);
-                },
-              );
-            },
-          );
-      });
-    }
+          .finally(() => releaseFolder(lock, args.folder)),
+      closeLogs: () => closeLogFiles(activeLogs),
+      logFailure,
+      printError: TERMINAL.stderr,
+      forceExit: () => forceExit(lock, args.folder),
+      exit: (status) => process.exit(status),
+    });
+    const idleCheck =
+      startedBy === 'agent'
+        ? stopWhenIdle(activity, { setInterval: runtime.setInterval, stop: shutDown })
+        : undefined;
+    for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, shutDown);
+    // After the signal handlers, so whoever finds the record can already stop the server cleanly.
+    writeServerRecord({
+      url: `http://127.0.0.1:${server.port}`,
+      pid: process.pid,
+      folder,
+      version: APP_VERSION,
+      build,
+      startedBy,
+    });
     announceStart(args, {
       folder,
       charts,
@@ -504,6 +511,30 @@ async function main(
       await releaseFolder(lock, args.folder);
     }
     throw error;
+  }
+}
+
+/**
+ * Listens on the port that was asked for. `auto` keeps the folder's last port when it is free, so
+ * an open tab and the browser's storage for it still match, then tries 6170, then any free port.
+ * @throws {UsageError} When a port that was asked for by number is taken.
+ */
+async function listenForLocal(
+  args: LocalArgs,
+  appFor: Parameters<typeof listen>[0],
+  lastPort: number | null,
+): Promise<RunningServer> {
+  const ports =
+    args.port === 'auto'
+      ? [...(lastPort === null ? [] : [lastPort]), DEFAULT_PORT, 0]
+      : [args.port];
+  try {
+    return await listen(appFor, ports, args.host);
+  } catch (error) {
+    if (!hasCode(error, 'EADDRINUSE')) throw error;
+    throw new UsageError(`Port ${args.port} is in use. Stop the other program or pass --port.`, {
+      cause: error,
+    });
   }
 }
 
@@ -531,24 +562,6 @@ async function writeBackupKey(accounts: AccountsDeps | undefined, folder: string
     }),
     { mode: 0o600, flag: 'wx' },
   );
-}
-
-/** Removes lifetime credentials before releasing the folder lock.
- * @throws Filesystem errors when credentials or the lock cannot be removed.
- */
-async function releaseFolder(lock: FolderLock, folder: string): Promise<void> {
-  try {
-    removeBackupKey(lock, folder);
-  } finally {
-    await lock.release();
-  }
-}
-
-/** Removes the backup key unless another server took the folder, and with it the file.
- * @throws Filesystem errors when the lock cannot be read or the key cannot be removed.
- */
-function removeBackupKey(lock: FolderLock, folder: string): void {
-  if (lock.isOwned()) rmSync(backupKeyPath(folder), { force: true });
 }
 
 /** Names settings that have no effect, such as a typo or one from a newer version. */
@@ -595,7 +608,7 @@ async function waitForFolder(folder: string): Promise<FolderLock> {
   }
 }
 
-/** Exits before another write. The lock and backup key now belong to the server that took them. */
+/** Exits before another write. The lock and the files beside it belong to the server that took them. */
 function stopWithoutFolder(folder: string): never {
   process.stderr.write(
     `Another OpenStudio took over ${folder}. Stopping so only one server writes to it.\n`,
@@ -603,12 +616,12 @@ function stopWithoutFolder(folder: string): never {
   process.exit(1);
 }
 
-/** Removes lifetime credentials before a forced shutdown exits. */
+/** Removes the server's files before an exit that can't wait for a clean close. */
 function forceExit(lock: FolderLock, folder: string): never {
   try {
-    removeBackupKey(lock, folder);
+    removeServerFiles(lock, folder);
   } catch (error) {
-    logFailure(error, 'backup key cleanup failed');
+    logFailure(error, 'server file cleanup failed');
   }
   process.exit(1);
 }
@@ -834,13 +847,21 @@ function serverProcesses(runtime: ServerRuntime): ServerProcesses {
   return {
     fetch,
     now: runtime.now,
+    build: () => buildId(import.meta.path),
     isRunning,
     stop: (pid) => {
-      process.kill(pid, 'SIGTERM');
+      try {
+        process.kill(pid, 'SIGTERM');
+      } catch (error) {
+        if (!hasCode(error, 'ESRCH')) throw error;
+      }
     },
-    start: () => {
-      throw new Error('Starting a background server is not built yet.');
-    },
+    start: (args, logPath) =>
+      startInBackground(
+        { executable: process.execPath, script: process.argv[1] ?? '', env: process.env },
+        args,
+        logPath,
+      ),
   };
 }
 

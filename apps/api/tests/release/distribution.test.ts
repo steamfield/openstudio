@@ -71,7 +71,14 @@ async function local(command: string[], cwd: string, chartFolder: string) {
   const { port } = server;
   const origin = `http://127.0.0.1:${port}`;
   const health = await fetch(`${origin}/_studio/v1/health`);
-  expect([health.status, await health.json()]).toEqual([200, { version: APP_VERSION }]);
+  expect([health.status, await health.json()]).toEqual([
+    200,
+    {
+      version: APP_VERSION,
+      folder: await realpath(chartFolder),
+      build: expect.stringMatching(/^[0-9a-f]{12}$/),
+    },
+  ]);
   const response = await fetch(origin);
   const html = await response.text();
   const token = await readFile(join(chartFolder, '.openstudio/token'), 'utf8');

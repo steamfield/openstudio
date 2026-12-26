@@ -102,7 +102,10 @@ test('a spawned local command prints the folder label and counts valid chart nam
     `<html><head><meta name="openstudio-server" content="{&quot;token&quot;:&quot;${await readFile(join(folder, '.openstudio/token'), 'utf8')}&quot;,&quot;folder&quot;:&quot;My charts&quot;,&quot;version&quot;:&quot;${APP_VERSION}&quot;}"></head><body>Editor</body></html>`,
   );
   const health = await fetch(`http://127.0.0.1:${port}/_studio/v1/health`);
-  expect([health.status, await health.json()]).toEqual([200, { version: APP_VERSION }]);
+  expect([health.status, await health.json()]).toEqual([
+    200,
+    { version: APP_VERSION, folder: await realpath(folder), build: 'source' },
+  ]);
   const refused = await fetch(`http://127.0.0.1:${port}/`, { headers: { host: 'evil.example' } });
   expect([refused.status, await refused.text()]).toEqual([421, '']);
   running.child.kill('SIGINT');

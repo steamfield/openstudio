@@ -16,6 +16,8 @@ import { accountsGuard } from './accounts/guard';
 import { createStreamRegistry, type StreamRegistry } from './accounts/streams';
 import { type AssetSource, assetRoutes } from './assets';
 import { type Attribution, createAttribution } from './attribution/attribution';
+import { BEAT_PATH, beatRoutes } from './background/beat-route';
+import { type Activity, createActivity } from './background/idle';
 import type { Backups } from './backup';
 import { installErrorHandlers } from './error-handlers';
 import { AppError, envelope } from './errors';
@@ -25,6 +27,7 @@ import { hostGuard, limitGuard, originGuard, securityHeaders, tokenGuard } from 
 import { createLogger, type Logger, requestLogger } from './logging';
 import { type McpDeps, mcpRoutes } from './mcp/server';
 import { accountPages } from './pages';
+import { apiPath, HEALTH_PATH } from './paths';
 import { createPresence, type Presence } from './presence';
 import type { Site } from './public-url';
 import { diskReaderBase } from './publish/addresses';
@@ -40,7 +43,7 @@ import { backupRoutes } from './routes/backups';
 import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
 import { folderSettingsRoutes } from './routes/folder-settings';
-import { healthRoutes } from './routes/health';
+import { healthRoutes, type ServerIdentity } from './routes/health';
 import { presenceRoutes } from './routes/presence';
 import { projectRoutes } from './routes/projects';
 import { publishRoutes } from './routes/publish';
@@ -85,6 +88,10 @@ export interface AppOptions {
   maxBodyBytes?: number;
   /** Which editor tab has which chart open; one per server. */
   presence?: Presence;
+  /** What the health route tells a command that looks for this folder's server. Local mode only. */
+  identity?: ServerIdentity;
+  /** What is using this server; one per server. */
+  activity?: Activity;
   mcp?: Omit<
     McpDeps,
     | 'folder'
@@ -133,6 +140,7 @@ export function createApp(options: AppOptions) {
   const checkToken = (value: string | undefined): boolean => matchesToken(value, expected);
   const tokenRequired = Boolean(options.site || options.requireEditorToken);
   const presence = options.presence ?? createPresence(now);
+  const activity = options.activity ?? createActivity(now);
 
   app.use(requestId({ limitLength: 128 }));
   app.use(requestLogger(logger));
@@ -156,6 +164,7 @@ export function createApp(options: AppOptions) {
     );
   }
   installAuthentication(app, options, { accounts, checkToken, tokenRequired, limit });
+  app.use(countRequests(activity));
   app.use(requestBodyLimit(options));
 
   const derivedOptions = { ...options, accounts };
@@ -163,6 +172,7 @@ export function createApp(options: AppOptions) {
     publish,
     now,
     presence,
+    activity,
     logger,
     tokenRequired,
     streams,
@@ -265,6 +275,18 @@ function refusalLogger(logger: Logger, site?: Site): MiddlewareHandler<AppEnv> {
   };
 }
 
+/**
+ * Counts what editors and agents ask for, once they are let in. Health probes and beats don't
+ * count: a monitor isn't a user, and an attached command has its own, shorter limit.
+ */
+function countRequests(activity: Activity): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const { path } = c.req;
+    if (apiPath(path) && path !== HEALTH_PATH && path !== BEAT_PATH) activity.requested();
+    await next();
+  };
+}
+
 /** Limits request bodies before resource handlers read them. */
 function requestBodyLimit(options: AppOptions): MiddlewareHandler<AppEnv> {
   const limit = bodyLimit({
@@ -287,6 +309,11 @@ function requestBodyLimit(options: AppOptions): MiddlewareHandler<AppEnv> {
   };
 }
 
+/** What the health probe may say about the folder. A public address gets nothing. */
+function probeIdentity({ mode, site, identity }: AppOptions): ServerIdentity | undefined {
+  return mode === 'local' && !site ? identity : undefined;
+}
+
 /** Mounts resources with the deployment authentication policy. */
 function mountResourceRoutes(
   app: App,
@@ -294,6 +321,7 @@ function mountResourceRoutes(
   dependencies: {
     now: () => number;
     presence: Presence;
+    activity: Activity;
     logger: Logger;
     tokenRequired: boolean;
     streams?: StreamRegistry;
@@ -301,8 +329,10 @@ function mountResourceRoutes(
     attribution?: Attribution;
   },
 ): void {
-  const { presence, logger } = dependencies;
-  app.route('/', healthRoutes(options.version));
+  const { presence, activity, logger } = dependencies;
+  const local = options.mode === 'local';
+  app.route('/', healthRoutes(options.version, probeIdentity(options)));
+  if (local) app.route('/', beatRoutes(activity));
   app.route(
     '/_studio/v1',
     chartRoutes(options.store, {
@@ -318,7 +348,7 @@ function mountResourceRoutes(
   if (options.mode === 'local' && options.folderSettings)
     app.route('/_studio/v1', folderSettingsRoutes(options.folderSettings));
   app.route('/_studio/v1', presenceRoutes(presence));
-  mountEventRoutes(app, options, presence, dependencies.streams);
+  mountEventRoutes(app, options, { presence, activity, streams: dependencies.streams });
   if (options.mode === 'accounts' && options.accounts) {
     if (dependencies.publish)
       app.route('/_studio/v1', publishRoutes(dependencies.publish, options.accounts));
@@ -390,9 +420,9 @@ function mountMcpRoutes(
 function mountEventRoutes(
   app: App,
   options: AppOptions,
-  presence: Presence,
-  streams?: StreamRegistry,
+  dependencies: { presence: Presence; activity: Activity; streams?: StreamRegistry },
 ): void {
+  const { presence, activity, streams } = dependencies;
   const subscribeStore = options.store.subscribe?.bind(options.store);
   if (subscribeStore)
     app.route(
@@ -409,7 +439,9 @@ function mountEventRoutes(
                 ? options.folderSettings?.subscribe(() => listener({ type: 'folderSettings' }))
                 : undefined;
             const unsubscribePresence = presence.events(member, listener);
+            const streamClosed = activity.streamOpened();
             return () => {
+              streamClosed();
               unsubscribeStore();
               unsubscribeProjects?.();
               unsubscribePresence();

@@ -1,5 +1,6 @@
 /** Reads secret settings from mounted files and finds settings this version doesn't read. */
 
+import { STARTED_BY_SETTING } from '../background/program';
 import { UsageError } from './args';
 
 type Environment = Record<string, string | undefined>;
@@ -17,9 +18,13 @@ export const SECRET_SETTINGS: readonly string[] = [
   'OPENSTUDIO_ADMIN_PASSWORD',
 ];
 
-/** Every setting the server reads. The configuration reference documents the same names. */
+/**
+ * Every setting the server reads. The configuration reference documents the same names, except
+ * the one commands set on servers they start.
+ */
 const KNOWN_SETTINGS: ReadonlySet<string> = new Set([
   ...SECRET_SETTINGS,
+  STARTED_BY_SETTING,
   'OPENSTUDIO_ACCOUNTS',
   'OPENSTUDIO_ADMIN_EMAIL',
   'OPENSTUDIO_ASSETS',

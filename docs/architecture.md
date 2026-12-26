@@ -133,6 +133,12 @@ Uploaded boundaries live in the project. An upload is the `embedded` source: `re
 
 The server holds its own sets. `createApp` builds one `ServerGeography` (`createServerGeography` in `apps/api/src/geography.ts`) and each app instance keeps what it has loaded, which the MCP tools hand to operations as `OperationContext.geography`. The server never stores an attached project: the file store and `saveChart` strip before they write, and in accounts mode `Attribution.storeFor` hands every write to the file store's `put`, so a member's or an agent's map is stored the same way; a backup copies the stored files as they are. `attachedCopy` `attachedCopy` attaches a copy only for a picture or a report. A set that fails to load there is the tool error "The US states boundaries could not be loaded on the server. Retry the call; the chart was not changed."
 
+## An agent's path to a chart folder
+
+An agent's client runs `openstudio mcp <folder>` (`apps/api/src/stdio/`). It lists the tools itself, so listing starts nothing. On a tool call it finds the folder in the client's current checkout, asks `background/` for that folder's server, and forwards the call to its `/mcp`. A `dataFile` is read there and never reaches the server.
+
+`apps/api/src/background/` finds a server by `.openstudio/server.json`, trusts it only when its health probe names the same folder, and otherwise starts one detached. The folder lock decides who wins when two commands start one at once. A server an agent started stops after 30 idle minutes; attached commands send a beat each minute. Everything here that touches the process comes in through `ServerProcesses`, which `main.ts` builds.
+
 ## Tests
 
 Node tests (`*.test.ts`) sit beside the module they test. Browser tests (`*.browser.test.tsx`) sit beside the screen they drive. See `docs/testing.md`.

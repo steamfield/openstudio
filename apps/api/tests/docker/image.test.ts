@@ -134,7 +134,10 @@ async function run(token = false) {
   await healthy(name);
   const origin = `http://127.0.0.1:${port}`;
   const health = await fetch(`${origin}/_studio/v1/health`);
-  expect([health.status, await health.json()]).toEqual([200, { version: APP_VERSION }]);
+  expect([health.status, await health.json()]).toEqual([
+    200,
+    { version: APP_VERSION, folder: '/data', build: expect.stringMatching(/^[0-9a-f]{12}$/) },
+  ]);
   expect(await docker('exec', name, 'bun', '-e', 'console.log(process.getuid())')).toBe(`${uid}\n`);
   const original = await docker(
     'exec',

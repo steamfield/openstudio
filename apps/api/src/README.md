@@ -3,7 +3,8 @@
 Start with [app.ts](app.ts), which assembles middleware, routes, the OpenAPI
 document and error handling as a fetch handler. [main.ts](main.ts) parses the local command, creates
 the folder layout and handles signals; [server.ts](server.ts) adapts the app
-to Bun HTTP.
+to Bun HTTP. [background/](background) finds, starts and stops a folder's server without a
+terminal, and [stdio/](stdio) serves MCP to an agent by forwarding to that server.
 
 [router.ts](router.ts) supplies the validation hook every route uses.
 [routes/](routes/README.md) connects `schemas/charts.ts` to the injected

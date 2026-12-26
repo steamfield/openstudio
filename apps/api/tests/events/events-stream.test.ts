@@ -117,6 +117,7 @@ test('the memory store does not mount an events route', async () => {
     await app.request('http://127.0.0.1/openapi.json', { headers: { host: '127.0.0.1' } })
   ).json();
   expect(Object.keys(spec.paths).sort()).toEqual([
+    '/_studio/v1/beat',
     '/_studio/v1/charts',
     '/_studio/v1/charts/{id}',
     '/_studio/v1/charts/{id}/assistant',

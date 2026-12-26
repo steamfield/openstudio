@@ -19,6 +19,8 @@ export const EXCLUDED_STATE = [
   'setup-code',
   'backup-key',
   'lock',
+  'server.json',
+  'last-server.json',
   'logs',
   'tmp',
 ] as const;

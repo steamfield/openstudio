@@ -139,6 +139,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/assistant-proxy` | The assistant proxy's keyring and usage week. |
 | `apps/api/tests/assistant-proxy/settings` | Proxy settings: access, catalogs, keys, limits, policy, requests and validation. |
 | `apps/api/tests/assistant-proxy/turn` | A proxied turn: streams, lifecycle, concurrency, refusals, error logging, usage limits and reports. |
+| `apps/api/tests/background` | A folder's background server: finding, starting, joining and stopping it, and stopping when idle. |
 | `apps/api/tests/backup` | Backup and restore: the command, routes, snapshots, streams, holds and recovery. |
 | `apps/api/tests/boundaries` | Probes the server's Biome import-rule plugin. |
 | `apps/api/tests/cli` | The CLI: arguments, help pages, startup, lifecycle, asset checks, the local token and folder failures. |

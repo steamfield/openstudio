@@ -107,6 +107,10 @@ test('local arguments accept the named folder, flags, dev proxy and explicit Doc
   });
 });
 
+test('--port auto leaves the choice of port to the server', () => {
+  expect(parseLocalArgs(['local', '/charts', '--port', 'auto'], {}).port).toBe('auto');
+});
+
 const USAGE = 'Use openstudio local [folder] [--port 6170].';
 
 test.each([
@@ -134,7 +138,7 @@ test('host, port and proxy near misses also report exact corrective lines', () =
   expect(() => parseLocalArgs([], {})).toThrow(
     new UsageError(`Choose the local command. ${USAGE}`),
   );
-  for (const port of ['', '0', '-1', '1.5', 'abc']) {
+  for (const port of ['', '0', '-1', '1.5', 'abc', 'AUTO']) {
     const line =
       port === '-1'
         ? `Option --port needs a value. ${USAGE}`

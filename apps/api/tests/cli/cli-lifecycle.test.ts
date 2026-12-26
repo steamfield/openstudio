@@ -1,6 +1,7 @@
 /** Covers a running local command: signals and shutdown, a second command on a live folder, a first launch that writes no chart, trash purging and a removed folder. */
 import { afterEach, expect, test } from 'bun:test';
-import { readdir, readFile, realpath, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
@@ -84,6 +85,15 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     expect(await readFile(join(folder, 'fresh/.openstudio/token'), 'utf8')).toMatch(
       /^[a-f0-9]{64}$/,
     );
+    const record = join(folder, 'fresh/.openstudio/server.json');
+    expect(JSON.parse(await readFile(record, 'utf8'))).toEqual({
+      url: `http://127.0.0.1:${port}`,
+      pid: running.child.pid,
+      folder: `${await realpath(folder)}/fresh`,
+      version: APP_VERSION,
+      build: 'source',
+      startedBy: 'person',
+    });
     const response = fetch(`http://127.0.0.1:${port}/slow`).then(
       async (result) => [result.status, await result.text()],
       (error: unknown) => error,
@@ -104,6 +114,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     expect((await readdir(join(folder, 'fresh'))).sort()).toEqual(['.openstudio', 'charts']);
     expect((await readdir(join(folder, 'fresh/.openstudio'))).sort()).toEqual([
       '.gitignore',
+      'last-server.json',
       'library.json',
       'logs',
       'thumbs',
@@ -113,6 +124,47 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     ]);
   });
 }
+
+test('a forced exit removes the record of a server that a request holds open', async () => {
+  const folder = await temp();
+  const held = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  releases.push(held.resolve);
+  const server = await startServer(
+    new Hono().all('*', async (c) => {
+      started.resolve();
+      await held.promise;
+      return c.text('Too late');
+    }),
+    0,
+  );
+  upstreams.push(server);
+  const running = await launchAvailable(join(folder, 'charts'), await assetsIn(folder), {
+    devProxy: `http://127.0.0.1:${server.port}`,
+  });
+  const record = join(folder, 'charts/.openstudio/server.json');
+  expect(existsSync(record)).toBe(true);
+  const response = fetch(`http://127.0.0.1:${running.port}/slow`).catch(() => undefined);
+  await started.promise;
+  running.child.kill('SIGTERM');
+  expect(await running.exited).toBe(1);
+  expect(existsSync(record)).toBe(false);
+  held.resolve();
+  await response;
+}, 15_000);
+
+test('a server that lost its folder leaves the record to the server that took it', async () => {
+  const folder = await temp();
+  const running = await launchAvailable(folder, await assetsIn(folder));
+  const record = join(folder, '.openstudio/server.json');
+  await writeFile(record, "the new server's record");
+  await writeFile(join(folder, '.openstudio/lock'), "the new server's lock");
+  expect(await running.exited).toBe(1);
+  expect(running.output().stderr).toBe(
+    `Another OpenStudio took over ${folder}. Stopping so only one server writes to it.\n`,
+  );
+  expect(await readFile(record, 'utf8')).toBe("the new server's record");
+}, 15_000);
 
 test('a second command against a live folder refuses before listening with the exact pid line', async () => {
   const folder = await temp();

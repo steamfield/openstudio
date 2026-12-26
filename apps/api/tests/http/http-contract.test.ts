@@ -37,6 +37,7 @@ describe('health and the OpenAPI document', () => {
       components: { schemas: Record<string, unknown> };
     } = await (await app.request('/openapi.json')).json();
     expect(Object.keys(doc.paths).sort()).toEqual([
+      '/_studio/v1/beat',
       '/_studio/v1/charts',
       '/_studio/v1/charts/{id}',
       '/_studio/v1/charts/{id}/assistant',
@@ -64,6 +65,7 @@ describe('health and the OpenAPI document', () => {
         ]),
       ),
     ).toEqual({
+      '/_studio/v1/beat': { post: ['204', '400', '403', '421'] },
       '/_studio/v1/health': { get: ['200'] },
       '/_studio/v1/presence': { put: ['204', '400', '403', '413', '415', '421'] },
       '/_studio/v1/charts': { get: ['200', '400', '500'] },

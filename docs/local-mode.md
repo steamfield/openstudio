@@ -4,7 +4,7 @@ description: Run OpenStudio on your computer, with each chart saved as a file in
 section: local-mode
 slug: overview
 order: 1
-updated: 2026-12-17
+updated: 2026-12-26
 ---
 
 # Local mode
@@ -32,6 +32,31 @@ first run. To use another
 folder, append its path, for example `bun apps/api/dist/main.js local ~/Charts`.
 The editor opens at `http://127.0.0.1:6170/`. Keep the terminal running and press
 Ctrl+C to stop. If that port is taken, stop the other program or choose `--port`.
+
+## Run in the background
+
+`local <folder> --ensure` finds the folder's server, or starts one in the
+background, then exits. The folder must already exist. These examples use
+`openstudio` for the command you run, such as `bun apps/api/dist/main.js`:
+
+```sh
+openstudio local ./site-charts --ensure
+openstudio stop ./site-charts
+```
+
+The first command prints the server's address and process number. Add `--json`
+for a script to get `url`, `pid`, `folder`, `version` and `started`. `started`
+is `false` when the server was already running. Other `local` options can't be
+combined with `--ensure`.
+
+A background server reuses the folder's last port when it's free, then tries
+`6170`, then takes any free port. It stops after 30 minutes without a request.
+An open editor tab or a connected agent session keeps it running. A server you
+start in a terminal stays up until you stop it. `openstudio stop` stops either
+kind.
+
+Startup messages go to `.openstudio/logs/background.log`. Look there when a
+background start fails.
 
 ## Standalone binary
 
@@ -80,7 +105,9 @@ Outside Docker, the npm package and binaries still listen only on `127.0.0.1`. P
 
 | Flag | Effect |
 | --- | --- |
-| `--port <number>` | Choose a port instead of `6170` outside Docker. |
+| `--ensure` | Join the folder's server or start one in the [background](#run-in-the-background), then exit. |
+| `--json` | With `--ensure`, print the server's details as JSON. |
+| `--port <number>` | Choose a port instead of `6170` outside Docker. `--port auto` tries the folder's last port, then `6170`, then any free port. |
 | `--no-open` | Print the editor URL without opening the browser. |
 | `--public-url <url>` | Set the public origin; enables token mode outside accounts mode, which requires it. |
 | `--trust-proxy` | Trust forwarded headers; requires a public URL. |
@@ -105,11 +132,14 @@ OpenStudio/
     tmp/                  # staged writes
     trash/                # deleted charts, kept for 30 days
     lock                  # one server per folder
+    server.json           # the running server's address, removed when it stops
+    last-server.json      # the last port used
     token                 # persistent access token
     logs/
       server.log
       mcp.log
       errors.log
+      background.log      # startup output of a background server
 ```
 
 Logs live in `.openstudio/logs/`, not a top-level `logs/` folder. Arguments are
@@ -189,6 +219,10 @@ bun run --cwd apps/api build
 | --- | --- | --- |
 | “Port 6170 is in use. Stop the other program or pass --port.” | Another process owns the port | Stop it or choose another port. |
 | “Local mode listens on this computer only. Use --host 127.0.0.1.” | A native server was given another bind address | Remove `--host` or set `127.0.0.1`. |
+| “The chart folder … does not exist. Choose an existing folder.” | `--ensure` and `stop` don't create folders | Check the path, or create the folder first. |
+| “This folder is open in an older OpenStudio (process …).” | The running server is too old to join | Run the `stop` command in the message, then try again. |
+| “OpenStudio … is running for this folder and this command is ….” | The server and the command are different versions or builds | Run the `stop` command in the message, then try again. |
+| “OpenStudio (process …) has this folder open but can't be joined.” | The server isn't answering, or it has a public URL | Run the `stop` command in the message, then try again. With a public URL, connect to that URL instead. |
 | HTTP 421 | The request's Host is a domain | Use `http://127.0.0.1:6170/`. |
 
 ## Next

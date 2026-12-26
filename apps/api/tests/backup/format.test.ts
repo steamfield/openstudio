@@ -81,6 +81,8 @@ test('snapshot layout and accepted completed names are fixed', () => {
       'setup-code',
       'backup-key',
       'lock',
+      'server.json',
+      'last-server.json',
       'logs',
       'tmp',
     ],

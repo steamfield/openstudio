@@ -29,7 +29,8 @@ export interface LocalArgs {
   };
   backupDir?: string;
   folder: string;
-  port: number;
+  /** `auto` lets the server take the folder's last port, 6170 or any free one. */
+  port: number | 'auto';
   open: boolean;
   token: boolean;
   host: string;
@@ -220,7 +221,8 @@ function argumentError(error: Error): UsageError {
   return new UsageError(`Invalid arguments. ${USAGE_HINT}`, { cause: error });
 }
 
-function parsePort(text: string): number {
+function parsePort(text: string): number | 'auto' {
+  if (text === 'auto') return text;
   if (!/^\d+$/.test(text) || Number(text) < 1 || Number(text) > 65_535)
     throw new UsageError(`Choose a port from 1 to 65535 with --port. ${USAGE_HINT}`);
   return Number(text);
@@ -285,7 +287,10 @@ function validateProxy(value: string): void {
   throw new UsageError(`Choose an http or https origin with --dev-proxy. ${USAGE_HINT}`);
 }
 
-/** Chooses the editor origin used in every MCP chart link. */
-export function mcpOrigin(args: LocalArgs): string {
+/**
+ * Chooses the editor origin used in every MCP chart link.
+ * @param args - With `port` set to the port the server bound, since `auto` isn't an address.
+ */
+export function mcpOrigin(args: Pick<LocalArgs, 'publicUrl' | 'port'>): string {
   return args.publicUrl?.origin ?? `http://127.0.0.1:${args.port}`;
 }

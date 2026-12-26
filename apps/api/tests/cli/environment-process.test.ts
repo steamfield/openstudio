@@ -80,7 +80,7 @@ test('misspelled settings are named in one warning and the server still starts',
   const health = await fetch(`http://127.0.0.1:${server.port}/_studio/v1/health`);
   expect({ status: health.status, body: await health.json() }).toEqual({
     status: 200,
-    body: { version: APP_VERSION },
+    body: { version: APP_VERSION, folder: await realpath(folder), build: 'source' },
   });
   server.child.kill('SIGTERM');
   expect(await server.exited).toBe(0);
