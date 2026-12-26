@@ -33,7 +33,14 @@ const write = createRoute({
     query: emptyQuery,
     body: { required: true, content: jsonContent(z.strictObject({ enabled: z.boolean() })) },
   },
-  responses: { 200: response, ...adminWriteRefusals, 415: errorResponse('Expected a JSON body.') },
+  responses: {
+    200: response,
+    ...adminWriteRefusals,
+    403: errorResponse(
+      "csrf: refresh the page and retry; forbidden: only admins can change this, and nobody can while the server's settings require organization sign-in",
+    ),
+    415: errorResponse('Expected a JSON body.'),
+  },
 });
 
 /** Register only under the guarded accounts admin router. */

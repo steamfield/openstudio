@@ -3,6 +3,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import type { AccountsDeps } from '../accounts/deps';
 import { checkEmail } from '../accounts/input';
 import { createInvite, createReset, listOpenInvites, revokeInvite } from '../accounts/links';
+import { requirePasswords } from '../accounts/oidc/settings';
 import {
   changeRole,
   EmailTakenError,
@@ -94,6 +95,9 @@ const reset = createRoute({
       content: jsonContent(z.object({ url: z.string(), expiresAt: z.number(), delivery })),
     },
     ...adminTargetRefusals,
+    403: errorResponse(
+      'csrf: refresh the page and retry; forbidden: only admins can reset a password, and nobody can while passwords are turned off',
+    ),
   },
 });
 const listInvites = createRoute({
@@ -178,12 +182,13 @@ function memberRoutes(deps: AccountsDeps) {
   return router;
 }
 
-/** Builds reset-link creation and immediate access revocation.
+/** Builds reset-link creation and immediate access revocation, refused while passwords are off.
  * @throws Typed account refusals or database and session notification failures.
  */
 function resetRoutes(deps: AccountsDeps) {
   const router = createRouter();
   router.openapi(reset, async (c) => {
+    requirePasswords(deps);
     const id = c.req.valid('param').id;
     const target = findMember(deps.db, id);
     if (!target) throw new MemberNotFoundError(id);

@@ -4,11 +4,11 @@
  */
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AccountsDeps } from '../accounts/deps';
-import { CALLBACK_PATH } from '../accounts/oidc/settings';
+import { CALLBACK_PATH, organizationOnly } from '../accounts/oidc/settings';
 import { type AppEnv, createRouter } from '../router';
 import { clientAddress } from '../token-limit';
 import { postRequest, postRequestInvite, requestFormPage, requestPage } from './access';
-import { passwordSignIn, postSetup, setupPage, signInPage } from './credentials';
+import { passwordSignIn, passwordsOffPage, postSetup, setupPage, signInPage } from './credentials';
 import { linkPage, postLink } from './link-pages';
 import { organizationSignIn } from './oidc';
 
@@ -42,7 +42,7 @@ export function accountPages(deps: AccountsDeps) {
   for (const path of [...paths, '/invite/:code', '/reset/:code']) {
     app.use(path, boundary);
   }
-  app.get('/setup', (c) => setupPage(c));
+  app.get('/setup', (c) => (organizationOnly(deps) ? passwordsOffPage(c, deps) : setupPage(c)));
   app.post('/setup', async (c) => postSetup(c, deps, await formFields(c)));
   app.get('/sign-in', (c) => signInPage(c, deps));
   app.post('/sign-in', async (c) => passwordSignIn(c, deps, await formFields(c)));
@@ -96,7 +96,8 @@ function limitedPage(c: Context<AppEnv>, deps: AccountsDeps): Response {
     title: 'Too many attempts from this network',
     message: 'Wait a few minutes and try again.',
   };
-  if (c.req.path === '/setup') return setupPage(c, { issue, status: 429 });
+  if (c.req.path === '/setup' && !organizationOnly(deps))
+    return setupPage(c, { issue, status: 429 });
   if (c.req.path === '/request-access') return requestFormPage(c, { issue, status: 429 });
   if (c.req.path.startsWith('/request/'))
     return requestPage(c, deps, c.req.param('token') ?? '', { issue, status: 429 });

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createModelClient } from '@openstudio/assistant/providers';
 import { createKeyring } from '../assistant-proxy/keyring';
-import type { LocalArgs } from '../cli/args';
+import { type LocalArgs, UsageError } from '../cli/args';
 import { migrate } from '../db/migrate';
 import { MIGRATIONS } from '../db/migrations';
 import type { SqlDatabase } from '../db/sqlite';
@@ -13,9 +13,11 @@ import type { Site } from '../public-url';
 import { createAuth, type PasswordHasher, type SqliteHandle } from './auth';
 import { createBackoff } from './backoff';
 import type { AccountsDeps } from './deps';
-import type { FirstAdminSettings } from './first-admin';
+import { capExistingSessions, endPasswordSessions } from './existing-sessions';
+import { createFirstAdmin, type FirstAdminSettings } from './first-admin';
+import { organizationOnly } from './oidc/settings';
 import { createSessions } from './sessions';
-import { ensureSetupCode, setupCodeFile } from './setup';
+import { ensureSetupCode, needsSetup, setupCodeFile } from './setup';
 import { listMembers } from './users';
 
 type AccountsDatabase = SqlDatabase & SqliteHandle;
@@ -63,13 +65,15 @@ export function openAccountsDatabase<DatabaseHandle extends AccountsDatabase>(
   }
 }
 
-/** Builds accounts services using the runtime password hasher and one shared database.
- * @throws Authentication or filesystem errors when services or page fonts cannot load.
+/** Builds accounts services using the runtime password hasher and one shared database, and holds
+ * existing sessions to the session cap.
+ * @throws Authentication, database or filesystem errors when services or page fonts cannot load.
  */
 export async function accountsDependencies({
   db,
   site,
   secret,
+  sessionHours,
   folder,
   passwords,
   env,
@@ -82,8 +86,10 @@ export async function accountsDependencies({
     secret,
     origin: site.origin,
     secure: site.secure,
+    sessionHours,
     passwords,
   });
+  if (sessionHours !== undefined) capExistingSessions(db, sessionHours);
   const backoff = createBackoff(now);
   return {
     db,
@@ -118,14 +124,26 @@ async function loadPageFonts(directory: string): Promise<AccountsDeps['pageFonts
   );
 }
 
-/** Reads setup state and registers both displayed forms of the code for log redaction.
- * @throws Database and filesystem errors when setup state cannot be read or saved.
+/**
+ * Creates the configured first admin, ends sessions that passwords-off no longer allows, then reads
+ * setup state and registers both displayed forms of the setup code for log redaction.
+ * @throws {UsageError} When passwords are off and nobody could become the first admin, or the
+ * first admin's email is refused.
+ * @throws Authentication, database, hashing and filesystem errors when setup state cannot be read
+ * or saved.
  */
 export async function accountsStartState(
   accounts: AccountsDeps,
   secrets: string[],
-  _firstAdmin?: FirstAdminSettings,
+  firstAdmin?: FirstAdminSettings,
 ) {
+  if (firstAdmin) await createFirstAdmin(accounts, firstAdmin);
+  const passwordsOff = organizationOnly(accounts);
+  if (passwordsOff && needsSetup(accounts.db))
+    throw new UsageError(
+      'This server has no admin yet. Set OPENSTUDIO_ADMIN_EMAIL and OPENSTUDIO_WORKSPACE to create one who signs in with your organization.',
+    );
+  endPasswordSessions(accounts.db, passwordsOff);
   const setupCode = await ensureSetupCode(accounts.db, accounts.setupFile, () =>
     randomBytes(16).toString('hex'),
   );
