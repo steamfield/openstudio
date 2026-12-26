@@ -1,6 +1,6 @@
 # Releasing
 
-Before 0.2.0, set up npm publishing (the `NPM_TOKEN` secret described below) and run `git revert 087f8642`. That commit points the setup docs, the Compose file and the Kubernetes manifest at the main branch and the `edge` image, because the site is live before the release is.
+Before 0.2.0, set up npm publishing (the `NPM_TOKEN` secret described below) and run `git revert 087f8642`. That commit points the setup docs, the Compose file and the Kubernetes manifest at the main branch and the `edge` image, because the site is live before the release is. Also remove the sentence about 0.2.0 from the [Datawrapper alternative post](../apps/site/src/content/blog/open-source-datawrapper-alternative.mdx).
 
 Bump the root and every workspace version to the release version, the image tag in `deploy/kubernetes/openstudio.yaml` with them, and date the section in `CHANGELOG.md`. When the minor version changes, update the default tag in `deploy/compose.yaml` and the tags on the [Docker page](../apps/site/src/content/docs/self-hosting/docker.mdx); `apps/api/tests/deploy/publish-config.test.ts` checks the Compose file. `apps/api/scripts/check-tag.ts` checks that every workspace version matches the root version and that the tag is `v<version>`.
 
