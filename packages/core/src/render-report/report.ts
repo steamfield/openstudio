@@ -1,3 +1,4 @@
+/** Compiles independent reports for the requested drawing sizes. */
 import type { CompileOptions } from '@opendata-ai/openchart-core';
 import { resolveTheme } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
@@ -8,14 +9,17 @@ import { type PaletteFlag, paletteFlags } from '../theme/checks';
 import { chartReport } from './chart';
 import { mapReport, tableReport } from './table-map';
 
+/** Measures text with the drawing's fonts and tracking. */
 export type MeasureText = NonNullable<CompileOptions['measureText']>;
 
+/** A check viewport in CSS pixels. */
 export interface ReportSize {
   id: 'chart' | 'phone';
   width: number;
   height: number;
 }
 
+/** Summarizes the requested layouts or the failure that prevented drawing them. */
 export interface RenderReport {
   kind: 'chart' | 'table' | 'map';
   estimated: boolean;
@@ -26,6 +30,7 @@ export interface RenderReport {
   failure?: { message: string; problems: string[] };
 }
 
+/** The spec and dimensions used for a prepared image. */
 export interface ReportFrame {
   spec: SupportedSpec;
   dimensions: { width: number; height: number };
@@ -34,6 +39,7 @@ export interface ReportFrame {
   caption: string;
 }
 
+/** The elements drawn and issues found at one size. */
 export interface SizeReport {
   /** File information only when the caller requested a prepared image. */
   image?: string;
@@ -103,13 +109,10 @@ export function renderReport(
       const frame = resolve?.(viewport);
       const spec = frame?.spec ?? project.spec;
       const size = frame ? { id: viewport.id, ...frame.dimensions } : viewport;
-      const result = compileView(spec, project.geography, size, measure);
+      const result = compileView(spec, project, size, measure, frame?.tableColumns);
       const warning = starterTitleWarning(spec);
       if (warning) result.report.checks.unshift(warning);
       if (frame) result.report.image = frame.caption;
-      const table = result.report.table;
-      if (table && frame?.tableColumns)
-        table.columns = frame.tableColumns.map((i) => table.columns[i]);
       return result;
     });
     report.sizes = compiled.map(({ report }) => report);
@@ -126,13 +129,14 @@ export function renderReport(
 
 function compileView(
   spec: SupportedSpec,
-  geography: StudioProject['geography'],
+  project: StudioProject,
   size: ReportSize,
   measure?: MeasureText,
+  tableColumns?: number[],
 ) {
   if (!('type' in spec)) return chartReport(spec, size, measure);
-  if (spec.type === 'table') return tableReport(spec, size, measure);
-  return mapReport(spec, geography, size, measure);
+  if (spec.type === 'table') return tableReport(spec, size, measure, project, tableColumns);
+  return mapReport(spec, project.geography, size, measure);
 }
 
 /** Keep only flags about palette colors some series draws; the rest cannot affect this chart. */

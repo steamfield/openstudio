@@ -246,7 +246,18 @@ it('reports the complete layout summary for a small table', () => {
       series: [],
       legend: null,
       annotations: [],
-      checks: [],
+      checks:
+        size.id === 'phone'
+          ? [
+              {
+                code: 'table.hidden-columns',
+                severity: 'warning',
+                path: '/mobileLayout',
+                message:
+                  'At 320 px wide, readers must open row details to see "Value". Use table.setPhoneLayout with scroll or tableColumn.setPriority with priority 1.',
+              },
+            ]
+          : [],
       table: {
         columns: [{ name: 'Region' }, { name: 'Value' }],
         rowsShown: 1,
