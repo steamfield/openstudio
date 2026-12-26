@@ -26,6 +26,7 @@ These records describe what shipped and how it was checked. Earlier proposals, e
 | [30 · Social sizes](30-social-sizes.md) and [31 · Size-specific edits](31-preset-specific-edits.md) | [RFC 30](technical/30-social-sizes.md) and [RFC 31](technical/31-preset-specific-edits.md) | [Preview, edits and export](deliver-social-sizes.md) |
 | [32 · Library and projects](32-library-and-projects/proposal.md) | [Boards and renders](32-library-and-projects/mocks/README.md) | [Three phases and acceptance checks](32-library-and-projects/delivery.md) |
 | [33 · Chart links](33-chart-links.md) | In the product plan | [Two phases, reviews and checks](33-chart-links.md#log) |
+| [34 · Hosting for an organization](34-enterprise-hosting.md) | In the product plan | [Four phases, reviews and checks](34-enterprise-hosting.md#log) |
 
 ## Completed parts of active plans
 
