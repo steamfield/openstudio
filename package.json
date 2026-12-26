@@ -64,7 +64,7 @@
     "packages/*"
   ],
   "catalog": {
-    "nodemailer": "10.6.8",
+    "nodemailer": "11.1.0",
     "aws4fetch": "1.0.20",
     "@aws-sdk/credential-providers": "3.1193.0",
     "openid-client": "6.9.1",
