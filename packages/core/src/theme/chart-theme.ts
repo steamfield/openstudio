@@ -8,9 +8,10 @@ import {
 } from '@opendata-ai/openchart-core';
 import { sameJson } from '../document';
 import type { StudioProject } from '../project';
-import { chartOf } from '../spec-kind';
+import { isPlainObject } from '../project-format/fields';
+import { chartOf, type SupportedSpec } from '../spec-kind';
 import { CLARITY_SNAPSHOT } from './built-in';
-import type { ChartTheme, ThemeInput } from './types';
+import type { ChartTheme, StartingTheme, ThemeInput } from './types';
 
 /**
  * Keeps an explicit ref. Without a ref, infers Clarity when `spec.theme` deep-equals
@@ -68,9 +69,19 @@ function resetChartColors(chart: ChartSpec): ChartSpec {
   return next;
 }
 
+/** `spec` with the theme's brand line, or with none when the theme has none. */
+function withBrand(spec: SupportedSpec, brand: string | undefined): SupportedSpec {
+  if (brand !== undefined) return { ...spec, chrome: { ...spec.chrome, brand } };
+  if (spec.chrome?.brand === undefined) return spec;
+  const { brand: _brand, ...chrome } = spec.chrome;
+  const { chrome: _chrome, ...rest } = spec;
+  return Object.keys(chrome).length ? { ...rest, chrome } : rest;
+}
+
 /**
- * Apply the theme snapshot, reference and attribution together, clearing author-set chart
- * colors but keeping dark mode. A logo override survives only if the new theme has a logo.
+ * Apply the theme snapshot, reference, attribution and brand line together, clearing author-set
+ * chart colors but keeping dark mode. A logo override survives only if the new theme has a logo,
+ * and a brand line only if the new theme has one.
  */
 export function withTheme(project: StudioProject, theme: ThemeInput): StudioProject {
   const chart = chartOf(project.spec);
@@ -82,9 +93,31 @@ export function withTheme(project: StudioProject, theme: ThemeInput): StudioProj
   }
   return {
     ...project,
-    spec: { ...spec, theme: theme.config, watermark: theme.footer.attribution },
+    spec: {
+      ...withBrand(spec, theme.footer.brand),
+      theme: theme.config,
+      watermark: theme.footer.attribution,
+    },
     theme: { ...project.theme, ref: { id: theme.id, name: theme.name } },
   };
+}
+
+/** A project started from data rather than opened, in the theme and dark mode new charts take. */
+export function startedInTheme(project: StudioProject, theme: StartingTheme): StudioProject {
+  const themed = withTheme(project, theme);
+  return theme.darkMode === undefined
+    ? themed
+    : { ...themed, theme: { ...themed.theme, darkMode: theme.darkMode } };
+}
+
+/** Whether a theme sets any color for dark mode, so a chart in it is meant to be seen there too. */
+export function hasDarkColors(config: ThemeInput['config']): boolean {
+  const setsDark = (value: unknown): boolean =>
+    Array.isArray(value)
+      ? value.some(setsDark)
+      : isPlainObject(value) &&
+        (typeof value.dark === 'string' || Object.values(value).some(setsDark));
+  return setsDark(config.colors) || setsDark(config.chrome);
 }
 
 /** Public resolved theme fields that describe the light and dark drawing. */

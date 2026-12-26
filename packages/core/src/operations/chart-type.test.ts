@@ -352,3 +352,43 @@ describe('Choosing between map types', () => {
     expect(world.geography).toEqual({ source: { kind: 'bundled', id: 'world-countries' } });
   });
 });
+
+describe('The height a new chart starts at', () => {
+  const table = pastedProject(
+    dataTable([
+      { region: 'North', value: '12' },
+      { region: 'South', value: '9' },
+    ]),
+  );
+  const context = {
+    now: () => 0,
+    newId: () => 'id',
+    geography: LOADED_SETS,
+    newChartHeight: 500,
+  };
+  const chosen = (project: StudioProject, type: string) => {
+    const result = applyOperation(project, { name: 'chartType.choose', input: { type } }, context);
+    if (!result.ok) throw new Error(result.message);
+    return result.project;
+  };
+  const height = (project: StudioProject) =>
+    'height' in project.spec ? project.spec.height : undefined;
+
+  it('is set when a table becomes a chart, by choice or by suggestion', () => {
+    expect(height(chosen(table, 'bar'))).toBe(500);
+    const suggested = applyOperation(
+      table,
+      { name: 'chartType.applyFirstSuggestion', input: {} },
+      context,
+    );
+    expect(suggested.ok && height(suggested.project)).toBe(500);
+  });
+
+  it('is left alone on a chart that changes type, and on a table that stays one', () => {
+    const automatic = run(table, 'chartType.choose', { type: 'bar' });
+    if (!automatic.ok) throw new Error(automatic.message);
+    expect(height(automatic.project)).toBeUndefined();
+    expect(height(chosen(automatic.project, 'column'))).toBeUndefined();
+    expect('height' in chosen(table, 'table').spec).toBe(false);
+  });
+});

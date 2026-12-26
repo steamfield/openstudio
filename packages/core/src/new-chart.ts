@@ -9,8 +9,8 @@ import { newProject, parseProject, type StudioProject } from './project';
 import { isPercentFormat } from './reading/numbers';
 import { STARTER_TITLE } from './starter-title';
 import { CLARITY_SNAPSHOT } from './theme/built-in';
-import { withTheme } from './theme/chart-theme';
-import type { ThemeInput } from './theme/types';
+import { startedInTheme } from './theme/chart-theme';
+import type { StartingTheme } from './theme/types';
 
 /**
  * Whether pasted text is a JSON document rather than delimited rows. A leading brace alone is
@@ -46,7 +46,7 @@ function importedFields(imported: ImportedData): Record<string, FieldMetadata> {
  * `columns` when the import says. With `theme`, the table starts in that theme instead of Clarity.
  * @throws {ProjectFormatError} When the imported rows do not make a supported table.
  */
-export function tableProject(imported: ImportedData, theme?: ThemeInput): StudioProject {
+export function tableProject(imported: ImportedData, theme?: StartingTheme): StudioProject {
   const born = newProject({
     type: 'table',
     theme: CLARITY_SNAPSHOT,
@@ -67,7 +67,7 @@ export function tableProject(imported: ImportedData, theme?: ThemeInput): Studio
       title: STARTER_TITLE,
     },
   });
-  const project = theme ? withTheme(born, theme) : born;
+  const project = theme ? startedInTheme(born, theme) : born;
   return imported.columns ? { ...project, columns: imported.columns } : project;
 }
 
@@ -76,7 +76,7 @@ export function tableProject(imported: ImportedData, theme?: ThemeInput): Studio
  * request's). OpenChart refuses a spec with no data rows, so the table holds one row carrying only
  * its identity. With `theme`, the table starts in that theme instead of Clarity.
  */
-export function pendingTableProject(title: string, theme?: ThemeInput): StudioProject {
+export function pendingTableProject(title: string, theme?: StartingTheme): StudioProject {
   const placeholder = { [IDENTITY_KEY]: crypto.randomUUID() };
   const project = tableProject({ rows: [placeholder], fields: {}, key: IDENTITY_KEY }, theme);
   return { ...project, spec: { ...project.spec, chrome: { ...project.spec.chrome, title } } };
@@ -89,7 +89,7 @@ export function pendingTableProject(title: string, theme?: ThemeInput): StudioPr
  * @throws {SyntaxError} When the text is JSON that does not parse.
  * @throws {Error} When the import exceeds its limits or cannot be validated or upgraded.
  */
-export function newChartFromText(text: string, theme?: ThemeInput): StudioProject {
+export function newChartFromText(text: string, theme?: StartingTheme): StudioProject {
   if (!isJsonDocument(text)) return tableProject(importDelimited(text), theme);
   const snapshot = chartSnapshot(text);
   if (snapshot) return snapshot.project;

@@ -34,6 +34,15 @@ describe('themes at chart creation', () => {
     }
   });
 
+  it('starts a table from data in the dark mode given with the theme', () => {
+    const start = { ...broadsheet, darkMode: 'auto' as const };
+    for (const project of [newChartFromText(csv, start), pendingTableProject('Later', start)])
+      expect(project.theme).toEqual({
+        ref: { id: 'broadsheet', name: 'Broadsheet' },
+        darkMode: 'auto',
+      });
+  });
+
   it('keeps Clarity when no default is supplied', () => {
     for (const project of [tableProject(importDelimited(csv)), newChartFromText(csv)]) {
       expect(project.spec.theme).toEqual(CLARITY_SNAPSHOT);

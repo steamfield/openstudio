@@ -198,3 +198,8 @@ it.each([null, [], {}, { id: 1, name: 'Ada' }, { id: 'ada' }, { id: 'ada', name:
     ).toEqual([next]);
   },
 );
+
+it('reads the notices that carry no chart', async () => {
+  const notices: ChartEvent[] = [{ type: 'projects' }, { type: 'folderSettings' }];
+  expect(await events(notices.map((notice) => encode(formatChartEvent(notice))))).toEqual(notices);
+});

@@ -17,6 +17,8 @@ export interface ThemeMeta {
   assetIds: string[];
   /** Always true in the browser; RFC 15 sets it per user. */
   editable: boolean;
+  /** Present for the theme a chart folder's own settings name, which nobody edits in the app. */
+  source?: 'folder';
 }
 
 /** A theme as stored: metadata and the serialized `StudioTheme` text. */

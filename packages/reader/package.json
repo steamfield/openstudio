@@ -1,0 +1,23 @@
+{
+  "name": "@opendata-ai/openstudio-reader",
+  "version": "0.2.0",
+  "description": "Reads a chart saved by OpenStudio into the OpenChart spec a site draws",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/steamfield/openstudio.git",
+    "directory": "packages/reader"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@openstudio/core": "workspace:*",
+    "@opendata-ai/openchart-core": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

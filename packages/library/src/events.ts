@@ -5,6 +5,7 @@ import { type ChartPerson, isChartPerson } from './chart-person';
 
 export type ChartEvent =
   | { type: 'projects'; id?: never }
+  | { type: 'folderSettings'; id?: never }
   | {
       type?: 'changed';
       id: string;
@@ -29,7 +30,7 @@ function chartEvent(data: string): ChartEvent | null {
     throw error;
   }
   if (!isPlainObject(value)) return null;
-  if (value.type === 'projects') return { type: 'projects' };
+  if (value.type === 'projects' || value.type === 'folderSettings') return { type: value.type };
   if (typeof value.id !== 'string' || !isChartId(value.id)) return null;
   if (value.type === 'open')
     return typeof value.tab === 'string' ? { type: 'open', id: value.id, tab: value.tab } : null;

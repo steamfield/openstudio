@@ -39,11 +39,15 @@ export interface StudioTheme {
   name: string;
   config: ThemeConfig;
   fonts: ThemeFont[];
-  footer: { attribution: boolean };
+  /** `brand` is the publication's own line, drawn at the right of the footer in place of the attribution. */
+  footer: { attribution: boolean; brand?: string };
 }
 
 /** A resolved theme, as theme.apply and withTheme take it; operations are pure, so callers resolve it. */
 export type ThemeInput = Pick<StudioTheme, 'id' | 'name' | 'config' | 'footer'>;
+
+/** The theme a new chart starts in, with the dark mode it starts at when that isn't light. */
+export type StartingTheme = ThemeInput & { darkMode?: DarkModeSetting };
 
 /** Ids of the themes that live in code. Theme stores refuse to write them. */
 export const BUILT_IN_IDS = [

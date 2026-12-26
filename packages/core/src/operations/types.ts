@@ -18,6 +18,8 @@ export interface OperationContext {
   newId(): string;
   /** Bundled geographies that have already loaded, for operations that need a map's boundaries. */
   geography?: GeographyLookup;
+  /** The height a table takes when it becomes a chart or map without one; the folder's setting. */
+  newChartHeight?: number;
 }
 
 /**

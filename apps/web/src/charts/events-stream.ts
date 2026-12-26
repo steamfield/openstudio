@@ -5,6 +5,7 @@ import type { StoreToken } from '@openstudio/library/http-store';
 import { type StoreLocation, served } from '@openstudio/library/location';
 import {
   announceChartOpen,
+  announceFolderSettingsChanged,
   announceLibraryChange,
   announceProjectsChanged,
   announceStoreReconnect,
@@ -59,6 +60,7 @@ export function startEventsStream(options: EventsStreamOptions): () => void {
             delivered = true;
             warned = false;
             if (event.type === 'projects') announceProjectsChanged();
+            else if (event.type === 'folderSettings') announceFolderSettingsChanged();
             else if (event.type === 'open') announceChartOpen(event.id, event.tab);
             else announceLibraryChange(event.id, event.revision, event.change, event.editor);
           });

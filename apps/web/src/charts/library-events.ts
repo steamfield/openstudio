@@ -19,6 +19,7 @@ type LibraryMessage =
     }
   | { type: 'open'; id: string; tab: string }
   | { type: 'projects' }
+  | { type: 'folderSettings' }
   | { type: 'reconnected' }
   | { type: 'folder-changed' };
 const sender = crypto.randomUUID();
@@ -116,7 +117,7 @@ function subscribe(listener: (message: LibraryMessage) => void): () => void {
     if (!data || typeof data !== 'object' || !('type' in data)) return;
     if ('sender' in data && data.sender === sender) return;
     const revision = 'revision' in data ? data.revision : null;
-    if (data.type === 'projects') listener({ type: 'projects' });
+    if (data.type === 'projects' || data.type === 'folderSettings') listener({ type: data.type });
     else if (data.type === 'reconnected') listener({ type: 'reconnected' });
     else if (
       data.type === 'open' &&
@@ -193,5 +194,17 @@ export function announceProjectsChanged(location?: StoreLocation): void {
 export function onProjectsChanged(listener: () => void): () => void {
   return subscribe((message) => {
     if (message.type === 'projects') listener();
+  });
+}
+
+/** Relays the server's notice that the folder's `openstudio.json` or its theme changed. */
+export function announceFolderSettingsChanged(): void {
+  announce({ type: 'folderSettings' });
+}
+
+/** Subscribes to changes of the folder's own settings. */
+export function onFolderSettingsChanged(listener: () => void): () => void {
+  return subscribe((message) => {
+    if (message.type === 'folderSettings') listener();
   });
 }

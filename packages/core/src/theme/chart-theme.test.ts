@@ -4,7 +4,14 @@ import { revenueSpec } from '../../samples/patterns';
 import { sameJson } from '../document';
 import { newProject } from '../project';
 import { CLARITY_SNAPSHOT } from './built-in';
-import { chartTheme, RENDERED_THEME_KEYS, themeIsCurrent, withTheme } from './chart-theme';
+import {
+  chartTheme,
+  hasDarkColors,
+  RENDERED_THEME_KEYS,
+  startedInTheme,
+  themeIsCurrent,
+  withTheme,
+} from './chart-theme';
 import { parseTheme, ThemeFormatError } from './parse';
 import type { StudioTheme } from './types';
 
@@ -428,4 +435,54 @@ it('uses default series colors for an old empty palette without editing the stor
   const value = { ...herald, config: { colors: { ...config.colors, categorical: [] } } };
   expect(parseTheme(value)).toEqual({ ...herald, config });
   expect(value.config.colors).toEqual({ background: '#fff', categorical: [] });
+});
+
+describe('a theme with a brand line', () => {
+  const branded = { ...herald, footer: { attribution: true, brand: 'herald.example' } };
+
+  it('is accepted, and refused when the line is blank, too long or not text', () => {
+    expect(parseTheme(branded)).toEqual(branded);
+    for (const brand of [' ', 'x'.repeat(81), 7])
+      expect(() => parseTheme({ ...branded, footer: { attribution: true, brand } })).toThrow(
+        'The theme\'s "footer.brand" field must be text of 1 to 80 characters.',
+      );
+  });
+
+  it('draws its line on the chart, and the next theme without one takes it away', () => {
+    const chart = newProject(revenueSpec);
+    const inBranded = withTheme(chart, branded);
+    expect(inBranded.spec.chrome).toEqual({ ...revenueSpec.chrome, brand: 'herald.example' });
+    expect(withTheme(inBranded, herald)).toEqual(withTheme(chart, herald));
+  });
+
+  it('leaves no empty chrome behind when the line was all there was', () => {
+    const { chrome: _chrome, ...bare } = revenueSpec;
+    const back = withTheme(withTheme(newProject(bare), branded), herald);
+    expect('chrome' in back.spec).toBe(false);
+  });
+});
+
+describe('starting a chart in a theme', () => {
+  it('takes the dark mode a new chart starts at, and stays light without one', () => {
+    const chart = newProject(revenueSpec);
+    expect(startedInTheme(chart, { ...herald, darkMode: 'auto' })).toEqual({
+      ...withTheme(chart, herald),
+      theme: { ref: { id: 'herald', name: 'Herald' }, darkMode: 'auto' },
+    });
+    expect(startedInTheme(chart, herald)).toEqual(withTheme(chart, herald));
+  });
+
+  it.each([
+    ['a color pair', { colors: { text: { light: '#000', dark: '#fff' } } }, true],
+    ['a palette of pairs', { colors: { categorical: [{ light: '#111', dark: '#eee' }] } }, true],
+    [
+      'a chrome color pair',
+      { chrome: { title: { color: { light: '#000', dark: '#fff' } } } },
+      true,
+    ],
+    ['light colors only', { colors: { text: '#000', categorical: ['#111'] } }, false],
+    ['no colors', { fonts: { family: 'Inter' } }, false],
+  ])('reads whether a theme has dark colors: %s', (_case, config, expected) => {
+    expect(hasDarkColors(config)).toBe(expected);
+  });
 });

@@ -4,7 +4,7 @@
 > **Product plan:** [35 Charts in a site's repository](../35-charts-in-a-repo.md)
 > **Design boards:** none yet. The Copy line in Publish and the settings notice need boards before M2's interface work
 > **Depends on:** nothing outside this repository. npm publishing isn't set up yet, so a site commits the packed reader until it is
-> **Written against:** main at `a8edf4cc`, OpenChart 10.0.0-rc.4
+> **Written against:** main at `a8edf4cc`, OpenChart 10.0.0
 
 ## Summary
 
@@ -116,6 +116,12 @@ The folder's theme works in the browser, over HTTP and in MCP:
 - The folder's height is set when a new chart first becomes something other than a table, in the editor and in `create_chart`. Imported data starts as a table with no height (`new-chart.ts:50`), so it can't be set at import.
 - New charts get `darkMode: 'auto'` when the folder has a theme with dark colors.
 - A theme that needs an uploaded font names the file under `themes/fonts/`. M1 supports bundled families only and says so when another is named.
+
+**What decides whether the two places match.** Tried on 26 December with the 324 Labs charts OpenStudio can open, laid out as OpenStudio and as Labs would, at 720 and 320 px. All 648 layouts agreed on wrapped lines, ticks, labels, legends and which notes are drawn once three things were the same:
+
+- The font file, not only its name. OpenStudio's Inter has an optical-size axis and the copy Labs serves doesn't, so a 30 px headline was 5% wider in the article. A site draws these charts with the file OpenStudio measures with.
+- The line at the right of the footer. A site's own brand is longer than the attribution, so a source line wrapped in one place only. A theme's footer gains an optional `brand`, applied and removed with the theme like its logo, and new charts carry it.
+- Font sizes a site changes at phone width. Labs shrinks titles there. That stays, and is the one accepted difference.
 
 The fidelity test belongs to the site, since only the site knows how it draws. Labs lays out ten charts from the reader through its own component and compares them with OpenStudio's report at the same width: title lines, ticks, and labels drawn or dropped, in light and dark.
 

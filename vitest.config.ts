@@ -18,6 +18,7 @@ export default defineConfig({
       'packages/geography/vitest.config.ts',
       'packages/mount/vitest.config.ts',
       'packages/embed/vitest.config.ts',
+      'packages/reader/vitest.config.ts',
       ...siteProjects,
       ...webProjects,
     ],

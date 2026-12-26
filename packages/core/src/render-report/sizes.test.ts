@@ -28,6 +28,14 @@ test('fills missing dimensions for a chart and table', () => {
   ]);
 });
 
+test('a chart without a width takes the given one, and one with a width keeps it', () => {
+  expect(reportSizes(newProject(revenueSpec), 680)).toEqual([
+    { id: 'chart', width: 680, height: 480 },
+    { id: 'phone', width: 320, height: 400 },
+  ]);
+  expect(reportSizes(newProject({ ...revenueSpec, width: 640 }), 680)[0].width).toBe(640);
+});
+
 test('the phone render report draws charts and maps at their saved height', () => {
   for (const original of [newProject(revenueSpec), choroplethProject()]) {
     const project = { ...original, spec: { ...original.spec, height: 600 } };

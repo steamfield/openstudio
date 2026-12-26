@@ -13,6 +13,9 @@ export class ThemeFormatError extends ProjectFormatError {}
 /** Largest decoded logo a theme takes (200 KB). */
 export const MAX_LOGO_BYTES = 200 * 1024;
 
+/** Longest brand line a theme's footer takes. */
+const MAX_BRAND_LENGTH = 80;
+
 /** Validates logo data independently of an in-progress theme draft. @throws {ThemeFormatError} */
 export function checkThemeLogo(src: unknown): void {
   const message =
@@ -145,6 +148,13 @@ function checkTheme(value: unknown): asserts value is StudioTheme {
   const footer = object(theme.footer, 'footer');
   if (typeof footer.attribution !== 'boolean')
     refuse('footer.attribution', 'must be true or false');
+  if (
+    footer.brand !== undefined &&
+    (typeof footer.brand !== 'string' ||
+      !footer.brand.trim() ||
+      footer.brand.length > MAX_BRAND_LENGTH)
+  )
+    refuse('footer.brand', `must be text of 1 to ${MAX_BRAND_LENGTH} characters`);
 }
 
 /**
