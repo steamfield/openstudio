@@ -2,85 +2,208 @@
 /**
  * PreToolUse hook for Bash, in Claude Code and Codex: stops a full test suite from running on
  * this machine when rr can run it elsewhere, and names the command to use. A run that names a
- * test file is allowed. Without rr, in CI, or when rr lacks this repo's hosts, it allows
- * everything, and so does any failure of the hook itself.
+ * test file or a small project is allowed. Without rr, in CI, or when rr lacks this repo's
+ * hosts, it allows everything, and so does any failure of the hook itself.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, relative, resolve } from 'node:path';
 
 const RR_CONFIG = new URL('../../.rr.yaml', import.meta.url);
 
-/** Options whose value is a separate word, so that word is not a test file. */
-const VALUE_OPTIONS =
-  /\s(?:--(?:reporter|project|config|shard|maxWorkers|workers|grep|testNamePattern)|-[cgtj])\s+(?:'[^']*'|"[^"]*"|[^-\s]\S*)/g;
+/** Options of Vitest, Playwright and Bun's test runner whose value is the next word. */
+const VALUE_OPTIONS = new Set(
+  `-c --config -r --root --dir --reporter --outputFile --output --project --shard --bail --retry
+  --retries --pool --environment --maxWorkers --minWorkers --workers -j --maxConcurrency
+  --testTimeout --hookTimeout --teardownTimeout --slowTestThreshold --timeout --global-timeout
+  --max-failures --repeat-each --trace --browser --tsconfig --ui-host --ui-port
+  --preload --rerun-each --seed --coverage-reporter --coverage-dir --max-concurrency
+  --path-ignore-patterns --exclude --mode`.split(/\s+/),
+);
 
-/** Options that pick tests by name, which makes a run a small one. */
-const NAME_FILTER = /\s(?:--grep|--testNamePattern|-[gt])[\s=]/;
+/** Options that pick a few tests, or run none. */
+const SMALL_RUN = new Set(
+  `-t --testNamePattern --test-name-pattern -g --grep --changed --only-changed --last-failed
+  --list -h --help -v -V --version`.split(/\s+/),
+);
 
-/** Each full suite, and the rr command that runs the same checks. */
-const SUITES = [
-  { pattern: /^bun run gate$/, use: 'rr gate' },
-  { pattern: /^(?:bun run test|(?:bunx |npx )?vitest(?: run)?)(?:\s+-\S*)*$/, use: 'rr gate' },
-  { pattern: /^(?:bun run test:e2e|(?:bunx |npx )playwright test)(?:\s+-\S*)*$/, use: 'rr gate' },
-  { pattern: /^bun run test:site$/, use: 'rr site' },
-  { pattern: /^bun run test:server$/, use: 'rr test-server' },
-  { pattern: /^(?:bash |\.\/)?scripts\/vitest-ci-shards\.sh$/, use: 'rr vitest-ci' },
-];
+const VITEST = {
+  use: 'rr gate',
+  file: 'bun run test -- <path>',
+  config: 'vitest.config.ts',
+  everything: ['.', 'apps', 'packages', 'apps/web', 'apps/web/src'],
+  bigProjects: ['web-browser'],
+};
+const PLAYWRIGHT = {
+  use: 'rr gate',
+  file: 'bunx playwright test <path>',
+  config: 'playwright.config.ts',
+  everything: ['.', 'e2e'],
+  bigProjects: ['studio-desktop', 'local-desktop'],
+};
+const SERVER = {
+  use: 'rr test-server',
+  file: 'bun test <path>',
+  everything: ['.', 'apps/api', 'apps/api/tests'],
+};
 
-/** The commands of a shell line. Separators inside quotes and heredoc bodies don't split it. */
+/** The root package.json scripts that are suites. A suite without `everything` can't be narrowed. */
+const SCRIPTS = {
+  gate: { use: 'rr gate', file: VITEST.file },
+  test: VITEST,
+  'test:e2e': PLAYWRIGHT,
+  'test:server': SERVER,
+  'test:site': { use: 'rr site', file: 'bun test <path>' },
+};
+
+/**
+ * The commands of a shell line, each as its words with the quotes removed. Redirects, comments
+ * and heredoc bodies are left out.
+ */
 function commandsOf(line) {
   const code = line.replace(
-    /<<-?\s*(['"]?)([^\s'"<>;|&]+)\1([^\n]*)\n[\s\S]*?(?:\n\s*\2(?=\n|$)|$)/g,
+    /(?<!<)<<-?\s*(['"]?)([^\s'"<>;|&]+)\1([^\n]*)\n[\s\S]*?(?:\n\s*\2(?=\n|$)|$)/g,
     '$3',
   );
-  const words = code.match(/\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"|&&|\|\||[;|\n]|[\s\S]/g) ?? [];
-  const commands = [''];
-  for (const word of words) {
-    if (/^(?:&&|\|\||[;|\n])$/.test(word)) commands.push('');
-    else commands[commands.length - 1] += word;
+  const commands = [[]];
+  let word = null;
+  const endWord = () => {
+    if (word !== null) commands.at(-1).push(word);
+    word = null;
+  };
+  const token =
+    /(?<skip>\\\n|\d*(?:&>>?|>>?&?|<<<|<&?)\s*(?:'[^']*'|"(?:\\[\s\S]|[^"\\])*"|[^\s;&|()<>])*)|(?<comment>(?<![^\s;&|(])#[^\n]*)|(?<end>&&|\|\||\|&|[;|&\n()])|(?<space>\s+)|\\(?<escaped>[\s\S])|'(?<single>[^']*)'|"(?<double>(?:\\[\s\S]|[^"\\])*)"|(?<plain>[\s\S])/g;
+  for (const { groups } of code.matchAll(token)) {
+    if (groups.skip || groups.comment) continue;
+    if (groups.end) {
+      endWord();
+      commands.push([]);
+    } else if (groups.space) endWord();
+    else word = (word ?? '') + (groups.escaped ?? groups.single ?? groups.double ?? groups.plain);
   }
+  endWord();
   return commands;
 }
 
-/** The first full suite in a shell line, as what was typed and what to run instead, or null. */
-export function fullSuite(line) {
-  for (const command of commandsOf(line)) {
-    const bare = command
-      .replace(/^[\s({]+/, '')
-      .replace(/[\s)}]+$/, '')
-      .replace(/(?:\s*(?:\d*>>?\s*&?\S+|&))+\s*$/, '');
-    const [assignments] = bare.match(/^(?:\w+=\S*\s+)*/);
-    if (/\bOPENSTUDIO_LOCAL=1\b/.test(assignments)) continue;
-    const typed = bare.slice(assignments.length).replace(/^(?:time\s+|timeout\s+\S+\s+)+/, '');
-    if (NAME_FILTER.test(typed)) continue;
-    const run = typed.replace(VALUE_OPTIONS, '').trim();
-    const suite = SUITES.find(({ pattern }) => pattern.test(run));
-    if (suite) return { typed, use: suite.use };
+/** A command without the words that only wrap it, or null when it is marked as a local run. */
+function unwrap(words) {
+  const rest = [...words];
+  for (;;) {
+    if (/^\w+=/.test(rest[0])) {
+      if (rest.shift() === 'OPENSTUDIO_LOCAL=1') return null;
+    } else if (/^(?:time|nohup|env|command|exec|caffeinate|then|do|else|if|while|!|\{)$/.test(rest[0])) {
+      rest.shift();
+    } else if (rest[0] === 'timeout') {
+      rest.shift();
+      while (rest[0]?.startsWith('-')) if (/^-[ks]$/.test(rest.shift())) rest.shift();
+      rest.shift();
+    } else return rest;
+  }
+}
+
+/** The suite a command starts and its arguments, for a command run in `dir` of this repo. */
+function startedSuite([program, ...rest], dir) {
+  const args = rest.filter((arg) => arg !== '--bun' && arg !== '--silent' && arg !== '--');
+  if (/^(?:npx|bunx)$/.test(program)) return startedSuite(args, dir);
+  if (/(?:^|\/)vitest$/.test(program) && dir === '') {
+    return { suite: VITEST, args: args[0] === 'run' ? args.slice(1) : args };
+  }
+  if (/(?:^|\/)playwright$/.test(program) && args[0] === 'test' && dir === '') {
+    return { suite: PLAYWRIGHT, args: args.slice(1) };
+  }
+  if (program === 'bash' || program?.endsWith('vitest-ci-shards.sh')) {
+    const script = program === 'bash' ? args[0] : program;
+    if (!/^(?:\.\/)?scripts\/vitest-ci-shards\.sh$/.test(script) || dir !== '') return null;
+    return { suite: { use: 'rr vitest-ci', file: VITEST.file }, args: [] };
+  }
+  if (!/^(?:bun|npm|pnpm|yarn)$/.test(program)) return null;
+  if (args[0] === 'x' || args[0] === 'exec') return startedSuite(args.slice(1), dir);
+  if (program === 'bun' && args[0] === 'test') {
+    // Without a path in the root, Bun runs every test file in the repo, Vitest's included.
+    const inServer = dir === 'apps/api' || args.some((arg) => /^(?:\.\/)?apps\/api/.test(arg));
+    return dir === '' || inServer ? { suite: SERVER, args: args.slice(1) } : null;
+  }
+  const [name, ...scriptArgs] = args[0] === 'run' ? args.slice(1) : args;
+  if (dir === 'apps/api' && name === 'test') return { suite: SERVER, args: scriptArgs };
+  if (dir !== '' || !Object.hasOwn(SCRIPTS, name)) return null;
+  return { suite: SCRIPTS[name], args: scriptArgs };
+}
+
+/** Whether the arguments leave most of the suite to run. */
+function runsMostOf(suite, args) {
+  if (!suite.everything) return true;
+  const projects = [];
+  for (let i = 0; i < args.length; i++) {
+    const [option, attached] = args[i].split(/=(.*)/s);
+    if (!option.startsWith('-')) {
+      if (!suite.everything.includes(option.replace(/^\.\/(?=.)|\/$/g, ''))) return false;
+      continue;
+    }
+    if (SMALL_RUN.has(option)) return false;
+    const value = attached ?? (VALUE_OPTIONS.has(option) ? args[++i] : undefined);
+    if (option === '--project') projects.push(value);
+    if (/^(?:-c|--config)$/.test(option) && value?.replace(/^\.\//, '') !== suite.config) return false;
+  }
+  return projects.length === 0 || projects.some((name) => suite.bigProjects?.includes(name));
+}
+
+/** Where `dir` is inside a checkout of this repo, '' for its root, or null outside one. */
+function placeInRepo(dir) {
+  for (let root = dir; ; root = dirname(root)) {
+    if (existsSync(join(root, '.claude/hooks/prefer-rr.mjs'))) return relative(root, dir);
+    if (root === dirname(root)) return null;
+  }
+}
+
+/** The first full suite a shell line starts, as what was typed and what to run instead, or null. */
+function fullSuite(line, startDir) {
+  let dir = startDir;
+  for (const words of commandsOf(line)) {
+    const command = unwrap(words);
+    if (!command?.length) continue;
+    if (command[0] === 'cd') {
+      const target = (command[1] ?? '~').replace(/^~(?=\/|$)/, homedir());
+      if (/[$`]|^-$/.test(target)) return null; // There is no telling where the rest runs.
+      dir = resolve(dir, target);
+      continue;
+    }
+    const code = /^(?:ba|z)?sh$/.test(command[0]) && command.findIndex((word) => /^-\w*c$/.test(word));
+    if (code > 0) {
+      const inner = fullSuite(command[code + 1] ?? '', dir);
+      if (inner) return inner;
+      continue;
+    }
+    const place = placeInRepo(dir);
+    const started = place === null ? null : startedSuite(command, place);
+    if (started && runsMostOf(started.suite, started.args)) {
+      return { typed: command.join(' '), ...started.suite };
+    }
   }
   return null;
 }
 
-/** Whether rr is installed here and knows every host in `.rr.yaml`. */
+/** Whether rr is installed here and knows every host in `.rr.yaml`. @throws When rr itself fails. */
 function rrCanRun() {
   if (process.env.CI) return false;
   const wanted = readFileSync(RR_CONFIG, 'utf8').match(/^hosts:\s*\[([^\]]*)\]/m)?.[1] ?? '';
   const listed = spawnSync('rr', ['host', 'list'], { encoding: 'utf8', timeout: 5000 });
-  if (listed.status !== 0) return false;
+  if (listed.error?.code === 'ENOENT') return false;
+  if (listed.error) throw listed.error;
+  if (listed.status !== 0) throw new Error(`rr host list exited with ${listed.status}: ${listed.stderr.trim()}`);
   const known = new Set(JSON.parse(listed.stdout).data.hosts.map(({ name }) => name));
   return wanted.split(',').every((name) => known.has(name.trim()));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  try {
-    const suite = fullSuite(JSON.parse(readFileSync(0, 'utf8')).tool_input?.command ?? '');
-    if (suite && rrCanRun()) {
-      console.error(
-        `"${suite.typed}" is a full suite; run it on the rr hosts, not on this machine: ${suite.use}. For one test file, run rr run "bun install --frozen-lockfile && bun run test -- <path>", or name the file here. For a deliberate local run, prefix the command with OPENSTUDIO_LOCAL=1.`,
-      );
-      process.exitCode = 2;
-    }
-  } catch (error) {
-    console.error(`prefer-rr.mjs could not run; allowing this call. ${error}`);
+try {
+  const { tool_input: input, cwd } = JSON.parse(readFileSync(0, 'utf8'));
+  const suite = fullSuite(input?.command ?? '', cwd ?? process.cwd());
+  if (suite && rrCanRun()) {
+    console.error(
+      `"${suite.typed}" is a full suite; run it on the rr hosts, not on this machine: ${suite.use}. One test file may run here: ${suite.file}. For a deliberate local run, prefix the command with OPENSTUDIO_LOCAL=1.`,
+    );
+    process.exitCode = 2;
   }
+} catch (error) {
+  console.error(`prefer-rr.mjs could not run; allowing this call. ${error}`);
 }

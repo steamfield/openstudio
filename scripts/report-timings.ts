@@ -53,11 +53,21 @@ export function requireTimings(
   return [...reports];
 }
 
+/**
+ * Checks that the grid was measured at the size the report is for, since the test opens a
+ * smaller one unless told otherwise and its frame rate would look like an improvement.
+ * @throws {Error} Naming the size that was measured.
+ */
+export function requireGridRows(reports: readonly TimingReport[], rows: number): void {
+  const measured = reports.find(({ id }) => id === 'data-grid-flick')?.metrics.rows;
+  if (measured !== rows) throw new Error(`data-grid-flick measured ${measured} rows, not ${rows}`);
+}
+
 /** The ids the measured runs print, in report order. */
 const EXPECTED_IDS = ['store-list-200-charts', 'data-grid-flick'] as const;
 
 /** The data grid's size for the report; in the gate `e2e/data-grid.spec.ts` opens a smaller one. */
-const MEASURED_SIZES = { DATA_GRID_ROWS: '20000' };
+const GRID_ROWS = 20_000;
 
 /** The commands that print timing lines. Playwright builds the app itself through its web server. */
 const MEASURED_RUNS: readonly (readonly string[])[] = [
@@ -79,7 +89,7 @@ function outputOf([command, ...args]: readonly string[]): string {
   const run = spawnSync(command, args, {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, ...MEASURED_SIZES },
+    env: { ...process.env, DATA_GRID_ROWS: String(GRID_ROWS) },
   });
   const output = `${run.stdout}${run.stderr}`;
   if (run.status !== 0) {
@@ -90,5 +100,7 @@ function outputOf([command, ...args]: readonly string[]): string {
 
 if (import.meta.main) {
   const reports = MEASURED_RUNS.flatMap((run) => parseTimings(outputOf(run)));
-  console.log(formatTimings(requireTimings(reports, EXPECTED_IDS)));
+  requireTimings(reports, EXPECTED_IDS);
+  requireGridRows(reports, GRID_ROWS);
+  console.log(formatTimings(reports));
 }

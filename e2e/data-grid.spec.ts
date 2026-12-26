@@ -141,7 +141,7 @@ test('a grid of thousands of rows scrolls a 2,000 px/s flick with no blank area'
   const result = await flick(page);
   info.annotations.push({ type: 'flick', description: JSON.stringify(result) });
   const { medianFps, longestFrameMs } = result;
-  console.log(`TIMING data-grid-flick ${JSON.stringify({ medianFps, longestFrameMs })}`);
+  console.log(`TIMING data-grid-flick ${JSON.stringify({ rows: ROWS, medianFps, longestFrameMs })}`);
 
   expect(result.scrolled).toBeGreaterThan(SCROLL_PIXELS_PER_SECOND * SCROLL_SECONDS * 0.9);
   expect(result.visibleCells).toBeGreaterThan(0);
