@@ -1,10 +1,10 @@
 {
   "name": "@opendata-ai/openstudio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tryopendata/openstudio.git",
+    "url": "git+https://github.com/steamfield/openstudio.git",
     "directory": "apps/api"
   },
   "type": "module",
@@ -39,6 +39,7 @@
     "buffer": "catalog:",
     "nodemailer": "catalog:",
     "aws4fetch": "catalog:",
+    "@aws-sdk/credential-providers": "catalog:",
     "openid-client": "catalog:",
     "better-auth": "catalog:",
     "kysely": "catalog:"

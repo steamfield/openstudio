@@ -25,6 +25,7 @@ import { type McpDeps, mcpRoutes } from './mcp/server';
 import { accountPages } from './pages';
 import { createPresence, type Presence } from './presence';
 import type { Site } from './public-url';
+import { diskReaderBase } from './publish/addresses';
 import { publicFiles } from './publish/serve';
 import { createPublishing, type Publishing, type PublishOptions } from './publish/service';
 import { type AppEnv, createRouter } from './router';
@@ -139,12 +140,14 @@ export function createApp(options: AppOptions) {
   app.use(refusalLogger(logger, options.site));
   app.use(hostGuard(options.site, accounts?.backupKey));
   if (accounts && options.publishing) {
-    const { storage, reader } = options.publishing;
+    const { storage, disk, reader } = options.publishing;
+    const base = diskReaderBase(accounts.site);
     app.use(
       '/p/*',
-      reader.base === `${accounts.site.origin}/p/`
-        ? publicFiles(accounts.db, storage, reader.base)
-        : async (c) => c.body(null, 404),
+      publicFiles(
+        accounts.db,
+        disk ? { storage: disk, base, movedTo: reader.base } : { storage, base },
+      ),
     );
   }
   installAuthentication(app, options, { accounts, checkToken, tokenRequired, limit });
@@ -310,7 +313,8 @@ function mountResourceRoutes(
   app.route('/_studio/v1', presenceRoutes(presence));
   mountEventRoutes(app, options, presence, dependencies.streams);
   if (options.mode === 'accounts' && options.accounts) {
-    if (dependencies.publish) app.route('/_studio/v1', publishRoutes(dependencies.publish));
+    if (dependencies.publish)
+      app.route('/_studio/v1', publishRoutes(dependencies.publish, options.accounts));
     app.route('/_studio/v1', accountRoutes(options.accounts, options.version));
     app.route('/_studio/v1', adminRoutes(options.accounts));
     app.route('/_studio/v1', assistantSettingsRoutes(options.accounts));
@@ -331,7 +335,7 @@ function mountResourceRoutes(
         }),
       );
       if (options.operations.backups)
-        app.route('/_studio/v1', backupRoutes(options.operations.backups));
+        app.route('/_studio/v1', backupRoutes(options.operations.backups, options.accounts));
     }
   }
   mountMcpRoutes(app, options, dependencies);

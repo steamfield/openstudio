@@ -1,0 +1,132 @@
+---
+title: Publish to your own CDN
+description: Serve published charts from your bucket, CDN or CMS instead of the OpenStudio server.
+section: self-hosting
+order: 5
+updated: 2026-12-25
+---
+
+A team server already publishes charts without any setup. When a member presses **Publish chart**, the server writes the files to its data folder and serves them at `https://charts.example.org/p/c/<id>/`, with embed code to paste into an article.
+
+That's enough when the server can handle your readers' traffic and embedded charts can be unavailable while it restarts. Leave the bucket settings empty, keep `/p/` reachable without a login or VPN, and stop here.
+
+Use a bucket and a CDN when charts must stay up while the server is down, or when readers shouldn't reach the server at all. Publishing needs a server with accounts; [Set it up for a team](/docs/self-hosting/set-up-for-a-team/) covers that.
+
+## If you change storage later
+
+Published pages contain their full address, and the server doesn't move them:
+
+- Charts published from the server's disk stay at `/p/`, and the server goes on serving them. Publish one again and it moves to the bucket, with its old address redirecting to the new one. Embed code in articles doesn't need to change, but `/p/` has to stay reachable.
+- Charts published to another bucket or prefix keep working for as long as you keep that bucket and its hostname online. The server can't take them down there until you set it back to the old bucket.
+- New publications go to the new place.
+
+At its next start the server logs `publication storage changed`, with the previous and new locations.
+
+## What the bucket needs
+
+Use a bucket that accepts path-style S3 requests signed with AWS Signature Version 4. Give the server's key permission to read, write and delete objects. On Amazon S3, also allow `s3:ListBucket`: without it [S3 answers 403 instead of 404 for a missing object](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html), and the first publication after a move to that bucket fails.
+
+Add these to the server's `.env`:
+
+```dotenv
+OPENSTUDIO_S3_ENDPOINT=https://objects.example.net
+OPENSTUDIO_S3_REGION=us-east-1
+OPENSTUDIO_S3_BUCKET=charts
+OPENSTUDIO_S3_ACCESS_KEY_ID=replace-with-the-key-id
+OPENSTUDIO_S3_SECRET_ACCESS_KEY=replace-with-the-secret
+OPENSTUDIO_PUBLISH_URL=https://cdn.example.org/
+```
+
+`OPENSTUDIO_PUBLISH_URL` is the address readers use. Its hostname must differ from both the editor's and the storage endpoint's. It can include a path, such as `https://cdn.example.org/charts/`. To keep the files in a folder of the bucket, set `OPENSTUDIO_S3_PREFIX`; the CDN then has to add that folder when it asks the bucket for a file.
+
+Apply the change with `docker compose up -d`. If a setting is missing or malformed, the server refuses to start and `docker compose logs openstudio` names it.
+
+## What the CDN has to do
+
+The bucket holds three kinds of path: `c/<id>/` for a chart, `runtime/` for the scripts and styles that draw it, and `fonts/`. Set up the CDN to do all of the following.
+
+1. Serve over HTTPS, without a login or cookies.
+2. For a path under `/c/` that ends in `/`, serve that folder's `index.html`.
+3. Ignore the query string, both in the cache key and in the request to the bucket. Embeds add display options there.
+4. Pass on each object's `Content-Type` and `Cache-Control`, and cache for as long as `Cache-Control` says. This includes HTML.
+5. Answer 404 for an object that doesn't exist.
+6. Add these headers to every response, and don't add `X-Frame-Options`, which would stop articles from embedding the chart:
+
+   ```http
+   Content-Security-Policy: default-src 'none'; script-src https://cdn.example.org/runtime/; style-src 'unsafe-inline' https://cdn.example.org/; font-src https://cdn.example.org/; img-src 'self' data: https:; connect-src https://cdn.example.org/; frame-ancestors *; base-uri 'none'; object-src 'none'; form-action 'none'
+   X-Content-Type-Options: nosniff
+   Referrer-Policy: no-referrer
+   Cross-Origin-Resource-Policy: cross-origin
+   ```
+
+7. Add `Access-Control-Allow-Origin: *` to everything under `/runtime/` and `/fonts/`.
+
+Replace `cdn.example.org` with your hostname. If your publish URL has a path, include it: `https://cdn.example.org/charts/runtime/`. To let only your own sites embed charts, replace the `*` after `frame-ancestors` with their origins. The check below then reports the policy as a mismatch.
+
+To keep every chart out of search engines, also send `X-Robots-Tag: noindex`. Without it, each author decides with **Hide from search engines**.
+
+The same rules are in [response-headers.json](https://github.com/steamfield/openstudio/blob/main/deploy/publishing/rules/response-headers.json).
+
+## Amazon S3 and CloudFront
+
+A CloudFormation template creates the private bucket, the CloudFront distribution with all the rules above, and a policy for the server's role. [Run it on AWS](/docs/self-hosting/aws/#publish-through-s3-and-cloudfront) has the commands. The server doesn't have to run on AWS, but outside AWS it needs access keys instead of a role.
+
+## Cloudflare R2
+
+1. Create a bucket. [Connect your reader hostname](https://developers.cloudflare.com/r2/buckets/public-buckets/) as a custom domain; its zone must be in the same Cloudflare account. Leave the `r2.dev` address off, since Cloudflare rate-limits it and it can't use these rules.
+2. Create an [R2 API token](https://developers.cloudflare.com/r2/api/tokens/) with **Object Read & Write**, limited to that bucket. Copy the access key ID and secret, which Cloudflare shows once.
+3. Add the rules from [deploy/publishing/rules](https://github.com/steamfield/openstudio/tree/main/deploy/publishing/rules), with `cdn.steamfield.io` replaced by your hostname. `rewrite.json` serves `index.html` and drops the query string, `cache.json` caches HTML, which [Cloudflare doesn't do by default](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/), and `response-headers.json` adds the headers. It includes `X-Robots-Tag: noindex`; remove that header if authors decide. The [publishing README](https://github.com/steamfield/openstudio/blob/main/deploy/publishing/README.md#adding-the-rules) shows how to add them through the API without replacing rules you already have.
+4. Set these in `.env`:
+
+```dotenv
+OPENSTUDIO_R2_ACCOUNT_ID=replace-with-the-32-character-account-id
+OPENSTUDIO_S3_BUCKET=charts
+OPENSTUDIO_S3_ACCESS_KEY_ID=replace-with-the-key-id
+OPENSTUDIO_S3_SECRET_ACCESS_KEY=replace-with-the-secret
+OPENSTUDIO_PUBLISH_URL=https://cdn.example.org/
+```
+
+For a bucket in a jurisdiction such as the EU, set `OPENSTUDIO_S3_ENDPOINT` to its [jurisdiction endpoint](https://developers.cloudflare.com/r2/api/tokens/) instead of the account ID.
+
+To clear Cloudflare's cache when a chart is taken down, also set `OPENSTUDIO_CF_ZONE_ID` and `OPENSTUDIO_CF_PURGE_TOKEN`. The token needs only the Cache Purge permission on that zone. This works with any bucket behind Cloudflare.
+
+## Check it
+
+Publish a chart. Its **Public link** should start with your publish URL and open in a private browser window. If publishing fails, look for `Publication failed` in the server log: `storage` names the request that failed, and `causeName` and `causeCode` say why when there was no answer.
+
+Then check the CDN's rules from any computer with [Bun](https://bun.sh). Pass your publish URL, with its path if it has one and a slash at the end:
+
+```sh
+git clone --depth 1 https://github.com/steamfield/openstudio.git
+cd openstudio
+bun deploy/publishing/verify.ts https://cdn.example.org/ <id> 1 --indexable
+```
+
+`<id>` is the ten characters after `/c/` in the public link, and `1` is the version. Leave out `--indexable` if you send `X-Robots-Tag: noindex`. The script only reads. It prints `All publication rules hold.`, or one line for each header, status or cache lifetime that's wrong.
+
+## Take a chart down
+
+The person who last published a chart, or an admin, can press **Unpublish**. The server replaces the chart's page with "This chart is no longer available" and deletes its numbered versions and fallback image. Articles that embed the chart show that sentence. Publishing the chart again brings it back at the same address.
+
+Copies already in a CDN or a reader's browser last until they expire:
+
+| File | Cached for |
+| --- | --- |
+| The chart's page and embed script, which articles use | 1 minute |
+| A numbered version, at `/c/<id>/v/<n>/` | 1 day |
+| Shared scripts and fonts, which hold no chart data | 1 year |
+
+Cloudflare purging removes the CDN's copies sooner. The server can't purge CloudFront or other CDNs, so if a numbered version has to disappear at once, purge `/c/<id>/*` there yourself. Nothing clears a reader's browser.
+
+Back up the bucket separately. The server's own backups don't include it.
+
+## Host the files in your CMS or web server
+
+If you can't connect a bucket, download each chart as a folder. In **Publish**, open **Embed** and press **Download embed**, then upload the unzipped folder. This works in every version of OpenStudio, with or without a server.
+
+The web server has to serve the folder over HTTPS, send the usual content types for `.html`, `.js`, `.css` and `.woff2` files, and allow your articles' site to frame it. OpenStudio doesn't track these copies: to correct a chart, download it again and replace the folder, and to take it down, delete the folder. [Embed it on your site](/docs/share/embed-on-your-site/) has the steps.
+
+## Next
+
+- [Run it on AWS](/docs/self-hosting/aws/)
+- [Configuration reference](/docs/configuration/reference/) lists the limits on publications, storage and writes.

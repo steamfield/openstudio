@@ -143,6 +143,18 @@ export function replaceRequestInvite(
 }
 
 /**
+ * Spends an email's approvals that never created an invite, so their private pages show the invite
+ * as withdrawn. An undecided request stays, since letting that person in is still an admin's choice.
+ * @throws Storage errors.
+ */
+export function withdrawApprovals(db: SqlDatabase, email: string): void {
+  // No link has this id, which is how a page tells that an admin withdrew its invite.
+  db.prepare(
+    "UPDATE access_request SET inviteId = 'withdrawn' WHERE status = 'approved' AND inviteId IS NULL AND lower(email) = lower(?)",
+  ).run(email);
+}
+
+/**
  * Deletes requests, with their contact details and token hashes, past RETENTION_MS: decided
  * ones measured from the decision, undecided ones from when they were sent.
  * @throws Storage errors.

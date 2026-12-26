@@ -1,7 +1,10 @@
-/** Where the image workflow publishes and under which tags, and the image the compose file pulls. */
+/** The image workflow's tags, and the compose file and example settings that run the image. */
 import { expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { parseEnv } from 'node:util';
+import { parseLocalArgs, UsageError } from '../../src/cli/args';
+import { unreadSettings } from '../../src/cli/environment';
 
 const root = resolve(import.meta.dirname, '../../../..');
 
@@ -48,14 +51,48 @@ test('the image publishes from version tags and main to the repository owner on 
   ]);
 });
 
-test('the compose file pulls the published image by its minor version', async () => {
-  const compose = Bun.YAML.parse(await readFile(resolve(root, 'deploy/compose.yaml'), 'utf8')) as {
-    services: Record<string, { image: string }>;
+/** The compose file, with the parts these tests read. */
+async function composeFile() {
+  return Bun.YAML.parse(await readFile(resolve(root, 'deploy/compose.yaml'), 'utf8')) as {
+    services: {
+      openstudio: { image: string; env_file: string; environment: Record<string, string> };
+    };
   };
-  expect(compose.services.openstudio.image).toBe(
-    `ghcr.io/steamfield/openstudio:\${OPENSTUDIO_VERSION:-0.1}`,
+}
+
+test('the compose file pulls the image built from main until 0.2.0 is released', async () => {
+  expect((await composeFile()).services.openstudio.image).toBe(
+    `ghcr.io/steamfield/openstudio:\${OPENSTUDIO_VERSION:-edge}`,
   );
 });
+
+test('every example setting is read by the server or by Compose, which hides its own from the server', async () => {
+  const [example, { services }] = await Promise.all([exampleSettings(), composeFile()]);
+  const everything = parseEnv(example.replace(/^#(?=OPENSTUDIO_)/gm, ''));
+  const named = Object.fromEntries(Object.keys(everything).map((name) => [name, 'set']));
+  const composeOnly = ['OPENSTUDIO_GID', 'OPENSTUDIO_PORT', 'OPENSTUDIO_UID', 'OPENSTUDIO_VERSION'];
+  expect(unreadSettings(named)).toEqual(composeOnly);
+  expect(services.openstudio.env_file).toBe('.env');
+  expect(services.openstudio.environment).toEqual(
+    Object.fromEntries(composeOnly.map((name) => [name, ''])),
+  );
+});
+
+test('the example settings start a team server once a secret is filled in', async () => {
+  const settings = parseEnv(await exampleSettings());
+  const parse = (env: typeof settings) => parseLocalArgs(['local', '/data'], env);
+  expect(() => parse(settings)).toThrow(UsageError);
+  expect(parse({ ...settings, OPENSTUDIO_SECRET: 's'.repeat(64) })).toMatchObject({
+    publicUrl: { origin: 'https://charts.example.org' },
+    trustProxy: true,
+    accounts: { secret: 's'.repeat(64) },
+  });
+});
+
+/** The settings file people copy to `.env`. */
+function exampleSettings(): Promise<string> {
+  return readFile(resolve(root, 'deploy/.env.example'), 'utf8');
+}
 
 test('the Docker docs show the compose file exactly as the repository has it', async () => {
   const [compose, docs] = await Promise.all([

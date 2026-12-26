@@ -3,6 +3,7 @@ import type { PublishedFile } from '@openstudio/core/published-folder';
 import { inTransaction, type SqlDatabase } from '../db/sqlite';
 import type { Logger } from '../logging';
 import { sizeOf, storedFile } from './inventory';
+import { currentLocation } from './location';
 import { type defaultLimits, reserve, spend } from './quota';
 import type { PublishStorage } from './storage';
 
@@ -20,6 +21,9 @@ type JournalEntry = {
   contentType: string | null;
 };
 
+/** Undo records for the current location. Another location's wait until the server is set back. */
+const UNDO_HERE = "action IN ('restore','remove') AND location=?";
+
 /** Snapshot only overwritten objects. Every other new key is removed on rollback.
  * @throws {PublishRefusedError} If a quota would be exceeded.
  * @throws Storage errors before any file is written.
@@ -30,17 +34,19 @@ export async function stageFiles(
   member: string | null,
 ) {
   const { db, storage } = state;
-  if (
-    db.prepare("SELECT 1 FROM publish_journal WHERE action IN ('restore','remove') LIMIT 1").get()
-  )
+  const location = currentLocation(db);
+  if (db.prepare(`SELECT 1 FROM publish_journal WHERE ${UNDO_HERE} LIMIT 1`).get(location))
     throw new Error('Pending publication recovery');
-  const pending = files.filter((file) => file.cache !== 'shared' || !storedFile(db, file.key));
+  const pending: PublishedFile[] = [];
+  for (const file of files)
+    if (file.cache !== 'shared' || !(await sharedHere(state, file.key, location)))
+      pending.push(file);
   pending.sort((a, b) => priority(a) - priority(b));
   const undo: JournalEntry[] = [];
   for (const file of pending) {
     const old = storedFile(db, file.key);
-    if (old && file.cache !== 'stable') throw new Error('Publication key already committed');
-    const previous = old ? await storage.read(file.key) : null;
+    if (old && file.cache === 'version') throw new Error('Publication key already committed');
+    const previous = file.cache === 'stable' && old ? await storage.read(file.key) : null;
     undo.push({
       key: file.key,
       action: previous ? 'restore' : 'remove',
@@ -59,14 +65,29 @@ export async function stageFiles(
       member,
     );
     for (const row of undo)
-      db.prepare('INSERT INTO publish_journal VALUES (?,?,?,?)').run(
+      db.prepare('INSERT INTO publish_journal VALUES (?,?,?,?,?)').run(
         row.key,
         row.action,
         row.previous,
         row.contentType,
+        location,
       );
   });
   return pending;
+}
+
+/**
+ * Whether the current location holds a shared file. A file recorded elsewhere, or before locations
+ * were recorded, is looked for once and then remembered as here.
+ * @throws Storage errors when the file cannot be looked for.
+ */
+export async function sharedHere({ db, storage }: Recovery, key: string, location: string) {
+  const stored = storedFile(db, key);
+  if (!stored) return false;
+  if (stored.location === location) return true;
+  if (!(await storage.read(key))) return false;
+  db.prepare('UPDATE publish_object SET location=? WHERE key=?').run(location, key);
+  return true;
 }
 
 function priority(file: PublishedFile) {
@@ -88,41 +109,55 @@ export function commitFiles(
   }: { remove: string[]; record: () => void; purge?: string[]; member?: string },
 ) {
   const { db, now } = state;
+  const location = currentLocation(db);
   inTransaction(db, () => {
     record();
     const day = new Date(now).toISOString().slice(0, 10);
     if (member) spend(db, member, day, 1);
     const undo = db
       .prepare<{ count: number }>(
-        "SELECT count(*) AS count FROM publish_journal WHERE action='restore'",
+        "SELECT count(*) AS count FROM publish_journal WHERE action='restore' AND location=?",
       )
-      .get();
+      .get(location);
     if (undo) spend(db, '', day.slice(0, 7), -undo.count);
-    db.run("DELETE FROM publish_journal WHERE action IN ('restore','remove')");
+    db.prepare(`DELETE FROM publish_journal WHERE ${UNDO_HERE}`).run(location);
     for (const file of files) {
-      db.prepare("DELETE FROM publish_journal WHERE key=? AND action='retire'").run(file.key);
-      db.prepare('INSERT OR REPLACE INTO publish_object VALUES (?,?,?,?)').run(
+      db.prepare("DELETE FROM publish_journal WHERE key=? AND action='retire' AND location=?").run(
+        file.key,
+        location,
+      );
+      db.prepare('INSERT OR REPLACE INTO publish_object VALUES (?,?,?,?,?)').run(
         file.key,
         sizeOf(file),
         file.contentType,
         file.cache,
+        location,
       );
     }
-    enqueueCleanup(db, remove, state.storage.purge ? purge : []);
+    enqueueCleanup(db, location, { remove, purge: state.storage.purge ? purge : [] });
   });
 }
 
-function enqueueCleanup(db: SqlDatabase, remove: string[], purge: string[]) {
+/** Queues deletions where each object was stored, and cache purges for the current location. */
+function enqueueCleanup(
+  db: SqlDatabase,
+  location: string,
+  { remove, purge }: { remove: string[]; purge: string[] },
+) {
   for (const key of remove) {
     // Count retired bytes against the storage cap until deletion actually succeeds.
     const retired = db
       .prepare("UPDATE publish_object SET cache='retired' WHERE key=? AND cache!='shared'")
       .run(key);
     if (retired.changes)
-      db.prepare("INSERT OR IGNORE INTO publish_journal(key,action) VALUES (?,'retire')").run(key);
+      db.prepare(
+        "INSERT OR IGNORE INTO publish_journal(key,action,location) SELECT key,'retire',COALESCE(NULLIF(location,''),?) FROM publish_object WHERE key=?",
+      ).run(location, key);
   }
   for (const key of purge)
-    db.prepare("INSERT OR IGNORE INTO publish_journal(key,action) VALUES (?,'purge')").run(key);
+    db.prepare(
+      "INSERT OR IGNORE INTO publish_journal(key,action,location) VALUES (?,'purge',?)",
+    ).run(key, location);
 }
 
 type Recovery = Pick<PublicationStore, 'db' | 'storage'>;
@@ -131,11 +166,10 @@ type Recovery = Pick<PublicationStore, 'db' | 'storage'>;
  * @throws Storage failures, with undo records left for the next attempt.
  */
 export async function rollback({ db, storage }: Recovery) {
+  const location = currentLocation(db);
   const rows = db
-    .prepare<JournalEntry>(
-      "SELECT * FROM publish_journal WHERE action IN ('restore','remove') ORDER BY rowid DESC",
-    )
-    .all();
+    .prepare<JournalEntry>(`SELECT * FROM publish_journal WHERE ${UNDO_HERE} ORDER BY rowid DESC`)
+    .all(location);
   for (const row of rows) {
     if (row.action === 'restore' && row.previous && row.contentType)
       await storage.put({
@@ -145,7 +179,11 @@ export async function rollback({ db, storage }: Recovery) {
         contentType: row.contentType,
       });
     else await storage.remove(row.key);
-    db.prepare('DELETE FROM publish_journal WHERE key=? AND action=?').run(row.key, row.action);
+    db.prepare('DELETE FROM publish_journal WHERE key=? AND action=? AND location=?').run(
+      row.key,
+      row.action,
+      location,
+    );
   }
 }
 
@@ -165,11 +203,12 @@ export async function recoverFiles(state: Recovery, logger?: Logger) {
 
 async function cleanup(state: Recovery, logger?: Logger) {
   const { db, storage } = state;
+  const location = currentLocation(db);
   const rows = db
     .prepare<JournalEntry>(
-      "SELECT * FROM publish_journal WHERE action IN ('retire','purge') ORDER BY rowid",
+      "SELECT * FROM publish_journal WHERE action IN ('retire','purge') AND location=? ORDER BY rowid",
     )
-    .all();
+    .all(location);
   const purge: string[] = [];
   for (const row of rows) {
     if (row.action === 'purge') {
@@ -179,7 +218,10 @@ async function cleanup(state: Recovery, logger?: Logger) {
     if (!storedFile(db, row.key)) await storage.remove(row.key);
     inTransaction(db, () => {
       db.prepare("DELETE FROM publish_object WHERE key=? AND cache='retired'").run(row.key);
-      db.prepare("DELETE FROM publish_journal WHERE key=? AND action='retire'").run(row.key);
+      db.prepare("DELETE FROM publish_journal WHERE key=? AND action='retire' AND location=?").run(
+        row.key,
+        location,
+      );
     });
   }
   if (purge.length) {
@@ -190,6 +232,6 @@ async function cleanup(state: Recovery, logger?: Logger) {
         'Cache purge disabled. Cached files will expire normally.',
       );
     else throw new Error('Cache purge is no longer configured');
-    db.run("DELETE FROM publish_journal WHERE action='purge'");
+    db.prepare("DELETE FROM publish_journal WHERE action='purge' AND location=?").run(location);
   }
 }

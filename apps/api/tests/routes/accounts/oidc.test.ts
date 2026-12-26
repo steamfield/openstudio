@@ -16,10 +16,15 @@ beforeEach(async () => {
 afterEach(() => f.deps.db.close());
 test('sign-in settings expose the callback, never credentials, and default to password only', async () => {
   const callback = `${f.deps.site.origin}/sign-in/oidc/callback`;
-  await success(await f.request(path), 200, { issuer: null, enabled: false, callback });
+  await success(await f.request(path), 200, {
+    issuer: null,
+    enabled: false,
+    only: false,
+    callback,
+  });
   expect((await f.request(path, 'PUT', { enabled: true })).status).toBe(400);
   f.deps.oidc = provider;
-  const expected = { issuer: provider.issuer, callback };
+  const expected = { only: false, issuer: provider.issuer, callback };
   await success(await f.request(path), 200, { ...expected, enabled: false });
   await success(await f.request(path, 'PUT', { enabled: true }), 200, {
     ...expected,

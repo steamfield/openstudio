@@ -86,7 +86,7 @@ function post(
 }
 /** Reads the complete public frame sequence. */
 async function frames(response: Response, provider: OrganizationProvider): Promise<TurnFrame[]> {
-  expect(response.status).toBe(200);
+  expect([response.status, response.headers.get('x-accel-buffering')]).toEqual([200, 'no']);
   if (!response.body) throw new Error('Missing turn stream');
   return Array.fromAsync(readTurnFrames(response.body, provider, new AbortController().signal));
 }

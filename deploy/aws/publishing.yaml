@@ -1,0 +1,280 @@
+# Published charts on Amazon S3 behind CloudFront. Deploy it in the region where the bucket should be:
+#   aws cloudformation deploy --stack-name openstudio-publishing --template-file publishing.yaml \
+#     --capabilities CAPABILITY_IAM --parameter-overrides ReaderHostname=... CertificateArn=...
+# The stack's outputs hold the OPENSTUDIO_ lines for the server's settings.
+# Keep the stack name under 50 characters. CloudFront names below are built from it.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: OpenStudio published charts in a private S3 bucket, read through CloudFront.
+
+Parameters:
+  ReaderHostname:
+    Type: String
+    Default: ""
+    Description: >-
+      Hostname readers load charts from, such as charts-cdn.example.org. Not the editor's own hostname.
+      Empty uses the CloudFront hostname, which is fine for a trial. Published charts keep the address they were published with,
+      so choose before the first one.
+    AllowedPattern: ^$|^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]([a-z0-9-]*[a-z0-9])$
+    ConstraintDescription: must be a lowercase hostname without https:// or a path, or empty.
+  CertificateArn:
+    Type: String
+    Default: ""
+    Description: ACM certificate for ReaderHostname. CloudFront only takes certificates from us-east-1.
+    AllowedPattern: ^$|^arn:aws[a-z-]*:acm:us-east-1:[0-9]{12}:certificate/[A-Za-z0-9-]+$
+    ConstraintDescription: must be the ARN of an ACM certificate in us-east-1, or empty.
+  KeyPrefix:
+    Type: String
+    Default: charts
+    Description: Folder in the bucket that holds every published file. It never shows in reader addresses.
+    MaxLength: 200
+    AllowedPattern: ^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$
+    ConstraintDescription: must be a folder path like charts or team/charts, with no slash at either end.
+  AllowIndexing:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Whether search engines may index published charts.
+
+Rules:
+  HostnameNeedsCertificate:
+    RuleCondition:
+      Fn::Not: [{ Fn::Equals: [{ Ref: ReaderHostname }, ""] }]
+    Assertions:
+      - Assert:
+          Fn::Not: [{ Fn::Equals: [{ Ref: CertificateArn }, ""] }]
+        AssertDescription: Set CertificateArn to a certificate that covers ReaderHostname.
+  CertificateNeedsHostname:
+    RuleCondition:
+      Fn::Not: [{ Fn::Equals: [{ Ref: CertificateArn }, ""] }]
+    Assertions:
+      - Assert:
+          Fn::Not: [{ Fn::Equals: [{ Ref: ReaderHostname }, ""] }]
+        AssertDescription: Set ReaderHostname to the hostname CertificateArn is for.
+
+Conditions:
+  # The rules above make this the same as having a hostname.
+  HasHostname:
+    Fn::Not: [{ Fn::Equals: [{ Ref: CertificateArn }, ""] }]
+  HideFromSearch:
+    Fn::Equals: [{ Ref: AllowIndexing }, "false"]
+
+Resources:
+  Bucket:
+    Type: AWS::S3::Bucket
+    # Articles embed these files, so they outlive the stack.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  BucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: { Ref: Bucket }
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DistributionReadsPublishedFiles
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource:
+              Fn::Sub: ${Bucket.Arn}/${KeyPrefix}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn:
+                  Fn::Sub: arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}
+          # Without this S3 answers 403 instead of 404 for a missing file. Readers still can't list the
+          # bucket: the distribution has a default root object and an origin path, and drops queries.
+          - Sid: MissingFilesAnswer404
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:ListBucket
+            Resource: { Fn::GetAtt: [Bucket, Arn] }
+            Condition:
+              StringEquals:
+                AWS:SourceArn:
+                  Fn::Sub: arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}
+
+  OriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: { Fn::Sub: "${AWS::StackName}-${AWS::Region}" }
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # The server sets each file's Cache-Control when it uploads it: a minute for a chart's page, a day
+  # for a numbered version and a year for shared files.
+  CachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: { Fn::Sub: "${AWS::StackName}-${AWS::Region}" }
+        Comment: Follows each file's Cache-Control and ignores query strings
+        MinTTL: 0
+        DefaultTTL: 0
+        MaxTTL: 31536000
+        ParametersInCacheKeyAndForwardedToOrigin:
+          CookiesConfig: { CookieBehavior: none }
+          HeadersConfig: { HeaderBehavior: none }
+          QueryStringsConfig: { QueryStringBehavior: none }
+          EnableAcceptEncodingBrotli: true
+          EnableAcceptEncodingGzip: true
+
+  DirectoryIndex:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: { Fn::Sub: "${AWS::StackName}-${AWS::Region}" }
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Serves index.html for a chart or version address
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          if (request.uri.startsWith('/c/') && request.uri.endsWith('/')) request.uri += 'index.html';
+          return request;
+        }
+
+  ResponseHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: { Fn::Sub: "${AWS::StackName}-${AWS::Region}" }
+        Comment: Page policy, cross-origin embedding and search indexing for published charts
+        SecurityHeadersConfig:
+          ContentSecurityPolicy:
+            Override: true
+            # Without a hostname of your own the policy says 'self', because CloudFront only assigns
+            # its hostname after this policy exists. Safari doesn't draw a chart under 'self' when the
+            # embedding page puts the iframe in a sandbox without allow-same-origin.
+            ContentSecurityPolicy:
+              Fn::Sub:
+                - >-
+                  default-src 'none'; script-src ${Runtime}; style-src 'unsafe-inline' ${Reader};
+                  font-src ${Reader}; img-src 'self' data: https:; connect-src ${Reader};
+                  frame-ancestors *; base-uri 'none'; object-src 'none'; form-action 'none'
+                - Runtime:
+                    Fn::If: [HasHostname, { Fn::Sub: "https://${ReaderHostname}/runtime/" }, "'self'"]
+                  Reader:
+                    Fn::If: [HasHostname, { Fn::Sub: "https://${ReaderHostname}/" }, "'self'"]
+          ContentTypeOptions:
+            Override: true
+          ReferrerPolicy:
+            Override: true
+            ReferrerPolicy: no-referrer
+        CorsConfig:
+          AccessControlAllowCredentials: false
+          AccessControlAllowHeaders: { Items: ["*"] }
+          AccessControlAllowMethods: { Items: [GET, HEAD] }
+          AccessControlAllowOrigins: { Items: ["*"] }
+          OriginOverride: true
+        CustomHeadersConfig:
+          Items:
+            - Header: Cross-Origin-Resource-Policy
+              Value: cross-origin
+              Override: true
+            - Fn::If:
+                - HideFromSearch
+                - Header: X-Robots-Tag
+                  Value: noindex
+                  Override: true
+                - { Ref: AWS::NoValue }
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: OpenStudio published charts
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        # No such file is published, so / answers 404. Without it / asks S3 for the root itself.
+        DefaultRootObject: index.html
+        Aliases:
+          Fn::If: [HasHostname, [{ Ref: ReaderHostname }], { Ref: AWS::NoValue }]
+        ViewerCertificate:
+          Fn::If:
+            - HasHostname
+            - AcmCertificateArn: { Ref: CertificateArn }
+              MinimumProtocolVersion: TLSv1.2_2021
+              SslSupportMethod: sni-only
+            - CloudFrontDefaultCertificate: true
+        Origins:
+          - Id: published-files
+            DomainName: { Fn::GetAtt: [Bucket, RegionalDomainName] }
+            # The server writes under this folder and leaves it out of reader addresses.
+            OriginPath: { Fn::Sub: "/${KeyPrefix}" }
+            OriginAccessControlId: { Fn::GetAtt: [OriginAccessControl, Id] }
+            S3OriginConfig: { OriginAccessIdentity: "" }
+        DefaultCacheBehavior:
+          TargetOriginId: published-files
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: { Ref: CachePolicy }
+          ResponseHeadersPolicyId: { Ref: ResponseHeaders }
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: { Fn::GetAtt: [DirectoryIndex, FunctionMetadata.FunctionARN] }
+
+  # Attach this to the role the server runs with.
+  ServerPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Lets an OpenStudio server publish charts to its folder in the bucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: PublishedFiles
+            Effect: Allow
+            Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+            Resource:
+              Fn::Sub: ${Bucket.Arn}/${KeyPrefix}/*
+          # After a move to this bucket the server looks for shared files that aren't here yet.
+          # Without this S3 answers 403 instead of 404 and publishing fails.
+          - Sid: MissingFilesAnswer404
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: { Fn::GetAtt: [Bucket, Arn] }
+
+Outputs:
+  SettingAuth:
+    Description: Setting for the server
+    Value: OPENSTUDIO_S3_AUTH=aws
+  SettingRegion:
+    Description: Setting for the server
+    Value: { Fn::Sub: "OPENSTUDIO_S3_REGION=${AWS::Region}" }
+  SettingBucket:
+    Description: Setting for the server
+    Value: { Fn::Sub: "OPENSTUDIO_S3_BUCKET=${Bucket}" }
+  SettingPrefix:
+    Description: Setting for the server
+    Value: { Fn::Sub: "OPENSTUDIO_S3_PREFIX=${KeyPrefix}" }
+  SettingPublishUrl:
+    Description: Setting for the server
+    Value:
+      Fn::Sub:
+        - OPENSTUDIO_PUBLISH_URL=https://${Host}/
+        - Host:
+            Fn::If: [HasHostname, { Ref: ReaderHostname }, { Fn::GetAtt: [Distribution, DomainName] }]
+  ServerPolicyArn:
+    Description: Policy to attach to the role the server runs with
+    Value: { Ref: ServerPolicy }
+  DistributionDomainName:
+    Description: Where the ReaderHostname DNS record points
+    Value: { Fn::GetAtt: [Distribution, DomainName] }

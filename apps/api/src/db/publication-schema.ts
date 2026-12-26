@@ -21,3 +21,16 @@ export const PUBLICATION_SCHEMA = `
   key TEXT NOT NULL, action TEXT NOT NULL, previous BLOB, contentType TEXT, PRIMARY KEY(key,action)
  );
 `;
+
+/** Says which storage location holds each object and owes each undo or deletion; '' is unknown. */
+export const PUBLICATION_LOCATION_SCHEMA = `
+ ALTER TABLE publish_object ADD COLUMN location TEXT NOT NULL DEFAULT '';
+ ALTER TABLE publish_journal RENAME TO publish_journal_before;
+ CREATE TABLE publish_journal (
+  key TEXT NOT NULL, action TEXT NOT NULL, previous BLOB, contentType TEXT,
+  location TEXT NOT NULL DEFAULT '', PRIMARY KEY(key,action,location)
+ );
+ INSERT INTO publish_journal(key,action,previous,contentType)
+  SELECT key,action,previous,contentType FROM publish_journal_before ORDER BY rowid;
+ DROP TABLE publish_journal_before;
+`;

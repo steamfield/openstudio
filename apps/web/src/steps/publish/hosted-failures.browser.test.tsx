@@ -23,7 +23,8 @@ test('a storage failure keeps the chart unpublished and Try again publishes it',
       {
         status: 503,
         code: 'publish_failed',
-        message: 'The storage service did not answer. Try again.',
+        message:
+          'Published files could not be updated. Try again. If it keeps failing, ask an admin to check the server log.',
       },
       () => refusing,
     ),
@@ -33,7 +34,7 @@ test('a storage failure keeps the chart unpublished and Try again publishes it',
   await expect
     .element(alert)
     .toMatchTextContent(
-      /^Not published\.The storage service did not answer\. Try again\.Try again$/,
+      /^Not published\.Published files could not be updated\. Try again\. If it keeps failing, ask an admin to check the server log\.Try again$/,
     );
   await expect.element(publishButton(studio)).toBeVisible();
   expect(await serverPublication(server)).toMatchObject({ published: false, version: 0 });

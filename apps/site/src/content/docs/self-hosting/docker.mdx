@@ -2,50 +2,56 @@
 title: Run it with Docker
 description: Run the published OpenStudio image on your computer or behind an HTTPS proxy.
 section: self-hosting
-order: 2
-updated: 2026-12-08
+order: 3
+updated: 2026-12-25
 ---
 
-The published image runs the editor, its file server and the agent endpoint in one container, with charts kept in a folder you mount. Run it on your own computer, or behind your domain with HTTPS so a small trusted group shares one chart library. In public URL mode, anyone with the shared token can read and change every chart.
+The published image runs the editor, its file server and the agent endpoint in one container, and keeps charts in a folder you mount. This page covers the image, the Compose file, proxies and the variables Compose uses.
+
+To put it on a server for your staff, follow [Set it up for a team](/docs/self-hosting/set-up-for-a-team/) instead. It gives each person an account.
+
+The image is `ghcr.io/steamfield/openstudio`, built for x86-64 and ARM. Version 0.2.0 isn't released yet, so these pages use the tag `edge`, which is built from every change to the main branch. The released `0.1` image has no accounts.
 
 ## What the server keeps
 
-The hosted editor and the static build save charts in each person's browser. With this image the charts are files on the server, so everyone who signs in sees the same library, and one backup of the folder covers all of it.
+Charts are files in the mounted folder, so everyone who signs in sees the same library and one backup covers all of it.
 
-| | Where it lives today |
+| What | Where it lives |
 | --- | --- |
 | Charts, with their data and design | On the server, as `.studio.json` files in `charts/` inside the mounted folder |
 | Deleted charts, kept for 30 days | On the server, in `.openstudio/trash/` inside the folder |
 | An agent's changes over MCP | Written to the same chart files, and shown in open editor tabs |
 | Members, sessions, invites, agent tokens and settings | On the server, in `.openstudio/server.db` in accounts mode |
+| Published charts | In `.openstudio/published/`, or in your bucket if you set one |
+| Logs, including the audit log | In `.openstudio/logs/` |
 | The shared token | On the server: `OPENSTUDIO_TOKEN`, or the generated `.openstudio/token` |
 | Themes and uploaded fonts | Shared on the server in accounts mode; in each browser in other modes. A chart file carries a snapshot of its own theme |
-| A remembered assistant key | In each browser, and sent only to the provider |
+| Assistant keys | One a person remembers stays in their browser. One an admin adds is encrypted in `.openstudio/server.db` |
 
-Two people can open the same chart from different browsers. Each sees the other's saved changes arrive, and a save over a change the editor hasn't shown yet is refused with a conflict notice. Accounts mode gives each member a sign-in; shared-token mode is available for one person.
+Two people can open the same chart from different browsers. Each sees the other's saved changes arrive, and a save over a change the editor hasn't shown yet is refused with a conflict notice.
 
 ## Try it on this computer
 
-Create a folder and run the image:
+Create a folder and run the image. It needs no account or token:
 
 ```sh
 mkdir -p "$HOME/OpenStudio"
-docker run --rm -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" --user "$(id -u):$(id -g)" ghcr.io/steamfield/openstudio:0.1
+docker run --rm -p 127.0.0.1:6170:6170 -v "$HOME/OpenStudio:/data" --user "$(id -u):$(id -g)" ghcr.io/steamfield/openstudio:edge
 ```
 
 Open `http://127.0.0.1:6170/`. Charts are saved in `charts/` inside the folder and remain there after the container stops. Press Ctrl+C to stop it. Keep the `127.0.0.1` port binding so the server stays on this computer.
 
-## Run it on a server with a shared token
+## The Compose file
 
-Point DNS for your domain at the server, and allow inbound ports 80 and 443 for Caddy to obtain a certificate and serve HTTPS. In a directory on the server, save the following as `compose.yaml` and save the repository's [Caddyfile](https://github.com/steamfield/openstudio/blob/main/deploy/Caddyfile) beside it. The [compose file](https://github.com/steamfield/openstudio/blob/main/deploy/compose.yaml) is:
+[`compose.yaml`](https://github.com/steamfield/openstudio/blob/main/deploy/compose.yaml) runs the server, with Caddy in front when you turn on the `proxy` profile. It reads its settings from `.env` in the same folder:
 
 ```yaml
-# OpenStudio on one machine. Put your settings in a .env file next to this one;
-# the self-hosting docs list every variable. Start it with `docker compose up -d`,
+# OpenStudio on one machine. Copy .env.example to .env next to this file and fill it in;
+# the server reads every setting from there. Start it with `docker compose up -d`,
 # or `docker compose --profile proxy up -d` to put Caddy and HTTPS in front.
 services:
   openstudio:
-    image: ghcr.io/steamfield/openstudio:${OPENSTUDIO_VERSION:-0.1}
+    image: ghcr.io/steamfield/openstudio:${OPENSTUDIO_VERSION:-edge}
     restart: unless-stopped
     # The image runs as uid 1000. Set OPENSTUDIO_UID and OPENSTUDIO_GID to the owner of ./data.
     user: "${OPENSTUDIO_UID:-1000}:${OPENSTUDIO_GID:-1000}"
@@ -53,36 +59,19 @@ services:
       - "127.0.0.1:${OPENSTUDIO_PORT:-6170}:6170"
     volumes:
       - ./data:/data
+    env_file: .env
     environment:
-      OPENSTUDIO_PUBLIC_URL: ${OPENSTUDIO_PUBLIC_URL:-}
-      OPENSTUDIO_ACCOUNTS: ${OPENSTUDIO_ACCOUNTS:-0}
-      OPENSTUDIO_SECRET: ${OPENSTUDIO_SECRET:-}
-      OPENSTUDIO_TOKEN: ${OPENSTUDIO_TOKEN:-}
-      OPENSTUDIO_TRUST_PROXY: ${OPENSTUDIO_TRUST_PROXY:-0}
-      OPENSTUDIO_BACKUP_DIR: ${OPENSTUDIO_BACKUP_DIR:-}
-      OPENSTUDIO_OIDC_ISSUER: ${OPENSTUDIO_OIDC_ISSUER:-}
-      OPENSTUDIO_OIDC_CLIENT_ID: ${OPENSTUDIO_OIDC_CLIENT_ID:-}
-      OPENSTUDIO_OIDC_CLIENT_SECRET: ${OPENSTUDIO_OIDC_CLIENT_SECRET:-}
-      OPENSTUDIO_SMTP_HOST: ${OPENSTUDIO_SMTP_HOST:-}
-      OPENSTUDIO_SMTP_PORT: ${OPENSTUDIO_SMTP_PORT:-}
-      OPENSTUDIO_SMTP_FROM: ${OPENSTUDIO_SMTP_FROM:-}
-      OPENSTUDIO_SMTP_USER: ${OPENSTUDIO_SMTP_USER:-}
-      OPENSTUDIO_SMTP_PASSWORD: ${OPENSTUDIO_SMTP_PASSWORD:-}
-      OPENSTUDIO_EDITOR_PATH: ${OPENSTUDIO_EDITOR_PATH:-}
-      OPENSTUDIO_ORIGIN_SECRET: ${OPENSTUDIO_ORIGIN_SECRET:-}
-      OPENSTUDIO_PUBLISH_DAILY: ${OPENSTUDIO_PUBLISH_DAILY:-}
-      OPENSTUDIO_PUBLISH_BYTES: ${OPENSTUDIO_PUBLISH_BYTES:-}
-      OPENSTUDIO_PUBLISH_WRITES: ${OPENSTUDIO_PUBLISH_WRITES:-}
-      OPENSTUDIO_PUBLISH_URL: ${OPENSTUDIO_PUBLISH_URL:-}
-      OPENSTUDIO_R2_ACCOUNT_ID: ${OPENSTUDIO_R2_ACCOUNT_ID:-}
-      OPENSTUDIO_S3_ENDPOINT: ${OPENSTUDIO_S3_ENDPOINT:-}
-      OPENSTUDIO_S3_REGION: ${OPENSTUDIO_S3_REGION:-}
-      OPENSTUDIO_S3_BUCKET: ${OPENSTUDIO_S3_BUCKET:-}
-      OPENSTUDIO_S3_ACCESS_KEY_ID: ${OPENSTUDIO_S3_ACCESS_KEY_ID:-}
-      OPENSTUDIO_S3_SECRET_ACCESS_KEY: ${OPENSTUDIO_S3_SECRET_ACCESS_KEY:-}
-      OPENSTUDIO_CF_ZONE_ID: ${OPENSTUDIO_CF_ZONE_ID:-}
-      OPENSTUDIO_CF_PURGE_TOKEN: ${OPENSTUDIO_CF_PURGE_TOKEN:-}
-      OPENSTUDIO_LOG_LEVEL: ${OPENSTUDIO_LOG_LEVEL:-}
+      # Only Compose uses these. Emptied here so the server doesn't warn that it can't read them.
+      OPENSTUDIO_VERSION: ""
+      OPENSTUDIO_PORT: ""
+      OPENSTUDIO_UID: ""
+      OPENSTUDIO_GID: ""
+    # Docker keeps a container's log without a limit by default. The server keeps its own in ./data.
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
 
   caddy:
     image: caddy:2
@@ -107,7 +96,24 @@ volumes:
   caddy_config:
 ```
 
-Create `.env` beside those files, replacing the URL and token with your own. Use a private token of at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. You can omit `OPENSTUDIO_TOKEN` to use a generated token stored in `./data/.openstudio/token`.
+Put your own changes, such as another volume, in `compose.override.yaml` beside it. Compose merges the two, and you can replace `compose.yaml` when you upgrade.
+
+## Run it with a shared token
+
+A shared token suits one person, or a few who trust each other. Anyone who has it can read and change every chart, and the server can't tell them apart. It also can't publish charts or take a backup while it runs.
+
+Download `compose.yaml`, [`Caddyfile`](https://github.com/steamfield/openstudio/blob/main/deploy/Caddyfile) and create the data folder. DNS for your domain has to point at the server, with ports 80 and 443 open.
+
+```sh
+base=https://raw.githubusercontent.com/steamfield/openstudio/main/deploy
+curl -fsSL --remote-name-all "$base/compose.yaml" "$base/Caddyfile"
+mkdir data
+sudo chown 1000:1000 data
+```
+
+The container runs as user and group 1000 and has to own `data`. Set `OPENSTUDIO_UID` and `OPENSTUDIO_GID` in `.env` to use another owner.
+
+Create `.env` with your own address and token. Use a private token of at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. You can omit `OPENSTUDIO_TOKEN` to use a generated token stored in `./data/.openstudio/token`.
 
 ```dotenv
 OPENSTUDIO_PUBLIC_URL=https://charts.example.org
@@ -115,57 +121,25 @@ OPENSTUDIO_TOKEN=replace-with-a-private-token-at-least-32-characters-long
 OPENSTUDIO_TRUST_PROXY=1
 ```
 
-Keep `OPENSTUDIO_TRUST_PROXY=1` with the proxy profile so OpenStudio uses visitors' addresses for the wrong-token limit and redirects HTTP requests to HTTPS; otherwise all visitors share Caddy's address and its token budget.
-
-Create the data directory. It must be owned by the UID and GID the container runs as, both `1000` by default. Set `OPENSTUDIO_UID` and `OPENSTUDIO_GID` in `.env` if using another owner.
+Start it with Caddy:
 
 ```sh
-mkdir data
-sudo chown 1000:1000 data
 docker compose --profile proxy up -d
 ```
 
-Open your public URL and sign in with `OPENSTUDIO_TOKEN`. If you omitted it, get the generated sign-in link from `docker compose logs openstudio`. The browser remembers the token for 30 days. Ten wrong tokens from one address lock that address out for the rest of the minute measured from its first failure. Clients behind one NAT share that budget.
+Open your public URL and sign in with the token. If you left it out, `docker compose logs openstudio` prints a sign-in link. The browser remembers the token for 30 days. Ten wrong tokens from one address lock that address out for the rest of the minute, and people behind one office address share that limit.
 
-To rotate the shared token, set a new `OPENSTUDIO_TOKEN` in `.env` and run `docker compose up -d`. Give the new token to trusted users and update agent connections. Each browser is asked to sign in again; on a busy shared network, wait a minute if sign-in reports too many wrong tokens. Keep `.env`, the data folder and logs private: a generated token appears in the start-up log and token file.
-
-## Run it for a team (accounts mode)
-
-Use the same Compose and proxy setup above, but put these settings in `.env`. Generate the secret with `openssl rand -hex 32` and keep it private and stable across restarts. Unset `OPENSTUDIO_TOKEN`.
-
-```dotenv
-OPENSTUDIO_PUBLIC_URL=https://charts.example.org
-OPENSTUDIO_ACCOUNTS=1
-OPENSTUDIO_SECRET=replace-with-a-private-secret-at-least-32-characters-long
-OPENSTUDIO_TRUST_PROXY=1
-```
-
-Start with `docker compose --profile proxy up -d`. Read the setup code from `docker compose logs openstudio` or `./data/.openstudio/setup-code`, then open `/setup` at the public URL and create the first admin. Members sign in at `/sign-in`.
-
-To invite a colleague, open **Members** from the account menu and press **Create invite link**. Enter their email and role, press **Create link**, then copy the link and share it privately. With SMTP configured, the server also emails the link. Each member can open **Agent tokens** from the account menu, create a token and copy it for their MCP client. Tokens start with `os_` and are shown once.
+To change the token, set a new `OPENSTUDIO_TOKEN` in `.env` and run `docker compose up -d`. Each browser is asked to sign in again, and agent connections need the new token. Keep `.env`, the data folder and the logs private, because a generated token appears in the start-up log.
 
 ## Publish a chart
 
-Members can publish from the Publish step. Review the data and fonts first. Anyone with the
-address can read the chart, its older versions and any CSV you include. Hiding a page from
-search engines does not make it private. Republish keeps the same address and embed code.
-The server keeps the latest 20 versions. The publisher or an administrator can unpublish
-before moving a chart to Trash. An administrator can also take a chart down from Published,
-or turn off new publications in System. A cached copy can outlast a takedown.
+Publishing needs [accounts mode](/docs/self-hosting/set-up-for-a-team/). Members publish from the editor's **Publish** step. Anyone with the address can read the chart, its older versions and any CSV you include.
 
-The default reader address starts with your public URL and `/p/`. Keep this path public
-and preserve its response headers, including the sandbox policy. The server writes the
-files under `.openstudio/published` and backs them up with the chart folder. Leave bucket
-and demo settings empty for this setup. See the [configuration reference](/docs/configuration/reference/)
-for publication limits, organization sign-in and optional invitation mail.
+Published charts get addresses that start with your public URL and `/p/`. If a proxy is in front, let readers reach that path without signing in, and pass its response headers through unchanged. They sandbox each chart away from the editor.
 
-Cloudflare is optional. For a separate reader host, choose a path-style S3-compatible bucket
-and set its endpoint, region, bucket, credentials and public reader URL. With Cloudflare R2,
-you can use `OPENSTUDIO_R2_ACCOUNT_ID` in place of the endpoint and region. Purging
-through Cloudflare is a separate choice for either storage backend. Follow the
-[object storage instructions](https://github.com/steamfield/openstudio/tree/main/deploy/publishing)
-before the first publication. Back up that bucket separately. Changing backends does not
-copy existing objects or change addresses in published pages.
+The server keeps the latest 20 versions of each chart, and republishing keeps the same address and embed code. The publisher or an admin can unpublish. An admin can also take a chart down under **Admin → Published**, or stop new publications under **Admin → System**. Copies in a CDN or browser cache can outlast a takedown.
+
+To serve them from a bucket and your own domain, see [Publish to your own CDN](/docs/self-hosting/publish-to-your-cdn/).
 
 ## Report a chart
 
@@ -176,7 +150,7 @@ For another installation, contact its administrator.
 
 ## Connect an agent
 
-Replace the host and token with yours. In accounts mode use a member's agent token:
+Replace the host and token with yours. In accounts mode, each member creates a token under **Agent tokens** in the account menu. It starts with `os_` and is shown once.
 
 ```sh
 claude mcp add --transport http openstudio https://charts.example.org/mcp --header "Authorization: Bearer <token>"
@@ -186,11 +160,13 @@ claude mcp add --transport http openstudio https://charts.example.org/mcp --head
 
 ## Behind your own proxy
 
-For nginx or another proxy, forward `Host`, `X-Forwarded-For` and `X-Forwarded-Proto` to OpenStudio, set `OPENSTUDIO_TRUST_PROXY=1`, and keep the app port bound to `127.0.0.1`. Start without the `proxy` profile. Configure the proxy for HTTPS and the same public URL. Trust forwarded headers only when requests reach the app through your proxy.
+Leave the `proxy` profile off and point your proxy at `http://127.0.0.1:6170`. Forward `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`, and set `OPENSTUDIO_TRUST_PROXY=1`. Without that setting, every visitor shares the proxy's address and its sign-in limits. Set it only when all requests come through the proxy, since anyone who reaches the port directly can forge those headers.
+
+[Use your own proxy](/docs/self-hosting/set-up-for-a-team/#use-your-own-proxy) has an nginx example, the size and timeout limits, and what to change for a load balancer on another machine.
 
 ## Update and back up
 
-The default `0.1` tag follows the latest 0.1.x release; a tag such as `0.1.0` pins one version. Set `OPENSTUDIO_VERSION` in `.env` to the tag you want, then pull it and recreate the service:
+Set `OPENSTUDIO_VERSION` in `.env` to pin a version, or leave it out to follow `edge`. Take a backup with the commands below, then pull the image and recreate the container:
 
 ```sh
 docker compose pull
@@ -203,7 +179,7 @@ A running accounts server can take a live backup:
 docker compose exec openstudio bun /app/main.js backup /data
 ```
 
-In other modes, stop the server first, then run the backup in a one-off container:
+With a shared token or none, stop the server first and use a one-off container:
 
 ```sh
 docker compose stop openstudio
@@ -211,46 +187,42 @@ docker compose run --rm openstudio backup /data
 docker compose start openstudio
 ```
 
-Snapshots default to `/data/backups`. To store them on another disk, add a second volume such as `./backups:/backups` under the OpenStudio service's `volumes`, set `OPENSTUDIO_BACKUP_DIR=/backups` in `.env`, and recreate the service. The container user must be able to write there. The path must be absolute and outside `charts/` and `.openstudio/`.
+Snapshots default to `/data/backups`. To store them elsewhere, mount a second volume such as `./backups:/backups`, let the container user write to it, and set `OPENSTUDIO_BACKUP_DIR=/backups`.
 
-Stop the service and restore a completed snapshot into a new or empty `./restored` folder:
+To restore, create an empty `./restored` folder owned by the container user, stop the service, and restore a completed snapshot into it:
 
 ```sh
+mkdir restored
+sudo chown 1000:1000 restored
 docker compose stop openstudio
 docker compose run --rm -v ./restored:/restored openstudio restore /data/backups/<name> /restored
 ```
 
 Replace `<name>` with the snapshot folder's name. The restored files belong to the container user configured by `user:` in Compose. Change the service's `./data:/data` mount to `./restored:/data`, then run `docker compose up -d` to start on the restored folder.
 
-Keep `OPENSTUDIO_SECRET` with the backups, separately and privately. [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/) describes the snapshot contents.
+[Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/) covers scheduled backups, what they hold and what to keep with them.
 
 ## Variables
 
-Flags take precedence over the corresponding server variables. An empty variable counts as unset. Compose passes the server variables shown in its environment block; the others configure Compose or can be passed to the image as noted.
+These are the variables most Docker setups touch. The [configuration reference](/docs/configuration/reference/) lists every one, with its default and what it refuses. The server reads them from `.env`. Compose itself uses the last three rows.
 
 | Variable | Effect |
 | --- | --- |
 | `OPENSTUDIO_PUBLIC_URL` | Public HTTP or HTTPS origin, with no path, credentials, query or fragment. Enables token mode outside accounts mode. |
-| `OPENSTUDIO_ACCOUNTS` | Set to `1` for accounts mode; defaults to `0`. Requires a public URL and secret. |
+| `OPENSTUDIO_ACCOUNTS` | Set to `1` for accounts mode. Requires a public URL and secret. |
 | `OPENSTUDIO_SECRET` | Accounts secret, at least 32 characters without whitespace. Generate one with `openssl rand -hex 32` and keep it stable. |
-| `OPENSTUDIO_BACKUP_DIR` | Absolute backup destination outside `charts/` and `.openstudio/`; defaults to `<folder>/backups`. |
 | `OPENSTUDIO_TOKEN` | Shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Enables token mode even without a public URL; use the printed Sign in line, with your token in place of its placeholder. If unset, the folder token is used or generated. |
 | `OPENSTUDIO_TRUST_PROXY` | Set to `1` behind Caddy or another proxy to trust forwarded headers; `0` is the default. Requires a public URL. |
-| `OPENSTUDIO_OIDC_ISSUER`, `OPENSTUDIO_OIDC_CLIENT_ID`, `OPENSTUDIO_OIDC_CLIENT_SECRET` | Optional organization sign-in. Set all three and restart. Register the callback URL shown under Admin → Sign-in, then turn on organization sign-in there. |
-| `OPENSTUDIO_SMTP_HOST`, `OPENSTUDIO_SMTP_FROM` | Set both to enable invitation and password reset mail in accounts mode. Use a hostname and one plain sender address. |
-| `OPENSTUDIO_SMTP_PORT` | Defaults to 587. Port 465 uses implicit TLS. Other ports require STARTTLS. |
-| `OPENSTUDIO_SMTP_USER`, `OPENSTUDIO_SMTP_PASSWORD` | Set both for an authenticated relay. Keep credentials private. |
-| `OPENSTUDIO_LOG_LEVEL` | Server file log level; defaults to `info`. |
-| `OPENSTUDIO_VERSION` | Compose image tag; defaults to `0.1`. |
+| `OPENSTUDIO_FOLDER_LABEL` | Name shown for the folder in the editor and start-up lines, in place of `/data`. |
+| `OPENSTUDIO_VERSION` | Compose image tag; defaults to `edge`. |
 | `OPENSTUDIO_PORT` | Host port in Compose; defaults to `6170`. The container still uses `6170`. |
 | `OPENSTUDIO_UID` / `OPENSTUDIO_GID` | Compose container user and group; each defaults to `1000`. |
-| `OPENSTUDIO_FOLDER_LABEL` | Name shown for the folder in the editor and start-up lines. Pass it to the image environment; Compose does not pass it by default. |
 
 ## Troubleshooting
 
-A 421 page says the request's Host does not match the configured public URL. Open the configured URL and check that the proxy forwards its Host header.
-
 The server refuses an invalid token with `OPENSTUDIO_TOKEN needs at least 32 letters, digits or . _ ~ + / = - characters.` A malformed public URL is refused with `Choose an http or https address with no path for --public-url (OPENSTUDIO_PUBLIC_URL).` Proxy trust without a public URL is refused with `--trust-proxy needs --public-url (OPENSTUDIO_PUBLIC_URL).`
+
+[Troubleshooting](/docs/configuration/troubleshooting/#docker) lists the other messages.
 
 ## Build from source
 
@@ -266,5 +238,6 @@ Use `openstudio:local` in place of the published image in the `docker run` comma
 
 ## Next
 
+- [Set it up for a team](/docs/self-hosting/set-up-for-a-team/)
 - [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/)
 - [Security model](/docs/local-mode/security-model/)

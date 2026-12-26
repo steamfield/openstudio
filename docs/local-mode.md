@@ -9,11 +9,9 @@ updated: 2026-12-17
 
 # Local mode
 
-> [!NOTE]
-> OpenStudio doesn't publish an image yet, so this page builds one from the source. When the first release ships, this page will show `docker pull` instead.
-
-Local mode saves charts as files in a folder on your computer. No package is
-published yet, so run it from a clone with Bun 1.4.2 and Node.js 24. The Bun
+Local mode saves charts as files in a folder on your computer. To run it with
+Docker, see [Docker](https://studio.steamfield.io/docs/self-hosting/docker/). To
+run it without, use a clone with Bun 1.4.2 and Node.js 24. The Bun
 version matches the root `package.json`'s `packageManager` field:
 
 ```sh
@@ -27,7 +25,7 @@ bun apps/api/dist/main.js local
 Run `bun apps/api/dist/main.js --help` to list commands or add `local --help`
 to see the local options. Both pages work before you create a chart folder.
 
-Startup prints `OpenStudio 0.1.0, local mode` for this build, followed by the
+Startup prints `OpenStudio 0.2.0, local mode` for this build, followed by the
 chart folder, editor URL, MCP connection command and logs path. The version
 changes with the clone. The folder defaults to `~/OpenStudio` and is created on
 first run. To use another
@@ -37,8 +35,8 @@ Ctrl+C to stop. If that port is taken, stop the other program or choose `--port`
 
 ## Standalone binary
 
-The macOS and Linux binary runs without Bun. No release is published yet, so
-build one for this computer from the clone:
+A macOS or Linux binary runs without Bun. Build one for this computer from the
+clone:
 
 ```sh
 bun run --cwd apps/api build -- --compile
@@ -88,7 +86,7 @@ Outside Docker, the npm package and binaries still listen only on `127.0.0.1`. P
 | `--trust-proxy` | Trust forwarded headers; requires a public URL. |
 | `--token` | Require the terminal's token link for the first editor visit and `Authorization: Bearer <token>` for `/mcp`. Accounts mode refuses this flag. |
 | `--host <address>` | Docker-only override: `0.0.0.0` is accepted only with `OPENSTUDIO_DOCKER=1`. Native local mode always uses `127.0.0.1`. |
-| `--log-level <level>` | Server file level: `trace`, `debug`, `info` (default), `warn`, `error`, `fatal` or `silent`. Stderr stays at `warn`. |
+| `--log-level <level>` | Server file level: `trace`, `debug`, `info` (default), `warn`, `error`, `fatal` or `silent`. Stderr stays at `warn`; with `OPENSTUDIO_LOG_STDOUT=1` records go to stdout at this level instead. |
 | `--log-mcp-args` | Include up to 4 KB of arguments per tool call in the MCP log. |
 | `--version` or `-v` | Print the installed version; use without `local`. |
 

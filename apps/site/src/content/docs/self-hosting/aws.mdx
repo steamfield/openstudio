@@ -1,0 +1,226 @@
+---
+title: Run it on AWS
+description: Run OpenStudio on EC2 behind a load balancer and publish through S3 and CloudFront.
+section: self-hosting
+order: 7
+updated: 2026-12-25
+---
+
+Run OpenStudio on one EC2 instance, with its data on an EBS volume and an Application Load Balancer (ALB) in front. ECS works too, on that same instance. Published charts can come from the server or from S3 through CloudFront.
+
+These steps follow AWS's documentation and OpenStudio's own settings. They haven't been tried on a live AWS account, so check each step's result before the next one.
+
+Run one server only. It keeps a SQLite database and the charts on its volume and locks that folder, so there is no Auto Scaling group of several instances. The volume and its instance have to be in the same Availability Zone.
+
+**Fargate isn't supported.** With EFS, the data would be on a network file system, where [SQLite's WAL mode doesn't work](https://www.sqlite.org/wal.html). With EBS, ECS gives each task a new volume and [deletes it when a service's task ends](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ebs-volumes.html#ebs-volume-considerations), and the charts with it.
+
+## Prepare the instance and volume
+
+1. Start a Linux instance with Docker and the Compose plugin. Its security group allows port 6170 only from the load balancer's security group.
+2. Create an encrypted EBS volume in the same Availability Zone and attach it.
+3. Format it and mount it at `/srv/openstudio`, with an entry in `/etc/fstab`. [AWS's steps](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-using-volumes.html) cover both. Don't format a volume made from a snapshot; that deletes its data.
+
+Check the mount. This prints the volume's device, and nothing if it isn't mounted:
+
+```sh
+findmnt /srv/openstudio
+```
+
+## Start the server with Compose
+
+Follow [Set it up for a team](/docs/self-hosting/set-up-for-a-team/) in `/srv/openstudio`, so that `compose.yaml`, `.env` and `data` are all on the volume. Three things differ behind an ALB:
+
+- Leave out the `proxy` profile and the Caddyfile. The ALB does HTTPS.
+- Keep `OPENSTUDIO_TRUST_PROXY=1`.
+- Let the ALB reach the port. `compose.yaml` publishes it on `127.0.0.1` only, so save this beside it as `compose.override.yaml`, which Compose reads automatically:
+
+```yaml
+services:
+  openstudio:
+    ports: !override
+      - "6170:6170"
+```
+
+Start it and check it on the instance:
+
+```sh
+docker compose up -d
+curl http://127.0.0.1:6170/_studio/v1/health
+```
+
+The second command prints `{"version":"0.2.0"}`.
+
+## Set up the load balancer
+
+[Create an Application Load Balancer](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-application-load-balancer.html) with these settings. AWS requires subnets in at least two Availability Zones, even for one instance.
+
+| Setting | Value |
+| --- | --- |
+| Target group | Type `instance`, HTTP, port 6170, with this instance as the only target |
+| Health check path | `/_studio/v1/health` |
+| Health check success code | `200`, the default |
+| HTTPS listener, port 443 | Forwards to the target group, with an ACM certificate for your hostname |
+| HTTP listener, port 80 | Redirects to HTTPS |
+| `X-Forwarded-For` mode | `append`, the default |
+| Connection idle timeout | 60 seconds, the default |
+
+The default health check path, `/`, doesn't return 200 without a sign-in. The health path answers any `Host`, including the IP address the ALB uses.
+
+`OPENSTUDIO_TRUST_PROXY=1` trusts whatever connects to the port; there is no list of trusted addresses. The server takes the last address in `X-Forwarded-For`, which [the ALB adds itself](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html), and uses it for sign-in limits and the audit log. The security group is therefore what stops someone from sending a false address. If you put CloudFront or another proxy in front of the ALB, the last address is that proxy's, and everyone behind it shares one limit.
+
+AWS recommends an [idle timeout shorter than the application's](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html#connection-idle-timeout), because a target that closes the connection first [causes 502 errors](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html#http-502-issues). OpenStudio closes idle connections after 120 seconds, so keep the ALB's timeout below that.
+
+Point your hostname at the ALB in DNS, then check both sides:
+
+```sh
+aws elbv2 describe-target-health --target-group-arn <target-group-arn> \
+  --query "TargetHealthDescriptions[].TargetHealth.State" --output text
+curl https://charts.example.org/_studio/v1/health
+```
+
+They print `healthy` and the version. Then open the public URL and continue with the first admin in [Set it up for a team](/docs/self-hosting/set-up-for-a-team/).
+
+## Use ECS instead of Compose
+
+Do this only if your team already runs ECS. Use the EC2 launch type, with the instance above as the cluster's only container instance and the EBS volume mounted on it. The task reaches the volume through a [bind mount with a `sourcePath`](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/bind-mounts.html), not through an ECS-managed EBS volume.
+
+Create the data folder on the instance, owned by the user the container runs as:
+
+```sh
+sudo mkdir -p /srv/openstudio/data
+sudo chown 1000:1000 /srv/openstudio/data
+```
+
+Put the session secret, the output of `openssl rand -hex 32`, in Secrets Manager as plain text. Create a log group named `openstudio`. The [task execution role](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html) needs permission to read the secret. Leave out `taskRoleArn` if you don't publish to S3. Save this as `task.json`:
+
+```json
+{
+  "family": "openstudio",
+  "requiresCompatibilities": ["EC2"],
+  "networkMode": "bridge",
+  "executionRoleArn": "<execution role ARN>",
+  "taskRoleArn": "<task role ARN>",
+  "volumes": [{ "name": "data", "host": { "sourcePath": "/srv/openstudio/data" } }],
+  "containerDefinitions": [
+    {
+      "name": "openstudio",
+      "image": "ghcr.io/steamfield/openstudio:edge",
+      "user": "1000:1000",
+      "memoryReservation": 512,
+      "portMappings": [{ "containerPort": 6170, "hostPort": 6170 }],
+      "mountPoints": [{ "sourceVolume": "data", "containerPath": "/data" }],
+      "environment": [
+        { "name": "OPENSTUDIO_PUBLIC_URL", "value": "https://charts.example.org" },
+        { "name": "OPENSTUDIO_ACCOUNTS", "value": "1" },
+        { "name": "OPENSTUDIO_TRUST_PROXY", "value": "1" }
+      ],
+      "secrets": [{ "name": "OPENSTUDIO_SECRET", "valueFrom": "<secret ARN>" }],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "openstudio",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "server"
+        }
+      }
+    }
+  ]
+}
+```
+
+Register it and create the service. The [deployment settings](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-ecs.html) make ECS stop the old task before it starts the new one:
+
+```sh
+aws ecs register-task-definition --cli-input-json file://task.json
+aws ecs create-service --cluster <cluster> --service-name openstudio --task-definition openstudio \
+  --desired-count 1 --launch-type EC2 \
+  --deployment-configuration "minimumHealthyPercent=0,maximumPercent=100" \
+  --load-balancers "targetGroupArn=<target-group-arn>,containerName=openstudio,containerPort=6170" \
+  --health-check-grace-period-seconds 120
+```
+
+ECS registers the instance in the target group, so don't add it by hand. The setup code is in the log group, on the line that starts with `Set up`.
+
+## Publish through S3 and CloudFront
+
+Skip this if charts can come from the server, at `/p/`. [Publish to your own CDN](/docs/self-hosting/publish-to-your-cdn/) helps you decide. You can also do it later: charts published before the switch keep working at `/p/`.
+
+The [CloudFormation template](https://github.com/steamfield/openstudio/blob/main/deploy/aws/publishing.yaml) creates a private bucket, a CloudFront distribution and a policy for the server. Request an ACM certificate for the readers' hostname first, [in `us-east-1`](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html#https-requirements-aws-region). That hostname must differ from the editor's.
+
+Set your region to where the bucket should be, then create the stack:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/steamfield/openstudio/main/deploy/aws/publishing.yaml
+aws cloudformation deploy --stack-name openstudio-publishing --template-file publishing.yaml \
+  --capabilities CAPABILITY_IAM \
+  --parameter-overrides ReaderHostname=cdn.example.org CertificateArn=<certificate-arn>
+```
+
+| Parameter | Default | What it sets |
+| --- | --- | --- |
+| `ReaderHostname` | CloudFront's own hostname, for a trial | The address readers load charts from. Needs `CertificateArn` |
+| `CertificateArn` | none | The certificate for that hostname |
+| `KeyPrefix` | `charts` | The folder in the bucket. Readers don't see it |
+| `AllowIndexing` | `false` | `true` lets each author decide whether search engines may list a chart |
+
+Print the server's settings, and paste the five lines into `.env`. They set `OPENSTUDIO_S3_AUTH`, `OPENSTUDIO_S3_REGION`, `OPENSTUDIO_S3_BUCKET`, `OPENSTUDIO_S3_PREFIX` and `OPENSTUDIO_PUBLISH_URL`:
+
+```sh
+aws cloudformation describe-stacks --stack-name openstudio-publishing \
+  --query "Stacks[0].Outputs[?starts_with(OutputKey,'Setting')].[OutputValue]" --output text
+```
+
+Print the two values you need for DNS and the role:
+
+```sh
+aws cloudformation describe-stacks --stack-name openstudio-publishing \
+  --query "Stacks[0].Outputs[?OutputKey=='DistributionDomainName' || OutputKey=='ServerPolicyArn'].[OutputKey,OutputValue]" --output text
+```
+
+1. Add a DNS record that points `cdn.example.org` to `DistributionDomainName`.
+2. Attach the policy to the server's role. With Compose, that's the instance's role. With ECS, it's the task role, and the settings go in the task definition's `environment`.
+
+```sh
+aws iam attach-role-policy --role-name <role> --policy-arn <server-policy-arn>
+```
+
+3. With Compose, allow the container to read the instance's credentials. A container is [one network hop further away](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html#imds-considerations), so the metadata service needs a hop limit of 2. ECS task roles don't need this.
+
+```sh
+aws ec2 modify-instance-metadata-options --instance-id <instance-id> \
+  --http-put-response-hop-limit 2 --http-endpoint enabled
+```
+
+4. Restart the server with `docker compose up -d`, publish a chart and open its public link. It starts with `https://cdn.example.org/c/`.
+
+If publishing fails, the server log has a line with `Publication failed`. `found no credentials` in it means the role or the hop limit is wrong. `HTTP 403` usually means the policy isn't attached to the role in use. To check the CDN's headers and caching, run [verify.ts](/docs/self-hosting/publish-to-your-cdn/#check-it).
+
+The server can't clear CloudFront's cache. A chart taken down disappears from articles within about a minute, but a numbered version can stay cached for a day. To remove it sooner:
+
+```sh
+distribution=$(aws cloudformation describe-stack-resource --stack-name openstudio-publishing \
+  --logical-resource-id Distribution --query StackResourceDetail.PhysicalResourceId --output text)
+aws cloudfront create-invalidation --distribution-id "$distribution" --paths "/c/<id>/*"
+```
+
+Deleting the stack keeps the bucket but removes the distribution, so published charts stop loading.
+
+## Back up
+
+Use both kinds of backup:
+
+- **The server's snapshots** are consistent copies that `openstudio restore` can read. The team guide's settings take one every day and put it in `backups/scheduled`, on the same volume.
+- **EBS snapshots** protect against losing the volume. Schedule them with [Amazon Data Lifecycle Manager](https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html). AWS recommends [pausing writes](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-creating-snapshot.html) for a consistent snapshot. You don't need to stop the server for that: each EBS snapshot also holds the server's own finished ones.
+
+To recover from a lost volume, create a volume from the EBS snapshot, mount it at `/srv/openstudio`, and restore the newest server snapshot as [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/) describes. A bucket isn't in either backup. Turn on S3 versioning or copy it separately.
+
+Keep `.env` or the session secret somewhere else too.
+
+## Upgrade
+
+With Compose, set `OPENSTUDIO_VERSION` in `.env`, then run `docker compose pull` and `docker compose up -d`. With ECS, register a task definition with the new image tag and update the service. Take a server snapshot first. The editor is unavailable while the server restarts, and so are charts served from `/p/`; charts on CloudFront stay up.
+
+## Next
+
+- [Sign in with your organization](/docs/self-hosting/organization-sign-in/)
+- [Run it on Kubernetes](/docs/self-hosting/kubernetes/), if you use Amazon EKS

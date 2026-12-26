@@ -2,7 +2,7 @@
 
 ## Modules
 
-- `src/main.ts` is the import-safe process entry. `parseLocalArgs` parses `local [folder]` and its flags; startup takes the folder lock (`.openstudio/lock`; a live owner prints "Another OpenStudio is using this folder (process <pid>). Stop it first."), opens the file store (which creates the folder layout and opens a new library empty), reads or creates the token, purges trash past 30 days at start and every 24 hours, checks the editor build, then starts the server. Startup failures print one stderr line and exit 1. SIGINT and SIGTERM close the chart watcher and events streams, stop accepting connections, drain requests for up to five seconds, flush the store, release the lock and exit 0.
+- `src/main.ts` is the import-safe process entry. `parseLocalArgs` parses `local [folder]` and its flags; startup takes the folder lock (`.openstudio/lock`; a live owner prints "Another OpenStudio is using this folder (process <pid>). Stop it first."; the owner refreshes the file every 5 s, a lock from another host counts as abandoned after 20 s without a refresh, and an owner that loses its lock exits 1), opens the file store (which creates the folder layout and opens a new library empty), reads or creates the token, purges trash past 30 days at start and every 24 hours, checks the editor build, then starts the server. Startup failures print one stderr line and exit 1. SIGINT and SIGTERM close the chart watcher and events streams, stop accepting connections, drain requests for up to five seconds, flush the store, release the lock and exit 0.
 - `src/server.ts` serves the app with `Bun.serve`. Bun globals and runtime imports stay in `src/main.ts` and `src/server.ts`; only `main.ts` reads `process`. Node built-ins (`node:*`) are allowed in `main.ts`, `server.ts`, `token.ts`, `assets.ts`, `guards.ts`, `file-store/**` and `theme-store/**`.
 - `src/app.ts` builds the app from its options (folder, token, version, assets, logger and a required chart store). It must stay a plain fetch handler, so the same app runs in `app.request()` tests and could run on another runtime.
 - `src/router.ts` exports `createRouter()`. Every route module builds its router with it.
@@ -35,7 +35,7 @@ Expected startup failures use `UsageError` with a corrective stderr line. Unexpe
 
 `requestLogger` omits guard refusals (421 and 403). Other requests produce one `request` record with `requestId`, `method`, `route` (the pattern, never the URL with its query), `status` and `durationMs`. Health probes log at debug.
 
-The local CLI uses level `warn` and writes logs to stderr, leaving stdout for its four startup lines. Guard refusals produce only one warning per remote address; the address history clears before adding an address beyond its 1024-entry limit.
+The local CLI writes every record at the configured level to the log files, and warnings and errors to stderr too, leaving stdout for its startup lines. With `OPENSTUDIO_LOG_STDOUT=1`, which the Docker image sets, records at the configured level go to stdout as JSON lines instead and stderr gets none. Guard refusals produce only one warning per remote address; the address history clears before adding an address beyond its 1024-entry limit.
 
 ## Token files
 
@@ -200,7 +200,7 @@ for the server's lifetime, like the events stream itself.
 Listener failures are caught individually and logged through pino; they cannot
 fail a landed write or prevent delivery to another listener.
 
-Watcher startup, runtime and refresh errors go through pino on stderr. The watcher
+Watcher startup, runtime and refresh errors go through pino. The watcher
 also watches the parent directory to follow a replaced `charts/`. It retries errors
 with backoff from 100 ms to a two-second cap, logs once per outage and successful
 re-arm, and rescans

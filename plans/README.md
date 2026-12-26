@@ -1,6 +1,6 @@
 # OpenStudio roadmap
 
-Updated 25 December 2026 in the [chart links merge](archive/33-chart-links.md). [Completed plans and delivery records](archive/README.md) · [Original roadmap and research](archive/roadmap-2026-12-19.md)
+Updated 25 December 2026 in the [organization hosting merge](archive/34-enterprise-hosting.md). [Completed plans and delivery records](archive/README.md) · [Original roadmap and research](archive/roadmap-2026-12-19.md)
 
 A newsroom can run OpenStudio in Docker, invite members, sign in with an organization and publish a chart at a stable address. Corrections keep the same embed code. The default installation serves reader files from disk. No cloud account is required.
 
@@ -26,6 +26,7 @@ Verify the optional public deployment before opening the demo to visitors. **Liv
 | [21 · OpenChart engine](21-openchart-engine-work.md) and [23 · Animated changes](23-animated-chart-changes.md) | Land engine changes before their consumers. Check ordinary transitions against the installed OpenChart version. Timed playback shipped separately. |
 | [27 · Docs and demos](27-docs-and-demos/README.md) | All seven implementation phases landed. The five-tester session remains open. |
 | [33 · Chart link follow-ups](archive/33-chart-links.md#follow-ups) | Links that open an OpenChart spec in Studio shipped. The four new statistics functions for the assistant and MCP tools, links opened before server setup finishes, and links to stored charts remain open. |
+| [34 · Hosting follow-ups](archive/34-enterprise-hosting.md#follow-ups) | On main; 0.2.0 isn't released yet and waits for npm publishing to be set up. Trying Entra ID, Okta and the AWS template on live accounts, CloudFront purge, a way to recover a sole admin without a password, and unlinking a member's organization sign-in remain open. |
 | [34 · Charts in a site's repository](34-charts-in-a-repo.md) | Draft. An agent or person makes charts in a folder inside a site's repo, and the site draws them from the files. OpenData Labs is the first user. |
 | [Blog articles](blog-seo-articles.md) | Eight published. Posts 2 and 4 remain drafts. |
 | [29 · Timed sequence follow-ups](archive/deliver-animation-sequences.md#follow-ups) | Timed line charts shipped. Author and reader studies, provider trials and a physical phone measurement remain open. |
@@ -35,6 +36,7 @@ Phase 3 includes [17 · Stories and scrollytelling](17-stories-and-scrollytellin
 ## Recent deliveries
 
 - **26 December** · [Chart links that open well](archive/deliver-link-friction.md): years in linked tables get line, area and column suggestions, phones can copy the link, and the sign-in page says a chart is waiting.
+- **25 December** · [Hosting for an organization](archive/34-enterprise-hosting.md), version 0.2.0: staff sign in with the organization's account, charts publish to its own bucket and CDN, backups and an audit log run on their own, and the docs cover a team server, Kubernetes and AWS. A hosted service, where offered, is [one instance per customer](../docs/hosting-for-customers.md).
 - **25 December** · [Chart links](archive/33-chart-links.md) open an OpenChart spec in Studio from any site, and survive sign-in. OpenChart moved to 10.0.0-rc.4.
 - **20 December, local main** · [Self-hosted accounts](archive/12-self-hosted-server.md) now support optional organization sign-in and SMTP. Passwords and manual links still work without either service. [Hosted embeds](archive/13-publish-and-hosted-embeds.md) include version links, correction and takedown.
 

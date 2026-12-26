@@ -1,12 +1,12 @@
 ---
 title: Troubleshooting
-description: Find setup failures by symptom, then check the local server logs.
+description: Find a failure by the message you see, then check the server's logs.
 section: configuration
 order: 2
-updated: 2026-12-06
+updated: 2026-12-25
 ---
 
-Use the table for your setup to get the editor or agent connected again. Local mode writes details to `<folder>/.openstudio/logs/`; a static build has no server log, so check the browser console and your host's logs.
+Search this page for the message you see. If the server won't start, `docker compose logs openstudio` ends with the reason. Everything else is in the [log files](#find-the-logs). A static build has no server log, so check the browser console and your host's logs.
 
 ## Local mode
 
@@ -17,6 +17,8 @@ Messages containing a path or process number below show `/data` and `123` as exa
 | “Local mode listens on this computer only. Use --host 127.0.0.1.” | A native server was given another bind address | Remove `--host` or use `127.0.0.1`. |
 | HTTP 421, empty body | Host isn't a loopback name | Use `http://127.0.0.1:6170/`. To serve a domain, set a public URL as [Run it with Docker](/docs/self-hosting/docker/) shows. |
 | “Another OpenStudio is using this folder (process 123). Stop it first.” | Another server owns the folder lock | Stop that process before starting another. |
+| “Another OpenStudio on web-2 is using this folder. Stop it first. Only one server can use a data folder.” | A container or machine named web-2 is running on the same data folder | Run one replica per data folder, and stop the old container before starting the new one. |
+| “Another OpenStudio took over /data. Stopping so only one server writes to it.” | This server was paused or cut off for 20 seconds, and another one started on its folder | Keep the newer server, and check why two were started. |
 | “Cannot write to /data. Choose a folder you can write to.” | Folder is read-only or belongs to another user | Choose a writable folder or fix its ownership. |
 | “This chart is open in another tab. Take over to edit here.” | Another tab holds the chart lock | Close that chart there or press **Take over** here. |
 | “Open the link the terminal printed to use OpenStudio.” | The browser lacks the token session cookie | Open the printed token link again. |
@@ -35,11 +37,27 @@ It lists the process using that port, or exits with no rows when the port is fre
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | “Cannot write to /data. Choose a folder you can write to.” | The container user can't write the bind mount | Create the host folder first and use the documented `--user` setting. |
-| HTTP 421 through a domain | The Host doesn't match `OPENSTUDIO_PUBLIC_URL`, or none is set | Set `OPENSTUDIO_PUBLIC_URL` to the address you open, and check that the proxy forwards its Host header. |
+| HTTP 421, or “This OpenStudio is set up for https://studio.example.org, and the request asked for wrong.example.org.” | The address people opened, or the Host header the proxy sent, isn't the one in `OPENSTUDIO_PUBLIC_URL` | Open the address in the message. If you already did, have the proxy forward `Host`. If the server moved, change `OPENSTUDIO_PUBLIC_URL`. |
+| “Checking whether another OpenStudio is using /data. This takes up to 20 seconds.” | The last server on this folder crashed or was killed | Wait. It starts on its own if the other server is gone. |
+| “Another OpenStudio on web-2 is using this folder. Stop it first. Only one server can use a data folder.” | Another container is running on the same folder | `docker ps` finds it. Stop it, and stop the old container before starting a new one when you upgrade. |
+| “OpenStudio 0.2.0 doesn't read OPENSTUDIO_PUBLIC_ULR. Check the spelling and the version.” | A setting in `.env` is misspelled, or belongs to another version | Fix the name using the [configuration reference](/docs/configuration/reference/#environment-variables), then run `docker compose up -d`. The server runs without the setting until then. |
+| The browser warns about the certificate, or can't connect | Caddy couldn't get a certificate | `docker compose logs caddy` gives the reason. Check that DNS points at this server and that port 80 is open to the internet. |
+| The container restarts while drawing images | It ran out of memory | Give it 2 GB. |
 | HTTP 404 on `/mcp` | Container started without a public URL, `OPENSTUDIO_TOKEN` or `--token` | Recreate it with one of them set. |
 | Container runs but health check fails after a port change | The image probes container port 6170 | Change only the host side of the port mapping; don't pass `--port`. |
 
+## A full disk
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| “The data folder's disk is 93% full” in **Admin → System**, or `disk almost full` in the log | The disk that holds the charts is at least 90% full. The server checks at start and once a day | Free space before it fills. Look at backups and published files first. |
+| “The chart folder is full. Free some space and try again.” | A chart couldn't be saved | Free space, then retry while the tab is still open. |
+| “The chart folder /data is full. Free some space and start again.” | The server couldn't write at start | Free space, then run `docker compose up -d`. |
+| `Log file disabled after a write failure` on standard output | A log file couldn't be written | Free space and restart the server. Until then that log file has a gap. |
+
 ## Accounts start-up
+
+The [configuration reference](/docs/configuration/reference/#environment-variables) lists what every other setting refuses.
 
 | Symptom | Fix |
 | --- | --- |
@@ -49,6 +67,54 @@ It lists the process using that port, or exits with no rows when the port is fre
 | `Accounts mode doesn't use OPENSTUDIO_TOKEN. Unset it.` | Unset the token and omit `--token`. |
 | `Accounts mode needs an https:// public URL, or http://127.0.0.1 or http://localhost to try it on one machine.` | Use HTTPS or a permitted loopback URL. |
 | `This data folder was written by a newer OpenStudio. Update this install.` | Update the install. |
+
+## Passwords and invites
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| “Wrong email or password” | One of them is wrong, or this person has only used organization sign-in | An admin can open **Members** and create a reset link. |
+| “Too many attempts” with “Wait N seconds, then try again.” | More than three wrong passwords for this email. The wait doubles from 5 seconds up to 15 minutes | Wait, or use a reset link. |
+| “Too many attempts from this network” | More than 30 sign-in forms sent from one address in 10 minutes. Behind a proxy, everyone can look like one address | Wait 10 minutes. Check that `OPENSTUDIO_TRUST_PROXY=1` is set and the proxy sends `X-Forwarded-For`. |
+| “This invite link can't be used” | It was used, revoked or is over seven days old | Create a new one in **Members**. |
+| “Passwords are turned off here. Sign in with your organization.” | `OPENSTUDIO_OIDC_ONLY=1` | Use the organization button. If the provider is down, see [Get back in](/docs/self-hosting/organization-sign-in/#get-back-in-when-the-provider-fails). |
+
+## Organization sign-in
+
+Most of these also leave a `sign_in_failed` line in the [audit log](/docs/configuration/reference/#audit-log). Its `reason` is in the second column, and `code` says what the provider or the network answered:
+
+```sh
+docker compose logs --no-log-prefix openstudio | grep sign_in_failed
+```
+
+| What the page says | `reason` | Cause | Fix |
+| --- | --- | --- | --- |
+| “Organization sign-in is off” | `organization_off` | The switch is off, or the issuer or client ID changed since it was turned on | An admin turns on **Allow organization sign-in** in **Admin → Sign-in**. |
+| “Your organization's sign-in isn't responding” | `provider_unavailable` | The server couldn't reach the provider within 5 seconds, or the issuer is wrong | Open the issuer followed by `/.well-known/openid-configuration` from the server with `curl`. If it fails, fix the issuer or let the server reach that host. |
+| “This sign-in attempt expired” | none | It took over 10 minutes, finished in another browser, or the server restarted in between | Start again from the sign-in page. |
+| “Your organization's sign-in didn't go through” | `provider_rejected` | The person cancelled, or the provider refused the server. `code` is `access_denied` for a person who cancelled or isn't assigned to the app, and usually `invalid_client` for a wrong or expired client secret | For `invalid_client`, create a new client secret, put it in `.env` and run `docker compose up -d`. |
+| “Your organization hasn't verified your email” | `email_unverified` | The provider sent no verified email address | For Entra ID, set `OPENSTUDIO_OIDC_TRUST_EMAIL=1` and check that the person has an email address in the directory. Elsewhere, verify the address at the provider. |
+| “No account here matches your organization sign-in” | `no_account` | No member, invite or allowed domain matches the email the provider sent. Removed members see this too | Invite that address, or add its domain to `OPENSTUDIO_OIDC_ALLOWED_DOMAINS`. |
+| “Your account is linked to a different organization sign-in” | `linked_elsewhere` | The member's email is linked to another provider account. This happens to everyone when an Entra app registration is replaced | Go back to the old registration. Otherwise remove the member and invite them again. Their charts stay. |
+
+If the provider itself shows an error about the redirect address, the callback URL registered there differs from `https://studio.example.org/sign-in/oidc/callback`.
+
+## A chart won't publish
+
+The author sees “Published files could not be updated. Try again. If it keeps failing, ask an admin to check the server log.” The cause is in the `Publication failed` line of the server log:
+
+```sh
+docker compose logs --no-log-prefix openstudio | grep 'Publication failed'
+```
+
+Look at its `storage`, `causeName` and `causeCode` fields:
+
+| What the line says | Cause | Fix |
+| --- | --- | --- |
+| `storage` ends in `(HTTP 403)` | The bucket refused the key or role | Allow reading, writing and deleting objects in this bucket and prefix. |
+| `storage` says “did not answer”, with a `causeCode` such as `ConnectionRefused` | The server couldn't reach the storage service | Check `OPENSTUDIO_S3_ENDPOINT` and your outbound firewall rules. |
+| `storage` says “found no credentials” | `OPENSTUDIO_S3_AUTH=aws` is set, but the machine has no role | Attach a role to the machine, task or pod. |
+
+`requestId` matches the failed request in `server.log`. If the log says `publication storage changed`, see [Change where charts are published](/docs/self-hosting/back-up-and-upgrade/#change-where-charts-are-published).
 
 ## Backup and restore
 
@@ -97,9 +163,11 @@ Paths and hosts in these messages appear as `${directory}`, `${folder}`, `${snap
 
 ## Find the logs
 
-Local mode and Docker write JSON lines in `<folder>/.openstudio/logs/`: `server.log` for activity, `mcp.log` for tool calls, and `errors.log` for warnings and failures. In Docker, read them in the host folder you mounted at `/data`. There is no top-level `logs/` directory.
+The server writes JSON lines in `<folder>/.openstudio/logs/`. With Docker Compose, that is `./data/.openstudio/logs/`, and `docker compose logs openstudio` shows the same records. Start with `errors.log`, which holds only warnings and errors. The [configuration reference](/docs/configuration/reference/#log-files) describes each file.
 
-`--log-level` changes the server file's level; stderr stays at `warn`. MCP arguments are omitted unless `--log-mcp-args` is set, which records up to 4 KB per call and can include chart data. Logs rotate at 20 MiB with five older generations, and also rotate on startup.
+For more detail, set `OPENSTUDIO_LOG_LEVEL=debug` in `.env`, run `docker compose up -d` and repeat the problem. Outside Docker, use `--log-level debug`.
+
+Tool calls from agents are in `mcp.log`, without their arguments. `--log-mcp-args` adds up to 4 KB of arguments per call, which can include chart data.
 
 ## Next
 

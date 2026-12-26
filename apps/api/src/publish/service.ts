@@ -14,8 +14,18 @@ import type { AccountsDeps } from '../accounts/deps';
 import type { Member } from '../accounts/types';
 import type { Logger } from '../logging';
 import type { RouteStore } from '../routes/charts';
-import { buildPublication, type ReaderBuild } from './build';
-import { commitFiles, type PublicationStore, recoverFiles, rollback, stageFiles } from './journal';
+import { diskReaderBase, type ReaderAddresses } from './addresses';
+import { buildPublication, type ReaderBuild, replacementAssets } from './build';
+import { storedFile } from './inventory';
+import {
+  commitFiles,
+  type PublicationStore,
+  recoverFiles,
+  rollback,
+  sharedHere,
+  stageFiles,
+} from './journal';
+import { currentLocation } from './location';
 import { defaultLimits } from './quota';
 import {
   editionKeys,
@@ -35,6 +45,8 @@ import { publicationWriter } from './writer';
 
 export interface PublishOptions {
   storage: PublishStorage;
+  /** This server's own disk, when `storage` is a bucket. It still serves what was published there. */
+  disk?: PublishStorage;
   writer?: ReturnType<typeof publicationWriter>;
   reader: ReaderBuild;
   limits?: typeof defaultLimits;
@@ -56,6 +68,7 @@ export function createPublishing(deps: Dependencies) {
   const { db } = deps.accounts;
   const writer = deps.writer ?? publicationWriter();
   const write = publicationQueue(deps, writer);
+  const addresses = readerAddresses(deps);
   return {
     async status(id: string, actor: Member) {
       const row = publication(db, id);
@@ -63,17 +76,20 @@ export function createPublishing(deps: Dependencies) {
       if (!chart && !row) throw new ChartNotFoundError(id);
       const fingerprint =
         chart && row?.published ? publishedFingerprint(parseProject(chart.body)) : undefined;
-      return publicationStatus(db, id, actor, { base: deps.reader.base, fingerprint });
+      return publicationStatus(db, id, actor, { addresses, fingerprint });
     },
-    list: () => ({ enabled: publishingEnabled(db), charts: publishedCharts(db, deps.reader.base) }),
+    list: () => ({ enabled: publishingEnabled(db), charts: publishedCharts(db, addresses) }),
     configure(enabled: boolean) {
+      const changed = publishingEnabled(db) !== enabled;
       setPublishingEnabled(db, enabled);
-      return { enabled };
+      return { enabled, changed };
     },
     publish: (id: string, actor: Member, revision: number, input: PublishInput) =>
       write((state) => publish(deps, state, { id, actor, revision, input })),
     unpublish: (id: string, actor: Member, version: number) =>
-      write((state) => takedown(state, id, actor, { version, base: deps.reader.base })),
+      write((state) =>
+        takedown(state, id, actor, { version, addresses, assets: deps.reader.assets }),
+      ),
     deleteChart: (id: string, remove: () => Promise<void>) =>
       writer.hold(async () => {
         if (publication(db, id)?.published) throw new PublishRefusedError('publish_live');
@@ -140,14 +156,22 @@ async function publish(
         fingerprint,
       }),
   });
-  return publicationStatus(db, id, actor, { base: deps.reader.base, fingerprint });
+  return publicationStatus(db, id, actor, { addresses: readerAddresses(deps), fingerprint });
+}
+
+function readerAddresses({ reader, accounts }: Dependencies): ReaderAddresses {
+  return { base: reader.base, disk: diskReaderBase(accounts.site) };
 }
 
 async function takedown(
   state: PublicationStore,
   id: string,
   actor: Member,
-  { version, base }: { version: number; base: string },
+  {
+    version,
+    addresses,
+    assets,
+  }: { version: number; addresses: ReaderAddresses; assets: ReaderBuild['assets'] },
 ) {
   const { db, storage } = state;
   const row = publication(db, id);
@@ -157,19 +181,29 @@ async function takedown(
   if (version !== row.version) throw new StaleVersionError(row.version);
   const prefix = `c/${row.publicId}/`;
   const pinned = editions(db, id);
-  const runtime = new URL(`runtime/${pinned[0].runtime}/runtime.js`, base);
+  // After a move, the runtime the page reports its height through and the chart's loader have to
+  // follow it.
+  const own = `runtime/${pinned[0].runtime}/runtime.js`;
+  const here = currentLocation(db);
+  const complete =
+    storedFile(db, `${prefix}embed.js`)?.location === here && (await sharedHere(state, own, here));
+  const runtime = complete ? { entry: own, files: [] } : await replacementAssets(assets, prefix);
   const page: PublishedFile = {
     key: `${prefix}index.html`,
     cache: 'stable',
     contentType: 'text/html; charset=utf-8',
-    contents: unavailablePage(Math.min(row.height, 10000), runtime.href),
+    contents: unavailablePage(Math.min(row.height, 10000), addresses.base + runtime.entry),
   };
-  const files = await stageFiles(state, [page], null);
-  await storage.put(page);
+  const files = await stageFiles(state, [...runtime.files, page], null);
+  for (const file of files) await storage.put(file);
   const remove = [...editionKeys(pinned), `${prefix}fallback.png`];
   const purge = [...remove, page.key, `${prefix}embed.js`];
-  commitFiles(state, files, { remove, purge, record: () => recordTakedown(db, id) });
-  return publicationStatus(db, id, actor, { base });
+  commitFiles(state, files, {
+    remove,
+    purge,
+    record: () => recordTakedown(db, id, `${addresses.base}${prefix}`),
+  });
+  return publicationStatus(db, id, actor, { addresses });
 }
 
 function publicationQueue(deps: Dependencies, writer: ReturnType<typeof publicationWriter>) {

@@ -93,9 +93,7 @@ function settings(endpoint: string, extra: Partial<BucketSettings> = {}): Bucket
     endpoint,
     region: 'auto',
     bucket: 'publications',
-    accessKeyId: 'key-id',
-    secretAccessKey: SECRET,
-
+    credentials: { accessKeyId: 'key-id', secretAccessKey: SECRET },
     ...extra,
   };
 }

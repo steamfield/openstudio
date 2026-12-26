@@ -1,6 +1,6 @@
 /** Coordinates member lists, filters and the admin action dialogs, and the demo's Requests tab. */
 import { useRef, useState } from 'react';
-import type { AccountsApi } from '../accounts/api';
+import type { AccountProfile, AccountsApi } from '../accounts/api';
 import { demoEnabled } from '../app/demo';
 import { Button, Loading, Notice, Tab, TabList, TabPanel, Tabs, useLoadingTransition } from '../ui';
 import { AccessRequests } from './AccessRequests';
@@ -16,7 +16,7 @@ import { useMembers } from './use-members';
  * The Members tab. On the demo it splits into People and the access Requests queue, which
  * ordinary installs have no route for.
  */
-export function MembersPage({ api, me }: { api: AccountsApi; me: string | null }) {
+export function MembersPage({ api, me }: { api: AccountsApi; me: AccountProfile | null }) {
   const [view, setView] = useState<'people' | 'requests'>('people');
   if (!demoEnabled()) return <MemberList api={api} me={me} />;
   return (
@@ -38,7 +38,7 @@ export function MembersPage({ api, me }: { api: AccountsApi; me: string | null }
 }
 
 /** Loads Members from the server and keeps the filters across action refreshes. */
-function MemberList({ api, me }: { api: AccountsApi; me: string | null }) {
+function MemberList({ api, me }: { api: AccountsApi; me: AccountProfile | null }) {
   const { data, error, refresh, failure, act } = useMembers(api);
   const [query, setQuery] = useState('');
   const [role, setRole] = useState<RoleFilter>('all');
@@ -88,7 +88,8 @@ function MemberList({ api, me }: { api: AccountsApi; me: string | null }) {
             me && (
               <MembersTable
                 members={members}
-                me={me}
+                me={me.id}
+                passwords={me.passwords}
                 now={now}
                 onRole={(member) =>
                   void act(() =>

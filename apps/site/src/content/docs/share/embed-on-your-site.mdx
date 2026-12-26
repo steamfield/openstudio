@@ -1,15 +1,17 @@
 ---
 title: Embed it on your site
-description: Download an interactive chart as a folder and upload it to your own website or CMS.
+description: Put an interactive chart in an article, from a downloaded folder or a team server's public link.
 section: share
 order: 2
-updated: 2026-12-09
+updated: 2026-12-25
 ---
 
 import Walkthrough from '../../../components/docs/Walkthrough.astro';
 import EmbedOnYourSite from '../../../docs-demos/share/embed-on-your-site/EmbedOnYourSite';
 
-Put an interactive chart in your article by downloading an embed folder and uploading it to your own web server or CMS. Open **Publish**, then choose **Embed** at the top of the panel. Hosted publishing, where OpenStudio keeps the folder and gives you a link, isn't available yet.
+Put an interactive chart in your article by downloading an embed folder and uploading it to your own web server or CMS. Open **Publish**, then choose **Embed** at the top of the panel.
+
+If your organization runs a [team server](/docs/self-hosting/set-up-for-a-team/), it can host the chart for you. Skip to [Publish from a team server](#publish-from-a-team-server).
 
 <Walkthrough demo="docs/share/embed-on-your-site">
   <EmbedOnYourSite client:visible />
@@ -40,9 +42,23 @@ The zip contains one folder with `index.html`, the chart's data and settings, th
 
 Turn on **Get the data** to add a CSV download link under the embedded chart. CSV is a plain-text table that readers can open in a spreadsheet. Choose the columns in **Columns readers can download**. Keep at least one selected, or turn off **Get the data**. If a refresh removes every selected column, the link disappears. Choose a new column to restore it.
 
-## Replace a published chart
+## Replace an uploaded chart
 
 The embed holds a copy of your chart. Editing the chart in OpenStudio doesn't change the copy on your site. Make your fix, download the embed again and replace the uploaded folder. The embed code stays the same as long as the folder keeps its address.
+
+## Publish from a team server
+
+On a server with accounts, the **Publish** step also has **Publish chart**. The server puts the chart at a public link, so there is no folder to upload. Anyone with the link can see the chart and its data.
+
+1. Select **Hide from search engines** if the chart's own page shouldn't be listed.
+2. Press **Publish chart**. The card then says "Published version 1." and shows the **Public link**.
+3. Under **Embed code**, choose **Responsive**, **Iframe** or **Image link**, copy the code and paste it into your article. **Image link** is a picture of the chart that links to the interactive one, for a CMS that allows neither scripts nor iframes.
+
+Later edits stay private until you press **Republish**. The link and embed code don't change, and articles show the new version within about a minute. If a correction makes the chart taller or shorter, copy the **Iframe** code again, because its height is fixed.
+
+**Unpublish** takes the chart down. Articles that embed it then say "This chart is no longer available", so remove the code from them too. Only the person who last published the chart, or an admin, can do this.
+
+If you don't see **Publish chart**, you're not on a server with accounts, or an admin has turned publishing off. Whoever runs the server can [serve these charts from your own CDN](/docs/self-hosting/publish-to-your-cdn/).
 
 ## If the embed doesn't work
 

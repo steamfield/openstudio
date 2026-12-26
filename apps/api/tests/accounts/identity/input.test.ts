@@ -37,6 +37,8 @@ for (const value of [
   'a@b',
   'a b@c.org',
   'a@.org',
+  'r&d@example.org',
+  'dana@exa_mple.org',
   `${'a'.repeat(249)}@b.org`,
 ]) {
   test(`invalid email ${JSON.stringify(value)} gets the email refusal`, () => {

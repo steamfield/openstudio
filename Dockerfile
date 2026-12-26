@@ -16,10 +16,12 @@ COPY --from=build /src/apps/api/dist/fonts ./fonts
 COPY --from=build /src/apps/api/dist/web ./web
 RUN mkdir -p /data && chown bun:bun /data
 ENV OPENSTUDIO_DOCKER=1
+# Container log collectors read stdout.
+ENV OPENSTUDIO_LOG_STDOUT=1
 USER bun
 VOLUME /data
 EXPOSE 6170
-HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=3 \
     CMD ["bun", "-e", "fetch('http://127.0.0.1:6170/_studio/v1/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 ENTRYPOINT ["bun", "/app/main.js"]
 CMD ["local", "/data", "--host", "0.0.0.0", "--no-open"]

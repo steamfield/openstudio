@@ -1,5 +1,5 @@
 /** Creates portable folder snapshots while chart and theme writes are held. */
-import { createReadStream, createWriteStream } from 'node:fs';
+import { chmodSync, createReadStream, createWriteStream } from 'node:fs';
 import * as nodeFs from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -7,15 +7,24 @@ import { StoreFullError } from '@openstudio/library/errors';
 import {
   type BackupManifest,
   COPIED_ROOTS,
+  completedSnapshots,
   EXCLUDED_STATE,
   MANIFEST_FILE,
   readManifest,
+  type Snapshot,
+  scheduledDirectory,
   snapshotName,
 } from './backup-format';
 import { schemaVersion } from './db/migrate';
 import type { SqlDatabase } from './db/sqlite';
 import { hasCode } from './file-store/io';
 import type { Logger } from './logging';
+
+/** A scheduled snapshot whose deletion has started. */
+const PRUNED_NAME = /^\.\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z(-\d+)?\.pruned$/;
+
+/** Every new ext4 volume has this folder at its root, so a restore onto one can't expect it gone. */
+const LOST_AND_FOUND = 'lost+found';
 
 /** Filesystem operations used to copy and publish snapshots. */
 export type BackupFs = Pick<
@@ -36,13 +45,13 @@ export interface Holdable {
 /** A server's backup destination and snapshot operation. */
 export interface Backups {
   readonly directory: string;
-  /** Writes a completed snapshot.
+  /** Writes a completed snapshot. A scheduled one goes in the destination's `scheduled` folder.
    * @throws Unexpected source, database, hold and programming errors.
    * @throws {BackupRunningError} When another backup is running.
    * @throws {BackupFailedError} When the destination cannot be written.
    * @throws {StoreFullError} With "There is not enough space for the backup in ${directory}. Free some space, or set OPENSTUDIO_BACKUP_DIR to another disk." when full.
    */
-  take(): Promise<BackupManifest & { name: string; path: string }>;
+  take(options?: { scheduled?: true }): Promise<Snapshot>;
 }
 /** Refuses overlapping backups. */
 export class BackupRunningError extends Error {
@@ -82,13 +91,14 @@ export function createBackups(options: {
   let running = false;
   return {
     directory: options.directory,
-    async take() {
+    async take({ scheduled } = {}) {
       if (running) throw new BackupRunningError();
       running = true;
       try {
         const snapshot = async () => {
-          await removePartials(options);
-          return takeSnapshot(options);
+          const target = scheduled ? scheduledDirectory(options.directory) : options.directory;
+          await prepareDestination(options, target);
+          return takeSnapshot(options, target);
         };
         const work = () => (options.themes ? options.themes.hold(snapshot) : snapshot());
         const holdStores = () => (options.store ? options.store.hold(work) : work());
@@ -100,16 +110,34 @@ export function createBackups(options: {
   };
 }
 
-/** Removes abandoned staging entries before starting a new snapshot.
- * @throws {BackupFailedError} When the destination cannot be created or cleaned.
+/** Creates the target folder and clears what interrupted snapshots of either kind left behind.
+ * @throws {BackupFailedError} When a destination cannot be created or cleaned.
  * @throws {StoreFullError} When the destination is full.
- * @throws Filesystem errors when the destination cannot be listed.
+ * @throws Filesystem errors when a destination cannot be listed.
  */
-async function removePartials(options: Parameters<typeof createBackups>[0]): Promise<void> {
-  const { directory, logger } = options;
+async function prepareDestination(
+  options: Parameters<typeof createBackups>[0],
+  target: string,
+): Promise<void> {
   const fs: BackupFs = options.fs ?? nodeFs;
-  await destinationWrite(directory, () => fs.mkdir(directory, { recursive: true }));
-  for (const name of await fs.readdir(directory)) {
+  await destinationWrite(target, () => fs.mkdir(target, { recursive: true }));
+  for (const directory of [options.directory, scheduledDirectory(options.directory)])
+    await removePartials(directory, fs, options.logger);
+}
+
+/** Removes abandoned staging entries from one folder, if it exists.
+ * @throws {BackupFailedError} When an entry cannot be removed.
+ * @throws Filesystem errors when the folder cannot be listed.
+ */
+async function removePartials(directory: string, fs: BackupFs, logger?: Logger): Promise<void> {
+  let names: string[];
+  try {
+    names = await fs.readdir(directory);
+  } catch (error) {
+    if (hasCode(error, 'ENOENT') || hasCode(error, 'ENOTDIR')) return;
+    throw error;
+  }
+  for (const name of names) {
     if (!/^\..*\.partial$/.test(name)) continue;
     await destinationWrite(directory, () =>
       fs.rm(join(directory, name), { recursive: true, force: true }),
@@ -118,16 +146,50 @@ async function removePartials(options: Parameters<typeof createBackups>[0]): Pro
   }
 }
 
+/** Deletes the oldest scheduled snapshots beyond `keep`, never the one just taken.
+ * Each is renamed before it is emptied, so an interrupted deletion can't pass for a snapshot.
+ * @param latest - Name of the snapshot just taken. It counts as kept even when a wrong clock gave
+ * older snapshots later names.
+ * @throws {AggregateError} When some snapshots could not be deleted. The others are gone.
+ * @throws Filesystem errors when the scheduled folder cannot be listed.
+ */
+export async function pruneScheduled(
+  directory: string,
+  { keep, latest }: { keep: number; latest: string },
+): Promise<void> {
+  const scheduled = scheduledDirectory(directory);
+  const older: Snapshot[] = [];
+  for await (const snapshot of completedSnapshots(scheduled))
+    if (snapshot.name !== latest) older.push(snapshot);
+  const failures: unknown[] = [];
+  const attempt = (work: Promise<void>) =>
+    work.catch((error: unknown) => {
+      failures.push(error);
+    });
+  for (const { name, path } of older.slice(keep - 1).reverse())
+    await attempt(nodeFs.rename(path, join(scheduled, `.${name}.pruned`)));
+  for (const name of await nodeFs.readdir(scheduled))
+    if (PRUNED_NAME.test(name))
+      await attempt(nodeFs.rm(join(scheduled, name), { recursive: true, force: true }));
+  if (failures.length)
+    throw new AggregateError(failures, 'Some old scheduled backups could not be deleted.', {
+      cause: failures[0],
+    });
+}
+
 /** Copies a held folder and publishes its manifest atomically.
  * @throws {BackupFailedError} When the destination cannot be written.
  * @throws Unexpected source, database, inventory or cleanup errors.
  * @throws {StoreFullError} When the destination is full.
  */
-async function takeSnapshot(options: Parameters<typeof createBackups>[0]) {
-  const { folder, directory, db, version, logger } = options;
+async function takeSnapshot(options: Parameters<typeof createBackups>[0], directory: string) {
+  const { db, version, logger } = options;
   const fs: BackupFs = options.fs ?? nodeFs;
   let partial: string | undefined;
   try {
+    // Real paths, because either setting may reach the same place through a link.
+    const folder = await nodeFs.realpath(options.folder);
+    const destination = await nodeFs.realpath(options.directory);
     const createdAt = options.now();
     const name = await availableName(directory, snapshotName(createdAt), fs);
     const staging = join(directory, `.${name}.partial`);
@@ -144,8 +206,8 @@ async function takeSnapshot(options: Parameters<typeof createBackups>[0]) {
           fs,
           directory,
           excluded: (path) =>
-            resolve(path) === resolve(directory) ||
-            (resolve(join(path, '..')) === resolve(folder, '.openstudio') &&
+            resolve(path) === destination ||
+            (resolve(join(path, '..')) === join(folder, '.openstudio') &&
               EXCLUDED_STATE.some((name) => name === basename(path))),
         });
     }
@@ -187,7 +249,7 @@ export async function restoreSnapshot(
   try {
     const manifest = await restoreManifest(snapshot, options.knownSchema);
     existing = await exists(folder, fs);
-    if (existing && (await fs.readdir(folder)).length !== 0)
+    if (existing && (await fs.readdir(folder)).some((name) => name !== LOST_AND_FOUND))
       throw new RestoreRefusedError(
         `Restore into a new or empty folder. ${folder} already has files.`,
       );
@@ -346,6 +408,8 @@ async function copyStream(
 function vacuumInto(db: SqlDatabase, path: string, directory: string): void {
   try {
     db.prepare('VACUUM INTO ?').run(path);
+    // SQLite creates the copy with the default mode, and it holds sessions and password hashes.
+    chmodSync(path, 0o600);
   } catch (cause) {
     if (hasCode(cause, 'SQLITE_FULL')) throw backupFailure(directory, cause);
     throw cause;

@@ -152,8 +152,7 @@ test('a bucket offers purge only when a zone is configured', () => {
     endpoint: 'https://account.r2.cloudflarestorage.com',
     region: 'auto',
     bucket: 'publications',
-    accessKeyId: 'key-id',
-    secretAccessKey: 'secret',
+    credentials: { accessKeyId: 'key-id', secretAccessKey: 'secret' },
   };
   expect(withCachePurge(s3Publications(bucket), BASE).purge).toBeUndefined();
   expect(

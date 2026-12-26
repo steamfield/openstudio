@@ -1,9 +1,11 @@
 /** MCP availability and bearer authentication across the container boundary. */
+
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { processHarness } from '../helpers/process';
 
 const root = resolve(import.meta.dirname, '../../../..');
@@ -124,7 +126,7 @@ test('the token container requires a bearer token for MCP initialize', async () 
       result: {
         protocolVersion: '2025-11-25',
         capabilities: { tools: { listChanged: true } },
-        serverInfo: { name: 'openstudio', version: '0.1.0' },
+        serverInfo: { name: 'openstudio', version: APP_VERSION },
       },
     },
   ]);

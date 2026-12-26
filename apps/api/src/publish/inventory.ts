@@ -2,7 +2,14 @@
 import type { PublishedFile } from '@openstudio/core/published-folder';
 import type { SqlDatabase } from '../db/sqlite';
 
-type Stored = { key: string; cache: PublishedFile['cache']; contentType: string; bytes: number };
+type Stored = {
+  key: string;
+  cache: PublishedFile['cache'];
+  contentType: string;
+  bytes: number;
+  /** Where the object was last stored, as `storageLocation` names it; empty when unknown. */
+  location: string;
+};
 /** Only objects in the committed inventory can be read from the public route. */
 export function storedFile(db: SqlDatabase, key: string) {
   return db
@@ -17,12 +24,16 @@ export function sizeOf(file: PublishedFile) {
     : file.contents.byteLength;
 }
 
-/** Until commit, the old stable bytes in the undo journal are the public version. */
-export function committedBytes(db: SqlDatabase, key: string, bytes: Uint8Array | null) {
+/** Until commit, the old stable bytes in a location's undo journal are its public version. */
+export function committedBytes(
+  db: SqlDatabase,
+  { key, location }: { key: string; location: string },
+  bytes: Uint8Array | null,
+) {
   const pending = db
     .prepare<{ previous: Uint8Array | null }>(
-      "SELECT previous FROM publish_journal WHERE key=? AND action IN ('restore','remove')",
+      "SELECT previous FROM publish_journal WHERE key=? AND location=? AND action IN ('restore','remove')",
     )
-    .get(key);
+    .get(key, location);
   return pending ? pending.previous : bytes;
 }

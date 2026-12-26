@@ -1,24 +1,24 @@
-/** Covers signed cookies, per-session CSRF and immediate access changes through real Better Auth. */
+/**
+ * Covers signed cookies, per-session CSRF, immediate access changes, the session cap and the end of
+ * password sessions through real Better Auth.
+ */
 
 import { afterEach, expect, setSystemTime, spyOn, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
 import { SESSION_CACHE_SECONDS, sessionCookieName } from '../../../src/accounts/auth';
 import { createSessions, type SignInResult } from '../../../src/accounts/sessions';
 import { changeRole, createMember, removeMember, setPassword } from '../../../src/accounts/users';
+import { tempFolder } from '../../helpers/temp-folder';
 import { identityFixture, password, secret } from './identity.test-support';
+import {
+  cookieHeaders,
+  ORGANIZATION_ONLY,
+  type StartSettings,
+  startAccounts,
+} from './start.test-support';
 
 afterEach(() => setSystemTime());
 const fixture = (secure = false) => identityFixture(secure, true);
-
-/** Builds request cookies from every Set-Cookie header returned by Better Auth. */
-function cookieHeaders(headers: Headers): Headers {
-  return new Headers({
-    cookie: headers
-      .getSetCookie()
-      .map((cookie) => cookie.split(';')[0])
-      .join('; '),
-  });
-}
 
 /** Creates a member and signs in through the session service. */
 async function signed(secure = false, elapsed = 0) {
@@ -282,4 +282,117 @@ test('access changes bypass a cache for the extra thirty-second clock margin', a
   removeMember(deps.db, deps.member.id, deps.sessions.accessChanged);
   deps.advance(SESSION_CACHE_SECONDS * 1000);
   expect(await deps.sessions.resolve(request)).toBeNull();
+});
+
+const HOUR = 3_600_000;
+const SIGNED_IN_AT = Date.parse('2026-03-02T09:00:00Z');
+const DANA = { email: 'dana@example.org', workspace: 'Metro Desk', password };
+type Server = Awaited<ReturnType<typeof startAccounts>>;
+
+/** Starts a folder whose admin is Dana, at a fixed time. */
+async function dana(folder: string, settings: StartSettings = {}) {
+  setSystemTime(SIGNED_IN_AT);
+  return startAccounts(folder, { firstAdmin: DANA, ...settings });
+}
+
+/** Signs Dana in as another check already authenticated her, and returns the response headers. */
+async function begin({ deps, db }: Server) {
+  const row = db.prepare<{ id: string }, []>('SELECT id FROM "user"').get();
+  const started = await deps.sessions.startSession(row?.id ?? '');
+  if (!started) throw new Error('missing member');
+  return started.headers;
+}
+
+/** When a request's session ends, or null when it has ended. */
+const endOf = async ({ deps }: Server, request: Headers) =>
+  (await deps.sessions.resolve(request))?.expiresAt ?? null;
+
+// Better Auth slides a session once a day, so only a cap over 24 hours could slide. Checks four
+// minutes apart are answered by the signed cookie cache in turn with the database.
+for (const { way, hours, everyMinutes } of [
+  { way: 'password', hours: 8, everyMinutes: 4 },
+  { way: 'organization', hours: 72, everyMinutes: 60 },
+] as const) {
+  test(`with a ${hours} hour cap an active session begun by ${way} ends ${hours} hours after sign-in`, async () => {
+    const server = await dana(tempFolder('openstudio-session-cap-'), { sessionHours: hours });
+    const end = SIGNED_IN_AT + hours * HOUR;
+    let headers: Headers;
+    if (way === 'organization') headers = await begin(server);
+    else {
+      const result = await server.deps.sessions.signIn({ email: DANA.email, password });
+      if (result.kind !== 'signed-in') throw new Error('sign-in failed');
+      headers = result.headers;
+    }
+    expect(headers.getSetCookie()[0]).toContain(`; Max-Age=${hours * 3600};`);
+    let request = cookieHeaders(headers);
+    const token = request.get('cookie')?.split('; ')[0];
+    for (let at = SIGNED_IN_AT; at < end; at += everyMinutes * 60_000) {
+      setSystemTime(at);
+      const resolved = await server.deps.sessions.resolve(request);
+      expect(resolved?.expiresAt).toBe(end);
+      const renewed = cookieHeaders(resolved?.responseHeaders ?? new Headers()).get('cookie');
+      if (renewed) request = new Headers({ cookie: `${token}; ${renewed}` });
+    }
+    setSystemTime(end + 1);
+    expect(await endOf(server, request)).toBeNull();
+  });
+}
+
+test('turning the cap on counts sessions that already existed from their own sign-in', async () => {
+  const folder = tempFolder('openstudio-session-cap-');
+  const uncapped = await dana(folder);
+  const old = cookieHeaders(await begin(uncapped));
+  setSystemTime(SIGNED_IN_AT + 9 * HOUR);
+  const recent = cookieHeaders(await begin(uncapped));
+  // A check just before the restart leaves the old session a freshly signed cookie cache.
+  const checked = await uncapped.deps.sessions.resolve(
+    new Headers({ cookie: old.get('cookie')?.split('; ')[0] ?? '' }),
+  );
+  const cached = new Headers({
+    cookie: `${old.get('cookie')?.split('; ')[0]}; ${cookieHeaders(checked?.responseHeaders ?? new Headers()).get('cookie')}`,
+  });
+  expect(await endOf(uncapped, cached)).toBe(SIGNED_IN_AT + 720 * HOUR);
+  uncapped.stop();
+
+  const capped = await startAccounts(folder, { sessionHours: 8 });
+  expect(await endOf(capped, cached)).toBeNull();
+  expect(await endOf(capped, recent)).toBe(SIGNED_IN_AT + 17 * HOUR);
+  setSystemTime(SIGNED_IN_AT + 17 * HOUR + 1);
+  expect(await endOf(capped, recent)).toBeNull();
+});
+
+test('without a cap an active session keeps sliding 30 days ahead', async () => {
+  const server = await dana(tempFolder('openstudio-session-cap-'));
+  const request = cookieHeaders(await begin(server));
+  setSystemTime(SIGNED_IN_AT + 48 * HOUR);
+  expect(await endOf(server, request)).toBe(SIGNED_IN_AT + (48 + 720) * HOUR);
+});
+
+test('each time passwords are turned off the next start ends earlier sessions once', async () => {
+  const folder = tempFolder('openstudio-passwords-off-');
+  const ended = async (server: Server, requests: Headers[]) => {
+    const results = [];
+    for (const request of requests) results.push((await endOf(server, request)) === null);
+    return results;
+  };
+  const on = await dana(folder);
+  const before = cookieHeaders(await begin(on));
+  expect(await ended(on, [before])).toEqual([false]);
+  on.stop();
+
+  const off = await startAccounts(folder, { oidc: ORGANIZATION_ONLY });
+  expect(await ended(off, [before])).toEqual([true]);
+  const organization = cookieHeaders(await begin(off));
+  off.stop();
+
+  const restarted = await startAccounts(folder, { oidc: ORGANIZATION_ONLY });
+  expect(await ended(restarted, [before, organization])).toEqual([true, false]);
+  restarted.stop();
+
+  const onAgain = await startAccounts(folder);
+  expect(await ended(onAgain, [organization])).toEqual([false]);
+  onAgain.stop();
+
+  const offAgain = await startAccounts(folder, { oidc: ORGANIZATION_ONLY });
+  expect(await ended(offAgain, [organization])).toEqual([true]);
 });

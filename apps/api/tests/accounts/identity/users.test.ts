@@ -8,6 +8,7 @@ import {
   createMember,
   EmailTakenError,
   findMember,
+  insertMember,
   LastAdminError,
   listMembers,
   MemberNotFoundError,
@@ -296,4 +297,80 @@ test('concurrent duplicate member creation gives one member and an EmailTakenErr
   expect(deps.db.prepare('SELECT id, name, email, role FROM "user"').all()).toEqual([
     success.value,
   ]);
+});
+
+test('a member inserted without a password has the row Better Auth writes, and no credential', async () => {
+  const { db, auth, now } = fixture();
+  const clock = { now, randomBytes: (length: number) => new Uint8Array(length).fill(10) };
+  const created = await createMember(auth, {
+    name: 'Zoe',
+    email: 'zoe@example.org',
+    password,
+    role: 'admin',
+  });
+  const inserted = insertMember(
+    db,
+    { name: ' Amy ', email: ' AMY@example.org ', role: 'member' },
+    clock,
+  );
+  expect(inserted).toEqual({
+    id: '0a'.repeat(16),
+    name: 'Amy',
+    email: 'amy@example.org',
+    role: 'member',
+  });
+  const row = (id: string) => db.prepare('SELECT * FROM "user" WHERE id = ?').get(id);
+  const at = new Date(now()).toISOString();
+  expect(row(inserted.id)).toEqual({
+    ...(row(created.id) as object),
+    ...inserted,
+    createdAt: at,
+    updatedAt: at,
+  });
+  expect(db.prepare('SELECT userId FROM account').all()).toEqual([{ userId: created.id }]);
+  expect(() =>
+    insertMember(db, { name: 'Z', email: 'Zoe@example.org', role: 'member' }, clock),
+  ).toThrow(EmailTakenError);
+});
+
+test('a first password for a member without one writes the credential Better Auth would', async () => {
+  const deps = fixture();
+  const clock = { now: deps.now, randomBytes: (length: number) => new Uint8Array(length).fill(10) };
+  const created = await createMember(deps.auth, {
+    name: 'Zoe',
+    email: 'zoe@example.org',
+    password,
+    role: 'admin',
+  });
+  const inserted = insertMember(
+    deps.db,
+    { name: 'Amy', email: 'amy@example.org', role: 'member' },
+    clock,
+  );
+  expect(await deps.sessions.signIn({ email: inserted.email, password })).toEqual({
+    kind: 'mismatch',
+  });
+  const changing = { ...deps, accessChanged: deps.sessions.accessChanged };
+  await setPassword(changing, inserted.id, password);
+  const credentials = () =>
+    deps.db.prepare('SELECT * FROM account WHERE userId = ?').all(inserted.id) as object[];
+  const at = new Date(deps.now()).toISOString();
+  const first = {
+    ...(deps.db.prepare('SELECT * FROM account WHERE userId = ?').get(created.id) as object),
+    id: expect.stringMatching(/^[A-Za-z0-9]{32}$/),
+    accountId: inserted.id,
+    userId: inserted.id,
+    password: expect.stringMatching(/^\$argon2id\$/),
+    createdAt: at,
+    updatedAt: at,
+  };
+  expect(credentials()).toEqual([first]);
+  expect(await deps.sessions.signIn({ email: inserted.email, password })).toEqual({
+    kind: 'signed-in',
+    member: inserted,
+    headers: expect.any(Headers),
+  });
+  deps.advance(1000);
+  await setPassword(changing, inserted.id, 'a replacement password');
+  expect(credentials()).toEqual([{ ...first, updatedAt: new Date(deps.now()).toISOString() }]);
 });

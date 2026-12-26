@@ -138,10 +138,7 @@ export async function completeSetup(
     const name = checkName(input.name);
     const email = checkEmail(input.email);
     const password = checkPassword(input.password);
-    const workspace = typeof input.workspace === 'string' ? input.workspace.trim() : '';
-    if (!workspace || workspace.length > 60) {
-      throw new AccountInputError('workspace', 'Name the workspace, such as "Metro Desk".');
-    }
+    const workspace = checkWorkspace(input.workspace);
     deps.db
       .prepare('INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?)')
       .run('workspace.name', workspace);
@@ -151,6 +148,17 @@ export async function completeSetup(
   } finally {
     release();
   }
+}
+
+/**
+ * Trims a workspace name.
+ * @throws {AccountInputError} When it is empty or longer than 60 characters.
+ */
+export function checkWorkspace(name: string): string {
+  const workspace = typeof name === 'string' ? name.trim() : '';
+  if (!workspace || workspace.length > 60)
+    throw new AccountInputError('workspace', 'Name the workspace, such as "Metro Desk".');
+  return workspace;
 }
 
 /** The workspace name from setup, or null before setup.

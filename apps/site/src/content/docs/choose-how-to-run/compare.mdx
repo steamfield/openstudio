@@ -1,41 +1,58 @@
 ---
 title: Choose how to run it
-description: Compare the hosted editor, a static build, local mode and Docker.
+description: Compare the hosted editor, a static build, local mode and a team server.
 section: choose-how-to-run
 order: 1
-updated: 2026-12-08
+updated: 2026-12-25
 ---
 
-Choose from four ways to run OpenStudio: use the hosted editor, host a static build, save charts to a local folder, or run that folder server in Docker.
+OpenStudio runs in four ways. The chart editor is the same in all of them. What differs is where charts are saved, who can open them and how a finished chart gets published.
 
-| | Hosted editor | Static build | Local mode | Docker |
+- **To try it, or to work alone,** use the [hosted editor](https://studio.steamfield.io/app/). There's nothing to install and no account.
+- **To keep charts as files or work with an agent,** run [local mode](/docs/local-mode/overview/) on your computer.
+- **To share charts in a newsroom or other organization,** run a [team server](/docs/self-hosting/set-up-for-a-team/). It is the only one with accounts, a shared library and publishing to a link.
+- **To have the editor on your own domain with no server to look after,** host the [static build](/docs/self-hosting/static-build/). Each person's charts stay in their own browser.
+
+| | Hosted editor | Static build | Local mode | Team server |
 | --- | --- | --- | --- | --- |
-| Where charts live | This browser (IndexedDB) on studio.steamfield.io | This browser, on your origin | A folder on the computer | A folder on the server, shared by members or everyone with the token |
-| Who it suits | Trying it; one author | A desk that wants the editor on its own domain | One author who wants files and agents | One person or a team on one server |
-| Needs | A browser | A static host that can set headers | Bun and a clone | Docker |
-| Agents (MCP) | No | No | Yes; use `--token` on shared machines | Yes, with a member agent token or shared token |
-| Themes, fonts and assistant keys | This browser | This browser | This browser | Shared themes and fonts in accounts mode; otherwise each browser. Assistant keys stay in each browser |
-| Shared library | No | No | No | Yes, for members or everyone with the token |
-| Accounts | No | No | No | Yes, in accounts mode |
-| Behind a domain | Already hosted | Yes | No | Yes, with a public URL and accounts or a shared token |
+| Where charts live | This browser, on studio.steamfield.io | This browser, on your domain | A folder on your computer | A folder on the server |
+| Who can open them | You, in this browser | You, in this browser | Anyone who uses that computer | Every member |
+| Publishing | Download a folder and upload it | Download a folder and upload it | Download a folder and upload it | **Publish chart** gives a link and embed code. Downloading works too |
+| Sign-in | None | None | None, or a token | Email and password, or your organization's Entra ID, Okta or Google accounts |
+| Agents (MCP) | No | No | Yes | Yes, with each member's own agent token |
+| Themes and fonts | This browser | This browser | This browser | Shared |
+| Assistant keys | This browser | This browser | This browser | Set by an admin for everyone, or each member's own in their browser |
+| Needs | A browser | A static host that can set headers | Bun, Node.js and a clone, or Docker | A Linux server with Docker, or Kubernetes, and a domain with HTTPS |
 
-IndexedDB is browser storage tied to an origin: scheme, host and port. A static build changes who serves the editor; it doesn't put charts on that server. Local mode and Docker save files. A Docker install behind a domain can use accounts or a shared token. Members share the same charts, and a save over someone else's newer change is refused. Their Host guard refuses a domain with HTTP 421, except the one public URL a Docker install is given.
+Browser storage belongs to one address, so charts made in the hosted editor don't appear on your static build or server. Use **Back up all** in one and **Import projects** in the other to move them.
+
+The Docker image can also run without accounts, behind [one shared token](/docs/self-hosting/docker/). Everyone with the token can change every chart, and there is no **Publish chart**. Use accounts for more than one person.
+
+## Before you choose a team server
+
+- It runs as one server. There's no second copy to take over if it fails, and people can't use it for a short time during an upgrade.
+- Every member can open and change every chart. Projects group charts but don't restrict them.
+- Organization sign-in uses OpenID Connect. There is no SAML, and no SCIM to add and remove members automatically.
+- There is a health address and logs, but no metrics endpoint.
+
+It runs [with Docker Compose](/docs/self-hosting/set-up-for-a-team/), [on Kubernetes](/docs/self-hosting/kubernetes/) or [on AWS](/docs/self-hosting/aws/). Published charts come from the server unless you [connect a bucket and CDN](/docs/self-hosting/publish-to-your-cdn/).
 
 ## What you're responsible for
 
 - **Hosted editor:** use **Back up all** on **Charts**. Clearing browser storage deletes your charts. Updates arrive when the page updates.
 - **Static build:** back up charts from each browser, deploy updates, serve HTTPS and set the response headers. Give the editor its own origin to protect remembered keys from other pages' scripts.
 - **Local mode:** back up the chart folder and browser themes, pull and rebuild for updates, and keep the port private. Use a token on a shared machine.
-- **Docker:** back up the mounted folder and, outside accounts mode, browser themes; pull the new image and recreate the container for updates, and publish the app port only on `127.0.0.1`. Keep the accounts secret or shared token private.
+- **Team server:** [back up and upgrade it](/docs/self-hosting/back-up-and-upgrade/), keep the session secret private and stable, serve HTTPS, and remove people who leave.
 
 ## If something goes wrong
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Charts disappear after changing the static host | The new origin has separate browser storage | Import a backup made on the old origin. |
-| HTTP 421 from local mode or Docker | The request's Host isn't a loopback name or the configured public URL | Open `http://127.0.0.1:6170/`, or the public URL the container was given. |
+| HTTP 421 from local mode or a server | The request's Host isn't a loopback name or the configured public URL | Open `http://127.0.0.1:6170/`, or the public URL the server was given. |
 
 ## Next
 
-- [Host the static build](/docs/self-hosting/static-build/)
+- [Set it up for a team](/docs/self-hosting/set-up-for-a-team/)
 - [Run local mode](/docs/local-mode/overview/)
+- [Host the static build](/docs/self-hosting/static-build/)

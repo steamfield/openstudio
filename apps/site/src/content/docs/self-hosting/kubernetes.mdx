@@ -1,0 +1,221 @@
+---
+title: Run it on Kubernetes
+description: Deploy one OpenStudio replica with a persistent volume, mounted secrets and an Ingress.
+section: self-hosting
+order: 6
+updated: 2026-12-25
+---
+
+One file, [openstudio.yaml](https://github.com/steamfield/openstudio/blob/main/deploy/kubernetes/openstudio.yaml), runs a team server on your cluster: a ConfigMap, a Secret, a volume claim, a Deployment, a Service and an Ingress. There is no Helm chart.
+
+Run one replica only. The server keeps its database and charts on the volume and locks that folder, so a second pod can't start. An upgrade stops the old pod before starting the new one, and people can't use the server in between.
+
+## Before you start
+
+You need:
+
+- `kubectl` access to a cluster, and permission to create a namespace.
+- A storage class backed by block storage or a local disk, such as EBS or Persistent Disk. Don't use NFS or EFS: the database is SQLite in WAL mode, which [doesn't work over a network filesystem](https://www.sqlite.org/wal.html).
+- An Ingress controller, a DNS name that points to it, and a TLS certificate for that name.
+
+## Fill in the file
+
+Download it:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/steamfield/openstudio/main/deploy/kubernetes/openstudio.yaml
+```
+
+Set your hostname and generate the session secret. This fills in the public URL, the Ingress host and the Secret:
+
+```sh
+host=charts.example.org
+perl -pi -e "s|(OPENSTUDIO_PUBLIC_URL:) \"\"|\$1 https://$host|; s|(session-secret:) \"\"|\$1 \"$(openssl rand -hex 32)\"|; s|REPLACE-WITH-YOUR-HOST|$host|" openstudio.yaml
+grep -n "$host" openstudio.yaml
+```
+
+`grep` prints four lines: a comment, the public URL and two in the Ingress. The file now holds a secret, so don't commit it as it is. If a secrets operator creates the Secret, delete that part of the file and keep the name `openstudio` and the key `session-secret`.
+
+Then check these by eye:
+
+- **Storage:** the claim asks for 10 Gi from the default storage class. Set `storageClassName` for another class.
+- **First admin:** to create it without a setup code, remove the `#` from `OPENSTUDIO_ADMIN_EMAIL`, `OPENSTUDIO_WORKSPACE` and `OPENSTUDIO_ADMIN_PASSWORD_FILE` in the ConfigMap and from `admin-password` in the Secret, and fill them in. The password needs at least 12 characters.
+- **Backups:** remove the `#` from `OPENSTUDIO_BACKUP_HOURS` for a daily snapshot.
+
+Mail, a bucket and [organization sign-in](/docs/self-hosting/organization-sign-in/) are in the file the same way. The [configuration reference](/docs/configuration/reference/) describes every setting.
+
+## Set up the Ingress
+
+Name your TLS Secret `openstudio-tls` in the `openstudio` namespace, or change `secretName`. The controller has to do the following. Setting names differ, so look them up in its documentation.
+
+| What the server needs | Why |
+| --- | --- |
+| HTTPS at the public hostname, with `Host` passed on unchanged | Any other host gets a 421 page, except on the health address |
+| `X-Forwarded-Proto`, and `X-Forwarded-For` with the visitor's address last | The server counts failed sign-ins by the last address. If another load balancer sits in front, configure the controller to pass on the visitor's address, or everyone shares one limit |
+| Request bodies up to 21 MB | A saved chart can be 20 MB |
+| No response buffering for responses with `X-Accel-Buffering: no` | Open editors get other people's changes from a stream that never ends |
+| An idle timeout between 30 and 120 seconds | The stream sends something every 20 seconds, and the server closes idle connections after 120 |
+
+For example, plain nginx [buffers responses](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_buffering) and [stops bodies at 1 MB](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size) unless told otherwise. If you still run Ingress NGINX, [retired in March 2026](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/), add the annotation `nginx.ingress.kubernetes.io/proxy-body-size: 21m`; its [buffering is off by default](https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/#proxy-buffering).
+
+To use the Gateway API instead, delete the Ingress and route to the Service `openstudio` on port 80.
+
+## Apply and check it
+
+```sh
+kubectl create namespace openstudio
+kubectl -n openstudio apply -f openstudio.yaml
+kubectl -n openstudio rollout status deployment/openstudio
+```
+
+The last command ends with `deployment "openstudio" successfully rolled out`. If it doesn't, read the log. A missing or malformed setting is one sentence that names it, such as `Accounts mode needs --public-url (OPENSTUDIO_PUBLIC_URL).`
+
+```sh
+kubectl -n openstudio logs deployment/openstudio
+```
+
+Check the server from inside the cluster, then through the Ingress. Both print `{"version":"0.2.0"}`:
+
+```sh
+kubectl -n openstudio exec deployment/openstudio -- bun -e "console.log(await (await fetch('http://127.0.0.1:6170/_studio/v1/health')).text())"
+curl https://charts.example.org/_studio/v1/health
+```
+
+If only the second fails, the problem is in DNS, the certificate or the Ingress.
+
+To check that the Ingress doesn't buffer, open one chart in two browsers and edit it in one. The change appears in the other within a few seconds, without a reload.
+
+## Create the first admin
+
+If you set the admin in the file, sign in at your public URL with that email and password. The log shows `Members  1 (1 admins)`.
+
+Otherwise, get the setup code and open the address printed beside it:
+
+```sh
+kubectl -n openstudio logs deployment/openstudio | grep "Set up"
+```
+
+From here, inviting people works as on any other server; see [Set it up for a team](/docs/self-hosting/set-up-for-a-team/).
+
+After you change the ConfigMap or Secret, apply the file and restart the pod, since it reads settings only at start:
+
+```sh
+kubectl -n openstudio apply -f openstudio.yaml
+kubectl -n openstudio rollout restart deployment/openstudio
+```
+
+## Back up
+
+Take a snapshot at any time, while the server runs:
+
+```sh
+kubectl -n openstudio exec deployment/openstudio -- bun /app/main.js backup /data
+```
+
+It prints the snapshot's folder under `/data/backups`. Scheduled ones go to `/data/backups/scheduled`. Both are on the same volume as the charts, so copy them out of the cluster:
+
+```sh
+kubectl -n openstudio exec deployment/openstudio -- tar -C /data -cf - backups > openstudio-backups.tar
+tar -tf openstudio-backups.tar | grep backup.json
+```
+
+The second command prints one line for each snapshot. Keep the session secret with the copies, stored separately. If you publish to a bucket, back that up too; snapshots don't include it.
+
+Deleting the volume claim, the namespace, or everything with `kubectl delete -f openstudio.yaml` can delete the charts. [Dynamically created volumes are deleted with their claim](https://kubernetes.io/docs/concepts/storage/persistent-volumes/#delete) unless the storage class says otherwise.
+
+## Upgrade
+
+1. Take a snapshot, as above.
+2. Restart the server, which fetches the current `edge` image. If you set a different tag, change it in `openstudio.yaml` and apply the file instead:
+
+```sh
+kubectl -n openstudio rollout restart deployment/openstudio
+kubectl -n openstudio rollout status deployment/openstudio
+curl https://charts.example.org/_studio/v1/health
+```
+
+The last command prints the new version. If the old pod was killed instead of stopping cleanly, the new one waits up to 20 seconds for its lock on the folder.
+
+An older version refuses a database that a newer one has upgraded. To go back, restore the snapshot with the old image.
+
+## Restore a snapshot
+
+Restoring needs the server stopped and a pod that mounts the volume. Save this as `restore.yaml`, with the same image version as the server:
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: openstudio-restore
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  containers:
+    - name: restore
+      image: ghcr.io/steamfield/openstudio:edge
+      command: [sleep, "3600"]
+      volumeMounts:
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: openstudio
+```
+
+Stop the server, start the pod and list the snapshots:
+
+```sh
+kubectl -n openstudio scale deployment/openstudio --replicas=0
+kubectl -n openstudio wait --for=delete pod -l app.kubernetes.io/name=openstudio --timeout=60s
+kubectl -n openstudio apply -f restore.yaml
+kubectl -n openstudio wait --for=condition=Ready pod/openstudio-restore --timeout=120s
+kubectl -n openstudio exec openstudio-restore -- ls /data/backups /data/backups/scheduled
+```
+
+If the volume was lost, apply `openstudio.yaml` first to create a new one, run the commands above, and copy your archive in:
+
+```sh
+kubectl -n openstudio exec -i openstudio-restore -- tar -C /data -xf - < openstudio-backups.tar
+```
+
+Restore the snapshot into a folder beside the current data. It prints how many charts it restored:
+
+```sh
+kubectl -n openstudio exec openstudio-restore -- bun /app/main.js restore /data/backups/scheduled/<name> /data/restored
+```
+
+Then swap the two. The current data moves to `/data/replaced`, which you can delete once you've checked the result:
+
+```sh
+kubectl -n openstudio exec openstudio-restore -- sh -c 'set -e; cd /data; mkdir replaced
+for part in charts themes .openstudio; do
+  if [ -e $part ]; then mv $part replaced/; fi
+  if [ -e restored/$part ]; then mv restored/$part .; fi
+done
+rmdir restored; ls -A'
+```
+
+Delete the pod and start the server:
+
+```sh
+kubectl -n openstudio delete pod openstudio-restore
+kubectl -n openstudio scale deployment/openstudio --replicas=1
+kubectl -n openstudio rollout status deployment/openstudio
+```
+
+Sign in and open a chart to check it.
+
+## On Amazon EKS
+
+Use an EBS storage class. To publish to S3 with a role instead of keys, [associate the role](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html) with the service account the pod uses, which is `default` in the `openstudio` namespace, and set `OPENSTUDIO_S3_AUTH: aws`. This is from AWS's documentation and wasn't tried on a live cluster. [Run it on AWS](/docs/self-hosting/aws/#publish-through-s3-and-cloudfront) creates the bucket and the role's policy.
+
+## Next
+
+- [Publish to your own CDN](/docs/self-hosting/publish-to-your-cdn/), before anyone publishes the first chart
+- [Sign in with your organization](/docs/self-hosting/organization-sign-in/)

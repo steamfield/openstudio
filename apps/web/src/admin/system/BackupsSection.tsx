@@ -35,7 +35,7 @@ export function BackupsSection({
   return (
     <SystemSection
       title="Backups"
-      help="A snapshot of the database, charts, themes and settings. Restore one by unpacking it into an empty data folder."
+      help="A snapshot of the database, charts, themes and settings. Restore one into an empty data folder with openstudio restore."
     >
       <div className="grid grid-cols-[auto_1fr] items-start gap-3">
         <Button variant="primary" isDisabled={busy} onPress={backUp}>

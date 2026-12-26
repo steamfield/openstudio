@@ -141,7 +141,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/boundaries` | Probes the server's Biome import-rule plugin. |
 | `apps/api/tests/cli` | The CLI: arguments, help pages, startup, lifecycle, asset checks, the local token and folder failures. |
 | `apps/api/tests/db` | Database migrations and the Better Auth schema. |
-| `apps/api/tests/deploy` | The publish configuration. |
+| `apps/api/tests/deploy` | The image workflow's tags, and the Compose file, example settings, Kubernetes manifest and AWS template. |
 | `apps/api/tests/docker` | The Docker image (outside the gate, `bun run test:docker`). |
 | `apps/api/tests/docs` | Docs that name CLI flags match the CLI. |
 | `apps/api/tests/events` | The events stream: writes, the stream, the folder watcher and lifecycle. |

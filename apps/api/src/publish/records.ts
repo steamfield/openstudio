@@ -5,6 +5,7 @@ import { StaleVersionError } from '@openstudio/library/publishing';
 import type { LinkClock } from '../accounts/links';
 import type { Member } from '../accounts/types';
 import type { SqlDatabase } from '../db/sqlite';
+import { publishedAddress, type ReaderAddresses } from './addresses';
 import { sizeOf } from './inventory';
 
 type Row = Omit<PublicationSummary, 'published' | 'noindex' | 'url'> & {
@@ -53,7 +54,7 @@ export function editionKeys(rows: Edition[]): string[] {
   return rows.flatMap((row) => JSON.parse(row.keys) as string[]);
 }
 
-function summary(row: Row, base: string): PublicationSummary {
+function summary(db: SqlDatabase, row: Row, addresses: ReaderAddresses): PublicationSummary {
   const { chartId, version, fingerprint, publishedBy, publisher, publishedAt, title } = row;
   return {
     chartId,
@@ -63,20 +64,20 @@ function summary(row: Row, base: string): PublicationSummary {
     publisher,
     publishedAt,
     title,
-    url: `${base}c/${row.publicId}/`,
+    url: publishedAddress(db, `c/${row.publicId}/`, addresses) ?? row.url,
     published: !!row.published,
     noindex: !!row.noindex,
   };
 }
 
 /** Include missing chart files so an admin can still take their publications down. */
-export function publishedCharts(db: SqlDatabase, base: string) {
+export function publishedCharts(db: SqlDatabase, addresses: ReaderAddresses) {
   return db
     .prepare<Row>(
       'SELECT * FROM chart_publish WHERE published=1 ORDER BY publishedAt DESC, chartId',
     )
     .all()
-    .map((row) => summary(row, base));
+    .map((row) => summary(db, row, addresses));
 }
 
 /** Rewrite only generated attributes. Titles and alt text may themselves contain the old URL. */
@@ -100,7 +101,7 @@ export function publicationStatus(
   db: SqlDatabase,
   chartId: string,
   actor: Member,
-  { base, fingerprint }: { base: string; fingerprint?: string },
+  { addresses, fingerprint }: { addresses: ReaderAddresses; fingerprint?: string },
 ): PublishStatus {
   const row = publication(db, chartId);
   const initial: PublicationSummary = {
@@ -115,7 +116,7 @@ export function publicationStatus(
     fingerprint: null,
     noindex: false,
   };
-  const current = row ? summary(row, base) : initial;
+  const current = row ? summary(db, row, addresses) : initial;
   return {
     ...current,
     enabled: publishingEnabled(db),
@@ -127,7 +128,9 @@ export function publicationStatus(
       ? editions(db, chartId).map(({ version, createdAt }) => ({
           version,
           createdAt,
-          url: `${current.url}v/${version}/`,
+          url:
+            publishedAddress(db, `c/${row.publicId}/v/${version}/`, addresses) ??
+            `${current.url}v/${version}/`,
         }))
       : [],
   };
@@ -199,10 +202,13 @@ export function recordEdition(db: SqlDatabase, input: EditionInput) {
   );
 }
 
-/** Takedown retains the address and counter so old URLs never get reused for different content. */
-export function recordTakedown(db: SqlDatabase, id: string) {
+/**
+ * Takedown retains the address and counter so old URLs never get reused for different content.
+ * @param url - Where the page that replaces the chart was written.
+ */
+export function recordTakedown(db: SqlDatabase, id: string, url: string) {
   db.prepare(
-    'UPDATE chart_publish SET published=0,fingerprint=NULL,snippets=NULL,heightChanged=0 WHERE chartId=?',
-  ).run(id);
+    'UPDATE chart_publish SET published=0,fingerprint=NULL,snippets=NULL,heightChanged=0,url=? WHERE chartId=?',
+  ).run(url, id);
   db.prepare('DELETE FROM chart_publish_version WHERE chartId=?').run(id);
 }

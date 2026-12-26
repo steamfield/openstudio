@@ -29,7 +29,9 @@ If you choose a bucket, monitor reads, writes and storage across the whole accou
 ## Use S3-compatible storage
 
 Use a dedicated bucket that accepts path-style S3 requests signed with AWS Signature V4.
-Grant read, write and delete access to its objects. The server never needs a bucket listing.
+Grant read, write and delete access to its objects. The server never lists the bucket. On
+Amazon S3 grant `s3:ListBucket` as well: without it S3 answers 403 instead of 404 for a missing
+file, and publishing fails after you move an existing server to the bucket.
 Serve the objects over HTTPS at a separate hostname with no editor cookies. For example,
 put the following settings in the Compose environment file, replacing the sample values.
 
@@ -52,6 +54,48 @@ Tunnel, zone ID or purge token is required. Set up your object host or reverse p
   [response-headers.json](rules/response-headers.json) with your own hostname. Omit the
   blanket noindex header if authors can choose whether their charts are indexed.
 - Back up this bucket independently from the server folder. Restrict writes to OpenStudio.
+
+## Use Amazon S3 with CloudFront
+
+[publishing.yaml](../aws/publishing.yaml) is a CloudFormation template for a private bucket, a
+CloudFront distribution that serves it, and a policy for the server's role. It has passed
+`cfn-lint` and the repository's tests, but nobody has deployed it to an AWS account yet.
+
+Choose the reader hostname before you publish. Published charts keep the address they were
+published with. Request a certificate for that hostname in AWS Certificate Manager, in
+`us-east-1`, whichever region the bucket will be in. Then create the stack in the bucket's region:
+
+```sh
+aws cloudformation deploy --region eu-west-1 --stack-name openstudio-publishing \
+  --template-file deploy/aws/publishing.yaml --capabilities CAPABILITY_IAM \
+  --parameter-overrides ReaderHostname=cdn.example.org CertificateArn=arn:aws:acm:us-east-1:...
+```
+
+| Parameter | Default | What it sets |
+| --- | --- | --- |
+| `ReaderHostname` | empty | The hostname readers load charts from. It can't be the editor's own |
+| `CertificateArn` | empty | The certificate for that hostname. The stack refuses one without the other |
+| `KeyPrefix` | `charts` | The folder in the bucket. Reader addresses leave it out |
+| `AllowIndexing` | `false` | `true` lets search engines index published charts |
+
+Leave the first two empty to try it on the hostname CloudFront assigns. Safari then won't draw a
+chart in an iframe that the embedding page sandboxes without `allow-same-origin`.
+
+Print the server's settings and paste them into `.env`:
+
+```sh
+aws cloudformation describe-stacks --region eu-west-1 --stack-name openstudio-publishing \
+  --query "Stacks[0].Outputs[?starts_with(OutputValue, 'OPENSTUDIO_')].[OutputValue]" --output text
+```
+
+Two steps remain. Attach the policy in `ServerPolicyArn` to the role your server runs with, and
+point the reader hostname's DNS record at `DistributionDomainName`. After the first publication, run
+[the checker](#checking-a-live-hostname). `curl -I https://cdn.example.org/` must answer 404, not
+a list of files.
+
+Deleting the stack keeps the bucket and its files, but readers lose the distribution that serves
+them. The server doesn't clear CloudFront's cache. A chart you take down can stay readable for a
+minute at its main address and for a day at a numbered one.
 
 ## Use Cloudflare R2
 
@@ -104,6 +148,9 @@ After any change, publish a chart and run:
 ```sh
 bun deploy/publishing/verify.ts https://cdn.steamfield.io/ <public id> <version>
 ```
+
+The address is your `OPENSTUDIO_PUBLISH_URL` with a slash at the end, and it works with any CDN.
+The script expects that address in the page policy, so the rule files don't need editing for it.
 
 It sends GET requests only. It checks the stable and version directory rewrites, the stable page,
 a version file, the policy and security headers on each, each cache lifetime, `Origin: null`

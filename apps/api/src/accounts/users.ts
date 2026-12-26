@@ -1,8 +1,11 @@
 /** The members of a server: list, create, rename, change role, remove and set a password. */
 import { APIError } from 'better-auth/api';
+import { withdrawApprovals } from '../access-requests/store';
 import { inTransaction, type SqlDatabase } from '../db/sqlite';
 import type { Auth } from './auth';
 import { checkEmail, checkName, checkPassword } from './input';
+import { type LinkClock, newId } from './links';
+import { rememberRemoval } from './removed';
 import { revokeAccess } from './revoke';
 import type { Member, Role } from './types';
 
@@ -95,6 +98,19 @@ export function findMember(db: SqlDatabase, id: string): Member | null {
   return db.prepare<Member>('SELECT id, name, email, role FROM "user" WHERE id = ?').get(id);
 }
 
+/** Whether the member can sign in with a password; one who joined through the organization can't yet.
+ * @throws Database errors when the credential cannot be read.
+ */
+export function hasPassword(db: SqlDatabase, id: string): boolean {
+  return (
+    db
+      .prepare(
+        "SELECT 1 FROM account WHERE userId = ? AND providerId = 'credential' AND password IS NOT NULL",
+      )
+      .get(id) !== null
+  );
+}
+
 /**
  * Creates a member with a password hashed by the injected hasher.
  * @throws {AccountInputError} When a field is invalid.
@@ -120,17 +136,60 @@ export async function createMember(auth: Auth, member: NewMember): Promise<Membe
   } catch (error) {
     if (
       (error instanceof APIError && error.body?.code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL') ||
-      (error instanceof Error &&
-        'code' in error &&
-        error.code === 'SQLITE_CONSTRAINT_UNIQUE' &&
-        error.message === 'UNIQUE constraint failed: user.email')
-    ) {
-      const refusal = new EmailTakenError();
-      refusal.cause = error;
-      throw refusal;
-    }
+      emailConflict(error)
+    )
+      throw emailTaken(error);
     throw error;
   }
+}
+
+/**
+ * Creates a member without a password, for someone the organization's provider signs in. It is
+ * synchronous so the caller can commit it with an identity link or a used invite.
+ * @throws {AccountInputError} When the name or email is invalid.
+ * @throws {EmailTakenError} When the email is in use.
+ * @throws {APIError} When the role is unknown.
+ * @throws Database errors when the member cannot be created.
+ */
+export function insertMember(
+  db: SqlDatabase,
+  member: Omit<NewMember, 'password'>,
+  clock: LinkClock,
+): Member {
+  const created: Member = {
+    id: newId(clock),
+    name: checkName(member.name),
+    email: checkEmail(member.email),
+    role: member.role,
+  };
+  checkRole(created.role);
+  const at = timestamp(clock.now);
+  try {
+    db.prepare(
+      'INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt, role, banned) VALUES (?, ?, ?, 0, ?, ?, ?, 0)',
+    ).run(created.id, created.name, created.email, at, at, created.role);
+  } catch (error) {
+    if (emailConflict(error)) throw emailTaken(error);
+    throw error;
+  }
+  return created;
+}
+
+/** Whether SQLite refused a second member with one email. */
+function emailConflict(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    error.code === 'SQLITE_CONSTRAINT_UNIQUE' &&
+    error.message === 'UNIQUE constraint failed: user.email'
+  );
+}
+
+/** The typed refusal, keeping what reported the conflict. */
+function emailTaken(cause: unknown): EmailTakenError {
+  const refusal = new EmailTakenError();
+  refusal.cause = cause;
+  return refusal;
 }
 
 /**
@@ -179,16 +238,21 @@ export function renameMember(db: SqlDatabase, id: string, name: string, now: Now
 }
 
 /**
- * Removes a member, their access and reset links, and their unused invites in one transaction.
+ * Removes a member, their access and reset links, and the unused invites from them or for their
+ * email, with any approved access request, in one transaction. The removal is remembered, so only a later invite lets them back in.
  * @throws {MemberNotFoundError} When the member doesn't exist.
  * @throws {LastAdminError} When they are the last admin.
  * @throws Database or notification errors when removal cannot complete.
  */
 export function removeMember(db: SqlDatabase, id: string, accessChanged: AccessChanged): void {
   inTransaction(db, () => {
-    protectLastAdmin(db, requireMember(db, id));
+    const member = requireMember(db, id);
+    protectLastAdmin(db, member);
+    rememberRemoval(db, id);
     revokeAccess(db, id);
     revokeUnusedInvites(db, id);
+    revokeInvitesFor(db, member.email);
+    withdrawApprovals(db, member.email);
     db.prepare('DELETE FROM "link" WHERE userId = ?').run(id);
     db.prepare('DELETE FROM "user" WHERE id = ?').run(id);
   });
@@ -204,9 +268,19 @@ function revokeUnusedInvites(db: SqlDatabase, id: string): void {
   );
 }
 
+/** Revokes unused invites for an email, so an invite older than a removal can't undo it.
+ * @throws Database errors when the invites cannot be deleted.
+ */
+function revokeInvitesFor(db: SqlDatabase, email: string): void {
+  db.prepare(
+    'DELETE FROM "link" WHERE email = lower(?) AND kind = \'invite\' AND usedAt IS NULL',
+  ).run(email);
+}
+
 /**
- * Replaces a member's password through the injected hasher and ends their other sessions,
- * stamping the credential's `updatedAt` from the server's clock.
+ * Sets a member's password through the injected hasher and ends their other sessions, stamping
+ * the credential from the server's clock. A member who joined through the organization's provider
+ * has no credential until now, so this creates it.
  * @throws Database, hashing or notification errors when the change cannot complete.
  * @throws {MemberNotFoundError} When the member doesn't exist.
  * @throws {AccountInputError} When the password is invalid.
@@ -218,14 +292,25 @@ export async function setPassword(
 ): Promise<void> {
   requireMember(deps.db, id);
   const checked = checkPassword(password);
-  const hash = await (await deps.auth.$context).password.hash(checked);
+  const context = await deps.auth.$context;
+  const hash = await context.password.hash(checked);
   inTransaction(deps.db, () => {
     requireMember(deps.db, id);
-    deps.db
+    const at = timestamp(deps.now);
+    const replaced = deps.db
       .prepare(
         `UPDATE account SET password = ?, updatedAt = ? WHERE userId = ? AND providerId = 'credential'`,
       )
-      .run(hash, timestamp(deps.now), id);
+      .run(hash, at, id);
+    if (replaced.changes === 0) {
+      const accountId = context.generateId({ model: 'account' });
+      if (!accountId) throw new Error('Better Auth generated no account id.');
+      deps.db
+        .prepare(
+          `INSERT INTO account (id, accountId, providerId, userId, password, createdAt, updatedAt) VALUES (?, ?, 'credential', ?, ?, ?, ?)`,
+        )
+        .run(accountId, id, id, hash, at, at);
+    }
     deps.db.prepare('DELETE FROM "session" WHERE userId = ?').run(id);
   });
   deps.accessChanged(id);

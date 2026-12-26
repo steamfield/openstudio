@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { z } from '@hono/zod-openapi';
+import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { MCP_TOOLS } from '../../src/mcp/tools';
 import {
   ENVELOPE,
@@ -136,7 +137,7 @@ test.each(['modern', 'legacy'] as const)(
         ...(era === 'modern'
           ? {
               _meta: {
-                'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: '0.1.0' },
+                'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: APP_VERSION },
               },
             }
           : {}),

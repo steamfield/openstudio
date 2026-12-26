@@ -1,0 +1,138 @@
+---
+title: Sign in with your organization
+description: Connect Microsoft Entra ID, Okta or Google so staff use the account they already have.
+section: self-hosting
+order: 4
+updated: 2026-12-25
+---
+
+Staff can sign in to OpenStudio with the Microsoft, Okta or Google account they already have. You register OpenStudio with the provider, put three values in `.env`, and turn it on. Any other provider that supports OpenID Connect works the same way.
+
+Start from a [team server](/docs/self-hosting/set-up-for-a-team/) that has an admin with a password. That admin is your way back in if the provider is down or a setting is wrong.
+
+We tested these steps against a test provider and wrote the three provider sections from each vendor's documentation. They haven't been tried on live Entra ID, Okta or Google tenants, so a screen may be named differently.
+
+## The callback URL
+
+Every provider asks where to send people after they sign in. It is your public URL followed by `/sign-in/oidc/callback`:
+
+```text
+https://studio.example.org/sign-in/oidc/callback
+```
+
+It has to match exactly, including `https` and the lack of a slash at the end. An admin can also copy it from **Admin → Sign-in**.
+
+## Get the values from your provider
+
+### Microsoft Entra ID
+
+1. In the Entra admin center, open **Entra ID → App registrations → New registration**. Name it OpenStudio and choose **Single tenant only**. ([Microsoft's guide](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app))
+2. The **Overview** screen shows the **Application (client) ID** and the **Directory (tenant) ID**. Copy both.
+3. Under **Manage → Authentication**, choose **Add Redirect URI**, then **Web**, and paste the callback URL. ([Microsoft's guide](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-redirect-uri))
+4. Under **Certificates & secrets → Client secrets**, choose **New client secret**. Copy its **Value** right away, since Entra shows it once. It expires after at most 24 months. ([Microsoft's guide](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials))
+
+```dotenv
+OPENSTUDIO_OIDC_ISSUER=https://login.microsoftonline.com/<tenant ID>/v2.0
+OPENSTUDIO_OIDC_CLIENT_ID=<application (client) ID>
+OPENSTUDIO_OIDC_CLIENT_SECRET='<secret value>'
+OPENSTUDIO_OIDC_TRUST_EMAIL=1
+```
+
+Entra needs `OPENSTUDIO_OIDC_TRUST_EMAIL=1` because it sends an email address without saying whether it is verified, and OpenStudio refuses those by default. That is safe with your own tenant ID in the issuer, since only accounts your administrators manage or invite can sign in. The server refuses `common`, `organizations` and `consumers` there. Those accept accounts from outside your tenant, where someone else's administrator could give an account your admin's email address.
+
+To let in only some of your staff, turn on **Assignment required** for the app under **Enterprise apps**, then add people under **Users and groups**. ([Microsoft's guide](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal))
+
+When the secret expires, add a new one to the same registration. Entra gives each person a different ID for each registration, so a replacement registration makes OpenStudio refuse everyone who had signed in before.
+
+### Okta
+
+1. In the Admin Console, open **Applications → Create App Integration**. Choose **OIDC - OpenID Connect**, then **Web Application**. ([Okta's guide](https://help.okta.com/oie/en-us/content/topics/apps/apps_app_integration_wizard_oidc.htm))
+2. Paste the callback URL into **Sign-in redirect URIs**.
+3. Under **Assignments**, choose who can use OpenStudio, then save.
+4. The app's **General** tab shows the client ID and secret under **Client Credentials**.
+5. Find your Okta domain in the account menu at the upper right. Use it without `-admin`. ([Okta's guide](https://developer.okta.com/docs/guides/find-your-domain/main/))
+
+```dotenv
+OPENSTUDIO_OIDC_ISSUER=https://example.okta.com
+OPENSTUDIO_OIDC_CLIENT_ID=<client ID>
+OPENSTUDIO_OIDC_CLIENT_SECRET='<client secret>'
+```
+
+Every Okta organization has this issuer. If you use a [custom authorization server](https://developer.okta.com/docs/concepts/auth-servers/), its issuer ends in `/oauth2/` and the server's ID.
+
+### Google
+
+1. In the Google Cloud console, open **Google Auth Platform → Audience** and set the user type to **Internal**. ([Google's guide](https://support.google.com/cloud/answer/15549945))
+2. Open **Clients → Create client** and choose **Web application**. ([Google's guide](https://support.google.com/cloud/answer/15549257))
+3. Paste the callback URL under **Authorized redirect URIs** and create the client.
+4. Copy the client ID and secret. Google shows the whole secret only now.
+
+```dotenv
+OPENSTUDIO_OIDC_ISSUER=https://accounts.google.com
+OPENSTUDIO_OIDC_CLIENT_ID=<client ID>
+OPENSTUDIO_OIDC_CLIENT_SECRET='<client secret>'
+```
+
+**Internal** makes Google itself refuse accounts outside your organization. Google says a new client can take from five minutes to a few hours to work. Until then it may show `redirect_uri_mismatch`.
+
+## Turn it on
+
+1. Put the values in `.env` and run `docker compose up -d`. The server restarts with them.
+2. Sign in with your password, open **Admin → Sign-in**, and turn on **Allow organization sign-in**.
+3. In a private window, open `/sign-in` and use the organization button. You should land on the charts screen as yourself, with the role you already had.
+
+If you see a refusal instead, [Troubleshooting](/docs/configuration/troubleshooting/#organization-sign-in) explains each one. Changing the issuer or client ID later turns the switch off until you turn it on again. A new secret leaves it on.
+
+## Who can join
+
+The first time someone signs in this way, OpenStudio looks for their verified email address, in this order:
+
+1. A member with that email. The two are linked, and they keep their charts and role.
+2. An open invite for that email. They join with the invite's role.
+3. An allowed domain. They join as a member.
+
+Anyone else is refused. To let in everyone at your company without invites, list your email domains:
+
+```dotenv
+OPENSTUDIO_OIDC_ALLOWED_DOMAINS=example.org,news.example.org
+```
+
+Subdomains have to be listed separately. After the first sign-in, OpenStudio recognizes people by the provider's ID for them, so changing someone's email there has no effect here.
+
+## Turn passwords off
+
+To make your provider the only way in, add this and run `docker compose up -d`:
+
+```dotenv
+OPENSTUDIO_OIDC_ONLY=1
+```
+
+The first start with this setting signs everyone out. From then on:
+
+- The sign-in page offers only the organization button, whatever the switch in **Admin → Sign-in** says.
+- Password sign-in, password changes, reset links and the setup page are refused.
+- Agent tokens keep working.
+- Stored passwords stay in the database, so removing the setting brings them back.
+
+Make your first admin with a password before you do this. If the only admin never had one and the provider stops working, no setting can let them in.
+
+A session lasts until someone has been away for 30 days. To make people sign in again sooner, such as every 12 hours, set `OPENSTUDIO_SESSION_HOURS=12`.
+
+## When someone leaves
+
+Remove them in OpenStudio as well as at the provider. Disabling the account at the provider stops new sign-ins, but an open session and their agent tokens keep working.
+
+Open **Members**, press **More** beside their name, choose **Remove**, and confirm with **Remove member**. This ends their sessions and agent tokens at once, and cancels invites they sent. Their charts stay. An allowed domain won't let them back in, though a new invite will. The last admin can't be removed.
+
+## Get back in when the provider fails
+
+If passwords are still on, sign in with one at `/sign-in`.
+
+If you set `OPENSTUDIO_OIDC_ONLY=1`, change it to `0` in `.env` and run `docker compose up -d`. Everyone who had a password can use it again, and people already signed in stay signed in. Fix the provider settings, test them in a private window, then set it back to `1`. That signs everyone out again.
+
+An admin can make a password reset link for a member from **Members**, which also works for someone who never had a password.
+
+## Next
+
+- [Sign-in troubleshooting](/docs/configuration/troubleshooting/#organization-sign-in)
+- [Every setting](/docs/configuration/reference/)

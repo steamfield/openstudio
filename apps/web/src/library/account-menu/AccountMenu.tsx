@@ -4,7 +4,7 @@ import { type AccountState, useAccountsApi } from '../../accounts/use-account';
 import { ADMIN_TAB_LABELS, ADMIN_TABS } from '../../app/routes';
 import { forgetPendingSearches } from '../../opendata/pending-request';
 import { demoEnabled, forgetMember } from '../../store/demo-mode';
-import { Button, Icon, Menu, type MenuSection, Notice, Skeleton } from '../../ui';
+import { Button, Icon, Menu, type MenuItem, type MenuSection, Notice, Skeleton } from '../../ui';
 import { AssistantUsage } from './AssistantUsage';
 import { PasswordDialog } from './PasswordDialog';
 import { TokensDialog } from './TokensDialog';
@@ -49,15 +49,16 @@ export function AccountMenu({ account }: { account: AccountState }) {
       window.location.assign('/app/');
     } else window.location.assign('/sign-in');
   }
-  const sections: MenuSection[] = [
-    {
-      id: 'account',
-      items: [
-        { id: 'tokens', label: 'Agent tokens', onAction: () => setDialog('tokens') },
-        { id: 'password', label: 'Change password', onAction: () => setDialog('password') },
-      ],
-    },
+  const accountItems: MenuItem[] = [
+    { id: 'tokens', label: 'Agent tokens', onAction: () => setDialog('tokens') },
   ];
+  if (me.passwords && me.hasPassword)
+    accountItems.push({
+      id: 'password',
+      label: 'Change password',
+      onAction: () => setDialog('password'),
+    });
+  const sections: MenuSection[] = [{ id: 'account', items: accountItems }];
   if (me.role === 'admin')
     sections.push({
       id: 'admin',

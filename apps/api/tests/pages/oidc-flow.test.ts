@@ -3,116 +3,32 @@
  * the code exchange and ID token checks, the member match, and a real session that the session
  * service resolves and sign-out ends.
  */
-import { afterEach, expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { setSignInEnabled } from '../../src/accounts/oidc/settings';
 import { removeMember } from '../../src/accounts/users';
 import { createApp } from '../../src/app';
 import { createLogger } from '../../src/logging';
 import { accountsDeps, addMember, setUp } from '../helpers/accounts';
-import { HELD, pages, runPageScripts, tabStorage } from './fixtures';
-import { type ProviderIdentity, type ProviderOptions, startProvider } from './oidc-provider';
-
-const CLIENT = { clientId: 'studio', clientSecret: 'client-secret-value' };
-const ADA = { sub: 'ada-subject', email: 'ada@example.org', email_verified: true };
-
-const providers: { stop(): void }[] = [];
-afterEach(() => {
-  for (const provider of providers.splice(0)) provider.stop();
-});
-
-/** An accounts server with organization sign-in turned on against a fresh provider. */
-async function organization(
-  options: { secure?: boolean; provider?: Partial<ProviderOptions> } = {},
-) {
-  const f = await pages({ secure: options.secure ?? false });
-  const provider = startProvider({ ...CLIENT, ...options.provider });
-  providers.push(provider);
-  f.deps.oidc = { issuer: provider.issuer, ...CLIENT };
-  setSignInEnabled(f.deps, true);
-  return { ...f, provider };
-}
-type Organization = Awaited<ReturnType<typeof organization>>;
-
-/** Presses "Sign in with your organization" and returns the redirect and attempt cookie. */
-async function begin(o: Organization, next?: string) {
-  const response = await o.post('/sign-in/oidc', next === undefined ? {} : { next });
-  expect(response.status).toBe(303);
-  const [line] = response.headers.getSetCookie();
-  return { location: response.headers.get('location') ?? '', cookie: line?.split(';')[0] ?? '' };
-}
-
-/** Loads a callback URL the way the browser would after the provider redirects it. */
-function callback(o: Organization, url: string, cookie?: string) {
-  return o.app.request(url, { headers: cookie ? { cookie } : {} });
-}
-
-/** Runs one whole attempt for `identity` with this browser's cookie. */
-async function signInAs(o: Organization, identity: ProviderIdentity, next?: string) {
-  const { location, cookie } = await begin(o, next);
-  return callback(o, await o.provider.authorize(location, identity), cookie);
-}
-
-/** The refusal a sign-in page shows, the cookies it sets, and whether passwords still work. */
-async function refusal(response: Response) {
-  const body = await response.text();
-  const notice = body.match(
-    /<div class="notice notice-danger" role="alert"><p class="notice-title"><svg[\s\S]*?<\/svg>([^<]*)<\/p><p>([^<]*)<\/p><\/div>/,
-  );
-  return {
-    status: response.status,
-    title: notice?.[1],
-    message: notice?.[2],
-    cookies: response.headers.getSetCookie(),
-    passwordForm: body.includes('<form method="post" action="/sign-in">'),
-    organizationForm: body.includes('<form method="post" action="/sign-in/oidc">'),
-  };
-}
-
-/** What the session service makes of a response's cookies. */
-async function sessionFrom(o: Organization, response: Response) {
-  const cookie = response.headers
-    .getSetCookie()
-    .map((line) => line.split(';')[0])
-    .join('; ');
-  return { cookie, signedIn: await o.deps.sessions.resolve(new Headers({ cookie })) };
-}
-
-const CLEARED = 'openstudio_oidc=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax';
-const PASSWORD_INSTEAD = 'Sign in with your email and password instead.';
-const EXPIRED = {
-  status: 400,
-  title: 'This sign-in attempt expired',
-  message: 'Start again from this page, in the same browser.',
-  cookies: [CLEARED],
-  passwordForm: true,
-  organizationForm: true,
-};
-const REJECTED = {
-  ...EXPIRED,
-  status: 401,
-  title: 'Your organization&#39;s sign-in didn&#39;t go through',
-  message: `Start again from this page. ${PASSWORD_INSTEAD}`,
-};
-const UNVERIFIED = {
-  ...EXPIRED,
-  status: 403,
-  title: 'Your organization hasn&#39;t verified your email',
-  message: 'Ask your organization to verify it, then try again.',
-};
-const STRANGER = {
-  ...EXPIRED,
-  status: 403,
-  title: 'No account here matches your organization sign-in',
-  message: 'Ask an admin of this workspace to invite you.',
-};
-const OFF = {
-  ...EXPIRED,
-  status: 403,
-  title: 'Organization sign-in is off',
-  message: PASSWORD_INSTEAD,
-  organizationForm: false,
-};
+import { HELD, runPageScripts, tabStorage } from './fixtures';
+import {
+  ADA,
+  begin,
+  CLIENT,
+  callback,
+  EXPIRED,
+  OFF,
+  organization,
+  PASSWORD_INSTEAD,
+  REJECTED,
+  refusal,
+  STRANGER,
+  sessionFrom,
+  signInAs,
+  UNAVAILABLE,
+  UNVERIFIED,
+} from './oidc.test-support';
+import { type ProviderIdentity, startProvider } from './oidc-provider';
 
 test('the sign-in page offers the organization next to passwords and carries a chart hash', async () => {
   const o = await organization();
@@ -154,7 +70,7 @@ test.each([
         client_id: 'studio',
         redirect_uri: `${o.deps.site.origin}/sign-in/oidc/callback`,
         response_type: 'code',
-        scope: 'openid email',
+        scope: 'openid email profile',
         state: expect.stringMatching(/^[\w-]{43}$/),
         nonce: expect.stringMatching(/^[\w-]{43}$/),
         code_challenge: expect.stringMatching(/^[\w-]{43}$/),
@@ -417,7 +333,7 @@ test('plain HTTP to any origin but the loopback issuer is never contacted', asyn
 test('the whole accounts app lets a signed-out browser through both pages only after setup', async () => {
   const deps = accountsDeps({ secure: false });
   const provider = startProvider(CLIENT);
-  providers.push(provider);
+  onTestFinished(() => provider.stop());
   deps.oidc = { issuer: provider.issuer, ...CLIENT };
   const app = createApp({
     mode: 'accounts',
@@ -507,3 +423,18 @@ test('a silent discovery endpoint times out and releases the browser to the pass
     discovery.resolve();
   }
 }, 10000);
+
+test('a server without passwords never suggests one when it refuses', async () => {
+  const down = await organization({
+    settings: { only: true },
+    provider: { discoveryStatus: 500 },
+  });
+  const o = await organization({ settings: { only: true } });
+  expect([
+    await refusal(await down.post('/sign-in/oidc')),
+    await refusal(await signInAs(o, { ...ADA, tamper: true })),
+  ]).toEqual([
+    { ...UNAVAILABLE, cookies: [], message: 'Try again in a few minutes.', passwordForm: false },
+    { ...REJECTED, message: 'Start again from this page.', passwordForm: false },
+  ]);
+});

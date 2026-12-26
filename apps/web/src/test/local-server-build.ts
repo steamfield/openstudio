@@ -14,14 +14,10 @@ async function buildEntries() {
     await promisify(execFile)(
       'bun',
       [
-        'build',
+        'apps/api/scripts/bundle.ts',
+        folder,
         'apps/api/src/main.ts',
         'apps/api/tests/helpers/redirected-provider-main.ts',
-        '--conditions=browser',
-        '--target=bun',
-        '--minify',
-        '--entry-naming=[name].js',
-        `--outdir=${folder}`,
       ],
       { cwd: resolve(import.meta.dirname, '../../../..') },
     );

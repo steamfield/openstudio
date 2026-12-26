@@ -18,22 +18,32 @@ async function temp() {
   await mkdir(join(folder, '.openstudio'));
   return folder;
 }
+/** Every owner's lock carries its own random id. */
+const id = expect.stringMatching(/^[0-9a-f-]{36}$/);
 const options = { pid: 42, hostname: 'this-machine', isRunning: (pid: number) => pid !== 99 };
-for (const [name, text] of [
+// Only the first two have to be watched. The rest keep the default 20 second window, so a row that
+// was watched by mistake runs out of time.
+for (const [name, text, abandonedMs] of [
+  ['another hostname', JSON.stringify({ pid: 101, hostname: 'other-machine' }), 50],
+  ['our own pid', JSON.stringify({ pid: 42, hostname: 'this-machine' }), 50],
   ['dead pid', JSON.stringify({ pid: 99, hostname: 'this-machine' })],
-  ['another hostname', JSON.stringify({ pid: 101, hostname: 'other-machine' })],
-  ['our own pid', JSON.stringify({ pid: 42, hostname: 'this-machine' })],
+  ['missing hostname', JSON.stringify({ pid: 101 })],
+  ['hostname that is not text', JSON.stringify({ pid: 101, hostname: 7 })],
   ['corrupt lock', '{'],
   ['invalid pid', JSON.stringify({ pid: '101', hostname: 'this-machine' })],
-]) {
+] as const) {
   test(`takes over a ${name} and releases its exclusive lock`, async () => {
     const folder = await temp();
     const path = join(folder, '.openstudio/lock');
     await writeFile(path, text);
     if (name === 'corrupt lock') await fs.utimes(path, new Date(0), new Date(0));
-    const lock = await takeFolderLock(folder, options);
+    const lock = await takeFolderLock(folder, { ...options, abandonedMs });
     locks.push(lock);
-    expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({ pid: 42, hostname: 'this-machine' });
+    expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({
+      pid: 42,
+      hostname: 'this-machine',
+      id,
+    });
     await lock.release();
     await lock.release();
     expect(await readdir(join(folder, '.openstudio'))).toEqual([]);
@@ -84,6 +94,7 @@ test('simultaneous starters publish one complete exclusive lock', async () => {
   expect(JSON.parse(await readFile(join(folder, '.openstudio/lock'), 'utf8'))).toEqual({
     pid: owner.pid,
     hostname: options.hostname,
+    id,
   });
   expect(await readdir(join(folder, '.openstudio'))).toEqual(['lock']);
 });
@@ -152,6 +163,7 @@ test('eight starters taking over a dead-pid lock leave exactly one owner', async
   expect(JSON.parse(await readFile(join(folder, '.openstudio/lock'), 'utf8'))).toEqual({
     pid: owner.pid,
     hostname: options.hostname,
+    id,
   });
   expect(await readdir(join(folder, '.openstudio'))).toEqual(['lock']);
 });
@@ -170,6 +182,7 @@ for (const code of ['EPERM', 'ENOTSUP', 'EXDEV']) {
     expect(JSON.parse(await readFile(join(folder, '.openstudio/lock'), 'utf8'))).toEqual({
       pid: options.pid,
       hostname: options.hostname,
+      id,
     });
     await expect(takeFolderLock(folder, { ...options, pid: 101, fs: seam })).rejects.toEqual(
       new FolderLockedError(options.pid),
@@ -195,6 +208,7 @@ for (const text of ['', '{"pid":101']) {
     expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({
       pid: options.pid,
       hostname: options.hostname,
+      id,
     });
   });
 }
@@ -230,12 +244,12 @@ test('a reclaim guard left by a starter that died is cleared after two seconds',
   const path = join(folder, '.openstudio/lock');
   await writeFile(path, JSON.stringify({ pid: 99, hostname: options.hostname }));
   await writeFile(`${path}.reclaim`, JSON.stringify({ pid: 99, hostname: options.hostname }));
-  const stat = await fs.lstat(`${path}.reclaim`);
-  const lock = await takeFolderLock(folder, { ...options, now: () => stat.mtimeMs + 2000 });
+  const lock = await takeFolderLock(folder, options);
   locks.push(lock);
   expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({
     pid: options.pid,
     hostname: options.hostname,
+    id,
   });
   expect(await readdir(join(folder, '.openstudio'))).toEqual(['lock']);
-});
+}, 15_000);

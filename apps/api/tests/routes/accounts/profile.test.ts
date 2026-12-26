@@ -1,7 +1,7 @@
 /** Covers profile reads, renames and password changes through the account HTTP endpoints. */
 
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { removeMember } from '../../../src/accounts/users';
+import { insertMember, removeMember } from '../../../src/accounts/users';
 import { addMember, PASSWORD, signIn } from '../../helpers/accounts';
 import { type Fixture, fixture, refusal, success } from './fixture';
 
@@ -12,11 +12,22 @@ beforeEach(async () => {
 afterEach(() => f.deps.db.close());
 
 it('GET /me returns the latest whole profile and workspace', async () => {
-  await success(await f.request('/me'), 200, { ...f.admin, workspace: 'Metro Desk' });
+  await success(await f.request('/me'), 200, {
+    ...f.admin,
+    workspace: 'Metro Desk',
+    passwords: true,
+    hasPassword: true,
+  });
 });
 
 it('PUT /me trims and persists a name even with a stale request member', async () => {
-  const profile = { ...f.admin, name: 'Ada Lovelace', workspace: 'Metro Desk' };
+  const profile = {
+    ...f.admin,
+    name: 'Ada Lovelace',
+    workspace: 'Metro Desk',
+    passwords: true,
+    hasPassword: true,
+  };
   await success(await f.request('/me', 'PUT', { name: ' Ada Lovelace ' }), 200, profile);
   await success(await f.request('/me'), 200, profile);
 });
@@ -73,6 +84,30 @@ it('a wrong current password is a field refusal and leaves the password usable',
   });
 });
 
+it('a member who never had a password is told how to get one, and it costs no attempt', async () => {
+  const member = insertMember(
+    f.deps.db,
+    { name: 'Bo', email: 'bo@example.org', role: 'member' },
+    f.deps.clock,
+  );
+  f.actAs(member);
+  await success(await f.request('/me'), 200, {
+    ...member,
+    workspace: 'Metro Desk',
+    passwords: true,
+    hasPassword: false,
+  });
+  for (let attempt = 0; attempt < 6; attempt++)
+    await refusal(
+      await f.request('/me/password', 'POST', { current: PASSWORD, next: 'a new long password' }),
+      403,
+      {
+        code: 'forbidden',
+        message: "You don't have a password here yet. Ask an admin for a reset link to set one.",
+      },
+    );
+});
+
 it('password checks respect the sign-in budget and Retry-After', async () => {
   for (let attempt = 0; attempt < 4; attempt++) {
     await f.deps.sessions.signIn({ email: f.admin.email, password: 'wrong' });
@@ -99,7 +134,12 @@ describe('profile field validation', () => {
       message: message,
       issues: [{ path: 'name', message }],
     });
-    await success(await f.request('/me'), 200, { ...f.admin, workspace: 'Metro Desk' });
+    await success(await f.request('/me'), 200, {
+      ...f.admin,
+      workspace: 'Metro Desk',
+      passwords: true,
+      hasPassword: true,
+    });
   });
   it.each(['short', 'p'.repeat(257)])('rejects an invalid next password %j', async (next) => {
     const message =

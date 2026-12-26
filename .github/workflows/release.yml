@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
+      actions: read
       contents: read
     steps:
       - name: Checkout
@@ -36,16 +37,14 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: bun apps/api/scripts/check-tag.ts "$RELEASE_TAG"
+      - name: Check that CI passed on this commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun apps/api/scripts/check-ci.ts
       - name: Install browser dependencies
         run: bunx playwright install --with-deps chromium
-      - name: Run checks
-        run: |
-          bun run lint
-          bun run typecheck
-          bun run test
-          bun run test:server
-          bun run test:release
-          bun run test:e2e
+      - name: Test the packed package and binaries
+        run: bun run test:release
       - name: Compile all release targets and pack npm artifact
         run: |
           bun run --cwd apps/api build -- --all

@@ -4,8 +4,16 @@ import { SignedOutError } from '@openstudio/library/errors';
 import { createAgentToken, listAgentTokens, revokeAgentToken } from '../accounts/agent-tokens';
 import type { AccountsDeps } from '../accounts/deps';
 import { AccountInputError, checkPassword } from '../accounts/input';
+import { organizationOnly, requirePasswords } from '../accounts/oidc/settings';
 import { workspaceName } from '../accounts/setup';
-import { findMember, MemberNotFoundError, renameMember, setPassword } from '../accounts/users';
+import {
+  findMember,
+  hasPassword,
+  MemberNotFoundError,
+  renameMember,
+  setPassword,
+} from '../accounts/users';
+import { recordRequest } from '../audit';
 import { AppError, errorResponse, NotFoundError } from '../errors';
 import { createRouter } from '../router';
 import {
@@ -23,6 +31,8 @@ const profile = z
     email: z.string(),
     role: z.enum(['admin', 'member']),
     workspace: z.string().nullable(),
+    passwords: z.boolean(),
+    hasPassword: z.boolean(),
     csrf: z.string().optional(),
     version: z.string().optional(),
   })
@@ -80,6 +90,9 @@ const password = createRoute({
   responses: {
     204: { description: 'Password changed; replacement session cookie returned' },
     ...accountBodyRefusals,
+    403: errorResponse(
+      'csrf: refresh the page and retry; forbidden: passwords are turned off on this server, or the member has none to replace',
+    ),
     404: errorResponse('Member no longer exists'),
     429: errorResponse('Wait before checking the current password again'),
   },
@@ -154,7 +167,11 @@ function profileRoutes(deps: AccountsDeps, version: string) {
     c.header('Cache-Control', 'private, no-store');
     const demo = deps.site.editorPath ? { csrf: c.get('session')?.csrf, version } : {};
     return c.json(
-      { ...currentMember(deps, c.get('member')?.id), workspace: workspaceName(deps.db), ...demo },
+      {
+        ...currentMember(deps, c.get('member')?.id),
+        ...profileContext(deps, c.get('member')?.id),
+        ...demo,
+      },
       200,
     );
   });
@@ -163,7 +180,7 @@ function profileRoutes(deps: AccountsDeps, version: string) {
     return c.json(
       {
         ...renameMember(deps.db, member.id, c.req.valid('json').name, deps.clock.now),
-        workspace: workspaceName(deps.db),
+        ...profileContext(deps, member.id),
       },
       200,
     );
@@ -171,15 +188,33 @@ function profileRoutes(deps: AccountsDeps, version: string) {
   return router;
 }
 
-/** Builds password replacement with current-password verification.
+/** What the profile says beyond the member's own row.
+ * @throws Database errors when the workspace or credential cannot be read.
+ */
+function profileContext(deps: AccountsDeps, id: string | undefined) {
+  return {
+    workspace: workspaceName(deps.db),
+    passwords: !organizationOnly(deps),
+    hasPassword: id !== undefined && hasPassword(deps.db, id),
+  };
+}
+
+/** Builds password replacement with current-password verification, refused while passwords are off.
  * @throws Typed account refusals or database and authentication failures.
  */
 function passwordRoutes(deps: AccountsDeps) {
   const router = createRouter();
   router.openapi(password, async (c) => {
+    requirePasswords(deps);
     const member = currentMember(deps, c.get('member')?.id);
     const input = c.req.valid('json');
     checkNextPassword(input.next);
+    if (!hasPassword(deps.db, member.id))
+      throw new AppError(
+        'forbidden',
+        undefined,
+        "You don't have a password here yet. Ask an admin for a reset link to set one.",
+      );
     const checked = await deps.sessions.signIn({ email: member.email, password: input.current });
     if (checked.kind === 'wait') {
       c.header('Retry-After', String(checked.retryAfterSeconds));
@@ -192,6 +227,7 @@ function passwordRoutes(deps: AccountsDeps) {
       member.id,
       input.next,
     );
+    recordRequest(deps, c, { action: 'password_changed' });
     const signedIn = await deps.sessions.signIn({ email: member.email, password: input.next });
     if (signedIn.kind !== 'signed-in') throw new AppError('internal');
     for (const cookie of signedIn.headers.getSetCookie())
@@ -215,11 +251,16 @@ function tokenRoutes(deps: AccountsDeps) {
     const input = c.req.valid('json');
     if (input.expiresAt !== null && input.expiresAt <= deps.clock.now())
       throw invalidField('expiresAt', 'Choose a time in the future.');
-    return c.json(createAgentToken(deps.db, { ...input, userId: id }, deps.clock), 201);
+    const created = createAgentToken(deps.db, { ...input, userId: id }, deps.clock);
+    recordRequest(deps, c, { action: 'agent_token_created', target: created.info.name });
+    return c.json(created, 201);
   });
   router.openapi(deleteToken, (c) => {
     const id = memberId(c.get('member')?.id);
-    if (!revokeAgentToken(deps.db, id, c.req.valid('param').id)) throw new NotFoundError();
+    const tokenId = c.req.valid('param').id;
+    const revoked = listAgentTokens(deps.db, id).find((token) => token.id === tokenId);
+    if (!revokeAgentToken(deps.db, id, tokenId)) throw new NotFoundError();
+    recordRequest(deps, c, { action: 'agent_token_revoked', target: revoked?.name });
     return c.body(null, 204);
   });
   return router;

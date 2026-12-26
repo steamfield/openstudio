@@ -4,11 +4,12 @@
  */
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AccountsDeps } from '../accounts/deps';
-import { CALLBACK_PATH } from '../accounts/oidc/settings';
+import { CALLBACK_PATH, organizationOnly } from '../accounts/oidc/settings';
+import { recordRequest } from '../audit';
 import { type AppEnv, createRouter } from '../router';
 import { clientAddress } from '../token-limit';
 import { postRequest, postRequestInvite, requestFormPage, requestPage } from './access';
-import { passwordSignIn, postSetup, setupPage, signInPage } from './credentials';
+import { passwordSignIn, passwordsOffPage, postSetup, setupPage, signInPage } from './credentials';
 import { linkPage, postLink } from './link-pages';
 import { organizationSignIn } from './oidc';
 
@@ -32,6 +33,7 @@ export function accountPages(deps: AccountsDeps) {
     if (c.req.method === 'POST') {
       if (!sameOrigin(c, deps)) return c.body(null, 403);
       // Sign-out guesses nothing, so it never spends or meets the shared form budget.
+      // The audit trail skips these refusals, or one network could rotate its history away.
       if (c.req.path !== '/sign-out' && !deps.backoff.formPosted(clientAddress(c, deps.site)))
         return limitedPage(c, deps);
     }
@@ -42,14 +44,15 @@ export function accountPages(deps: AccountsDeps) {
   for (const path of [...paths, '/invite/:code', '/reset/:code']) {
     app.use(path, boundary);
   }
-  app.get('/setup', (c) => setupPage(c));
+  app.get('/setup', (c) => (organizationOnly(deps) ? passwordsOffPage(c, deps) : setupPage(c)));
   app.post('/setup', async (c) => postSetup(c, deps, await formFields(c)));
   app.get('/sign-in', (c) => signInPage(c, deps));
   app.post('/sign-in', async (c) => passwordSignIn(c, deps, await formFields(c)));
   app.post('/sign-in/oidc', async (c) => organization.start(c, await formFields(c)));
   app.get(CALLBACK_PATH, (c) => organization.callback(c));
   app.post('/sign-out', async (c) => {
-    const { headers } = await deps.sessions.signOut(c.req.raw.headers);
+    const { headers, sessionId } = await deps.sessions.signOut(c.req.raw.headers);
+    if (sessionId) recordRequest(deps, c, { action: 'sign_out' });
     for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
     return c.redirect('/sign-in', 303);
   });
@@ -96,7 +99,8 @@ function limitedPage(c: Context<AppEnv>, deps: AccountsDeps): Response {
     title: 'Too many attempts from this network',
     message: 'Wait a few minutes and try again.',
   };
-  if (c.req.path === '/setup') return setupPage(c, { issue, status: 429 });
+  if (c.req.path === '/setup' && !organizationOnly(deps))
+    return setupPage(c, { issue, status: 429 });
   if (c.req.path === '/request-access') return requestFormPage(c, { issue, status: 429 });
   if (c.req.path.startsWith('/request/'))
     return requestPage(c, deps, c.req.param('token') ?? '', { issue, status: 429 });

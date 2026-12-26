@@ -2,7 +2,14 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import type { AccountsDeps } from '../accounts/deps';
 import { checkEmail } from '../accounts/input';
-import { createInvite, createReset, listOpenInvites, revokeInvite } from '../accounts/links';
+import {
+  createInvite,
+  createReset,
+  findInvite,
+  listOpenInvites,
+  revokeInvite,
+} from '../accounts/links';
+import { requirePasswords } from '../accounts/oidc/settings';
 import {
   changeRole,
   EmailTakenError,
@@ -11,6 +18,7 @@ import {
   MemberNotFoundError,
   removeMember,
 } from '../accounts/users';
+import { recordRequest } from '../audit';
 import { errorResponse, NotFoundError } from '../errors';
 import { createRouter } from '../router';
 import { accessRoutes } from './access-requests';
@@ -94,6 +102,9 @@ const reset = createRoute({
       content: jsonContent(z.object({ url: z.string(), expiresAt: z.number(), delivery })),
     },
     ...adminTargetRefusals,
+    403: errorResponse(
+      'csrf: refresh the page and retry; forbidden: only admins can reset a password, and nobody can while passwords are turned off',
+    ),
   },
 });
 const listInvites = createRoute({
@@ -161,29 +172,39 @@ export function adminRoutes(deps: AccountsDeps) {
 function memberRoutes(deps: AccountsDeps) {
   const router = createRouter();
   router.openapi(list, (c) => c.json(listMembers(deps.db), 200));
-  router.openapi(setRole, (c) =>
-    c.json(
-      changeRole(
-        { db: deps.db, accessChanged: deps.sessions.accessChanged, now: deps.clock.now },
-        c.req.valid('param').id,
-        c.req.valid('json').role,
-      ),
-      200,
-    ),
-  );
+  router.openapi(setRole, (c) => {
+    const { id } = c.req.valid('param');
+    const from = findMember(deps.db, id)?.role ?? null;
+    const changed = changeRole(
+      { db: deps.db, accessChanged: deps.sessions.accessChanged, now: deps.clock.now },
+      id,
+      c.req.valid('json').role,
+    );
+    if (from !== changed.role)
+      recordRequest(deps, c, {
+        action: 'role_changed',
+        target: changed.email,
+        detail: { from, to: changed.role },
+      });
+    return c.json(changed, 200);
+  });
   router.openapi(remove, (c) => {
-    removeMember(deps.db, c.req.valid('param').id, deps.sessions.accessChanged);
+    const { id } = c.req.valid('param');
+    const removed = findMember(deps.db, id);
+    removeMember(deps.db, id, deps.sessions.accessChanged);
+    recordRequest(deps, c, { action: 'member_removed', target: removed?.email });
     return c.body(null, 204);
   });
   return router;
 }
 
-/** Builds reset-link creation and immediate access revocation.
+/** Builds reset-link creation and immediate access revocation, refused while passwords are off.
  * @throws Typed account refusals or database and session notification failures.
  */
 function resetRoutes(deps: AccountsDeps) {
   const router = createRouter();
   router.openapi(reset, async (c) => {
+    requirePasswords(deps);
     const id = c.req.valid('param').id;
     const target = findMember(deps.db, id);
     if (!target) throw new MemberNotFoundError(id);
@@ -195,6 +216,7 @@ function resetRoutes(deps: AccountsDeps) {
       },
       deps.clock,
     );
+    recordRequest(deps, c, { action: 'reset_link_created', target: target.email });
     deps.sessions.accessChanged(id);
     const url = `${deps.site.origin}/reset/${code}`;
     const expiresAt = link.expiresAt;
@@ -224,13 +246,21 @@ function inviteRoutes(deps: AccountsDeps) {
       },
       deps.clock,
     );
+    recordRequest(deps, c, {
+      action: 'invite_created',
+      target: email,
+      detail: { role: input.role },
+    });
     const url = `${deps.site.origin}/invite/${code}`;
     const expiresAt = link.expiresAt;
     const delivery = await deps.mail?.({ kind: 'invite', to: email, url, expiresAt });
     return c.json({ url, expiresAt, invite: link, delivery }, 201);
   });
   router.openapi(deleteInvite, (c) => {
-    if (!revokeInvite(deps.db, c.req.valid('param').id)) throw new NotFoundError();
+    const { id } = c.req.valid('param');
+    const revoked = findInvite(deps.db, id);
+    if (!revokeInvite(deps.db, id)) throw new NotFoundError();
+    recordRequest(deps, c, { action: 'invite_revoked', target: revoked?.email ?? undefined });
     return c.body(null, 204);
   });
   return router;

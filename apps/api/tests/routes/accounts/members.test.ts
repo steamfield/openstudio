@@ -61,7 +61,12 @@ it.each(['role', 'remove'])('cannot %s the last admin', async (action) => {
       message: 'Make another member an admin first. A server needs at least one admin.',
     },
   );
-  await success(await f.request('/me'), 200, { ...f.admin, workspace: 'Metro Desk' });
+  await success(await f.request('/me'), 200, {
+    ...f.admin,
+    workspace: 'Metro Desk',
+    passwords: true,
+    hasPassword: true,
+  });
 });
 
 it('an admin can demote themself when another admin exists', async () => {

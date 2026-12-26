@@ -1,0 +1,222 @@
+# OpenStudio for a team on Kubernetes: one server, one volume.
+#
+# Before you apply it:
+#   1. Fill in OPENSTUDIO_PUBLIC_URL and the session secret, both empty below.
+#   2. Replace REPLACE-WITH-YOUR-HOST in the Ingress, or delete the Ingress and route to the Service.
+#   3. For an optional group, remove the # in front of its lines in the ConfigMap and the Secret,
+#      then fill in the empty values.
+# The server refuses to start while a value it needs is empty, and its log names the setting.
+#
+#   kubectl create namespace openstudio
+#   kubectl -n openstudio apply -f openstudio.yaml
+#   kubectl -n openstudio logs deployment/openstudio
+#
+# A change to the ConfigMap or Secret needs `kubectl -n openstudio rollout restart deployment/openstudio`.
+# Every setting is described at https://studio.steamfield.io/docs/configuration/reference/
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openstudio
+  labels: { app.kubernetes.io/name: openstudio }
+data:
+  # The address people open, such as https://charts.example.org. HTTPS, no path.
+  OPENSTUDIO_PUBLIC_URL: ""
+  OPENSTUDIO_ACCOUNTS: "1"
+  OPENSTUDIO_TRUST_PROXY: "1"
+  OPENSTUDIO_SECRET_FILE: /etc/openstudio/secrets/session-secret
+
+  # --- First admin without a setup code ---
+  # Leave these out to use the setup code the server prints in its log at its first start.
+  #OPENSTUDIO_ADMIN_EMAIL: ""
+  #OPENSTUDIO_WORKSPACE: ""
+  #OPENSTUDIO_ADMIN_PASSWORD_FILE: /etc/openstudio/secrets/admin-password
+
+  # --- Organization sign-in ---
+  #OPENSTUDIO_OIDC_ISSUER: ""
+  #OPENSTUDIO_OIDC_CLIENT_ID: ""
+  #OPENSTUDIO_OIDC_CLIENT_SECRET_FILE: /etc/openstudio/secrets/oidc-client-secret
+  # Microsoft Entra ID needs 1.
+  #OPENSTUDIO_OIDC_TRUST_EMAIL: "0"
+  # Anyone with a verified address at these domains can join. Empty means by invitation only.
+  #OPENSTUDIO_OIDC_ALLOWED_DOMAINS: ""
+  # 1 turns passwords off.
+  #OPENSTUDIO_OIDC_ONLY: "0"
+
+  # --- Mail for invites and password resets ---
+  #OPENSTUDIO_SMTP_HOST: ""
+  #OPENSTUDIO_SMTP_PORT: "587"
+  #OPENSTUDIO_SMTP_FROM: ""
+  #OPENSTUDIO_SMTP_USER: ""
+  #OPENSTUDIO_SMTP_PASSWORD_FILE: /etc/openstudio/secrets/smtp-password
+
+  # --- Publishing to your own bucket ---
+  # Leave these out to publish from this server, under /p/.
+  #OPENSTUDIO_PUBLISH_URL: ""
+  #OPENSTUDIO_S3_BUCKET: ""
+  #OPENSTUDIO_S3_REGION: us-east-1
+  #OPENSTUDIO_S3_PREFIX: charts
+  # keys uses the endpoint and the two files. aws uses the pod's AWS role, so leave those three out.
+  #OPENSTUDIO_S3_AUTH: keys
+  #OPENSTUDIO_S3_ENDPOINT: ""
+  #OPENSTUDIO_S3_ACCESS_KEY_ID_FILE: /etc/openstudio/secrets/s3-access-key-id
+  #OPENSTUDIO_S3_SECRET_ACCESS_KEY_FILE: /etc/openstudio/secrets/s3-secret-access-key
+
+  # --- Backups ---
+  # Snapshots go to /data/backups, on the same volume as the charts. Copy them somewhere else.
+  #OPENSTUDIO_BACKUP_HOURS: "24"
+  #OPENSTUDIO_BACKUP_KEEP: "7"
+---
+# Each key becomes a file the settings above point to. If a secrets operator creates this Secret,
+# delete it here and keep the same name and keys.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: openstudio
+  labels: { app.kubernetes.io/name: openstudio }
+type: Opaque
+stringData:
+  # Signs sessions. Generate it with: openssl rand -hex 32
+  session-secret: ""
+  #admin-password: ""
+  #oidc-client-secret: ""
+  #smtp-password: ""
+  #s3-access-key-id: ""
+  #s3-secret-access-key: ""
+---
+# Block storage only, such as EBS, Persistent Disk or a local disk. Never NFS or EFS: SQLite and the
+# folder lock aren't safe there. Deleting this claim can delete the charts, so `kubectl delete -f` on
+# this file does too.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: openstudio
+  labels: { app.kubernetes.io/name: openstudio }
+spec:
+  accessModes: [ReadWriteOnce]
+  # Empty uses the cluster's default class.
+  #storageClassName: ""
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openstudio
+  labels: { app.kubernetes.io/name: openstudio }
+spec:
+  # Only one server can use the volume. Recreate stops the old pod before it starts the new one.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app.kubernetes.io/name: openstudio }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: openstudio }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      # The server stops itself within 5 seconds.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        # The image's own user.
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: openstudio
+          # Built from the main branch until 0.2.0 is released. The tag moves, so nodes always check it.
+          image: ghcr.io/steamfield/openstudio:edge
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 6170
+          envFrom:
+            - configMapRef:
+                name: openstudio
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          # After a crash the server waits up to 20 seconds to see that the old pod is gone. This
+          # allows two minutes, which also covers a database upgrade.
+          startupProbe:
+            httpGet: { path: /_studio/v1/health, port: http }
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /_studio/v1/health, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /_studio/v1/health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: secrets
+              mountPath: /etc/openstudio/secrets
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: openstudio
+        - name: secrets
+          secret:
+            secretName: openstudio
+            defaultMode: 0440
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: openstudio
+  labels: { app.kubernetes.io/name: openstudio }
+spec:
+  selector: { app.kubernetes.io/name: openstudio }
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# Your controller must accept request bodies of 21 MB, since a chart can be 20 MB, and keep idle
+# connections open for 60 seconds. Many controllers set both through annotations here.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: openstudio
+  labels: { app.kubernetes.io/name: openstudio }
+spec:
+  # Leave this out to use the cluster's default controller.
+  #ingressClassName: ""
+  tls:
+    - hosts: [REPLACE-WITH-YOUR-HOST]
+      # A TLS Secret for that host, from cert-manager or your own certificate.
+      secretName: openstudio-tls
+  rules:
+    - host: REPLACE-WITH-YOUR-HOST
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: openstudio
+                port:
+                  name: http

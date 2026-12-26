@@ -21,6 +21,10 @@ export interface AccountProfile {
   email: string;
   role: Role;
   workspace: string | null;
+  /** False when the server turned passwords off in favor of organization sign-in. */
+  passwords: boolean;
+  /** False for a member who joined through the organization and never set a password. */
+  hasPassword: boolean;
 }
 
 /** An agent token's public metadata, without its secret. */
@@ -143,16 +147,38 @@ export interface SignInSettings {
   issuer: string | null;
   /** The redirect address to register with the provider. */
   callback: string;
+  /** True when the server's settings require organization sign-in. */
+  only: boolean;
 }
 
-/** Accepts only a complete sign-in settings answer, so a partial one can't turn a switch on. */
-function isSignInSettings(value: unknown): value is SignInSettings {
-  return (
-    isPlainObject(value) &&
-    typeof value.enabled === 'boolean' &&
-    (value.issuer === null || typeof value.issuer === 'string') &&
-    typeof value.callback === 'string'
-  );
+/**
+ * Reads a sign-in settings answer, or returns null when it is incomplete, so a partial one can't
+ * turn a switch on. A server from before organization-only omits `only`, which reads as false.
+ */
+function readSignInSettings(value: unknown): SignInSettings | null {
+  if (
+    !isPlainObject(value) ||
+    typeof value.enabled !== 'boolean' ||
+    !(value.issuer === null || typeof value.issuer === 'string') ||
+    typeof value.callback !== 'string'
+  )
+    return null;
+  const { only = false } = value;
+  if (typeof only !== 'boolean') return null;
+  return { enabled: value.enabled, issuer: value.issuer, callback: value.callback, only };
+}
+
+/**
+ * Reads the signed-in member's profile, or returns null when the answer is not an object or its
+ * `passwords` or `hasPassword` is not a boolean. A server from before organization-only omits `passwords` and
+ * `hasPassword`, which then read as true.
+ */
+function readProfile(value: unknown): AccountProfile | null {
+  if (!isPlainObject(value)) return null;
+  const passwords = value.passwords ?? true;
+  const hasPassword = value.hasPassword ?? true;
+  if (typeof passwords !== 'boolean' || typeof hasPassword !== 'boolean') return null;
+  return { ...(value as unknown as AccountProfile), passwords, hasPassword };
 }
 
 /** A visitor's pending demo access request as an admin sees it. It never carries the private token. */
@@ -302,8 +328,18 @@ export function createAccountsApi(options: {
       enabled === undefined
         ? await request<unknown>('/admin/sign-in')
         : await request<unknown>('/admin/sign-in', 'PUT', { enabled });
-    if (!isSignInSettings(body)) throw new StoreUnavailableError(UNAVAILABLE);
-    return body;
+    const settings = readSignInSettings(body);
+    if (!settings) throw new StoreUnavailableError(UNAVAILABLE);
+    return settings;
+  }
+
+  /** Reads the signed-in member's profile.
+   * @throws AccountError, access or transport failures, or StoreUnavailableError for an unreadable answer.
+   */
+  async function me(): Promise<AccountProfile> {
+    const profile = readProfile(await request<unknown>('/me'));
+    if (!profile) throw new StoreUnavailableError(UNAVAILABLE);
+    return profile;
   }
 
   /** Reads the demo's pending access requests, oldest first.
@@ -373,7 +409,7 @@ export function createAccountsApi(options: {
       ),
     signInSettings: () => signInSettings(),
     setSignInEnabled: (enabled: boolean) => signInSettings(enabled),
-    me: () => request<AccountProfile>('/me'),
+    me,
     changePassword: (input: { current: string; next: string }) =>
       empty('/me/password', 'POST', input),
     listTokens: () => request<AgentTokenInfo[]>('/me/tokens'),

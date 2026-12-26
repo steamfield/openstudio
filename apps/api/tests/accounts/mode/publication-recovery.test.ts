@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { serializeProject } from '@openstudio/core/project';
 import { purgeUrls } from '../../../src/publish/purge';
+import { PublicationStorageError } from '../../../src/publish/s3';
 import { fixture, result } from './publication-fixture';
 
 let f: Awaited<ReturnType<typeof fixture>>;
@@ -68,6 +69,30 @@ test('a failed stable page swap rolls the image back and logs a safe, correlated
   expect(JSON.stringify([f.logs, error])).not.toContain('PRIVATE STORAGE ERROR');
   expect((await result(await f.publish(1, meta.revision))).version).toBe(2);
 });
+
+test('a bucket failure is logged with what the bucket refused, and the author sees no detail', async () => {
+  const cause = Object.assign(new Error('withheld'), { name: 'TimeoutError', code: 'ETIMEDOUT' });
+  f.storage.put = async () => {
+    throw new PublicationStorageError('Publication storage found no credentials for the write', {
+      cause,
+    });
+  };
+  const { error } = await (await f.publish(0)).json();
+  expect(f.logs).toEqual([
+    {
+      level: 'error',
+      time: expect.any(String),
+      requestId: error.requestId,
+      reason: 'publish_failed',
+      storage: 'Publication storage found no credentials for the write',
+      causeName: 'TimeoutError',
+      causeCode: 'ETIMEDOUT',
+      msg: 'Publication failed',
+    },
+  ]);
+  expect(JSON.stringify(error)).not.toContain('credentials');
+});
+
 test('a missing build gives a logged render failure without leaking the resource or chart', async () => {
   f.embedded.delete('/embed/files.json');
   const response = await f.publish(0);

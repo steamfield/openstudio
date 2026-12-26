@@ -38,8 +38,9 @@ const events = createRoute({
 
 /** Builds the events route with cleanup on disconnect, shutdown and member revocation. */
 export function eventRoutes(source: ChartEventSource, options: EventOptions) {
-  return createRouter().openapi(events, (c) =>
-    streamSSE(c, async (stream) => {
+  return createRouter().openapi(events, (c) => {
+    c.header('X-Accel-Buffering', 'no');
+    return streamSSE(c, async (stream) => {
       let ended = false;
       let resolveDone = () => {};
       const done = new Promise<void>((resolve) => {
@@ -85,6 +86,6 @@ export function eventRoutes(source: ChartEventSource, options: EventOptions) {
       write(HEARTBEAT);
       if (options.signal?.aborted) finish();
       await done;
-    }),
-  );
+    });
+  });
 }
