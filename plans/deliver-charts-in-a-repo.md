@@ -52,7 +52,7 @@ Scaffold: d3356285c470d8c86c342bf790773a8a7c8343cf
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/reader/, apps/api/tests/release/, docs/architecture.md, docs/test-map.md | contracts, packages/core/src/embed-document.ts, apps/api/scripts/bundle.ts | | gpt-6.3-astra | merged | deliver/charts-in-a-repo | the packed reader runs in plain Node outside the checkout |
 | b | M | apps/api/src/, apps/api/tests/folder-settings/, apps/api/tests/mcp/, apps/api/tests/routes/, apps/api/tests/cli/, apps/api/tests/helpers/, apps/api/biome-plugins/boundaries.grit, apps/api/tests/boundaries/, docs/local-mode.md, docs/agents.md | contracts, apps/api/src/file-store/watch.ts, apps/api/src/mcp/chart-tools.ts | | gpt-6.3-astra | merged | deliver/charts-in-a-repo | a chart made over MCP starts in the folder's theme, width and height |
-| c | M | apps/web/src/ | contracts, apps/web/src/themes/theme-library.ts, apps/web/src/store/open-store.ts | | opus | running | deliver/charts-in-a-repo | a chart made in the editor starts in the folder's theme, width and height |
+| c | M | apps/web/src/ | contracts, apps/web/src/themes/theme-library.ts, apps/web/src/store/open-store.ts | | opus | merged | deliver/charts-in-a-repo | a chart made in the editor starts in the folder's theme, width and height |
 
 #### Lane a brief
 
