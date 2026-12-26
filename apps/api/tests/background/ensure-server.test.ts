@@ -179,6 +179,15 @@ test('a joined server of another version or build is refused with the way out', 
   ]);
 });
 
+test('a folder that is being backed up is waited for, then refused with the reason', async () => {
+  const { folder } = await chartFolder();
+  const pid = unrelatedProcess();
+  await leave(folder, 'lock', { ...lockOf(pid), purpose: 'backup' });
+  await expect(ensureServer(folder, steppedProcesses())).rejects.toThrow(
+    `This folder is being backed up (process ${pid}). Try again when that finishes.`,
+  );
+});
+
 test('a folder held by a server that keeps no record is refused after two seconds', async () => {
   const { folder } = await chartFolder('my charts');
   const pid = unrelatedProcess();

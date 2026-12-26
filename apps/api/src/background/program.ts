@@ -42,7 +42,8 @@ export function startInBackground(program: Program, args: string[], logPath: str
     const server = spawn(program.executable, compiled ? args : [program.script, ...args], {
       detached: true,
       stdio: ['ignore', log, log],
-      env: { ...program.env, [STARTED_BY_SETTING]: 'agent' },
+      // Clients read the token from the folder's file, which a server given its own never writes.
+      env: { ...program.env, OPENSTUDIO_TOKEN: undefined, [STARTED_BY_SETTING]: 'agent' },
     });
     // A failed start has no pid, which is reported below. Unhandled, the event would also crash us.
     server.on('error', () => undefined);

@@ -70,6 +70,8 @@ async function setUp(target: string): Promise<{ name: string; changes: string[] 
   const settings = await insideCheckout(root, join(path, FOLDER_SETTINGS_FILE));
   const charts = await insideCheckout(root, join(path, 'charts'));
   await refuseFile(charts);
+  // The server keeps its logs, lock and records here, and a cloned repository can carry a link.
+  await insideCheckout(root, join(path, '.openstudio'));
   const mcpFile = await insideCheckout(root, await nearestMcpFile(folder));
   const mcpText = (await exists(mcpFile)) ? await readFile(mcpFile, 'utf8') : null;
   const mcpName = relative(root, mcpFile);

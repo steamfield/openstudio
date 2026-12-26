@@ -1,7 +1,9 @@
 /** Covers `openstudio stop`: which process it ends, what it leaves alone and what it says. */
 import { afterEach, expect, test } from 'bun:test';
 import { readdir, rm } from 'node:fs/promises';
+import { hostname } from 'node:os';
 import { join } from 'node:path';
+import { takeFolderLock } from '../../src/file-store/folder-lock';
 import {
   chartFolder,
   EXITED_PID,
@@ -62,6 +64,27 @@ test("a program that was given a crashed server's pid is left running", async ()
   });
   expect(isRunning(pid)).toBe(true);
 }, 20_000);
+
+test('a backup is left running, even while it refreshes its lock', async () => {
+  const { folder } = await chartFolder();
+  const lock = await takeFolderLock(folder, {
+    pid: unrelatedProcess(),
+    hostname: hostname(),
+    isRunning,
+    purpose: 'backup',
+  });
+  try {
+    const { pid } = (await json(folder, 'lock')) ?? {};
+    expect(await openstudio(['stop', folder])).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: `This folder is being backed up (process ${pid}), and no server is running for it. Nothing was stopped.\n`,
+    });
+    expect(isRunning(Number(pid))).toBe(true);
+  } finally {
+    await lock.release();
+  }
+});
 
 test('a lock whose process has exited means nothing is running', async () => {
   const { folder } = await chartFolder();

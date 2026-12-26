@@ -9,7 +9,18 @@ import type { ServerProcesses } from './ensure';
 /** A server refreshes its lock every five seconds, so a live one does it within this window. */
 const REFRESH_WINDOW_MS = 7_000;
 
-const Holder = z.object({ pid: z.number().int().positive(), hostname: z.string() });
+const Holder = z.object({
+  pid: z.number().int().positive(),
+  hostname: z.string(),
+  purpose: z.string().optional(),
+});
+
+/** A running process that has a folder's lock. */
+export interface LockHolder {
+  pid: number;
+  /** Whether it is backing the folder up instead of serving it. */
+  isBackup: boolean;
+}
 
 function lockPath(folder: string): string {
   return join(folder, '.openstudio/lock');
@@ -24,12 +35,13 @@ function lockPath(folder: string): string {
 export async function lockHolder(
   folder: string,
   processes: Pick<ServerProcesses, 'isRunning'>,
-): Promise<number | null> {
+): Promise<LockHolder | null> {
   const seen = await observeLock(lockPath(folder), nodeFs);
   if (!seen) return null;
   const holder = Holder.safeParse(lockValue(seen.text));
   if (!holder.success || holder.data.hostname !== hostname()) return null;
-  return processes.isRunning(holder.data.pid) ? holder.data.pid : null;
+  const { pid, purpose } = holder.data;
+  return processes.isRunning(pid) ? { pid, isBackup: purpose === 'backup' } : null;
 }
 
 /** The lock's JSON value, or null while its owner is still writing it. */
@@ -43,7 +55,7 @@ function lockValue(text: string): unknown {
 }
 
 /**
- * Waits for the lock's owner to refresh it. Only a live server does, so this tells one from an
+ * Waits for the lock's owner to refresh it. Only a live owner does, so this tells one from an
  * unrelated process that was given a crashed server's pid. It takes up to seven seconds.
  * @returns `gone` when the lock was removed meanwhile.
  * @throws Filesystem errors other than a missing lock.

@@ -42,6 +42,8 @@ type LockOptions = {
   fs?: FolderLockFs;
   now?: () => number;
   refuseForeignHost?: true;
+  /** Written in the lock, so a command that stops servers leaves a backup alone. */
+  purpose?: 'backup';
   /** Called once when another process has replaced this owner's lock. */
   onLost?: () => void;
   /** Called with the first failure of each run of failed refreshes. They are retried regardless. */
@@ -119,7 +121,12 @@ export async function takeFolderLock(folder: string, options: LockOptions): Prom
   await fs.mkdir(join(folder, '.openstudio'), { recursive: true });
   const path = join(folder, '.openstudio/lock');
   // The id keeps two owners with the same hostname and pid from writing the same text.
-  const text = JSON.stringify({ pid: options.pid, hostname: options.hostname, id: randomUUID() });
+  const text = JSON.stringify({
+    pid: options.pid,
+    hostname: options.hostname,
+    id: randomUUID(),
+    purpose: options.purpose,
+  });
   while (!(await claimLock(path, text, fs))) {
     const existing = await readLock(path, fs, now);
     if (!existing) continue;

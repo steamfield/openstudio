@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { checkFolderLockHost } from '../file-store/folder-lock';
 import type { ServerProcesses } from './ensure';
 import { answeringServer, existingFolder } from './find-server';
-import { lockActivity, lockHolder } from './lock-holder';
+import { type LockHolder, lockActivity, lockHolder } from './lock-holder';
 
 /** A server forces its own exit after five seconds, so one that takes longer is stuck. */
 const EXIT_TIMEOUT_MS = 8_000;
@@ -21,7 +21,8 @@ export class ServerStopError extends Error {
  * @returns False when nothing is running for the folder.
  * @throws {MissingFolderError} When the folder doesn't exist.
  * @throws {ForeignFolderLockError} When the server runs on another host, such as in a container.
- * @throws {ServerStopError} When the lock's process isn't a server of this folder, or won't exit.
+ * @throws {ServerStopError} When the lock's process is a backup or isn't a server of this folder,
+ * or won't exit.
  * @throws Filesystem errors when the folder's private files can't be read.
  */
 export async function stopServer(folder: string, processes: ServerProcesses): Promise<boolean> {
@@ -37,19 +38,29 @@ export async function stopServer(folder: string, processes: ServerProcesses): Pr
 /**
  * The lock's process, once the folder's address answers for it or it is seen refreshing the lock.
  * @returns Null when nothing is running.
- * @throws {ServerStopError} When a running process has the lock's pid but does neither.
+ * @throws {ServerStopError} When a running process has the lock's pid but does neither, or is a
+ * backup.
  */
 async function verifiedServer(root: string, processes: ServerProcesses): Promise<number | null> {
   const holder = await lockHolder(root, processes);
   if (holder === null) return null;
-  if ((await answeringServer(root, processes))?.pid === holder) return holder;
+  const { pid } = holder;
+  if (holder.isBackup)
+    throw new ServerStopError(
+      `This folder is being backed up (process ${pid}), and no server is running for it. Nothing was stopped.`,
+    );
+  if ((await answeringServer(root, processes))?.pid === pid) return pid;
   const activity = await lockActivity(root);
   if (activity === 'gone') return null;
   // The lock may have changed hands while it was watched.
-  if (activity === 'refreshed' && (await lockHolder(root, processes)) === holder) return holder;
+  if (activity === 'refreshed' && isSameServer(await lockHolder(root, processes), pid)) return pid;
   throw new ServerStopError(
-    `Process ${holder} has this folder's lock but doesn't act like its server, so it was left running. If no OpenStudio is open, delete ${join(root, '.openstudio/lock')}.`,
+    `Process ${pid} has this folder's lock but doesn't act like its server, so it was left running. If no OpenStudio is open, delete ${join(root, '.openstudio/lock')}.`,
   );
+}
+
+function isSameServer(holder: LockHolder | null, pid: number): boolean {
+  return holder !== null && holder.pid === pid && !holder.isBackup;
 }
 
 /** @throws {ServerStopError} When the process is still running after eight seconds. */

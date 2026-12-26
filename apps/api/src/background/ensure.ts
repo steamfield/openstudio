@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { BEAT_PATH } from './beat-route';
 import { answeringServer, existingFolder, MissingFolderError } from './find-server';
-import { lockHolder } from './lock-holder';
+import { type LockHolder, lockHolder } from './lock-holder';
 import { readLastServer, type ServerRecord } from './server-record';
 
 const START_TIMEOUT_MS = 10_000;
@@ -120,13 +120,24 @@ function refuseOtherBuild(server: ServerRecord, build: string): void {
 async function refuseHopelessWait(
   root: string,
   processes: Pick<ServerProcesses, 'isRunning'>,
-  wait: { holder: number | null; started: number | undefined; waitedMs: number },
+  wait: { holder: LockHolder | null; started: number | undefined; waitedMs: number },
 ): Promise<void> {
   const { holder, started, waitedMs } = wait;
-  const othersServer = holder !== null && holder !== started;
-  if (othersServer && waitedMs >= OLDER_SERVER_MS && !(await keepsRecords(root, holder)))
+  if (holder?.isBackup) {
+    // A backup is usually short, and this call can start the server once it ends.
+    if (waitedMs < START_TIMEOUT_MS) return;
     throw new ServerStartError(
-      `This folder is open in an older OpenStudio (process ${holder}). Run ${stopCommand(root)}.`,
+      `This folder is being backed up (process ${holder.pid}). Try again when that finishes.`,
+    );
+  }
+  const othersServer = holder !== null && holder.pid !== started ? holder.pid : null;
+  if (
+    othersServer !== null &&
+    waitedMs >= OLDER_SERVER_MS &&
+    !(await keepsRecords(root, othersServer))
+  )
+    throw new ServerStartError(
+      `This folder is open in an older OpenStudio (process ${othersServer}). Run ${stopCommand(root)}.`,
     );
   if (holder === null && started !== undefined && !processes.isRunning(started))
     throw new ServerStartError(
@@ -134,8 +145,8 @@ async function refuseHopelessWait(
     );
   if (waitedMs < START_TIMEOUT_MS) return;
   throw new ServerStartError(
-    othersServer
-      ? `OpenStudio (process ${holder}) has this folder open but can't be joined. Run ${stopCommand(root)}, then try again.`
+    othersServer !== null
+      ? `OpenStudio (process ${othersServer}) has this folder open but can't be joined. Run ${stopCommand(root)}, then try again.`
       : `OpenStudio didn't start in 10 seconds. Its log is ${startLog(root)}.`,
   );
 }

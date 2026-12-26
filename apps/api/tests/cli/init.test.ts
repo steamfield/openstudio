@@ -297,6 +297,16 @@ describe('a folder it cannot use', () => {
     ]);
   });
 
+  test('private files that a link puts outside the checkout', async () => {
+    const root = await repository();
+    const elsewhere = await realpath(tempFolder('openstudio-elsewhere-'));
+    await mkdir(join(root, 'charts'));
+    await symlink(elsewhere, join(root, 'charts/.openstudio'));
+    expect(await refusal(root, 'charts')).toEqual([
+      `${root}/charts/.openstudio is a link to ${elsewhere}, outside the git checkout ${root}. Use a path inside it.`,
+    ]);
+  });
+
   test.each(['a plain folder', 'another repository'])('a link that leaves for %s', async (kind) => {
     const root = await repository();
     const elsewhere = await realpath(tempFolder('openstudio-elsewhere-'));

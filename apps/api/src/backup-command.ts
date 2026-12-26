@@ -95,7 +95,7 @@ async function backUpFolder(
   await requireFolder(folder);
   let lock: Awaited<ReturnType<typeof takeFolderLock>>;
   try {
-    lock = await takeFolderLock(folder, { ...io, refuseForeignHost: true });
+    lock = await takeFolderLock(folder, { ...io, refuseForeignHost: true, purpose: 'backup' });
   } catch (error) {
     if (!(error instanceof FolderLockedError)) throw error;
     return requestBackup(folder, io);
