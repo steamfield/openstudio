@@ -235,9 +235,9 @@ Scaffold: b88d9d109fd0071b161aa89f58cdb0a6d250fe49
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/changed-parts.ts, packages/core/src/changed-parts/ | contracts, packages/core/src/project-format/types.ts, packages/core/src/operations/registry.ts | | opus | pending | | every operation reports exactly the parts it changed |
+| a | M | packages/core/src/changed-parts.ts, packages/core/src/changed-parts/ | contracts, packages/core/src/project-format/types.ts, packages/core/src/operations/registry.ts | | opus | merged | | every operation reports exactly the parts it changed |
 | b | M | apps/api/src/file-store/, apps/api/src/attribution/, apps/api/tests/file-store/, apps/api/tests/accounts/attribution/ | contracts | | gpt-6.3-astra | merged | deliver/charts-in-a-repo | a person's parts survive undo, a delete and a branch switch |
-| c | M | apps/api/src/mcp/, apps/api/tests/mcp/, docs/agents.md, docs/mcp-architecture.md, apps/api/docs/mcp.md | contracts | | opus | pending | | an agent's change to a person's part is refused until accepted |
+| c | M | apps/api/src/mcp/, apps/api/tests/mcp/, docs/agents.md, docs/mcp-architecture.md, apps/api/docs/mcp.md | contracts | | opus | merged | | an agent's change to a person's part is refused until accepted |
 | d | S | packages/core/src/opendata/, packages/core/src/operations/, apps/api/src/stdio/, apps/api/tests/stdio/ | contracts, packages/core/src/project-format/data-origin.ts | | gpt-6.3-astra | merged | deliver/charts-in-a-repo | a chart made from a saved query keeps the query, and a hand edit drops it |
 
 Contracts for this phase, in its scaffold:
@@ -326,5 +326,8 @@ Contracts for this phase, in its scaffold:
 - Phase 3 got a fourth lane, d, for the query behind a chart. It was spread over the tools lane and `operations/data.ts`, and it touches neither the store nor the refusals.
 - 2c. The brief named the copy's id `id`, which `duplicate_chart` already uses for the source. The lane let `id` mean either, depending on a new `sourceId`. Changed at landing: `id` stays the source and `newId` names the copy.
 - Phase 2 review. Fixed: `stop` no longer ends a backup that has the folder's lock, a background server ignores `OPENSTUDIO_TOKEN`, and `init` refuses an `.openstudio` that links out of the checkout. The stdio command now looks up the folder's server for every call, because a remembered address can belong to another folder's by then. Rejected: the same link check in `openstudio mcp`, because a repository that could plant that link also writes the `.mcp.json` that runs commands; `install:local` replacing a hand-made link to another checkout's built binary, because that link is what the script itself makes, and builds from source sharing the build name `source`, because a checkout's files change under a running server anyway.
+- 3a. Two false reports fixed at landing. Any edit to a chart whose recipe names a missing column also reported `data`, and new data on a map in equal steps with a total beside its regions also reported `colors`.
 
 ## Follow-ups
+
+- A map in equal counts, or in two equal steps, with a row that matches no region still reports `colors` when its data changes. The saved file has no boundaries, so its breaks can't be told from ones an author typed. An agent has to accept one part more than it should.
