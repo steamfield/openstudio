@@ -47,6 +47,7 @@ None shared: no lane calls another's code.
 ### Phase 1: links open well
 
 Scaffold: 53c90bbe
+Tag: link-friction-phase-1
 Demo: open a linked table of year and three metrics and see line, area and column suggested; open the same link at 390 pixels wide and copy it; open it on a signed-out server.
 Test cases: in each lane's brief.
 
