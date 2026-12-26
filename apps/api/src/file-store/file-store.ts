@@ -41,6 +41,7 @@ import {
   writeIndex,
 } from './index-file';
 import { atomicWrite, hasCode, readProjectText, remove, withSpaceError } from './io';
+import type { PersonParts } from './person-parts';
 import { CATALOGUE_FILE, CatalogueFile } from './projects';
 import { upgradeSearch } from './search-index';
 
@@ -84,6 +85,8 @@ export type FileStore = ChartStore & {
   hold<T>(work: () => Promise<T>): Promise<T>;
   /** The live chart's last agent batch since this store opened, in fixed sentences, or null. */
   lastAgentEdit(id: string): AgentEdit | null;
+  /** The parts of the chart on disk that a person set since an agent last saved it. */
+  personParts(id: string): Promise<PersonParts>;
   close(): Promise<void>;
 };
 
@@ -908,6 +911,11 @@ class DiskStore implements FileStore {
     // Only a summary of the revision line the index still holds, on a live chart.
     if (!edit || !entry || entry.meta.deletedAt !== undefined) return null;
     return edit;
+  }
+
+  // Nothing records a person's parts yet, so none is protected.
+  async personParts(_id: string): Promise<PersonParts> {
+    return { status: 'none' };
   }
 
   async close(): Promise<void> {

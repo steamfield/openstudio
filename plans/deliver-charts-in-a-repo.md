@@ -133,6 +133,7 @@ Tag: deliver-charts-in-a-repo-phase-1
 Demo: with one `.mcp.json` entry and nothing running, `create_chart` with a data file and an id makes `charts/<id>.studio.json` and answers with the line for the page.
 Depends on: phase 1
 Scaffold: 68d5044d8ab6bc849923b77c5557a478ac39ea3b
+Tag: deliver-charts-in-a-repo-phase-2
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

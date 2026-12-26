@@ -13,6 +13,7 @@ import type { Member } from '../accounts/types';
 import type { Attribution } from '../attribution/attribution';
 import { BadRequestError, errorResponse } from '../errors';
 import type { AgentEdit } from '../file-store/agent-edits';
+import type { PersonParts } from '../file-store/person-parts';
 import type { Publishing } from '../publish/service';
 import { type AppEnv, createRouter } from '../router';
 import { AssistantRecordSchema, ChartMetaSchema } from '../schemas/charts';
@@ -253,6 +254,8 @@ export type RouteStore = ChartStore &
     misnamed?(): Promise<string[]>;
     /** The file store's remembered last agent batch; other stores remember none. */
     lastAgentEdit?(id: string): AgentEdit | null;
+    /** What a person set since an agent last saved the chart; a store without it protects nothing. */
+    personParts?(id: string): Promise<PersonParts>;
   };
 
 /** Builds chart routes with shared parsing, revision checks and error envelopes. */
