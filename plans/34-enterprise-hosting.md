@@ -141,6 +141,7 @@ Test cases:
 Demo: against a local provider shaped like Entra ID and Okta, a new colleague signs in and appears under Members; with organization-only sign-in there is no password form and the first admin comes from settings.
 Depends on: phase 1
 Scaffold: dbefa53c07ed50f981a29ad6aa3f44e3ed472260
+Tag: 34-enterprise-hosting-phase-2
 
 Each phase's scaffold registers its new settings in `cli/environment.ts` (known names, and `SECRET_SETTINGS` for secrets), in main.ts's redaction list and in `cli/args.ts`. `OPENSTUDIO_ADMIN_PASSWORD` is a secret.
 
@@ -230,9 +231,9 @@ Rules:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/publish/credentials.ts, apps/api/src/publish/s3.ts, apps/api/src/publish/service-url.ts, apps/api/tests/accounts/s3.test.ts, apps/api/tests/accounts/s3-credentials.test.ts, deploy/publishing/bucket.test.ts, deploy/publishing/check-storage.sh | | | opus | pending | | |
-| b | M | apps/api/src/backup-schedule.ts, apps/api/src/backup.ts, apps/api/src/backup-format.ts, apps/api/tests/backup/backup-schedule.test.ts | | | opus | pending | | |
-| c | M | apps/api/src/audit.ts, apps/api/src/accounts/, apps/api/src/access-requests/, apps/api/src/pages/, apps/api/src/routes/, apps/api/src/publish/service.ts, apps/api/tests/accounts/mode/audit.test.ts | | | opus | pending | | |
+| a | M | apps/api/src/publish/credentials.ts, apps/api/src/publish/s3.ts, apps/api/src/publish/service-url.ts, apps/api/tests/accounts/s3.test.ts, apps/api/tests/accounts/s3-credentials.test.ts, deploy/publishing/bucket.test.ts, deploy/publishing/check-storage.sh | | | opus | running | deliver/enterprise-hosting-3a | |
+| b | M | apps/api/src/backup-schedule.ts, apps/api/src/backup.ts, apps/api/src/backup-format.ts, apps/api/tests/backup/backup-schedule.test.ts | | | opus | running | deliver/enterprise-hosting-3b | |
+| c | M | apps/api/src/audit.ts, apps/api/src/accounts/, apps/api/src/access-requests/, apps/api/src/pages/, apps/api/src/routes/, apps/api/src/publish/service.ts, apps/api/tests/accounts/mode/audit.test.ts | | | opus | running | deliver/enterprise-hosting-3c | |
 
 Contracts, implemented in the scaffold unless a lane is named:
 
