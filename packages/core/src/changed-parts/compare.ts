@@ -29,6 +29,12 @@ const DEFAULTS: Readonly<Record<string, unknown>> = {
 /** The breaks of map steps that may be equal ranges, which move with the rows and their places. */
 export const STEP_BREAKS = 'spec.encoding.color.breaks';
 
+/** Whether a change gives a map other rows, places or values, so its equal steps are cut again. */
+function recutsSteps({ part, path }: Setting): boolean {
+  if (part === 'map') return path === 'project.geography' || path.endsWith('.field');
+  return part === 'data' || part === 'recipe';
+}
+
 type Values = Map<string, Setting>;
 
 /** The settings that say something, by part and path: neither empty nor what absent means. */
@@ -52,8 +58,7 @@ function authored(settings: readonly Setting[]): Values {
  */
 function setByAnotherChange({ path }: Setting, changed: readonly Setting[]): boolean {
   if (path.endsWith(`.${PAINTED_AXIS}`)) return changed.some(({ part }) => part === 'highlight');
-  if (path === STEP_BREAKS)
-    return changed.some(({ part }) => part === 'data' || part === 'recipe' || part === 'map');
+  if (path === STEP_BREAKS) return changed.some(recutsSteps);
   return path === 'spec.responsive' && changed.some((other) => other.path === 'spec.type');
 }
 

@@ -153,7 +153,8 @@ it('resolves an unset default, stored default, built-in default and cleared defa
   await save(store, herald);
   await setDefaultTheme(store, herald.id);
   expect(await store.getDefaultId()).toBe(herald.id);
-  expect(await defaultTheme(store)).toEqual(herald);
+  const { id, name, config, footer } = herald;
+  expect(await defaultTheme(store)).toEqual({ id, name, config, footer });
   for (const theme of BUILT_IN_THEMES) {
     await setDefaultTheme(store, theme.id);
     expect(await defaultTheme(store)).toEqual(theme);
@@ -260,6 +261,7 @@ it.each([
   ['the folder and it has dark colors', dark, true, 'auto'],
   ['the folder and it has no dark colors', custom('house', 'House'), true, undefined],
   ['the browser and it has dark colors', dark, false, undefined],
+  ['the browser and its file sets a dark mode', { ...dark, darkMode: 'force' }, false, undefined],
 ] as const)(
   'a default from %s starts charts in dark mode %#',
   async (_name, theme, own, darkMode) => {
@@ -267,7 +269,13 @@ it.each([
     await save(store, theme);
     await store.setDefaultId(theme.id);
     const themes = withFolderTheme(store, () => ({ theme: own ? theme : null }));
-    expect(await defaultTheme(themes)).toEqual({ ...theme, ...(darkMode && { darkMode }) });
+    expect(await defaultTheme(themes)).toEqual({
+      id: theme.id,
+      name: theme.name,
+      config: theme.config,
+      footer: theme.footer,
+      ...(darkMode && { darkMode }),
+    });
     const rows = (await listThemes(themes)).themes.slice(BUILT_IN_IDS.length);
     expect(rows.map(({ id, source }) => ({ id, source }))).toEqual([
       { id: 'house', source: own ? 'folder' : undefined },

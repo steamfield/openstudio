@@ -317,6 +317,8 @@ it('typed breaks that happen to be evenly spaced are a color choice', () => {
     });
   // Both sets cut the values from one of them to another: 0 to 30, and 0 to 60.
   expect(changedParts(stepped([10, 20]), stepped([20, 40]))).toEqual(['colors']);
+  const zoomed = after(stepped([20, 40]), { name: 'map.setZoom', input: { zoom: true } });
+  expect(new Set(changedParts(stepped([10, 20]), zoomed))).toEqual(new Set(['colors', 'map']));
 });
 
 it('an edit to a chart whose recipe names a missing column is not a change to its data', () => {

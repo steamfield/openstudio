@@ -7,7 +7,7 @@ import { resolveTheme } from '@opendata-ai/openchart-core';
 import { sameJson } from '@openstudio/core/document';
 import type { StudioProject } from '@openstudio/core/project';
 import { BUILT_IN_THEMES, builtInTheme } from '@openstudio/core/theme/built-in';
-import { folderStartingTheme } from '@openstudio/core/theme/chart-theme';
+import { folderStartingTheme, startingTheme } from '@openstudio/core/theme/chart-theme';
 import {
   checkWoff2,
   decodeFontData,
@@ -96,7 +96,7 @@ export async function defaultTheme(store: ThemeStore): Promise<StartingTheme | n
     if (record?.meta.status === 'ok') {
       try {
         const theme = parseTheme(JSON.parse(record.body));
-        return record.meta.source === 'folder' ? folderStartingTheme(theme) : theme;
+        return record.meta.source === 'folder' ? folderStartingTheme(theme) : startingTheme(theme);
       } catch (cause) {
         warnDefault(id, cause);
         return null;

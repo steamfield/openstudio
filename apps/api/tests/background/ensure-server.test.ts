@@ -1,5 +1,6 @@
 /** Covers `openstudio local --ensure`: starting a folder's server, joining it, and refusing to. */
 import { afterEach, expect, test } from 'bun:test';
+import { writeFileSync } from 'node:fs';
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
@@ -222,13 +223,23 @@ test('a server that never gets ready is given up on after ten seconds', async ()
   expect(started).toEqual([['local', folder, '--no-open', '--port', 'auto']]);
 });
 
-test("a server that is still watching another host's old lock is waited for", async () => {
+test("a server gets its ten seconds once it has taken over another host's old lock", async () => {
   const { folder } = await chartFolder();
   await leave(folder, 'lock', lockOf(EXITED_PID, 'a-container'));
-  const processes = steppedProcesses({ start: unrelatedProcess });
-  await expect(ensureServer(folder, processes)).rejects.toThrow(
-    "OpenStudio didn't start in 30 seconds.",
-  );
+  const pid = unrelatedProcess();
+  const processes = steppedProcesses({ start: () => pid });
+  const { now } = processes;
+  let seconds = 0;
+  processes.now = () => {
+    seconds = now() / 1000;
+    // The real server watches the old lock for twenty seconds, then writes its own.
+    if (seconds === 20)
+      writeFileSync(join(folder, '.openstudio/lock'), JSON.stringify(lockOf(pid)));
+    return seconds * 1000;
+  };
+  await expect(ensureServer(folder, processes)).rejects.toThrow("OpenStudio didn't start in");
+  // Ten seconds from the last look that still saw the other host's lock.
+  expect(seconds).toBeGreaterThanOrEqual(29);
 });
 
 test('a server that refuses to start is reported at once, with its reason in the log', async () => {

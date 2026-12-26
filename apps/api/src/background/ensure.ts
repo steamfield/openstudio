@@ -11,7 +11,7 @@ import { readLastServer, type ServerRecord } from './server-record';
 
 const START_TIMEOUT_MS = 10_000;
 /** A new server watches another host's lock for twenty seconds before it takes the folder. */
-const FOREIGN_LOCK_TIMEOUT_MS = 30_000;
+const FOREIGN_LOCK_TIMEOUT_MS = 25_000;
 /** How long a server without a record may still be one that is only now starting. */
 const OLDER_SERVER_MS = 2_000;
 const POLL_MS = 50;
@@ -47,6 +47,7 @@ export async function ensureServer(
   const root = await servedFolder(folder);
   let waitingSince = processes.now();
   let started: number | undefined;
+  let startedAt = waitingSince;
   for (;;) {
     const server = await answeringServer(root, processes);
     if (server) {
@@ -56,12 +57,17 @@ export async function ensureServer(
     const holder = await lockHolder(root, processes);
     if (holder === null && started === undefined) {
       started = await startServer(root, processes);
-      waitingSince = processes.now();
+      startedAt = processes.now();
+      waitingSince = startedAt;
     } else {
+      // The new server only begins to start once it has taken over the other host's lock.
+      const now = processes.now();
+      if (await watchesForeignLock(root, now - startedAt)) waitingSince = now;
       await refuseHopelessWait(root, processes, {
         holder,
         started,
-        waitedMs: processes.now() - waitingSince,
+        waitedMs: now - waitingSince,
+        sinceStartMs: now - startedAt,
       });
     }
     await sleep(POLL_MS);
@@ -106,9 +112,14 @@ function refuseOtherBuild(server: ServerRecord, build: string): void {
 async function refuseHopelessWait(
   root: string,
   processes: Pick<ServerProcesses, 'isRunning'>,
-  wait: { holder: LockHolder | null; started: number | undefined; waitedMs: number },
+  wait: {
+    holder: LockHolder | null;
+    started: number | undefined;
+    waitedMs: number;
+    sinceStartMs: number;
+  },
 ): Promise<void> {
-  const { holder, started, waitedMs } = wait;
+  const { holder, started, waitedMs, sinceStartMs } = wait;
   if (holder?.isBackup) {
     // A backup is usually short, and this call can start the server once it ends.
     if (waitedMs < START_TIMEOUT_MS) return;
@@ -130,12 +141,16 @@ async function refuseHopelessWait(
       `OpenStudio stopped while it was starting. Its log is ${startLog(root)}.`,
     );
   if (waitedMs < START_TIMEOUT_MS) return;
-  if (waitedMs < FOREIGN_LOCK_TIMEOUT_MS && (await foreignLockHost(root)) !== null) return;
   throw new ServerStartError(
     othersServer !== null
       ? `OpenStudio (process ${othersServer}) has this folder open but can't be joined. Run ${stopCommand(root)}, then try again.`
-      : `OpenStudio didn't start in ${Math.floor(waitedMs / 1000)} seconds. Its log is ${startLog(root)}.`,
+      : `OpenStudio didn't start in ${Math.floor(sinceStartMs / 1000)} seconds. Its log is ${startLog(root)}.`,
   );
+}
+
+/** Whether a server started this long ago can still be watching another host's lock. */
+async function watchesForeignLock(root: string, sinceStartMs: number): Promise<boolean> {
+  return sinceStartMs < FOREIGN_LOCK_TIMEOUT_MS && (await foreignLockHost(root)) !== null;
 }
 
 /** Whether the lock's process is a server that will write a record, and so is worth waiting for. */
