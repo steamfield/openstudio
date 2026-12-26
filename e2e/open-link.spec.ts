@@ -84,6 +84,17 @@ const LINK_AFTER_SIGN_IN = 'openstudio:link-after-sign-in';
 const SPEC_LINK = `#/open?openchart=10&spec=${chartLinks[0].payloads.node}`;
 const EDITED_NAME = 'Life expectancy at birth';
 
+test('the chart and its actions fit a phone screen', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${baseURL}${SPEC_LINK}`);
+  await expectLinkedChart(page);
+  await expect(page).toHaveTitle('OpenStudio');
+  await expect(page.getByRole('button', { name: 'Edit chart' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Copy link' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('link', { name: 'Go to library' })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 /** Loads the editor's root address, with no hash, up to its library or first-run screen. */
 async function openLibraryRoot(page: Page, root: string): Promise<void> {
   await page.goto('about:blank');
