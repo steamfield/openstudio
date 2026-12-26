@@ -236,7 +236,7 @@ Scaffold: b88d9d109fd0071b161aa89f58cdb0a6d250fe49
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/core/src/changed-parts.ts, packages/core/src/changed-parts/ | contracts, packages/core/src/project-format/types.ts, packages/core/src/operations/registry.ts | | opus | pending | | every operation reports exactly the parts it changed |
-| b | M | apps/api/src/file-store/, apps/api/src/attribution/, apps/api/tests/file-store/, apps/api/tests/accounts/attribution/ | contracts | | gpt-6.3-astra | pending | | a person's parts survive undo, a delete and a branch switch |
+| b | M | apps/api/src/file-store/, apps/api/src/attribution/, apps/api/tests/file-store/, apps/api/tests/accounts/attribution/ | contracts | | gpt-6.3-astra | merged | deliver/charts-in-a-repo | a person's parts survive undo, a delete and a branch switch |
 | c | M | apps/api/src/mcp/, apps/api/tests/mcp/, docs/agents.md, docs/mcp-architecture.md, apps/api/docs/mcp.md | contracts | | opus | pending | | an agent's change to a person's part is refused until accepted |
 | d | S | packages/core/src/opendata/, packages/core/src/operations/, apps/api/src/stdio/, apps/api/tests/stdio/ | contracts, packages/core/src/project-format/data-origin.ts | | gpt-6.3-astra | merged | deliver/charts-in-a-repo | a chart made from a saved query keeps the query, and a hand edit drops it |
 
