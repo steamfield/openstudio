@@ -10,6 +10,7 @@ import { runBackupCommand } from '../../src/backup-command';
 import { readManifest } from '../../src/backup-format';
 import { MIGRATIONS } from '../../src/db/migrations';
 import { takeFolderLock } from '../../src/file-store/folder-lock';
+import { until } from '../helpers/until';
 import { upstream } from '../helpers/upstream';
 import { wireUpstreams } from '../helpers/upstream.test-support';
 import { chart, diskAccounts, files, fixture, NOW, temp } from './backup.test-support';
@@ -191,6 +192,85 @@ test.each(['network', 'envelope'])(
   },
 );
 
+// In the image the server is pid 1 and the command has another pid. Two containers that share a
+// hostname can both be pid 1.
+test.each([
+  ['another pid', process.pid + 1],
+  ['our own pid', process.pid],
+])('backup asks the running server while it refreshes a lock with %s', async (_name, pid) => {
+  const folder = await temp();
+  const lock = await takeFolderLock(folder, {
+    pid,
+    hostname: hostname(),
+    isRunning: () => true,
+    heartbeatMs: 5,
+  });
+  const lockPath = join(folder, '.openstudio/lock');
+  const owned = await fs.readFile(lockPath, 'utf8');
+  const listener = upstream({
+    method: 'POST',
+    url: '/_studio/v1/backups',
+    respond: () =>
+      Response.json({
+        format: 1,
+        app: 'test',
+        schema: null,
+        createdAt: NOW,
+        charts: 3,
+        deleted: 0,
+        files: 4,
+        bytes: 5,
+        name: STAMP,
+        path: '/data/backups/live',
+      }),
+  }).listen();
+  const url = listener.url.origin;
+  try {
+    await fs.writeFile(
+      join(folder, '.openstudio/backup-key'),
+      JSON.stringify({ url, origin: url, key: 'private' }),
+    );
+    const claimed = (await fs.lstat(lockPath)).mtimeMs;
+    await until('the first refresh', async () => (await fs.lstat(lockPath)).mtimeMs !== claimed);
+    const output = io();
+    expect(await runBackupCommand(['backup', folder], {}, output)).toBe(0);
+    expect(output.output()).toEqual({
+      stdout: [
+        'Backed up 3 charts to /data/backups/live',
+        'Restore it with: openstudio restore /data/backups/live <empty folder>',
+      ],
+      stderr: [],
+    });
+    expect(await fs.readFile(lockPath, 'utf8')).toBe(owned);
+    expect(await files(folder)).toEqual(['.openstudio/backup-key', '.openstudio/lock']);
+  } finally {
+    await listener.stop(true);
+    await lock.release();
+  }
+});
+
+test('backup runs offline when a lock with our own pid was left behind', async () => {
+  const folder = await temp();
+  await fs.mkdir(join(folder, '.openstudio'));
+  await fs.writeFile(
+    join(folder, '.openstudio/lock'),
+    JSON.stringify({ pid: process.pid, hostname: hostname(), id: 'left-behind' }),
+  );
+  const output = io();
+  expect(
+    await runBackupCommand(['backup', folder], {}, { ...output, ...{ abandonedMs: 50 } }),
+  ).toBe(0);
+  const path = join(folder, 'backups', STAMP);
+  expect(output.output()).toEqual({
+    stdout: [
+      `Backed up 0 charts to ${path}`,
+      `Restore it with: openstudio restore ${path} <empty folder>`,
+    ],
+    stderr: [],
+  });
+  expect(await fs.readdir(join(folder, '.openstudio'))).toEqual([]);
+});
+
 test('backup refuses a missing chart folder without creating it', async () => {
   const parent = await temp();
   const folder = join(parent, 'typo');
@@ -260,11 +340,12 @@ test('server lock policy still reclaims another hostname when no command policy 
     JSON.stringify({ pid: 101, hostname: 'container-host' }),
   );
   const output = io();
-  const lock = await takeFolderLock(folder, output);
+  const lock = await takeFolderLock(folder, { ...output, abandonedMs: 50 });
   try {
     expect(JSON.parse(await fs.readFile(join(folder, '.openstudio/lock'), 'utf8'))).toEqual({
       pid: output.pid,
       hostname: output.hostname,
+      id: expect.any(String),
     });
   } finally {
     await lock.release();

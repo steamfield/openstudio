@@ -2,7 +2,7 @@
 
 import { afterEach, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
@@ -312,5 +312,75 @@ test('forced shutdown removes backup credentials after the five second drain dea
     await heldUpstream.stop(true);
   }
 }, 15_000);
+
+test('a server whose lock another host took exits 1 and leaves that host’s lock and backup key', async () => {
+  const { folder, env } = await fixture(true);
+  const server = await harness.startLocal(
+    (port) => [
+      process.execPath,
+      'src/main.ts',
+      'local',
+      folder,
+      '--port',
+      String(port),
+      '--public-url',
+      `http://127.0.0.1:${port}`,
+      '--no-open',
+    ],
+    API,
+    env,
+  );
+  const lock = join(folder, '.openstudio/lock');
+  const key = join(folder, '.openstudio/backup-key');
+  const newOwner = JSON.stringify({ pid: 1, hostname: 'container-b', id: 'new-owner' });
+  await writeFile(key, 'the new owner’s key');
+  await writeFile(`${lock}-new`, newOwner);
+  await rename(`${lock}-new`, lock);
+  // The server notices at its next five second heartbeat.
+  expect(await server.exited).toBe(1);
+  expect({
+    stderr: server.output().stderr,
+    lock: await readFile(lock, 'utf8'),
+    key: await readFile(key, 'utf8'),
+  }).toEqual({
+    stderr: `Another OpenStudio took over ${folder}. Stopping so only one server writes to it.\n`,
+    lock: newOwner,
+    key: 'the new owner’s key',
+  });
+}, 15_000);
+
+test('a server refuses a folder another host is using and leaves its lock and backup key', async () => {
+  const { folder, env } = await fixture(false);
+  const owner = await takeFolderLock(folder, {
+    pid: 1,
+    hostname: 'container-a',
+    isRunning: () => false,
+    heartbeatMs: 5,
+  });
+  try {
+    const lock = join(folder, '.openstudio/lock');
+    const key = join(folder, '.openstudio/backup-key');
+    const owned = await readFile(lock, 'utf8');
+    await writeFile(key, 'the owner’s key');
+    expect(
+      await harness.command(
+        [process.execPath, 'src/main.ts', 'local', folder, '--no-open'],
+        API,
+        env,
+      ),
+    ).toEqual({
+      status: 1,
+      stdout: '',
+      stderr:
+        'Another OpenStudio on container-a is using this folder. Stop it first. Only one server can use a data folder.\n',
+    });
+    expect([await readFile(lock, 'utf8'), await readFile(key, 'utf8')]).toEqual([
+      owned,
+      'the owner’s key',
+    ]);
+  } finally {
+    await owner.release();
+  }
+});
 
 wireUpstreams();
