@@ -63,6 +63,11 @@ describe('a full suite is sent to rr', () => {
     ['bun run test:server', 'bun run test:server', server],
     ['bun test apps/api', 'bun test apps/api', server],
     ['cd apps/api && bun test', 'bun test', server],
+    ['(cd apps/web && ls) && bun run gate', 'bun run gate', vitest],
+    ['cd e2e && bun run gate', 'bun run gate', vitest],
+    ['cd apps/web && bunx vitest run src', 'bunx vitest run src', vitest],
+    ['cd "$(git rev-parse --show-toplevel)" && bun run gate', 'bun run gate', vitest],
+    ['cd $CLAUDE_PROJECT_DIR/apps/api && bun test tests', 'bun test tests', server],
     ['bash scripts/vitest-ci-shards.sh', 'bash scripts/vitest-ci-shards.sh', ['rr vitest-ci', 'bun run test -- <path>']],
   ])('%s', (command, typed, [use, file]) => {
     expect(run(payload(command), { PATH: ready })).toEqual({
@@ -79,6 +84,7 @@ describe('anything else runs here', () => {
     ['a test file after an option with a value', 'bunx vitest run --project web-node apps/web/src/store/capacity.test.ts'],
     ['one Playwright file', 'bunx playwright test e2e/data-grid.spec.ts'],
     ['one server test file', 'bun test apps/api/tests/routes/health.test.ts'],
+    ['a test file named from its package', 'cd apps/web && bunx vitest run src/store/capacity.test.ts'],
     ['tests picked by name', "bunx vitest run --project web-browser -t 'keeps the title'"],
     ['a small project', 'bunx vitest run --project core --project=geography'],
     ['the routes suite', 'bunx playwright test -c apps/site/playwright.routes.config.ts'],

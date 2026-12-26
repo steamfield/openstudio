@@ -59,7 +59,8 @@ const SCRIPTS = {
 
 /**
  * The commands of a shell line, each as its words with the quotes removed. Redirects, comments
- * and heredoc bodies are left out.
+ * and heredoc bodies are left out. A parenthesis is a command of its own, since a `cd` inside a
+ * pair ends with it.
  */
 function commandsOf(line) {
   const code = line.replace(
@@ -78,6 +79,7 @@ function commandsOf(line) {
     if (groups.skip || groups.comment) continue;
     if (groups.end) {
       endWord();
+      if (/[()]/.test(groups.end)) commands.push([groups.end]);
       commands.push([]);
     } else if (groups.space) endWord();
     else word = (word ?? '') + (groups.escaped ?? groups.single ?? groups.double ?? groups.plain);
@@ -102,11 +104,11 @@ function unwrap(words) {
   }
 }
 
-/** The suite a command starts and its arguments, for a command run in `dir` of this repo. */
+/** The suite a command starts and its arguments, for a command run in package `dir` of this repo. */
 function startedSuite([program, ...rest], dir) {
   const args = rest.filter((arg) => arg !== '--bun' && arg !== '--silent' && arg !== '--');
   if (/^(?:npx|bunx)$/.test(program)) return startedSuite(args, dir);
-  if (/(?:^|\/)vitest$/.test(program) && dir === '') {
+  if (/(?:^|\/)vitest$/.test(program) && /^(?:apps\/web)?$/.test(dir)) {
     return { suite: VITEST, args: args[0] === 'run' ? args.slice(1) : args };
   }
   if (/(?:^|\/)playwright$/.test(program) && args[0] === 'test' && dir === '') {
@@ -130,14 +132,14 @@ function startedSuite([program, ...rest], dir) {
   return { suite: SCRIPTS[name], args: scriptArgs };
 }
 
-/** Whether the arguments leave most of the suite to run. */
-function runsMostOf(suite, args) {
+/** Whether the arguments, given in package `dir`, leave most of the suite to run. */
+function runsMostOf(suite, args, dir) {
   if (!suite.everything) return true;
   const projects = [];
   for (let i = 0; i < args.length; i++) {
     const [option, attached] = args[i].split(/=(.*)/s);
     if (!option.startsWith('-')) {
-      if (!suite.everything.includes(option.replace(/^\.\/(?=.)|\/$/g, ''))) return false;
+      if (!suite.everything.includes(join(dir, option).replace(/\/$/, ''))) return false;
       continue;
     }
     if (SMALL_RUN.has(option)) return false;
@@ -148,18 +150,28 @@ function runsMostOf(suite, args) {
   return projects.length === 0 || projects.some((name) => suite.bigProjects?.includes(name));
 }
 
-/** Where `dir` is inside a checkout of this repo, '' for its root, or null outside one. */
-function placeInRepo(dir) {
-  for (let root = dir; ; root = dirname(root)) {
-    if (existsSync(join(root, '.claude/hooks/prefer-rr.mjs'))) return relative(root, dir);
-    if (root === dirname(root)) return null;
+/** The nearest folder at or above `dir` that holds `file`, or null. */
+function nearest(dir, file) {
+  for (let folder = dir; ; folder = dirname(folder)) {
+    if (existsSync(join(folder, file))) return folder;
+    if (folder === dirname(folder)) return null;
   }
 }
+
+/** The root of the checkout of this repo that `dir` is in, or null outside one. */
+const repoRoot = (dir) => nearest(dir, '.claude/hooks/prefer-rr.mjs');
 
 /** The first full suite a shell line starts, as what was typed and what to run instead, or null. */
 function fullSuite(line, startDir) {
   let dir = startDir;
-  for (const words of commandsOf(line)) {
+  const outer = [];
+  const known = line.replace(
+    /\$\(git rev-parse --show-toplevel\)|\$CLAUDE_PROJECT_DIR\b|\$\{CLAUDE_PROJECT_DIR\}/g,
+    (text) => repoRoot(startDir) ?? text,
+  );
+  for (const words of commandsOf(known)) {
+    if (words[0] === '(') outer.push(dir);
+    if (words[0] === ')') dir = outer.pop() ?? dir;
     const command = unwrap(words);
     if (!command?.length) continue;
     if (command[0] === 'cd') {
@@ -174,9 +186,12 @@ function fullSuite(line, startDir) {
       if (inner) return inner;
       continue;
     }
-    const place = placeInRepo(dir);
-    const started = place === null ? null : startedSuite(command, place);
-    if (started && runsMostOf(started.suite, started.args)) {
+    const root = repoRoot(dir);
+    if (root === null) continue;
+    // Bun and npm run the scripts of the nearest package.json.
+    const place = relative(root, nearest(dir, 'package.json') ?? root);
+    const started = startedSuite(command, place);
+    if (started && runsMostOf(started.suite, started.args, place)) {
       return { typed: command.join(' '), ...started.suite };
     }
   }
