@@ -149,7 +149,7 @@ Settings, validated in the scaffold: `OPENSTUDIO_OIDC_TRUST_EMAIL` (`1`: accept 
 Rules:
 
 - `email_verified: false` is always refused, whatever the settings. When the ID token has no email or no `email_verified`, read UserInfo, whose subject must match. Its `email_verified` counts only when its email equals the ID token's, or the ID token had none.
-- Order for an identity: linked subject, then a member with that verified email, then an unused unexpired invite for it (its role, and the invite is used up in the same transaction), then an allowed domain (role `member`), else refused. A removed email or subject is refused at the domain step only; an invite clears it.
+- Order for an identity: linked subject, then a member with that verified email, then an unused unexpired invite for it (its role, and the invite is used up in the same transaction), then an allowed domain (role `member`), else refused. A removed email or subject is refused at the domain step only, so an invite is the way back in. Old removal rows can stay: once someone is a member again, they match before that step.
 - Creating a member from an identity is a new synchronous `insertMember(db, …)` in `accounts/users.ts`, so the member, the link and the used invite commit in one `inTransaction`. `createMember` awaits Better Auth and needs a password, so it can't be used. Such a member has no `account` row; `setPassword` must create one when it is missing, so a later reset link works.
 - The scope gains `profile`, and `VerifiedIdentity` gains `name` (string or null). The member's name is that claim, else the email's local part, cut to 100 characters.
 - Two callbacks at once for one new person leave one member and two sessions.
@@ -180,9 +180,9 @@ Test cases (each through the pages or routes unless noted):
 #### Lane a brief
 
 - Goal: Entra ID, Okta and Google accounts sign in, and new colleagues get a member account by invite or domain.
-- Interface: `OidcProvider.verify` returns `VerifiedIdentity` with `name: string | null` and an `emailVerified` that already accounts for UserInfo and `trustEmail`. `matchMember(db, identity, { now, newId, allowedDomains })` keeps its result kinds. `insertMember(db, member, at)` in users.ts. `removed.ts` exports `rememberRemoval`, `isRemoved`, `forgetRemoval`.
+- Interface: `OidcProvider.verify` returns `VerifiedIdentity` with `name: string | null` and an `emailVerified` that already accounts for UserInfo and `trustEmail`. `matchMember(db, identity, { now, newId, allowedDomains })` keeps its result kinds. `insertMember(db, member, at)` in users.ts. `removed.ts` exports `rememberRemoval` and `isRemoved`.
 - Behavior: the Phase 2 rules on verification, order, creation, removal and concurrency. Ids and dates match what Better Auth writes, so sessions, the members list and `createMemberSession` treat the new row like any other.
-- Entry points: `verify`, `matchMember`, `createMember` (forgets a removal), `removeMember` (remembers email and every linked subject), `setPassword` (creates a missing credential row), `memberFor` in pages/oidc.ts, and the REFUSALS wording under `organizationOnly`.
+- Entry points: `verify`, `matchMember`, `removeMember` (remembers email and every linked subject), `setPassword` (creates a missing credential row), `memberFor` in pages/oidc.ts, and the REFUSALS wording under `organizationOnly`.
 - Invalid inputs: non-string `email`, `name` or `email_verified`; `"true"` as a string is not verified; an email that fails `checkEmail` is unverified; UserInfo over plain HTTP follows the existing `assertAllowed` rule.
 - Mutations: trust accepting `false`; matching a domain with `endsWith` on the whole address; skipping the subject check on UserInfo; creating the member outside the invite's transaction; forgetting the removed subject.
 - Decisions already made: exact domains only. Role from a domain is always `member`. No group claims. No new refusal copy beyond dropping the password sentence.
