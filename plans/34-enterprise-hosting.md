@@ -231,7 +231,7 @@ Rules:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/publish/credentials.ts, apps/api/src/publish/s3.ts, apps/api/src/publish/service-url.ts, apps/api/tests/accounts/s3.test.ts, apps/api/tests/accounts/s3-credentials.test.ts, deploy/publishing/bucket.test.ts, deploy/publishing/check-storage.sh | | | opus | running | deliver/enterprise-hosting-3a | |
+| a | M | apps/api/src/publish/credentials.ts, apps/api/src/publish/s3.ts, apps/api/src/publish/service-url.ts, apps/api/tests/accounts/s3.test.ts, apps/api/tests/accounts/s3-credentials.test.ts, deploy/publishing/bucket.test.ts, deploy/publishing/check-storage.sh | | | opus | merged | deliver/enterprise-hosting-3a | |
 | b | M | apps/api/src/backup-schedule.ts, apps/api/src/backup.ts, apps/api/src/backup-format.ts, apps/api/tests/backup/backup-schedule.test.ts | | | opus | merged | deliver/enterprise-hosting-3b | |
 | c | M | apps/api/src/audit.ts, apps/api/src/accounts/, apps/api/src/access-requests/, apps/api/src/pages/, apps/api/src/routes/, apps/api/src/publish/service.ts, apps/api/tests/accounts/mode/audit.test.ts | | | opus | running | deliver/enterprise-hosting-3c | |
 
@@ -372,6 +372,7 @@ Inline: version 0.2.0 in every workspace, CHANGELOG, docs/releasing.md, docs/tes
 - Lane 2a: removing a member also deletes open invites for their email, or an old one would undo the removal. An email that differs between the ID token and UserInfo is refused even when the operator trusts the provider's emails.
 - Phase 2 review: six findings, all fixed. An approved access request that never created an invite could undo a later removal, a member without a password was offered Change password and had their sign-in attempts spent by it, and emails Better Auth refuses passed our own check. `matchMember` now says how a member joined, which phase 3 lane c records and tests. The review found no way past the sign-in rules.
 - Lane 3b: an overdue backup waits 10 s after start and one that meets a manual backup retries after 30 s. The snapshot just taken is never pruned, even when a wrong clock dated older ones later. A backup folder reached through a link was copied into itself, so the copy compares real paths.
+- Lane 3a: the server bundle's browser condition picked AWS's browser code, which can't read a role, so `aws` worked only from source. Every server build now goes through `apps/api/scripts/bundle.ts`. A storage failure's cause keeps only its name and code. The server logs which bucket request failed and why, since `publish_failed` alone doesn't tell an operator that a role is missing.
 
 ## Follow-ups
 

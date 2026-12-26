@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmod, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
+import { bundleServer, compileServer } from './bundle';
 
 const api = resolve(import.meta.dirname, '..');
 const root = resolve(api, '../..');
@@ -41,16 +42,7 @@ async function files(dir: string): Promise<string[]> {
 if (!args.includes('--reuse-web')) await command(['run', 'build'], root);
 await mkdir(dist, { recursive: true });
 await rm(join(dist, 'fonts'), { recursive: true, force: true });
-await command([
-  'build',
-  join(api, 'src/bin.ts'),
-  '--conditions=browser',
-  '--target=bun',
-  '--minify',
-  `--outdir=${dist}`,
-  '--entry-naming=main.js',
-  '--asset-naming=fonts/[name]-[hash].[ext]',
-]);
+await bundleServer(join(api, 'src/bin.ts'), dist, 'main');
 await chmod(join(dist, 'main.js'), 0o755);
 await rm(join(dist, 'web'), { recursive: true, force: true });
 await cp(web, join(dist, 'web'), { recursive: true });
@@ -108,19 +100,7 @@ if (args.includes('--compile') || args.includes('--all')) {
     for (const target of builds) {
       const name = `openstudio-${target}`;
       const outfile = join(dist, name);
-      await command([
-        'build',
-        entry,
-        '--compile',
-        '--conditions=browser',
-        `--target=bun-${target}`,
-        '--minify',
-        '--no-compile-autoload-dotenv',
-        '--no-compile-autoload-bunfig',
-        '--no-compile-autoload-tsconfig',
-        '--no-compile-autoload-package-json',
-        `--outfile=${outfile}`,
-      ]);
+      await compileServer(entry, outfile, `bun-${target}` as Bun.Build.CompileTarget);
       sums.push(
         `${createHash('sha256')
           .update(await readFile(outfile))
