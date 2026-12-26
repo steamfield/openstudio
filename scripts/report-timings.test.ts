@@ -1,6 +1,6 @@
 /** The timing report's parsing and table: run with `bun test scripts/report-timings.test.ts`. */
 import { describe, expect, test } from 'bun:test';
-import { formatTimings, parseTimings, requireTimings } from './report-timings';
+import { formatTimings, parseTimings, requireGridRows, requireTimings } from './report-timings';
 
 describe('parseTimings', () => {
   test('reads each timing line from output mixed with test runner noise', () => {
@@ -53,5 +53,19 @@ describe('requireTimings', () => {
     expect(() =>
       requireTimings([store], ['store-list-200-charts', 'data-grid-flick', 'other']),
     ).toThrow('No TIMING line for data-grid-flick, other');
+  });
+});
+
+describe('requireGridRows', () => {
+  const grid = (rows: number) => [{ id: 'data-grid-flick', metrics: { rows, medianFps: 60 } }];
+
+  test('accepts a grid measured at the size asked for', () => {
+    expect(() => requireGridRows(grid(20_000), 20_000)).not.toThrow();
+  });
+
+  test('refuses a smaller grid', () => {
+    expect(() => requireGridRows(grid(5_000), 20_000)).toThrow(
+      'data-grid-flick measured 5000 rows, not 20000',
+    );
   });
 });
