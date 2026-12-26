@@ -371,8 +371,8 @@ Inline: version 0.2.0 in every workspace, CHANGELOG, docs/releasing.md, docs/tes
 - Lane 2b: turning passwords off ends every session once, at the first such start. A member who already has the configured admin email is promoted and takes the configured password. The first admin's role is granted last, so an interrupted start finishes on the next one.
 - Lane 2a: removing a member also deletes open invites for their email, or an old one would undo the removal. An email that differs between the ID token and UserInfo is refused even when the operator trusts the provider's emails.
 - Phase 2 review: six findings, all fixed. An approved access request that never created an invite could undo a later removal, a member without a password was offered Change password and had their sign-in attempts spent by it, and emails Better Auth refuses passed our own check. `matchMember` now says how a member joined, which phase 3 lane c records and tests. The review found no way past the sign-in rules.
+- Lane 3b: an overdue backup waits 10 s after start and one that meets a manual backup retries after 30 s. The snapshot just taken is never pruned, even when a wrong clock dated older ones later. A backup folder reached through a link was copied into itself, so the copy compares real paths.
 
 ## Follow-ups
 
 - CDN purge for CloudFront. The stable page is cached for one minute, so an unpublished embed goes away quickly; numbered versions can stay cached for a day.
-- Lane 3b: an overdue backup waits 10 s after start and one that meets a manual backup retries after 30 s. The snapshot just taken is never pruned, even when a wrong clock dated older ones later. A backup folder reached through a link was copied into itself, so the copy compares real paths.
