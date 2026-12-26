@@ -18,7 +18,7 @@ const WHOLE_NUMBER = /^\d+$/;
  * the `+` of standard base64 into a space. `json` runs to the end, so a hand-written spec can
  * hold a raw `&` or `=`.
  */
-export function linkParameters(parameters: string): Map<string, string> {
+function linkParameters(parameters: string): Map<string, string> {
   const found = new Map<string, string>();
   let rest = parameters;
   while (rest) {
@@ -30,15 +30,6 @@ export function linkParameters(parameters: string): Map<string, string> {
     rest = rest.slice(end + 1);
   }
   return found;
-}
-
-/** Identifies the form even when the version or payload will be refused. */
-export function linkForm(
-  parameters: string | ReadonlyMap<string, string>,
-): ChartLink['form'] | 'none' {
-  const values = typeof parameters === 'string' ? linkParameters(parameters) : parameters;
-  if (values.has('spec')) return 'spec';
-  return values.has('json') ? 'json' : 'none';
 }
 
 /**
@@ -56,9 +47,9 @@ export function readChartLink(parameters: string): ChartLink {
       'version',
       'This chart was made for a newer OpenChart than this Studio reads. Update Studio, or open the link in the hosted one.',
     );
-  const form = linkForm(values);
+  const form = values.has('spec') ? 'spec' : 'json';
   const payload = values.get(form);
-  if (form === 'none' || !payload)
+  if (!payload)
     throw new ChartLinkError(
       'empty',
       'This link has no chart in it. Go back to where you found it and open it again.',

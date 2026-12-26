@@ -18,29 +18,21 @@ In scope:
 - The sign-in page says a chart is waiting when one is held.
 - The browser tab says "OpenStudio". It says "OpenStudio · OpenChart authoring demo" today.
 - The contrast warning never reads "NaN:1".
-- A link can name where it came from (`source=opendata-ask`), and the hosted editor counts opened links by source in PostHog. Asked for on 2026-12-25: "support post hog source tracking so we can see where inbound deeplinks come from".
 
-Out of scope: a chart default that draws every metric, reading other date formats in links, a phone editor, the link format, and any change to pasted or imported data.
+Out of scope: analytics in the editor (built as lane c, then taken out; see the Log), a chart default that draws every metric, reading other date formats in links, a phone editor, the link format, and any change to pasted or imported data.
 
 Assumptions, which the user can override:
 
 - Only a linked table is changed. A linked chart already says what its columns are.
 - On a transparent background there is no contrast to report, so the warning is left out. Theme checks already do this.
 
-- The editor stays free of the PostHog SDK, as `plans/archive/deliver-landing-site.md` decided. It sends one request of its own per opened link, only when the key is in the build and the page's origin is `https://studio.steamfield.io`. A self-hosted, local or npm editor sends nothing, even one packaged from a hosted build with `--reuse-web` or built with the variable set.
-- This changes a published promise: the launch post says "the editor has no analytics". The post, the README and the configuration reference are corrected in the same change.
-- The event stores nothing on the device and carries no visitor id, so it is sent whatever the visitor chose in the site's banner, as the site's own cookieless events are. It holds the source label, the form, the outcome and the referring host. It never holds the address, the spec, a title, a column name or an error message. PostHog sees the sender's IP address, as any server does, and the project discards it: none of the 1,585 web events stored in the three days before 2026-12-25 kept one.
-- Ad blockers will hide some opens, so the counts are for comparing sources.
-
-Error model: a failed or blocked analytics request changes nothing the person sees and is not logged. Otherwise no new failures. A column that does not read as years is left as it came. A clipboard refusal is shown on the link screen.
+Error model: no new failures. A column that does not read as years is left as it came. A clipboard refusal is shown on the link screen.
 
 ## Contracts (scaffold commit)
 
 None shared: no lane calls another's code.
 
     packages/core/src/chart-link/linked-years.ts   gives a linked table's year columns the reading pasting gives them; pure
-    packages/core/src/chart-link/link-source.ts    reads the source label from a link's parameters; pure
-    apps/web/src/app/link-analytics.ts             sends the one event about an opened link; the only analytics in the editor
 
 ## Phases
 
@@ -132,3 +124,4 @@ Test cases: in each lane's brief.
 - 2026-12-25: lane d merged. Its review (opus) had 2 follow-ups. Fixed: the first sign-in field now describes itself with the message, because a live region filled while the page loads is usually not announced. Rejected: the page stays silent for a malformed `next` such as `#foo` that the server drops, which is rare and promises nothing false. `public-mode/` in lane d's Owns needed its trailing slash.
 - 2026-12-25: opening real links showed that an unpaged table of 3,000 rows takes 27 seconds to open in the editor and 5,000 takes over a minute, nearly all of it in OpenChart's `getAnimations({ subtree: true })`. OpenData now pages its tables, which open in 0.3 seconds, and the link docs tell other apps to. The slow path itself belongs to OpenChart.
 - 2026-12-25: final review (opus), 4 findings, all fixed: a test holds the analytics request open to show that a link never waits for it; a column with a unit, measure or interval is not read as years; a proxied PostHog host keeps its path; a `send` parameter only a test used is gone.
+- 2026-12-25: the owner decided the editor sends no analytics for now, so lane c was taken out after it merged: the event, the source label reader, the build variables and their docs. Lane c's row and brief above are kept as the record, and the code is in `201f73fa` for when tracking returns. The site already has PostHog and the consent banner from `@steamfield/ui/consent` on every page. OpenData still labels its links with `source`, which Studio ignores.

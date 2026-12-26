@@ -79,14 +79,6 @@ Form encoders such as `URLSearchParams` and Python's `urlencode` write spaces as
 
 For a self-hosted or local install, replace `https://studio.steamfield.io/app/` with that editor's address. Each server's address is its own origin. An older install that doesn't recognize `#/open` opens its library. Update it or use the hosted editor.
 
-## Label the source
-
-To tell which app or page sent a link, add a label such as `source=opendata-ask`. Put it before `json`, as in `#/open?openchart=10&source=opendata-ask&json=…`. Start with a lowercase letter or digit. Use up to 64 characters in all, with only lowercase English letters, digits, dots, dashes and underscores. Use a public label shared by everyone who follows that kind of link. Leave out names, IDs and chart details.
-
-The hosted editor sends PostHog one event when it reads a link, even if the chart can't open. It reports the label (`none` if missing or invalid), the link format and whether the chart opened or why it failed. When someone follows the link from another site, it also reports that site's host if the browser supplies it. A link pasted into an open editor has none. A link forwarded from the old editor address keeps its label but loses the referring host.
-
-The event uses a fresh random ID and leaves out the link address, chart and error message. It uses no cookies or browser storage. The editor sends it whether you accept or decline analytics on the site. PostHog sees your IP address when the request arrives. Our project discards it. Blockers can stop the request, so use the counts to compare sources. Local and self-hosted editors send no link events.
-
 ## What the person sees
 
 After any required sign-in, Studio shows the title, row count, source if present and where it will save the copy. It shows a still preview or a chart type icon when a preview is unavailable, including for maps. **Go to library** leaves without saving.

@@ -19,7 +19,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | Feature | Node | Browser | Server (`bun test`) | Playwright |
 | --- | --- | --- | --- | --- |
 | Import, paste and reading cells | `packages/core/src/import`, `packages/core/src/reading`, `packages/core/src/table` | `apps/web/src/steps/data`, `apps/web/src/library` | | `e2e/studio.spec.ts`, `e2e/xlsx-upload.spec.ts` |
-| Opening a chart from a link | `packages/core/src/chart-link`, `apps/web/src/app` (`routes`, `link-analytics`), `apps/web/src/library` (`open-link`) | `apps/web/src/library` (`OpenLinkScreen`), `apps/web/src/app` (`link-after-sign-in`) | `apps/api/tests/pages`, `apps/api/tests/public-mode` | `e2e/open-link.spec.ts`, `e2e/open-link-sign-in.spec.ts`, `apps/site/e2e/routes.spec.ts` |
+| Opening a chart from a link | `packages/core/src/chart-link`, `apps/web/src/app` (`routes`) | `apps/web/src/library` (`OpenLinkScreen`), `apps/web/src/app` (`link-after-sign-in`) | `apps/api/tests/pages`, `apps/api/tests/public-mode` | `e2e/open-link.spec.ts`, `e2e/open-link-sign-in.spec.ts`, `apps/site/e2e/routes.spec.ts` |
 | Operations, the recipe and undo | `packages/core/src/operations`, `packages/core/src/recipe`, `packages/core/src/refine`, `packages/core/src` (history, project), `apps/web/src/editor/state` | `apps/web/src/editor`, `apps/web/src/editor/commands`, `apps/web/src/steps/data`, `apps/web/src/steps/visualize/*` | | |
 | Chart types and the gallery | `packages/core/src/chart-types` | `apps/web/src/steps/visualize/chart-type`, `apps/web/src/editor/canvas` | | |
 | Refine, Annotate and Layout | `packages/core/src` (`annual-continuity`), `packages/core/src/refine`, `packages/core/src/operations` (`refine-*`, `annotat*`, `axis-*`) | `apps/web/src/steps/visualize/refine`, `.../annotate`, `.../layout` | `apps/api/tests/mcp` (`chart-tools-annual`) | |
@@ -92,7 +92,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/web/src/admin/assistant/settings` | Admin assistant settings: catalogs, keys, model allowances, policy refusals. |
 | `apps/web/src/admin/assistant/usage` | Assistant usage views, limits and refusals. |
 | `apps/web/src/admin/system` | The system admin screen: storage sizes, backup refresh and refusals. |
-| `apps/web/src/app` | The app shell: routes, chart link analytics, lazy surfaces, preload reload and startup failures. |
+| `apps/web/src/app` | The app shell: routes, lazy surfaces, preload reload and startup failures. |
 | `apps/web/src/assistant` | The assistant panel and session (`assistant-session-*`: edits, copy, connection, keys, requests, recovery, autosave), conversation, setup card, organization keys, candidates, new-chart suggestions and find-data (`find-data-*`). |
 | `apps/web/src/assistant/keys` | The key vault, OpenRouter sign-in and the OpenData key. |
 | `apps/web/src/charts` | Chart sessions (`chart-session-*`: open and save, failures, outside and agent changes), the chart lock, bootstrap, reversible project and batch actions, import and backup, library events and the events stream, and loading boundaries (`geography-*`). |

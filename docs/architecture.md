@@ -37,7 +37,7 @@ verified separately. Files named `*.test.ts`, `*.test.tsx` or `*.test-support.ts
 
 | Folder | What lives there | May import |
 | --- | --- | --- |
-| `app/` | The app shell: `App`, `RecoveryBoundary`, `StoreProvider`, `routes.ts` (the hash routes and the links built from them), `link-after-sign-in.ts` (puts a chart link held across sign-in back in the address) and `link-analytics.ts` (reports chart link outcomes by source on the hosted editor) | everything below except `test`, including `themes` and `theme-editor` |
+| `app/` | The app shell: `App`, `RecoveryBoundary`, `StoreProvider`, `routes.ts` (the hash routes and the links built from them), and `link-after-sign-in.ts` (puts a chart link held across sign-in back in the address) | everything below except `test`, including `themes` and `theme-editor` |
 | `accounts/` | The accounts API client, its usage wire shape and guard, and the signed-in account hook | `app` (the store provider), `core`, `@openstudio/library` and `@openstudio/assistant` |
 | `admin/` | Member and invite administration, assistant settings and usage, and server status | `accounts`, `app`, `assistant` (model labels and usage words), `library` (the top bar and account menu), `ui`, `@openstudio/library` and `@openstudio/assistant` |
 | `store/` | Storage adapters behind `ChartStore` and `ThemeStore` (IndexedDB and memory); `open-store.ts` reads the server tag and selects the HTTP chart store for local mode | `core` |

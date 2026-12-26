@@ -1,11 +1,9 @@
-/** Serves the assembled deploy locally and intercepts its analytics traffic. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { APIRequestContext, Request } from '@playwright/test';
+import type { APIRequestContext } from '@playwright/test';
 import type { StubRequest } from './support/origin-stub';
 import { test as base } from './test';
 
-/** The production origin that Chromium resolves to the local Worker. */
 export const ORIGIN = 'https://studio.steamfield.io';
 /**
  * The analytics hosts the build allows in connect-src: the origins there besides the site
@@ -44,7 +42,7 @@ function routesSetting(name: string): string {
  * `origin` clears the stub origin's request list and reads it.
  */
 export const test = base.extend<{
-  analytics: Request[];
+  analytics: string[];
   deploy: APIRequestContext;
   unconfigured: APIRequestContext;
   origin: StubOrigin;
@@ -76,19 +74,18 @@ export const test = base.extend<{
   },
   analytics: [
     async ({ context }, use) => {
-      const sent: Request[] = [];
-      await context.route(
-        (url) => ANALYTICS_HOSTS.includes(url.origin) || url.hostname.endsWith('.posthog.com'),
-        (route) => {
-          sent.push(route.request());
+      const sent: string[] = [];
+      for (const host of ANALYTICS_HOSTS) {
+        await context.route(`${host}/**`, (route) => {
+          sent.push(`${route.request().method()} ${route.request().url()}`);
           return route.fulfill({
             status: 200,
             contentType: 'application/json',
             headers: { 'access-control-allow-origin': ORIGIN },
             body: '{}',
           });
-        },
-      );
+        });
+      }
       await use(sent);
     },
     // Every test, so no page here reaches the real analytics host.

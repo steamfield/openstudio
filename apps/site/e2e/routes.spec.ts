@@ -5,8 +5,7 @@
  * folder under wrangler dev (playwright.routes.config.ts), which no Vitest test reaches:
  * Workers' header and redirect rules, its 404 handling and the browser's own CSP.
  */
-import vectors from '@openstudio/core/test/fixtures/chart-links.json' with { type: 'json' };
-import { expect, type Page, type Request, type Response } from '@playwright/test';
+import { expect, type Page, type Response } from '@playwright/test';
 import { samplePostPages } from './posts';
 import { ORIGIN, test } from './routes.test-support';
 
@@ -151,60 +150,6 @@ test('a chart link reaches the editor whole when forwarded', async ({ page }) =>
   await page.goto(`/${link}`);
   await expect(page).toHaveURL(`${ORIGIN}/app/${link}`);
 });
-
-async function expectPrivateHeaders(request: Request, payload: string) {
-  const headers = await request.allHeaders();
-  expect(headers.referer).toBeUndefined();
-  expect(headers.cookie).toBeUndefined();
-  const text = JSON.stringify(headers);
-  for (const value of [payload, 'Life expectancy', 'country', 'Japan', 'private-question']) {
-    expect(text).not.toContain(value);
-  }
-}
-
-const referringPage = 'https://ask.example/questions/private-question';
-const chart = vectors[0];
-const json = encodeURIComponent(chart.text);
-const compressed = chart.payloads.playground;
-
-for (const [kind, route, form, payload, outcome, source, referrer] of [
-  ['direct', '/app/', 'spec', compressed, 'opened', 'opendata-ask', 'ask.example'],
-  ['forwarded', '/', 'json', json, 'opened', 'forwarded', undefined],
-  ['refused', '/app/', 'json', 'private-damaged-chart', 'json', 'none', 'ask.example'],
-] as const) {
-  test(`the hosted editor counts a ${kind} link without sending its chart`, async ({
-    page,
-    analytics,
-  }) => {
-    const label = source === 'none' ? 'Private' : source;
-    const link = `#/open?source=${label}&${form}=${payload}`;
-    await page.goto(route + link, { referer: referringPage });
-    await expect(page).toHaveURL(`${ORIGIN}/app/${link}`);
-    const name = outcome === 'opened' ? 'Life expectancy' : 'Chart from a link';
-    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-
-    await expect.poll(() => analytics.length).toBe(1);
-    const [request] = analytics;
-    expect(request.method()).toBe('POST');
-    expect(request.url()).toBe('https://us.i.posthog.com/i/v0/e/');
-    expect(request.postDataJSON()).toEqual({
-      api_key: 'phc_ci_probe',
-      event: 'chart_link_opened',
-      distinct_id: expect.stringMatching(/^[a-f0-9-]{36}$/),
-      properties: {
-        $process_person_profile: false,
-        $geoip_disable: true,
-        site: 'openstudio',
-        link_source: source,
-        link_form: form,
-        outcome,
-        ...(referrer ? { referrer_host: referrer } : {}),
-      },
-    });
-    await expectPrivateHeaders(request, payload);
-    expect(analytics).toHaveLength(1);
-  });
-}
 
 test("a landing page anchor isn't mistaken for an editor link", async ({ page }) => {
   await page.goto('/#main');
