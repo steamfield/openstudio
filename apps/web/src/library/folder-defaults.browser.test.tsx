@@ -9,7 +9,7 @@ import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { importData, type Studio } from '../test/data-step';
 import { dropImport } from '../test/drag';
 import { findDataKeys } from '../test/find-data';
-import { house, renderFolder, writeFolderSettings } from '../test/folder-settings';
+import { house, renderFolder, writeFolderSettings } from '../test/folder-settings.test-support';
 import { network } from '../test/network/browser';
 import { localRoute, recordStudioExchanges, STUDIO_V1 } from '../test/network/studio-server';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';

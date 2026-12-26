@@ -5,7 +5,7 @@ import { pastedProject } from '@openstudio/core/test/generate/projects';
 import { expect, test } from 'vitest';
 import { currentFolderSettings } from '../store/folder-settings';
 import { assistantTable } from '../test/assistant-projects';
-import { renderFolder, writeFolderSettings } from '../test/folder-settings';
+import { renderFolder, writeFolderSettings } from '../test/folder-settings.test-support';
 import { expectUndo, typeNumber } from '../test/refine-controls';
 import { preview, readDocument, type Studio } from '../test/visualize-step';
 

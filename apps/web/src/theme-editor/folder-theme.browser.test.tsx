@@ -5,7 +5,7 @@ import { chartTheme } from '@openstudio/core/theme/chart-theme';
 import { expect, test } from 'vitest';
 import { FOLDER_OWNS_THEME } from '../store/folder-theme-store';
 import { openThemeStore } from '../store/open-theme-store';
-import { house, renderFolder, writeFolderSettings } from '../test/folder-settings';
+import { house, renderFolder, writeFolderSettings } from '../test/folder-settings.test-support';
 import { savedProject } from '../test/opened-chart-id';
 import { builtInNames, builtInRows, herald, themeRows } from '../test/theme-editor';
 import { upload } from './ImportThemeDialog.test-support';
