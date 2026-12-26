@@ -51,7 +51,7 @@ keepLink();
 addEventListener('hashchange', keepLink);</script>`;
 
 export const page = (message = '') =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in to OpenStudio</title></head><body><main><h1>Sign in to OpenStudio</h1><p id="link-status" aria-live="polite"></p>${message}<form method="post" action="/sign-in"><label for="token">Token</label><input id="token" name="token" type="password" autocomplete="current-password" required autofocus><button type="submit">Sign in</button></form><p>Ask the person who runs this server for the token.</p></main>${TOKEN_SCRIPT}</body></html>`;
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in to OpenStudio</title></head><body><main><h1>Sign in to OpenStudio</h1><p id="link-status" aria-live="polite"></p>${message}<form method="post" action="/sign-in"><label for="token">Token</label><input id="token" name="token" type="password" autocomplete="current-password" aria-describedby="link-status" required autofocus><button type="submit">Sign in</button></form><p>Ask the person who runs this server for the token.</p></main>${TOKEN_SCRIPT}</body></html>`;
 
 export const SIGN_IN = page();
 

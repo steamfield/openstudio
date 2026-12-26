@@ -101,6 +101,10 @@ async function expectLinkMessage(page: Page, payload: string) {
   const message = page.getByText(LINK_MESSAGE, { exact: true });
   await expect(message).toBeVisible();
   await expect(message).toHaveAttribute('aria-live', 'polite');
+  // A screen reader reads the first field on arrival, and this message with it.
+  await expect(page.getByLabel(/^(Email|Token)$/)).toHaveAccessibleDescription(
+    new RegExp(`^${LINK_MESSAGE}`),
+  );
   const html = await page.content();
   for (const part of [payload.slice(0, 40), payload.slice(-40)]) expect(html).not.toContain(part);
 }

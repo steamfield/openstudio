@@ -256,11 +256,21 @@ export interface ExpectedState {
 function input(
   name: string,
   label: string,
-  config: { type: string; autocomplete: string; value?: string; help?: string },
+  config: {
+    type: string;
+    autocomplete: string;
+    value?: string;
+    help?: string;
+    describedBy?: string;
+  },
   state: ExpectedState,
 ) {
   const message = state.field === name ? state.message : undefined;
-  const descriptions = [config.help ? `${name}-help` : '', message ? `${name}-error` : '']
+  const descriptions = [
+    config.describedBy,
+    config.help ? `${name}-help` : '',
+    message ? `${name}-error` : '',
+  ]
     .filter(Boolean)
     .join(' ');
   return `<div class="field"><label for="${name}">${label}</label><input id="${name}" name="${name}" type="${config.type}" autocomplete="${config.autocomplete}" value="${config.value ?? ''}"${name === 'code' ? ' spellcheck="false"' : ''} required${descriptions ? ` aria-describedby="${descriptions}"` : ''}${message ? ' aria-invalid="true"' : ''}>${message ? `<p class="error" id="${name}-error" role="alert">${message}</p>` : ''}${config.help ? `<p class="help" id="${name}-help">${config.help}</p>` : ''}</div>`;
@@ -280,7 +290,7 @@ export function signInHtml(state: ExpectedState = {}) {
   const values = state.values ?? {};
   return html(
     `Sign in to ${state.workspace ?? 'Metro Desk'}`,
-    `<div class="lede"><p>OpenStudio on ${state.host ?? 'studio.example.org'}</p><p id="link-status" aria-live="polite"></p></div>${alert(state)}<form method="post" action="/sign-in">${input('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, state)}${input('password', 'Password', { type: 'password', autocomplete: 'current-password' }, state)}<input id="next" name="next" type="hidden" value="${values.next ?? ''}"><div class="actions"><button type="submit">Sign in</button>${state.retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${state.retryAfterSeconds}" role="status"></span>` : ''}</div></form><p class="help footer">Forgot your password? Ask an admin for a reset link.</p>${SIGN_IN_SCRIPT}`,
+    `<div class="lede"><p>OpenStudio on ${state.host ?? 'studio.example.org'}</p><p id="link-status" aria-live="polite"></p></div>${alert(state)}<form method="post" action="/sign-in">${input('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email, describedBy: 'link-status' }, state)}${input('password', 'Password', { type: 'password', autocomplete: 'current-password' }, state)}<input id="next" name="next" type="hidden" value="${values.next ?? ''}"><div class="actions"><button type="submit">Sign in</button>${state.retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${state.retryAfterSeconds}" role="status"></span>` : ''}</div></form><p class="help footer">Forgot your password? Ask an admin for a reset link.</p>${SIGN_IN_SCRIPT}`,
   );
 }
 
