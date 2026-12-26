@@ -433,8 +433,8 @@ test('a server without passwords never suggests one when it refuses', async () =
   expect([
     await refusal(await down.post('/sign-in/oidc')),
     await refusal(await signInAs(o, { ...ADA, tamper: true })),
-  ]).toMatchObject([
-    { status: 503, title: UNAVAILABLE.title, message: 'Try again in a few minutes.' },
-    { status: 401, title: REJECTED.title, message: 'Start again from this page.' },
+  ]).toEqual([
+    { ...UNAVAILABLE, cookies: [], message: 'Try again in a few minutes.', passwordForm: false },
+    { ...REJECTED, message: 'Start again from this page.', passwordForm: false },
   ]);
 });

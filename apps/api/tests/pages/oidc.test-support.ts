@@ -26,7 +26,8 @@ export async function organization(
   const provider = startProvider({ ...CLIENT, ...options.provider });
   providers.push(provider);
   f.deps.oidc = { issuer: provider.issuer, ...CLIENT, ...options.settings };
-  setSignInEnabled(f.deps, true);
+  // The operator's setting turns it on by itself, and then the admin's switch is refused.
+  if (!options.settings?.only) setSignInEnabled(f.deps, true);
   return { ...f, provider };
 }
 /** A server with organization sign-in on, and its provider. */
