@@ -81,7 +81,7 @@ export async function stageFiles(
  * were recorded, is looked for once and then remembered as here.
  * @throws Storage errors when the file cannot be looked for.
  */
-async function sharedHere({ db, storage }: Recovery, key: string, location: string) {
+export async function sharedHere({ db, storage }: Recovery, key: string, location: string) {
   const stored = storedFile(db, key);
   if (!stored) return false;
   if (stored.location === location) return true;

@@ -15,8 +15,16 @@ import type { Member } from '../accounts/types';
 import type { Logger } from '../logging';
 import type { RouteStore } from '../routes/charts';
 import { diskReaderBase, type ReaderAddresses } from './addresses';
-import { buildPublication, type ReaderBuild } from './build';
-import { commitFiles, type PublicationStore, recoverFiles, rollback, stageFiles } from './journal';
+import { buildPublication, currentRuntime, type ReaderBuild } from './build';
+import {
+  commitFiles,
+  type PublicationStore,
+  recoverFiles,
+  rollback,
+  sharedHere,
+  stageFiles,
+} from './journal';
+import { currentLocation } from './location';
 import { defaultLimits } from './quota';
 import {
   editionKeys,
@@ -78,7 +86,9 @@ export function createPublishing(deps: Dependencies) {
     publish: (id: string, actor: Member, revision: number, input: PublishInput) =>
       write((state) => publish(deps, state, { id, actor, revision, input })),
     unpublish: (id: string, actor: Member, version: number) =>
-      write((state) => takedown(state, id, actor, { version, addresses })),
+      write((state) =>
+        takedown(state, id, actor, { version, addresses, assets: deps.reader.assets }),
+      ),
     deleteChart: (id: string, remove: () => Promise<void>) =>
       writer.hold(async () => {
         if (publication(db, id)?.published) throw new PublishRefusedError('publish_live');
@@ -156,7 +166,11 @@ async function takedown(
   state: PublicationStore,
   id: string,
   actor: Member,
-  { version, addresses }: { version: number; addresses: ReaderAddresses },
+  {
+    version,
+    addresses,
+    assets,
+  }: { version: number; addresses: ReaderAddresses; assets: ReaderBuild['assets'] },
 ) {
   const { db, storage } = state;
   const row = publication(db, id);
@@ -166,18 +180,26 @@ async function takedown(
   if (version !== row.version) throw new StaleVersionError(row.version);
   const prefix = `c/${row.publicId}/`;
   const pinned = editions(db, id);
-  const runtime = new URL(`runtime/${pinned[0].runtime}/runtime.js`, addresses.base);
+  // The page reports its height through a runtime, which has to be where the page is written.
+  const own = `runtime/${pinned[0].runtime}/runtime.js`;
+  const runtime = (await sharedHere(state, own, currentLocation(db)))
+    ? { entry: own, files: [] }
+    : await currentRuntime(assets);
   const page: PublishedFile = {
     key: `${prefix}index.html`,
     cache: 'stable',
     contentType: 'text/html; charset=utf-8',
-    contents: unavailablePage(Math.min(row.height, 10000), runtime.href),
+    contents: unavailablePage(Math.min(row.height, 10000), addresses.base + runtime.entry),
   };
-  const files = await stageFiles(state, [page], null);
-  await storage.put(page);
+  const files = await stageFiles(state, [...runtime.files, page], null);
+  for (const file of files) await storage.put(file);
   const remove = [...editionKeys(pinned), `${prefix}fallback.png`];
   const purge = [...remove, page.key, `${prefix}embed.js`];
-  commitFiles(state, files, { remove, purge, record: () => recordTakedown(db, id) });
+  commitFiles(state, files, {
+    remove,
+    purge,
+    record: () => recordTakedown(db, id, `${addresses.base}${prefix}`),
+  });
   return publicationStatus(db, id, actor, { addresses });
 }
 

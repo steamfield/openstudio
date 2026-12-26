@@ -10,6 +10,7 @@ import { type LocalArgs, UsageError } from '../cli/args';
 import { migrate } from '../db/migrate';
 import { MIGRATIONS } from '../db/migrations';
 import type { SqlDatabase } from '../db/sqlite';
+import { hasCode } from '../file-store/io';
 import { FONT_FACES } from '../fonts';
 import type { Site } from '../public-url';
 import { createAuth, type PasswordHasher, type SqliteHandle } from './auth';
@@ -45,6 +46,19 @@ function clearAuthTelemetry(env: Record<string, string | undefined>): void {
 }
 
 /**
+ * Keeps sessions and password hashes from other users. SQLite gives its journal files the same mode.
+ * Only a file's owner may change its mode, and a server that isn't the owner can still use it.
+ * @throws Filesystem errors other than a refusal.
+ */
+function makePrivate(path: string): void {
+  try {
+    chmodSync(path, 0o600);
+  } catch (error) {
+    if (!hasCode(error, 'EPERM')) throw error;
+  }
+}
+
+/**
  * Opens and migrates the accounts database when accounts mode is enabled.
  * @throws {NewerDatabaseError} When a newer install wrote the database.
  * @throws Database or filesystem errors when the database cannot be opened or migrated.
@@ -58,8 +72,7 @@ export function openAccountsDatabase<DatabaseHandle extends AccountsDatabase>(
   const path = join(folder, '.openstudio/server.db');
   const db = new Database(path, { create: true, strict: true });
   try {
-    // Holds sessions and password hashes. SQLite gives its journal files the same mode.
-    chmodSync(path, 0o600);
+    makePrivate(path);
     db.run('PRAGMA journal_mode = WAL');
     db.run('PRAGMA foreign_keys = ON');
     db.run('PRAGMA busy_timeout = 5000');

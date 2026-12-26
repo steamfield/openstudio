@@ -122,6 +122,7 @@ test('database snapshot opens with whole live tables and user_version including 
     now: () => NOW,
     version: 'test',
   }).take();
+  expect((await fs.stat(join(backup.path, '.openstudio/server.db'))).mode & 0o777).toBe(0o600);
   const db = new Database(join(backup.path, '.openstudio/server.db'), {
     readonly: true,
     strict: true,

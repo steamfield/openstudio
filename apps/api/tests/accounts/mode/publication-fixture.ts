@@ -138,6 +138,12 @@ export async function fixture() {
       Object.assign(publishing, { storage: bucket, disk: storage });
       app = start();
     },
+    /** Restarts without a bucket, serving and writing the disk again. */
+    useDisk() {
+      reader.base = `${site.origin}/p/`;
+      Object.assign(publishing, { storage, disk: undefined });
+      app = start();
+    },
     async close() {
       accounts.db.close();
       await rm(folder, { recursive: true, force: true });

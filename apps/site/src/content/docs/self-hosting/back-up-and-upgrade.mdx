@@ -102,7 +102,7 @@ docker compose run --rm -v ./restored:/restored openstudio restore /data/backups
 
 Replace `<name>` with the backup's folder name. On a server set up with the team guide, use `/backups/scheduled/<name>` as the path. The command ends with `Restored 46 charts to /restored`. It also suggests a command for starting outside Docker, which you can ignore.
 
-Then switch the server to the restored folder. Add this line under `volumes:` in `compose.override.yaml`, where it replaces the `./data:/data` mount:
+Then switch the server to the restored folder. Add this line under `volumes:` in `compose.override.yaml`, where it replaces the `./data:/data` mount, because both name `/data`:
 
 ```yaml
       - ./restored:/data

@@ -100,6 +100,8 @@ COMPOSE_PROFILES=proxy
 
 Keep a copy of the secret in your password manager. It also encrypts any assistant key an admin saves, so a restored server needs the same one. The [configuration reference](/docs/configuration/reference/) lists every other setting.
 
+To create the first admin from settings instead of in a browser, also add [these three lines](#create-the-first-admin) now.
+
 ## Start the server
 
 ```sh
@@ -141,7 +143,7 @@ OPENSTUDIO_ADMIN_PASSWORD='a password of 12 or more characters'
 OPENSTUDIO_WORKSPACE=Example News
 ```
 
-The start-up log then shows `Members  1 (1 admins)`. These settings do nothing once an admin exists, so remove all three after you sign in.
+The start-up log then shows `Members  1 (1 admins)`. These settings do nothing once an admin exists, so remove all three from `.env` after you sign in.
 
 ## Let people in
 

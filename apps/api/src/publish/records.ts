@@ -5,7 +5,7 @@ import { StaleVersionError } from '@openstudio/library/publishing';
 import type { LinkClock } from '../accounts/links';
 import type { Member } from '../accounts/types';
 import type { SqlDatabase } from '../db/sqlite';
-import { type ReaderAddresses, readerBase } from './addresses';
+import { publishedAddress, type ReaderAddresses } from './addresses';
 import { sizeOf } from './inventory';
 
 type Row = Omit<PublicationSummary, 'published' | 'noindex' | 'url'> & {
@@ -56,8 +56,6 @@ export function editionKeys(rows: Edition[]): string[] {
 
 function summary(db: SqlDatabase, row: Row, addresses: ReaderAddresses): PublicationSummary {
   const { chartId, version, fingerprint, publishedBy, publisher, publishedAt, title } = row;
-  const folder = `c/${row.publicId}/`;
-  const base = readerBase(db, `${folder}index.html`, addresses);
   return {
     chartId,
     version,
@@ -66,8 +64,7 @@ function summary(db: SqlDatabase, row: Row, addresses: ReaderAddresses): Publica
     publisher,
     publishedAt,
     title,
-    // An earlier bucket's address is only known from when the chart was published.
-    url: base ? `${base}${folder}` : row.url,
+    url: publishedAddress(db, `c/${row.publicId}/`, addresses) ?? row.url,
     published: !!row.published,
     noindex: !!row.noindex,
   };
@@ -128,11 +125,13 @@ export function publicationStatus(
     heightChanged: !!row?.heightChanged,
     snippets: row && current.url ? snippets(row, current.url) : null,
     versions: row
-      ? editions(db, chartId).map(({ version, createdAt }) => {
-          const folder = `c/${row.publicId}/v/${version}/`;
-          const base = readerBase(db, `${folder}index.html`, addresses);
-          return { version, createdAt, url: base ? base + folder : `${current.url}v/${version}/` };
-        })
+      ? editions(db, chartId).map(({ version, createdAt }) => ({
+          version,
+          createdAt,
+          url:
+            publishedAddress(db, `c/${row.publicId}/v/${version}/`, addresses) ??
+            `${current.url}v/${version}/`,
+        }))
       : [],
   };
 }
@@ -203,10 +202,13 @@ export function recordEdition(db: SqlDatabase, input: EditionInput) {
   );
 }
 
-/** Takedown retains the address and counter so old URLs never get reused for different content. */
-export function recordTakedown(db: SqlDatabase, id: string) {
+/**
+ * Takedown retains the address and counter so old URLs never get reused for different content.
+ * @param url - Where the page that replaces the chart was written.
+ */
+export function recordTakedown(db: SqlDatabase, id: string, url: string) {
   db.prepare(
-    'UPDATE chart_publish SET published=0,fingerprint=NULL,snippets=NULL,heightChanged=0 WHERE chartId=?',
-  ).run(id);
+    'UPDATE chart_publish SET published=0,fingerprint=NULL,snippets=NULL,heightChanged=0,url=? WHERE chartId=?',
+  ).run(url, id);
   db.prepare('DELETE FROM chart_publish_version WHERE chartId=?').run(id);
 }

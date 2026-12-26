@@ -2,7 +2,7 @@
 
 Bump the root and every workspace version to the release version, the image tag in `deploy/kubernetes/openstudio.yaml` with them, and date the section in `CHANGELOG.md`. When the minor version changes, update the default tag in `deploy/compose.yaml` and the tags on the [Docker page](../apps/site/src/content/docs/self-hosting/docker.mdx); `apps/api/tests/deploy/publish-config.test.ts` checks the Compose file. `apps/api/scripts/check-tag.ts` checks that every workspace version matches the root version and that the tag is `v<version>`.
 
-Push the release commit to main and wait for CI to pass on it, since `release.yml` refuses a commit CI hasn't passed (`apps/api/scripts/check-ci.ts`). Then tag that commit and push the tag, replacing the example version:
+Push the release commit to main and wait for CI to pass on it, since both release workflows refuse a commit CI hasn't passed (`apps/api/scripts/check-ci.ts`). Then tag that commit and push the tag, replacing the example version:
 
 ```sh
 git tag v0.2.0
@@ -17,3 +17,5 @@ For the first release, make the GHCR package public in the GitHub package settin
 docker pull --platform linux/amd64 ghcr.io/steamfield/openstudio:0.2.0
 docker pull --platform linux/arm64 ghcr.io/steamfield/openstudio:0.2.0
 ```
+
+Once the first release's downloads or npm package are up, add how to install them to `docs/local-mode.md`, and take their names out of the check in `apps/site/tests/build/build-blog-csp-analytics.test.ts` that keeps unpublished ones off the site.

@@ -9,18 +9,9 @@ updated: 2026-12-17
 
 # Local mode
 
-Local mode saves charts as files in a folder on your computer. On macOS or Linux,
-install the standalone program and start it:
-
-```sh
-curl -fsSL https://github.com/steamfield/openstudio/releases/latest/download/install.sh | bash
-openstudio local
-```
-
-The installer checks the download against the release's checksums and puts
-`openstudio` in `~/.local/bin`. Run it again to update.
-
-You can also run it from a clone, with Bun 1.4.2 and Node.js 24. The Bun
+Local mode saves charts as files in a folder on your computer. To run it with
+Docker, see [Docker](https://studio.steamfield.io/docs/self-hosting/docker/). To
+run it without, use a clone with Bun 1.4.2 and Node.js 24. The Bun
 version matches the root `package.json`'s `packageManager` field:
 
 ```sh
@@ -44,8 +35,8 @@ Ctrl+C to stop. If that port is taken, stop the other program or choose `--port`
 
 ## Standalone binary
 
-The installed program is a macOS or Linux binary that runs without Bun. To build
-one for this computer from the clone:
+A macOS or Linux binary runs without Bun. Build one for this computer from the
+clone:
 
 ```sh
 bun run --cwd apps/api build -- --compile

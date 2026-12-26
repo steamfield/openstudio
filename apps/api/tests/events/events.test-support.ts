@@ -97,10 +97,11 @@ export async function fixture(now: () => number = () => 1000) {
     const abort = new AbortController();
     cleanup.push(() => abort.abort());
     const response = await fetch(`${base}/_studio/v1/events`, { headers, signal: abort.signal });
-    expect([response.status, response.headers.get('content-type')]).toEqual([
-      200,
-      'text/event-stream',
-    ]);
+    expect([
+      response.status,
+      response.headers.get('content-type'),
+      response.headers.get('x-accel-buffering'),
+    ]).toEqual([200, 'text/event-stream', 'no']);
     if (!response.body) throw new Error('Missing events body');
     const events: ChartEvent[] = [];
     const done = readChartEvents(response.body, (event) => events.push(event)).catch(

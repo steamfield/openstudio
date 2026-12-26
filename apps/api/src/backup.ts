@@ -1,5 +1,5 @@
 /** Creates portable folder snapshots while chart and theme writes are held. */
-import { createReadStream, createWriteStream } from 'node:fs';
+import { chmodSync, createReadStream, createWriteStream } from 'node:fs';
 import * as nodeFs from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -408,6 +408,8 @@ async function copyStream(
 function vacuumInto(db: SqlDatabase, path: string, directory: string): void {
   try {
     db.prepare('VACUUM INTO ?').run(path);
+    // SQLite creates the copy with the default mode, and it holds sessions and password hashes.
+    chmodSync(path, 0o600);
   } catch (cause) {
     if (hasCode(cause, 'SQLITE_FULL')) throw backupFailure(directory, cause);
     throw cause;

@@ -164,6 +164,55 @@ describe('a chart published on the disk before the server moved to a bucket', ()
     expect(await atOldAddress()).toEqual({ status: 302, location: `${CDN}${folder()}` });
     expect(await atOldAddress('v/1/')).toEqual({ status: 404, location: null });
     const page = await bucket.read(`${folder()}index.html`);
-    expect(new TextDecoder().decode(page ?? undefined)).toContain('no longer available');
+    const text = new TextDecoder().decode(page ?? undefined);
+    expect(text).toContain('no longer available');
+    const [, script] = /<script type="module" src="([^"]+)"/.exec(text) ?? [];
+    expect(script).toStartWith(`${CDN}runtime/`);
+    expect(await bucket.read(script.slice(CDN.length))).not.toBeNull();
   });
+
+  describe('and moved back to the disk', () => {
+    const moveBack = () => {
+      noteStorageLocation(f.db, 'disk', createLogger('silent'));
+      f.useDisk();
+    };
+    const atBucket = () => ({ status: 302, location: `${CDN}${folder()}` });
+
+    test('stays down when it was taken down in between', async () => {
+      await result(await f.request(`${f.path}?expectedVersion=1`, f.admin, { method: 'DELETE' }));
+      moveBack();
+      expect(await atOldAddress()).toEqual(atBucket());
+      expect(await atOldAddress('v/1/')).toEqual({ status: 404, location: null });
+    });
+
+    test('keeps its correction when it was published again in between', async () => {
+      await result(await f.publish(1));
+      moveBack();
+      expect(await atOldAddress()).toEqual(atBucket());
+      expect(await result(await f.request(f.path))).toMatchObject({
+        url: `${CDN}${folder()}`,
+        versions: [
+          { version: 2, url: `${CDN}${folder()}v/2/` },
+          { version: 1, url: `${embedded}v/1/` },
+        ],
+      });
+    });
+  });
+
+  test('follows a correction to the bucket it is in after a second move', async () => {
+    await result(await f.publish(1));
+    noteStorageLocation(f.db, 'second bucket', createLogger('silent'));
+    f.useBucket('https://second.example.org/', emptyStorage());
+    expect(await atOldAddress()).toEqual({ status: 302, location: `${CDN}${folder()}` });
+  });
+});
+
+test('upgrading and moving to a bucket in one restart keeps charts on the disk readable', async () => {
+  const { url } = await result(await f.publish(0));
+  // As a version that didn't record locations left them.
+  f.db.run("UPDATE publish_object SET location = ''");
+  noteStorageLocation(f.db, 'bucket', createLogger('silent'));
+  f.useBucket('https://cdn.example.org/', emptyStorage());
+  expect(await loadedBy(url ?? '')).toEqual(complete);
+  expect((await result(await f.request(f.path))).url).toBe(url);
 });

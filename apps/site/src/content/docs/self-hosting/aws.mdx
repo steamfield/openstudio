@@ -163,7 +163,7 @@ aws cloudformation deploy --stack-name openstudio-publishing --template-file pub
 | `KeyPrefix` | `charts` | The folder in the bucket. Readers don't see it |
 | `AllowIndexing` | `false` | `true` lets each author decide whether search engines may list a chart |
 
-Print the server's settings, and paste the five lines into `.env`:
+Print the server's settings, and paste the five lines into `.env`. They set `OPENSTUDIO_S3_AUTH`, `OPENSTUDIO_S3_REGION`, `OPENSTUDIO_S3_BUCKET`, `OPENSTUDIO_S3_PREFIX` and `OPENSTUDIO_PUBLISH_URL`:
 
 ```sh
 aws cloudformation describe-stacks --stack-name openstudio-publishing \
@@ -209,7 +209,7 @@ Deleting the stack keeps the bucket but removes the distribution, so published c
 
 Use both kinds of backup:
 
-- **The server's snapshots** are consistent copies that `openstudio restore` can read. Set `OPENSTUDIO_BACKUP_HOURS=24` in `.env`. They go to `data/backups/scheduled`, on the same volume.
+- **The server's snapshots** are consistent copies that `openstudio restore` can read. The team guide's settings take one every day and put it in `backups/scheduled`, on the same volume.
 - **EBS snapshots** protect against losing the volume. Schedule them with [Amazon Data Lifecycle Manager](https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html). AWS recommends [pausing writes](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-creating-snapshot.html) for a consistent snapshot. You don't need to stop the server for that: each EBS snapshot also holds the server's own finished ones.
 
 To recover from a lost volume, create a volume from the EBS snapshot, mount it at `/srv/openstudio`, and restore the newest server snapshot as [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/) describes. A bucket isn't in either backup. Turn on S3 versioning or copy it separately.

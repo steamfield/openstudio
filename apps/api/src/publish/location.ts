@@ -31,12 +31,14 @@ export function currentLocation(db: SqlDatabase): string {
  * @throws Database errors when the location cannot be read or saved.
  */
 export function noteStorageLocation(db: SqlDatabase, location: string, logger: Logger): void {
-  const previous = currentLocation(db);
-  if (previous === location) return;
+  const recorded = currentLocation(db);
+  if (recorded === location) return;
+  // Before locations were recorded, a chart's own address says whether it was on this disk.
+  const previous = recorded || (publishedOnDisk(db) ? DISK : '');
   const published = db
     .prepare("SELECT 1 FROM publish_object WHERE cache != 'shared' LIMIT 1")
     .get();
-  if (previous && published)
+  if (previous && previous !== location && published)
     logger.warn(
       { previous, location },
       previous === DISK
@@ -47,8 +49,24 @@ export function noteStorageLocation(db: SqlDatabase, location: string, logger: L
     LOCATION_KEY,
     location,
   );
-  if (previous)
-    db.prepare("UPDATE publish_object SET location = ? WHERE location = ''").run(previous);
-  // Work left by a version that didn't record locations belongs to the one it ran with.
-  db.prepare("UPDATE publish_journal SET location = ? WHERE location = ''").run(location);
+  // Files and work from a version that didn't record locations belong to the one it ran with. When
+  // that isn't known, publishing looks for a shared file before it relies on it.
+  db.prepare(
+    "UPDATE publish_object SET location = ? WHERE location = '' AND (? != '' OR cache != 'shared')",
+  ).run(previous || location, previous);
+  db.prepare("UPDATE publish_journal SET location = ? WHERE location = ''").run(
+    previous || location,
+  );
+}
+
+/** Whether any chart's address is under `/p/`, which only a server's own disk answers at. */
+function publishedOnDisk(db: SqlDatabase): boolean {
+  const ending = "'/p/c/' || publicId || '/'";
+  return Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM chart_publish WHERE substr(url, -length(${ending})) = ${ending} LIMIT 1`,
+      )
+      .get(),
+  );
 }
