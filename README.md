@@ -6,7 +6,7 @@ A browser-based visualization editor and interactive demo of [OpenChart](https:/
 
 ![The OpenStudio editor on its Visualize step: a line chart of annual revenue for five tech companies, 2019 to 2024, with each line labeled directly and a source line, beside the Refine panel for its axes and colors](docs/images/openstudio-editor.png)
 
-Self-host with the [Docker image](https://studio.steamfield.io/docs/self-hosting/docker/).
+To run it for your organization, with accounts, a shared library and published charts, see [Set it up for a team](https://studio.steamfield.io/docs/self-hosting/set-up-for-a-team/).
 
 ## What you can do
 
@@ -33,7 +33,7 @@ One tab owns an open chart at a time; opening the same chart in a second tab sho
 
 Publish shows which columns and prepared rows the CSV download contains. For example, it can say “What leaves with the chart: the Year and Rate columns, 10 rows. The Note column stays in this project.”
 
-Plain CSV/TSV/JSON imports accept up to **5 MB and 20,000 rows**. Studio project backups accept **20 MB**. The browser library belongs to one browser profile. With a folder or self-hosted server, charts live in `charts/` and project membership lives in `.openstudio/projects.json`. In accounts mode the workspace shares projects. Only the creator or an admin can rename, archive or delete a project. You can publish downloaded artifacts through your own tools.
+Plain CSV/TSV/JSON imports accept up to **5 MB and 20,000 rows**. Studio project backups accept **20 MB**. The browser library belongs to one browser profile. With a folder or self-hosted server, charts live in `charts/` and project membership lives in `.openstudio/projects.json`. In accounts mode the workspace shares projects. Only the creator or an admin can rename, archive or delete a project. A server with accounts can publish a chart to a public link. Everywhere else, download the chart and host it with your own tools.
 
 ## Local mode
 
@@ -82,6 +82,8 @@ STUDIO_TEST_PORT=6403 bunx playwright test   # another port, for a parallel run
 On Linux CI, install browsers with `bunx playwright install --with-deps chromium`. The suite builds the static artifact and serves it, beneath `/openstudio/` when `STUDIO_TEST_BASE_PATH` is set, in one Playwright project, `studio-desktop`. Port 6008 must be free unless `STUDIO_TEST_PORT` names another. Browser reports and traces are written to ignored `playwright-report/` and `test-results/` directories.
 
 ## Deployment
+
+To host OpenStudio yourself, follow [Set it up for a team](https://studio.steamfield.io/docs/self-hosting/set-up-for-a-team/). It links to the Kubernetes, AWS and CDN pages, and the files they use are in [`deploy/`](deploy/). Running a separate instance for each of several customers is covered in [Hosting for customers](docs/hosting-for-customers.md). The rest of this section is about this project's own site.
 
 [studio.steamfield.io](https://studio.steamfield.io/) is one Cloudflare Workers static assets deploy: the site (`apps/site`: landing page, `/docs/`, `/blog/`) at the root and the editor at [`/app/`](https://studio.steamfield.io/app/). They share the origin on purpose: browser storage is per origin, so charts saved when the editor was at the root still open at `/app/`. The editor only remembers connected services (OpenRouter, OpenData) on an origin that runs nothing but our own code, so no page on the host loads a third-party script: every site page's policy is `script-src 'self'` plus a hash for each inline script (and `'wasm-unsafe-eval'` for search), and the editor keeps its own policy, limited to `/app/`. On a shared `*.github.io` origin the editor keeps connected services for the tab only.
 
