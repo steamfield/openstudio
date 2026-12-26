@@ -21,6 +21,7 @@ import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 import { withoutMatchedRegions } from './chart-type-map';
 import { buildColumnAssignment, columnInputSpec } from './columns';
+import { atStartingHeight } from './layout';
 import { placeColumns } from './map-input';
 import { withRowIdentity } from './row-identity';
 import { type NoticedProject, type OperationContext, OperationRefusedError } from './types';
@@ -115,7 +116,8 @@ export function buildUploadedMap(
   }
   const columns = keyedOnRegions(built.spec) ? choroplethPlaceColumns(input, loaded) : [];
   const geography = columns.length ? { source, match: { columns } } : { source };
-  return prepareProject({ ...built, geography }, built.recipe);
+  const map = prepareProject({ ...built, geography }, built.recipe);
+  return atStartingHeight(project, map, context.newChartHeight);
 }
 
 /** A hand match the new file cannot keep: the place as the author matched it, and its region. */

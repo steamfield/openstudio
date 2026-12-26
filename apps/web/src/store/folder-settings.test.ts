@@ -97,6 +97,21 @@ it('tells listeners about changed settings only, and empties the state when stop
   expect(unsubscribed).toHaveBeenCalledOnce();
 });
 
+it('keeps the theme object when only a number changes', async () => {
+  const wider = { ...settings, settings: { ...settings.settings, width: 700 } };
+  answers(
+    () => HttpResponse.json(settings),
+    () => HttpResponse.json(wider),
+  );
+  const { followed, refetch } = follow();
+  await followed.opened;
+  const { theme } = currentFolderSettings();
+  refetch();
+  await expect.poll(() => currentFolderSettings()).toEqual(wider);
+  expect(theme).not.toBeNull();
+  expect(currentFolderSettings().theme).toBe(theme);
+});
+
 it.each([
   [
     'a 404',

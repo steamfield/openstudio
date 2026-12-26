@@ -7,7 +7,7 @@ import type { StoreLocation } from '@openstudio/library/location';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import type { ChartMeta, ChartRecord, ChartStore } from '@openstudio/library/types';
 import { useState } from 'react';
-import { useChartStore, useThemeStore } from '../app/StoreProvider';
+import { useChartStore } from '../app/StoreProvider';
 import { backupName, backupSelection, backupZips, selectionName } from '../charts/backup';
 import {
   MAX_IMPORT_FILES,
@@ -105,8 +105,8 @@ async function importSelectedFiles(
  * chosen files, keeping one notice and marking the charts each import created.
  */
 export function useLibraryBackup(store: ChartStore, refresh: () => void) {
-  const { location } = useChartStore();
-  const { themes } = useThemeStore();
+  // A folder's own theme is a file beside its charts; a backup holds what this browser stores.
+  const { location, storedThemes } = useChartStore();
   const [feedback, setFeedback] = useState<BackupFeedback | null>(null);
   const [isBackingUp, setBackingUp] = useState(false);
   const [isImporting, setImporting] = useState(false);
@@ -117,7 +117,7 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
     try {
       const records = await readLiveRecords(store);
       const projects = await store.projects.list();
-      const themeBackup = await themeBackupEntries(themes);
+      const themeBackup = await themeBackupEntries(storedThemes);
       const now = Date.now();
       const archives = backupZips(records, themeBackup.entries, projects);
       for (const [index, archive] of archives.entries()) {
@@ -177,7 +177,7 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
     setFeedback(null);
     reportLibraryImport(store, []);
     try {
-      setFeedback(await importSelectedFiles(store, files, location, themes));
+      setFeedback(await importSelectedFiles(store, files, location, storedThemes));
     } catch (cause) {
       console.error('Could not import projects.', cause);
       setFeedback(

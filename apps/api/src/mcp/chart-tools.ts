@@ -16,8 +16,8 @@ import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project'
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { NewerProjectError } from '@openstudio/core/project-format/version';
 import { sequenceWithheld } from '@openstudio/core/sequence';
-import { hasDarkColors } from '@openstudio/core/theme/chart-theme';
-import type { StartingTheme, StudioTheme } from '@openstudio/core/theme/types';
+import { folderStartingTheme } from '@openstudio/core/theme/chart-theme';
+import type { StartingTheme } from '@openstudio/core/theme/types';
 import { isChartId } from '@openstudio/library/chart-id';
 import { type LibraryProject, ProjectError } from '@openstudio/library/projects';
 import { NO_VISIBLE_EDITOR, readLiveChart, resolveChartId, saveChart } from './chart-target';
@@ -270,9 +270,10 @@ async function chooseInitialType(
   return applyOperation(project, call, operationContext(context));
 }
 
-function startingTheme(theme?: StudioTheme | null): StartingTheme | undefined {
-  if (!theme) return;
-  return { ...theme, darkMode: hasDarkColors(theme.config) ? 'auto' : undefined };
+/** The theme and dark mode the served folder starts charts in, when it names a theme. */
+function folderTheme({ folder }: ToolContext): StartingTheme | undefined {
+  const theme = folder?.settings().theme;
+  return theme ? folderStartingTheme(theme) : undefined;
 }
 
 /** The notes a new chart's result carries about how it was made, before the editor note. */
@@ -295,8 +296,8 @@ function createdNotes(
 /** Starts a chart from data in the folder's theme or opens an existing JSON document. */
 export async function createChart(raw: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
-    const { theme, problem } = context.folder?.settings() ?? {};
-    const input = createInput(raw, startingTheme(theme));
+    const problem = context.folder?.settings().problem;
+    const input = createInput(raw, folderTheme(context));
     const { fromJson } = input;
     // `input.project` is the imported StudioProject, so the destination name is read from `raw`.
     const destination = await requestedDestination(context, raw);

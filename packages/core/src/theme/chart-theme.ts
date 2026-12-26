@@ -11,7 +11,7 @@ import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import { chartOf, type SupportedSpec } from '../spec-kind';
 import { CLARITY_SNAPSHOT } from './built-in';
-import type { ChartTheme, StartingTheme, ThemeInput } from './types';
+import type { ChartTheme, StartingTheme, StudioTheme, ThemeInput } from './types';
 
 /**
  * Keeps an explicit ref. Without a ref, infers Clarity when `spec.theme` deep-equals
@@ -120,6 +120,11 @@ export function hasDarkColors(config: ThemeInput['config']): boolean {
   return setsDark(config.colors) || setsDark(config.chrome);
 }
 
+/** A folder's theme as new charts start in it: one with dark colors was made for a site with a dark mode. */
+export function folderStartingTheme(theme: StudioTheme): StartingTheme {
+  return hasDarkColors(theme.config) ? { ...theme, darkMode: 'auto' } : theme;
+}
+
 /** Public resolved theme fields that describe the light and dark drawing. */
 export const RENDERED_THEME_KEYS = [
   'colors',
@@ -134,8 +139,13 @@ export const RENDERED_THEME_KEYS = [
   'logo',
 ] as const satisfies readonly (keyof ResolvedTheme)[];
 
-/** Compares resolved light and dark appearance, so the compact default stays current. */
+/**
+ * Compares resolved light and dark appearance, so the compact default stays current, and the brand
+ * line. A theme without one says nothing about a line the chart already has.
+ */
 export function themeIsCurrent(project: StudioProject, theme: ThemeInput): boolean {
+  const { brand } = theme.footer;
+  if (brand !== undefined && project.spec.chrome?.brand !== brand) return false;
   const current = resolveTheme(project.spec.theme);
   const expected = resolveTheme(theme.config);
   const rendered = (theme: ResolvedTheme) =>

@@ -182,6 +182,19 @@ describe('map.uploadGeography on a table', () => {
     expect(result.project.geography?.match).toEqual({ columns: ['Ward'] });
   });
 
+  it('starts at the height new charts take, and a map already made keeps its own', () => {
+    const call = (type: string) => ({
+      name: 'map.uploadGeography' as const,
+      input: { type, name: 'wards', features: wardsExtra(), idField: 'name' },
+    });
+    const context = { now: () => 0, newId: () => 'id', newChartHeight: 500 };
+    const made = okResult(applyOperation(table(), call('choropleth'), context), 'upload');
+    expect(mapIn(made.project).height).toBe(500);
+    const { project } = uploadedWards();
+    const moved = okResult(applyOperation(project, call('symbolMap'), context), 'upload');
+    expect(mapIn(moved.project).height).toBeUndefined();
+  });
+
   it('refuses a field every shape shares and one no shape has, naming the ones to choose', () => {
     const call = { type: 'choropleth', name: 'wards', features: wardsExtra() };
     expect(run(table(), 'map.uploadGeography', { ...call, idField: 'city' })).toMatchObject({

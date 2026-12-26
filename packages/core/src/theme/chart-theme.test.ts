@@ -460,6 +460,16 @@ describe('a theme with a brand line', () => {
     const back = withTheme(withTheme(newProject(bare), branded), herald);
     expect('chrome' in back.spec).toBe(false);
   });
+
+  it('makes a chart out of date when the line changes, and leaves a line of its own alone', () => {
+    const chart = withTheme(newProject(revenueSpec), branded);
+    expect(themeIsCurrent(chart, branded)).toBe(true);
+    expect(themeIsCurrent(chart, { ...branded, footer: { attribution: true, brand: 'x' } })).toBe(
+      false,
+    );
+    expect(themeIsCurrent(withTheme(newProject(revenueSpec), herald), branded)).toBe(false);
+    expect(themeIsCurrent(chart, herald)).toBe(true);
+  });
 });
 
 describe('starting a chart in a theme', () => {

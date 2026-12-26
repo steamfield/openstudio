@@ -42,7 +42,8 @@ const listeners = new Set<() => void>();
 function publish(next: FolderSettingsState): void {
   // A reconnect usually brings the same settings; nothing should redraw for those.
   if (sameJson(current, next)) return;
-  current = next;
+  // Readers compare the theme by reference, so an unchanged one keeps its object.
+  current = sameJson(current.theme, next.theme) ? { ...next, theme: current.theme } : next;
   for (const listener of [...listeners]) listener();
 }
 

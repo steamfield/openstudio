@@ -12,8 +12,7 @@ import { type Coordinates, symbolColumns } from '../chart-types/symbol-map';
 import type { ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
 import { CompositionError, encodingRows } from '../composition';
 import { BUNDLED_GEOGRAPHY_IDS, type BundledGeographyId } from '../geography/types';
-import { type StudioProject, updateSpec } from '../project';
-import { chartOf, mapOf, tableOf } from '../spec-kind';
+import type { StudioProject } from '../project';
 import { buildMap, bundledIdOf, MAP_TYPE_IDS, withoutMatchedRegions } from './chart-type-map';
 import { buildColumnAssignment, columnInputSpec } from './columns';
 import {
@@ -26,7 +25,7 @@ import {
   readOptional,
   readString,
 } from './define';
-import { minimumHeight } from './layout';
+import { atStartingHeight } from './layout';
 import { checkedCoordinates } from './map-coordinates';
 import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
@@ -170,22 +169,6 @@ function firstSuggestion(project: StudioProject, context: OperationContext): Stu
     }
   }
   throw new OperationRefusedError('Choose a chart type.');
-}
-
-/**
- * A table that just became a chart or map, at the height the context gives new ones. A chart that
- * already was one keeps its height, including an automatic one.
- */
-function atStartingHeight(
-  before: StudioProject,
-  after: StudioProject,
-  height: number | undefined,
-): StudioProject {
-  const chart = chartOf(after.spec);
-  const drawing = chart ?? mapOf(after.spec);
-  if (height === undefined || !tableOf(before.spec) || !drawing || drawing.height !== undefined)
-    return after;
-  return updateSpec(after, { ...drawing, height: Math.max(height, minimumHeight(chart)) });
 }
 
 function withSwitchNotice(before: StudioProject, project: StudioProject) {

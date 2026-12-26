@@ -1,6 +1,7 @@
 /** New charts in a served folder take its `openstudio.json`, and the library says when it can't. */
 
 import { chartTheme } from '@openstudio/core/theme/chart-theme';
+import { strFromU8, unzipSync } from 'fflate';
 import { HttpResponse } from 'msw';
 import { beforeAll, expect, onTestFinished, test, vi } from 'vitest';
 import { currentFolderSettings } from '../store/folder-settings';
@@ -17,6 +18,7 @@ import { renderStudio } from '../test/studio';
 import { herald } from '../test/theme-editor';
 import { chooseSample } from '../test/visualize-step';
 import { workbookFile } from '../test/xlsx-fixture';
+import { captureBinaryDownloads } from './backup.test-support';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
@@ -97,6 +99,27 @@ test.each(['import', 'sample'])(
     await expectHouseChart(open);
   },
 );
+
+test("a backup holds the browser's themes and default, not the folder's theme over them", async () => {
+  const mine = { ...house, name: 'My house' };
+  const studio = await renderFolder(
+    { theme: house },
+    { hash: '#/', themes: { stored: [mine, herald], defaultId: 'herald' } },
+  );
+  const downloads = captureBinaryDownloads();
+  await studio.getByRole('button', { name: 'Back up all', exact: true }).click();
+  await expect.poll(() => downloads.length).toBe(1);
+  const archive = unzipSync(await downloads[0].bytes);
+  const themes = Object.keys(archive).filter((name) => name.startsWith('themes/'));
+  const contents = themes.map((name) => JSON.parse(strFromU8(archive[name])));
+  expect(
+    contents
+      .map(({ name }) => name)
+      .filter(Boolean)
+      .sort(),
+  ).toEqual(['Herald', 'My house']);
+  expect(JSON.parse(strFromU8(archive['themes/default.json'])).id).toBe('herald');
+});
 
 test('a settings problem shows at the top of the library and leaves when the file is fixed', async () => {
   const studio = await renderStudio({ store: 'local', hash: '#/' });

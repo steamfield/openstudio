@@ -1,6 +1,6 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { updateSpec } from '../project';
-import { chartOf, mapOf } from '../spec-kind';
+import { type StudioProject, updateSpec } from '../project';
+import { chartOf, mapOf, tableOf } from '../spec-kind';
 import {
   callInput,
   defineOperation,
@@ -38,6 +38,22 @@ export const FACET_HEIGHT_MIN = 320;
 export function minimumHeight(chart: ChartSpec | null): number {
   const { facet, row, column } = chart?.encoding ?? {};
   return facet || row || column ? FACET_HEIGHT_MIN : CHART_HEIGHT_RANGE.min;
+}
+
+/**
+ * A table that just became a chart or map, at the height the context gives new ones. A chart that
+ * already was one keeps its height, including an automatic one.
+ */
+export function atStartingHeight(
+  before: StudioProject,
+  after: StudioProject,
+  height: number | undefined,
+): StudioProject {
+  const chart = chartOf(after.spec);
+  const drawing = chart ?? mapOf(after.spec);
+  if (height === undefined || !tableOf(before.spec) || !drawing || drawing.height !== undefined)
+    return after;
+  return updateSpec(after, { ...drawing, height: Math.max(height, minimumHeight(chart)) });
 }
 
 /** Every operation in this area, in the order the registry lists them. */

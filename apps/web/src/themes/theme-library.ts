@@ -7,7 +7,7 @@ import { resolveTheme } from '@opendata-ai/openchart-core';
 import { sameJson } from '@openstudio/core/document';
 import type { StudioProject } from '@openstudio/core/project';
 import { BUILT_IN_THEMES, builtInTheme } from '@openstudio/core/theme/built-in';
-import { hasDarkColors } from '@openstudio/core/theme/chart-theme';
+import { folderStartingTheme } from '@openstudio/core/theme/chart-theme';
 import {
   checkWoff2,
   decodeFontData,
@@ -85,13 +85,6 @@ export async function listThemes(store: ThemeStore): Promise<ThemeListing> {
   }
 }
 
-/** A folder's theme with dark colors was made for a site that has a dark mode, so charts follow it. */
-function startingTheme(theme: StudioTheme, { source }: ThemeMeta): StartingTheme {
-  return source === 'folder' && hasDarkColors(theme.config)
-    ? { ...theme, darkMode: 'auto' }
-    : theme;
-}
-
 /** The theme and dark mode new charts start in. Never rejects: null when unset, missing, damaged, newer or unreadable. */
 export async function defaultTheme(store: ThemeStore): Promise<StartingTheme | null> {
   try {
@@ -102,7 +95,8 @@ export async function defaultTheme(store: ThemeStore): Promise<StartingTheme | n
     const record = await store.get(id);
     if (record?.meta.status === 'ok') {
       try {
-        return startingTheme(parseTheme(JSON.parse(record.body)), record.meta);
+        const theme = parseTheme(JSON.parse(record.body));
+        return record.meta.source === 'folder' ? folderStartingTheme(theme) : theme;
       } catch (cause) {
         warnDefault(id, cause);
         return null;

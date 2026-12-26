@@ -241,5 +241,6 @@ Depends on: phase 2
 - 26 December. `docs/architecture.md` and `docs/test-map.md` belong to lane 1a. Lanes 1b and 1c report the rows they need, and the orchestrator adds them at landing.
 - 26 December. The lanes share the landing checkout instead of a worktree each. The orchestrator runs from the opendata repository, and its delegate tool only makes worktrees of that one. The lanes' files don't overlap, so the orchestrator commits each lane by path.
 - 1a. The brief asked that no withheld value appear in the query's own fields. The lane did it by refusing such a file. Dropped: filtering by a state and then hiding the state column is ordinary, and the SQL names the value anyway. The README says what printing the query publishes.
+- Phase 1 review. Five findings, all fixed: a changed brand line now makes a chart out of date, a backup holds the browser's own themes and default, a map on uploaded shapes starts at the folder's height, a changed number no longer announces a theme change, and one function in core turns a folder's theme into a starting theme. A theme that drops its brand line doesn't mark charts out of date, because a chart can carry a line of its own.
 
 ## Follow-ups

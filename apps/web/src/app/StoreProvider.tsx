@@ -19,6 +19,8 @@ import { OpeningFrame, useOpeningStep } from './Opening';
 type LibraryStore = Awaited<ReturnType<typeof bootstrapLibrary>> & {
   /** Who this page's private data searches belong to; null when that cannot be verified. */
   pendingOwner: SessionOwner | null;
+  /** The themes this library stores itself, without a served folder's theme on top. */
+  storedThemes: ThemeStore;
 };
 
 const StoreContext = createContext<LibraryStore | null>(null);
@@ -135,10 +137,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (!active) return;
           enterLibrary(result.location);
           folder = openFolderLibrary(result);
-          if (!folder) return setLibrary(result);
+          const library = { ...result, storedThemes: result.themes };
+          if (!folder) return setLibrary(library);
           // The first screen can be a chart, whose canvas starts at the folder's width.
           await folder.opened;
-          if (active) setLibrary({ ...result, themes: folder.themes });
+          if (active) setLibrary({ ...library, themes: folder.themes });
         },
         (cause: unknown) => {
           if (!active) return;
