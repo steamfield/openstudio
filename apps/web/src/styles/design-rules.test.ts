@@ -134,6 +134,8 @@ const rules: Rule[] = [
       // Window spacing and grid tracks depend on scroll position and measured width.
       'apps/web/src/library/ChartWindow.tsx',
       'apps/web/src/editor/Canvas.tsx',
+      // The sequence preview's width, from the folder's openstudio.json.
+      'apps/web/src/editor/SequenceSteps.tsx',
       // The exact social frame, fit transform and measured note hit regions.
       'apps/web/src/editor/SocialCanvas.tsx',
       'apps/web/src/editor/canvas/SocialNote.tsx',
