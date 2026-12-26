@@ -9,11 +9,18 @@ updated: 2026-12-17
 
 # Local mode
 
-> [!NOTE]
-> OpenStudio doesn't publish an image yet, so this page builds one from the source. When the first release ships, this page will show `docker pull` instead.
+Local mode saves charts as files in a folder on your computer. On macOS or Linux,
+install the standalone program and start it:
 
-Local mode saves charts as files in a folder on your computer. No package is
-published yet, so run it from a clone with Bun 1.4.2 and Node.js 24. The Bun
+```sh
+curl -fsSL https://github.com/steamfield/openstudio/releases/latest/download/install.sh | bash
+openstudio local
+```
+
+The installer checks the download against the release's checksums and puts
+`openstudio` in `~/.local/bin`. Run it again to update.
+
+You can also run it from a clone, with Bun 1.4.2 and Node.js 24. The Bun
 version matches the root `package.json`'s `packageManager` field:
 
 ```sh
@@ -37,8 +44,8 @@ Ctrl+C to stop. If that port is taken, stop the other program or choose `--port`
 
 ## Standalone binary
 
-The macOS and Linux binary runs without Bun. No release is published yet, so
-build one for this computer from the clone:
+The installed program is a macOS or Linux binary that runs without Bun. To build
+one for this computer from the clone:
 
 ```sh
 bun run --cwd apps/api build -- --compile

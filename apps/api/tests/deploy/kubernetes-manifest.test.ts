@@ -282,8 +282,7 @@ test('the Ingress reaches the server through the Service', async () => {
   });
 });
 
-test('the manifest runs the published image by its minor version', async () => {
+test('the manifest runs the published image of this version', async () => {
   const { version } = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
-  const minor = version.split('.').slice(0, 2).join('.');
-  expect(podOf(await manifest()).container.image).toBe(`ghcr.io/steamfield/openstudio:${minor}`);
+  expect(podOf(await manifest()).container.image).toBe(`ghcr.io/steamfield/openstudio:${version}`);
 });

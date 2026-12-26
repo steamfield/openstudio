@@ -38,7 +38,7 @@ OPENSTUDIO_OIDC_CLIENT_SECRET='<secret value>'
 OPENSTUDIO_OIDC_TRUST_EMAIL=1
 ```
 
-Entra needs `OPENSTUDIO_OIDC_TRUST_EMAIL=1` because it sends an email address without saying whether it is verified, and OpenStudio refuses those by default. That is safe with your own tenant ID in the issuer, since only accounts your administrators manage or invite can sign in. **Never put `common` or `organizations` there.** Those accept any Microsoft tenant, whose administrator could give an account your admin's email address.
+Entra needs `OPENSTUDIO_OIDC_TRUST_EMAIL=1` because it sends an email address without saying whether it is verified, and OpenStudio refuses those by default. That is safe with your own tenant ID in the issuer, since only accounts your administrators manage or invite can sign in. The server refuses `common`, `organizations` and `consumers` there. Those accept accounts from outside your tenant, where someone else's administrator could give an account your admin's email address.
 
 To let in only some of your staff, turn on **Assignment required** for the app under **Enterprise apps**, then add people under **Users and groups**. ([Microsoft's guide](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal))
 

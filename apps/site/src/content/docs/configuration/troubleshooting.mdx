@@ -80,14 +80,18 @@ The [configuration reference](/docs/configuration/reference/#environment-variabl
 
 ## Organization sign-in
 
-Most of these also leave a `sign_in_failed` line in the [audit log](/docs/configuration/reference/#audit-log). Its `reason` is in the second column.
+Most of these also leave a `sign_in_failed` line in the [audit log](/docs/configuration/reference/#audit-log). Its `reason` is in the second column, and `code` says what the provider or the network answered:
+
+```sh
+docker compose logs --no-log-prefix openstudio | grep sign_in_failed
+```
 
 | What the page says | `reason` | Cause | Fix |
 | --- | --- | --- | --- |
 | “Organization sign-in is off” | `organization_off` | The switch is off, or the issuer or client ID changed since it was turned on | An admin turns on **Allow organization sign-in** in **Admin → Sign-in**. |
 | “Your organization's sign-in isn't responding” | `provider_unavailable` | The server couldn't reach the provider within 5 seconds, or the issuer is wrong | Open the issuer followed by `/.well-known/openid-configuration` from the server with `curl`. If it fails, fix the issuer or let the server reach that host. |
 | “This sign-in attempt expired” | none | It took over 10 minutes, finished in another browser, or the server restarted in between | Start again from the sign-in page. |
-| “Your organization's sign-in didn't go through” | `provider_rejected` | The person cancelled, or the provider refused the server. An expired or wrong client secret is the usual cause when it happens to everyone | Create a new client secret, put it in `.env` and run `docker compose up -d`. |
+| “Your organization's sign-in didn't go through” | `provider_rejected` | The person cancelled, or the provider refused the server. `code` is `access_denied` for a person who cancelled or isn't assigned to the app, and usually `invalid_client` for a wrong or expired client secret | For `invalid_client`, create a new client secret, put it in `.env` and run `docker compose up -d`. |
 | “Your organization hasn't verified your email” | `email_unverified` | The provider sent no verified email address | For Entra ID, set `OPENSTUDIO_OIDC_TRUST_EMAIL=1` and check that the person has an email address in the directory. Elsewhere, verify the address at the provider. |
 | “No account here matches your organization sign-in” | `no_account` | No member, invite or allowed domain matches the email the provider sent. Removed members see this too | Invite that address, or add its domain to `OPENSTUDIO_OIDC_ALLOWED_DOMAINS`. |
 | “Your account is linked to a different organization sign-in” | `linked_elsewhere` | The member's email is linked to another provider account. This happens to everyone when an Entra app registration is replaced | Go back to the old registration. Otherwise remove the member and invite them again. Their charts stay. |
@@ -96,7 +100,7 @@ If the provider itself shows an error about the redirect address, the callback U
 
 ## A chart won't publish
 
-The author sees “The storage service did not answer. Try again.” for any storage problem. The cause is in the `Publication failed` line of the server log:
+The author sees “Published files could not be updated. Try again. If it keeps failing, ask an admin to check the server log.” The cause is in the `Publication failed` line of the server log:
 
 ```sh
 docker compose logs --no-log-prefix openstudio | grep 'Publication failed'

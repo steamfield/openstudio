@@ -66,6 +66,12 @@ services:
       OPENSTUDIO_PORT: ""
       OPENSTUDIO_UID: ""
       OPENSTUDIO_GID: ""
+    # Docker keeps a container's log without a limit by default. The server keeps its own in ./data.
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
 
   caddy:
     image: caddy:2

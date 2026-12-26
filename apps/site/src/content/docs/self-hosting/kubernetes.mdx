@@ -38,7 +38,6 @@ grep -n "$host" openstudio.yaml
 
 Then check these by eye:
 
-- **Image:** change the tag `0.2` to a full version, such as `0.2.0`. A node that already has `0.2` doesn't download it again, so that tag doesn't reliably pick up a new release.
 - **Storage:** the claim asks for 10 Gi from the default storage class. Set `storageClassName` for another class.
 - **First admin:** to create it without a setup code, remove the `#` from `OPENSTUDIO_ADMIN_EMAIL`, `OPENSTUDIO_WORKSPACE` and `OPENSTUDIO_ADMIN_PASSWORD_FILE` in the ConfigMap and from `admin-password` in the Secret, and fill them in. The password needs at least 12 characters.
 - **Backups:** remove the `#` from `OPENSTUDIO_BACKUP_HOURS` for a daily snapshot.
@@ -54,8 +53,8 @@ Name your TLS Secret `openstudio-tls` in the `openstudio` namespace, or change `
 | HTTPS at the public hostname, with `Host` passed on unchanged | Any other host gets a 421 page, except on the health address |
 | `X-Forwarded-Proto`, and `X-Forwarded-For` with the visitor's address last | The server counts failed sign-ins by the last address. If another load balancer sits in front, configure the controller to pass on the visitor's address, or everyone shares one limit |
 | Request bodies up to 21 MB | A saved chart can be 20 MB |
-| No response buffering | Open editors get other people's changes from a stream that never ends |
-| An idle timeout of 30 seconds or more | The stream sends something every 20 seconds |
+| No response buffering for responses with `X-Accel-Buffering: no` | Open editors get other people's changes from a stream that never ends |
+| An idle timeout between 30 and 120 seconds | The stream sends something every 20 seconds, and the server closes idle connections after 120 |
 
 For example, plain nginx [buffers responses](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_buffering) and [stops bodies at 1 MB](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size) unless told otherwise. If you still run Ingress NGINX, [retired in March 2026](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/), add the annotation `nginx.ingress.kubernetes.io/proxy-body-size: 21m`; its [buffering is off by default](https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/#proxy-buffering).
 

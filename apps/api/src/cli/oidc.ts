@@ -38,7 +38,20 @@ export function oidcSettings(
       ))
   )
     return 'Set OPENSTUDIO_OIDC_ISSUER to the HTTPS issuer without credentials, query or fragment.';
+  if (isSharedMicrosoftIssuer(url))
+    return 'Set OPENSTUDIO_OIDC_ISSUER to https://login.microsoftonline.com/<tenant ID>/v2.0 with your own tenant ID. common, organizations and consumers let in accounts from outside your organization.';
   return { issuer, clientId, clientSecret, ...policy };
+}
+
+/**
+ * Whether Microsoft would accept accounts from any tenant. Another tenant's administrator can give
+ * an account any email address, including an admin's here.
+ */
+function isSharedMicrosoftIssuer(url: URL): boolean {
+  return (
+    url.hostname === 'login.microsoftonline.com' &&
+    /^\/(common|organizations|consumers)(\/|$)/i.test(url.pathname)
+  );
 }
 
 /** Who the provider may let in, or the sentence that refuses the settings. */

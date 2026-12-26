@@ -93,7 +93,7 @@ What happens to published charts depends on where they are:
 | A bucket on the customer's own reader hostname | They copy the objects under the same keys and point the hostname at their CDN | Same |
 | A bucket on your reader hostname | You keep serving it | Same |
 
-After a move to another bucket, the new server can't take down charts published to the old one. Take down anything that has to go before you stop the old instance.
+After a move from one bucket to another, the new server can't take down charts published to the old one. Take down anything that has to go before you stop the old instance.
 
 A customer who only wants the charts can use **Back up all** in the library. Each chart is a `.studio.json` file with its data, which any OpenStudio can import.
 

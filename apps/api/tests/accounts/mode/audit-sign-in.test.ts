@@ -132,7 +132,6 @@ test.each(['invite', 'domain'] as const)(
 test.each<[string, ProviderIdentity, number]>([
   ['no_account', bo, 403],
   ['email_unverified', { ...bo, email_verified: false }, 403],
-  ['provider_rejected', { ...bo, tamper: true }, 401],
 ])(
   'an organization sign-in refused as %s records only that reason',
   async (reason, who, status) => {
@@ -170,17 +169,35 @@ test('an organization sign-in the server has turned off is recorded as off', asy
   ]);
 });
 
+test.each<[string, string, { tamper?: boolean; secret?: string }]>([
+  ['a token with a bad signature', 'OAUTH_INVALID_RESPONSE', { tamper: true }],
+  ['a client secret the provider refuses', 'invalid_grant', { secret: 'expired' }],
+])('%s is recorded as rejected, with its code', async (_, code, { tamper, secret }) => {
+  const { provider, oidc } = identityProvider(secret ? { clientSecret: secret } : {});
+  const s = await server({ oidc });
+  expect((await organizationSignIn(s, provider, { ...bo, tamper })).status).toBe(401);
+  expect(s.recorded()).toEqual([
+    entry('sign_in_failed', null, {
+      detail: { method: 'organization', reason: 'provider_rejected', code },
+    }),
+  ]);
+});
+
 test('a provider that is unreachable is recorded as unavailable', async () => {
   const s = await server({ oidc: identityProvider({}, 500).oidc });
   expect((await s.post('/sign-in/oidc')).status).toBe(503);
   expect(s.recorded()).toEqual([
     entry('sign_in_failed', null, {
-      detail: { method: 'organization', reason: 'provider_unavailable' },
+      detail: {
+        method: 'organization',
+        reason: 'provider_unavailable',
+        code: 'OAUTH_RESPONSE_IS_NOT_CONFORM',
+      },
     }),
   ]);
 });
 
-test("a provider's refusal is recorded without its text, and a callback with no attempt adds nothing", async () => {
+test("a provider's refusal is recorded by its code and not its text, and a callback with no attempt adds nothing", async () => {
   const s = await server({ oidc: identityProvider().oidc });
   const started = await s.post('/sign-in/oidc');
   const cookie = started.headers.getSetCookie()[0]?.split(';')[0] ?? '';
@@ -190,7 +207,7 @@ test("a provider's refusal is recorded without its text, and a callback with no 
   expect([(await callback()).status, (await callback()).status]).toEqual([401, 400]);
   expect(s.recorded()).toEqual([
     entry('sign_in_failed', null, {
-      detail: { method: 'organization', reason: 'provider_rejected' },
+      detail: { method: 'organization', reason: 'provider_rejected', code: 'access_denied' },
     }),
   ]);
 });

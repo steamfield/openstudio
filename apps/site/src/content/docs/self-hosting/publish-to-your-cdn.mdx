@@ -12,11 +12,11 @@ That's enough when the server can handle your readers' traffic and embedded char
 
 Use a bucket and a CDN when charts must stay up while the server is down, or when readers shouldn't reach the server at all. Publishing needs a server with accounts; [Set it up for a team](/docs/self-hosting/set-up-for-a-team/) covers that.
 
-## Choose before the first published chart
+## If you change storage later
 
-Published pages contain their full address, and the server doesn't move them. If you change storage later:
+Published pages contain their full address, and the server doesn't move them:
 
-- Charts published from the server's disk stop working. `/p/` answers 404 as soon as a bucket is configured. Republish each chart and replace its embed code, because the new address is on the CDN.
+- Charts published from the server's disk stay at `/p/`, and the server goes on serving them. Publish one again and it moves to the bucket, with its old address redirecting to the new one. Embed code in articles doesn't need to change, but `/p/` has to stay reachable.
 - Charts published to another bucket or prefix keep working for as long as you keep that bucket and its hostname online. The server can't take them down there until you set it back to the old bucket.
 - New publications go to the new place.
 

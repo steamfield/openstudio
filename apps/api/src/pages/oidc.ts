@@ -46,6 +46,8 @@ type FailureReason =
 interface Refusal {
   /** Left out when it isn't a sign-in this server started, which the audit trail skips. */
   reason?: FailureReason;
+  /** The provider's or network's error code, recorded for the operator and never shown. */
+  code?: string;
   status: ContentfulStatusCode;
   title: string;
   message: string;
@@ -129,7 +131,7 @@ export function organizationSignIn(deps: AccountsDeps): OrganizationSignIn {
       if (!settings) return refuse(c, deps, REFUSALS.off, landing);
       const checks = { state: random(), nonce: random(), codeVerifier: random() };
       const url = await authorizationUrl(providers(settings), redirectUri(deps), checks);
-      if (!url) return refuse(c, deps, REFUSALS.unavailable, landing);
+      if ('status' in url) return refuse(c, deps, url, landing);
       if (!enabledSettings(deps)) return refuse(c, deps, REFUSALS.off, landing);
       const binding = random();
       attempts.begin(checks.state, binding, {
@@ -166,12 +168,16 @@ export function organizationSignIn(deps: AccountsDeps): OrganizationSignIn {
   };
 }
 
-/** Records an organization sign-in that didn't start a session, with a fixed reason only. */
-function recordOrganizationFailure(c: Context, deps: AccountsDeps, reason: FailureReason): void {
+/** Records an organization sign-in that didn't start a session, with fixed words and codes only. */
+function recordOrganizationFailure(
+  c: Context,
+  deps: AccountsDeps,
+  { reason, code }: { reason: FailureReason; code?: string },
+): void {
   recordRequest(deps, c, {
     action: 'sign_in_failed',
     actor: null,
-    detail: { method: 'organization', reason },
+    detail: { method: 'organization', reason, ...(code ? { code } : {}) },
   });
 }
 
@@ -240,18 +246,18 @@ function redirectUri(deps: AccountsDeps): string {
 }
 
 /**
- * The provider's authorization URL, or null when the provider is unavailable.
+ * The provider's authorization URL, or the refusal when the provider is unavailable.
  * @throws Errors other than {@link OidcUnavailableError}.
  */
 async function authorizationUrl(
   provider: OidcProvider,
   redirect: string,
   checks: Parameters<OidcProvider['authorizationUrl']>[1],
-): Promise<URL | null> {
+): Promise<URL | Refusal> {
   try {
     return await provider.authorizationUrl(redirect, checks);
   } catch (error) {
-    if (error instanceof OidcUnavailableError) return null;
+    if (error instanceof OidcUnavailableError) return { ...REFUSALS.unavailable, code: error.code };
     throw error;
   }
 }
@@ -268,8 +274,8 @@ async function verifiedIdentity(
   try {
     return await provider.verify(callbackUrl, checks);
   } catch (error) {
-    if (error instanceof OidcUnavailableError) return REFUSALS.unavailable;
-    if (error instanceof OidcRejectedError) return REFUSALS.rejected;
+    if (error instanceof OidcUnavailableError) return { ...REFUSALS.unavailable, code: error.code };
+    if (error instanceof OidcRejectedError) return { ...REFUSALS.rejected, code: error.code };
     throw error;
   }
 }
@@ -284,7 +290,8 @@ function refusalFor(match: Exclude<MemberMatch, { kind: 'member' }>): Refusal {
  * @throws Database errors when the page details cannot be read.
  */
 function refuse(c: Context, deps: AccountsDeps, refusal: Refusal, landing = '/'): Response {
-  if (refusal.reason) recordOrganizationFailure(c, deps, refusal.reason);
+  const { reason, code } = refusal;
+  if (reason) recordOrganizationFailure(c, deps, { reason, code });
   const suggestion = refusal.offersPassword && !organizationOnly(deps) ? PASSWORD_INSTEAD : '';
   const message = [refusal.message, suggestion].filter(Boolean).join(' ');
   return signInPage(c, deps, {

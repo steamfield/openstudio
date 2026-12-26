@@ -43,7 +43,7 @@ curl -fsSL "$base/.env.example" -o .env
 
 `ls -A` should list `.env`, `Caddyfile` and `compose.yaml`. Run every later command from this folder.
 
-Add a second Compose file for your own changes, so you can replace `compose.yaml` when you upgrade. Compose reads both. This one puts backups in their own folder and caps Docker's copy of the server log, which otherwise grows without limit:
+Add a second Compose file for your own changes, so you can replace `compose.yaml` when you upgrade. Compose reads both. This one puts backups in their own folder:
 
 ```sh
 cat > compose.override.yaml <<'EOF'
@@ -51,11 +51,6 @@ services:
   openstudio:
     volumes:
       - ./backups:/backups
-    logging:
-      driver: json-file
-      options:
-        max-size: "20m"
-        max-file: "5"
 EOF
 ```
 
@@ -180,7 +175,7 @@ Run it from root's crontab once a day. [Back up, move and upgrade](/docs/self-ho
 
 Members publish a chart from the editor's **Publish** step and get a public link and embed code. By default this server serves them, at addresses starting `https://studio.example.org/p/`. Readers need to reach that path, so a server that only your office can reach can't publish to the public this way.
 
-To serve published charts from your own storage and domain, follow [Publish to your own CDN](/docs/self-hosting/publish-to-your-cdn/). Choose before you embed charts in stories, because [changing it later breaks existing embeds](/docs/self-hosting/back-up-and-upgrade/#change-where-charts-are-published).
+To serve published charts from your own storage and domain, follow [Publish to your own CDN](/docs/self-hosting/publish-to-your-cdn/). You can start with this server and [move to a bucket later](/docs/self-hosting/back-up-and-upgrade/#change-where-charts-are-published) without breaking the charts already in stories.
 
 ## Use your own proxy
 

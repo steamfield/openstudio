@@ -62,18 +62,13 @@ The second command prints `{"version":"0.2.0"}`.
 | HTTPS listener, port 443 | Forwards to the target group, with an ACM certificate for your hostname |
 | HTTP listener, port 80 | Redirects to HTTPS |
 | `X-Forwarded-For` mode | `append`, the default |
-| Connection idle timeout | 50 seconds |
+| Connection idle timeout | 60 seconds, the default |
 
 The default health check path, `/`, doesn't return 200 without a sign-in. The health path answers any `Host`, including the IP address the ALB uses.
 
 `OPENSTUDIO_TRUST_PROXY=1` trusts whatever connects to the port; there is no list of trusted addresses. The server takes the last address in `X-Forwarded-For`, which [the ALB adds itself](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html), and uses it for sign-in limits and the audit log. The security group is therefore what stops someone from sending a false address. If you put CloudFront or another proxy in front of the ALB, the last address is that proxy's, and everyone behind it shares one limit.
 
-AWS recommends an [idle timeout shorter than the application's](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html#connection-idle-timeout), because a target that closes the connection first [causes 502 errors](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html#http-502-issues). OpenStudio closes idle connections after 60 seconds, which is also the ALB's default:
-
-```sh
-aws elbv2 modify-load-balancer-attributes --load-balancer-arn <load-balancer-arn> \
-  --attributes "Key=idle_timeout.timeout_seconds,Value=50"
-```
+AWS recommends an [idle timeout shorter than the application's](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html#connection-idle-timeout), because a target that closes the connection first [causes 502 errors](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html#http-502-issues). OpenStudio closes idle connections after 120 seconds, so keep the ALB's timeout below that.
 
 Point your hostname at the ALB in DNS, then check both sides:
 
@@ -148,7 +143,7 @@ ECS registers the instance in the target group, so don't add it by hand. The set
 
 ## Publish through S3 and CloudFront
 
-Skip this if charts can come from the server, at `/p/`. [Publish to your own CDN](/docs/self-hosting/publish-to-your-cdn/) helps you decide. Do it before the first published chart, because charts published from the server's disk stop working after the switch.
+Skip this if charts can come from the server, at `/p/`. [Publish to your own CDN](/docs/self-hosting/publish-to-your-cdn/) helps you decide. You can also do it later: charts published before the switch keep working at `/p/`.
 
 The [CloudFormation template](https://github.com/steamfield/openstudio/blob/v0.2.0/deploy/aws/publishing.yaml) creates a private bucket, a CloudFront distribution and a policy for the server. Request an ACM certificate for the readers' hostname first, [in `us-east-1`](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html#https-requirements-aws-region). That hostname must differ from the editor's.
 

@@ -42,7 +42,7 @@ An option wins over its variable, and an empty variable counts as unset. "Local 
 | `OPENSTUDIO_ADMIN_EMAIL` | Accounts mode | none | Creates the first admin at start, with no setup code. Set it with the workspace and a password, or with organization-only sign-in. Ignored once there is an admin. A member who already has this email becomes the admin | "Set OPENSTUDIO_ADMIN_EMAIL to an email address like dana@example.org." Set without its partners: "Set OPENSTUDIO_ADMIN_EMAIL, OPENSTUDIO_ADMIN_PASSWORD and OPENSTUDIO_WORKSPACE together." |
 | `OPENSTUDIO_ADMIN_PASSWORD` | Accounts mode | none | That admin's password. Ignored with organization-only sign-in | "Set OPENSTUDIO_ADMIN_PASSWORD to a password of 12 to 256 characters." |
 | `OPENSTUDIO_WORKSPACE` | Accounts mode | none | The workspace name for a server set up this way | "Set OPENSTUDIO_WORKSPACE to a name of 60 characters or fewer." |
-| `OPENSTUDIO_OIDC_ISSUER` | Accounts mode | none | Your identity provider's issuer. See [Sign in with your organization](/docs/self-hosting/organization-sign-in/) | "Set OPENSTUDIO_OIDC_ISSUER to the HTTPS issuer without credentials, query or fragment." |
+| `OPENSTUDIO_OIDC_ISSUER` | Accounts mode | none | Your identity provider's issuer. See [Sign in with your organization](/docs/self-hosting/organization-sign-in/) | "Set OPENSTUDIO_OIDC_ISSUER to the HTTPS issuer without credentials, query or fragment." It also refuses Microsoft's `common`, `organizations` and `consumers` issuers |
 | `OPENSTUDIO_OIDC_CLIENT_ID` | Accounts mode | none | Client ID from that provider | Set without the other two: "Set OPENSTUDIO_OIDC_ISSUER, OPENSTUDIO_OIDC_CLIENT_ID and OPENSTUDIO_OIDC_CLIENT_SECRET together." |
 | `OPENSTUDIO_OIDC_CLIENT_SECRET` | Accounts mode | none | Client secret from that provider | The same |
 | `OPENSTUDIO_OIDC_TRUST_EMAIL` | Accounts mode | `0` | `1` accepts an email the provider sends without saying whether it is verified. Entra ID needs this. Use it only with an issuer for your own tenant. An email marked unverified is always refused | "Set OPENSTUDIO_OIDC_TRUST_EMAIL to 1 or 0." |
@@ -129,7 +129,7 @@ The server writes JSON lines to `.openstudio/logs/` in the chart folder. With Do
 
 A file is renamed when it reaches 20 MB, and the five before it are kept. All but `audit.log` also start fresh when the server starts.
 
-The Docker image sends the same records to standard output, so `docker compose logs openstudio` shows them. Docker keeps that copy without a size limit by default. The [team guide](/docs/self-hosting/set-up-for-a-team/#download-the-files) caps it.
+The Docker image sends the same records to standard output, so `docker compose logs openstudio` shows them. The Compose file limits that copy to five files of 20 MB.
 
 ## Audit log
 

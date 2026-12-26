@@ -1,5 +1,3 @@
-For after the first release. Until then, see the [local mode docs](https://studio.steamfield.io/docs/local-mode/overview/).
-
 # OpenStudio
 
 OpenStudio is a browser editor for charts, tables and maps. Local mode saves charts

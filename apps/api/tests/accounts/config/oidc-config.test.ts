@@ -37,6 +37,24 @@ test.each([
   expect(() => settings({ [`OPENSTUDIO_OIDC_${field}`]: value })).toThrow(UsageError);
 });
 
+test.each(['common/v2.0', 'organizations/v2.0', 'consumers/v2.0', 'common'])(
+  'refuses the Microsoft issuer that takes accounts from other organizations (%s)',
+  (path) => {
+    expect(() =>
+      settings({ OPENSTUDIO_OIDC_ISSUER: `https://login.microsoftonline.com/${path}` }),
+    ).toThrow(
+      new UsageError(
+        'Set OPENSTUDIO_OIDC_ISSUER to https://login.microsoftonline.com/<tenant ID>/v2.0 with your own tenant ID. common, organizations and consumers let in accounts from outside your organization.',
+      ),
+    );
+  },
+);
+
+test("accepts one Microsoft tenant's issuer", () => {
+  const issuer = 'https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0';
+  expect(settings({ OPENSTUDIO_OIDC_ISSUER: issuer })?.issuer).toBe(issuer);
+});
+
 test('reads who the provider may let in, with domains trimmed, lowercased and listed once', () => {
   const provider = {
     issuer: env.OPENSTUDIO_OIDC_ISSUER,

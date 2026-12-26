@@ -12,19 +12,41 @@ import type { OidcSettings } from './settings';
 /** Seconds allowed for each request to the provider, discovery included. */
 export const PROVIDER_TIMEOUT_SECONDS = 5;
 
+/** An error code, as opposed to a message, which could quote what the provider or browser sent. */
+const FAILURE_CODE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+
+/**
+ * The first code in an error and its causes, such as the provider's `invalid_client`,
+ * openid-client's `OAUTH_TIMEOUT` or the network's `ENOTFOUND`.
+ */
+function failureCode(error: unknown): string | undefined {
+  if (!(error instanceof Error)) return undefined;
+  for (const key of ['error', 'code']) {
+    const value: unknown = Reflect.get(error, key);
+    if (typeof value === 'string' && FAILURE_CODE.test(value)) return value;
+  }
+  return failureCode(error.cause);
+}
+
 /** The provider could not be reached or described itself unusably. */
 export class OidcUnavailableError extends Error {
+  /** What went wrong, for the operator. */
+  readonly code: string | undefined;
   constructor(options: { cause: unknown }) {
     super('The identity provider is unavailable.', options);
     this.name = 'OidcUnavailableError';
+    this.code = failureCode(options.cause);
   }
 }
 
 /** The provider's answer failed a protocol or token check. */
 export class OidcRejectedError extends Error {
+  /** What went wrong, for the operator. */
+  readonly code: string | undefined;
   constructor(options: { cause: unknown }) {
     super('The identity provider response was rejected.', options);
     this.name = 'OidcRejectedError';
+    this.code = failureCode(options.cause);
   }
 }
 

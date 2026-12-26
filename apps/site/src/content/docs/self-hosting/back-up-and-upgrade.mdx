@@ -129,18 +129,18 @@ If two servers do start on the same folder, the second one waits up to 20 second
 
 ## Change where charts are published
 
-The storage settings apply to charts published from then on. The server doesn't copy earlier files, and existing embeds keep pointing at the old address.
+The storage settings apply to charts published from then on. The server doesn't copy earlier files.
 
-- **From this server to a bucket:** addresses under `/p/` stop working. Publish each chart again and replace its embed code.
+- **From this server to a bucket:** charts already published keep working at their `/p/` addresses, served from this server's disk. When you publish one again, it goes to the bucket and its old address redirects there, so embed code in articles doesn't need to change. Keep `/p/` reachable for as long as articles use it.
 - **From one bucket or prefix to another:** copy the old files across yourself, and keep `OPENSTUDIO_PUBLISH_URL` the same so existing embeds still work. If you leave the files where they are, they work for as long as the old address still serves them.
 
-Unpublishing a chart published before the change doesn't delete its files from the old place. Unpublish anything you want gone before you switch. The server says so once in its log at the first start after a change:
+After a move off this server's disk, unpublishing an earlier chart takes it down as usual, though its files stay in the data folder. After a move from one bucket to another, unpublishing can't reach the old bucket, so unpublish anything you want gone before you switch. The server says so once in its log at the first start after a change of bucket:
 
 ```text
 publication storage changed; charts published earlier stay in the previous location, and unpublishing no longer reaches them there
 ```
 
-To finish deletions there later, set the old storage settings back and restart.
+To delete those files later, set the old storage settings back and restart.
 
 ## Upgrade
 

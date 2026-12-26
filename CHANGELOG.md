@@ -15,7 +15,7 @@
 - Organization sign-in over OpenID Connect with Microsoft Entra ID, Okta, Google and other providers. People can join by invite or by email domain, and passwords can be turned off.
 - A first admin and workspace from settings, for servers set up without anyone at the keyboard.
 - A cap on how long a sign-in lasts.
-- Published charts at a stable address with versions and takedown, from the server itself or from an S3-compatible bucket. The bucket can be shared through a prefix, the reader address can have a path, and AWS roles work in place of keys.
+- Published charts at a stable address with versions and takedown, from the server itself or from an S3-compatible bucket. A server can move from its own disk to a bucket without breaking charts already in articles. The bucket can be shared through a prefix, the reader address can have a path, and AWS roles work in place of keys.
 - Backups on a schedule, with a number to keep.
 - An audit log of sign-ins, access changes and publications.
 - `_FILE` variants for every secret, for Docker and Kubernetes secrets.

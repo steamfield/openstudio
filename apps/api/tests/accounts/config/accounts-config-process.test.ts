@@ -90,12 +90,22 @@ test.each(['false', 'true'])(
     expect({
       code: await readFile(join(privateDir, 'setup-code'), 'utf8'),
       mode: (await stat(join(privateDir, 'setup-code'))).mode & 0o777,
-      database: (await stat(join(privateDir, 'server.db'))).isFile(),
+      database: await Promise.all(
+        ['server.db', 'server.db-wal', 'server.db-shm'].map(
+          async (name) => (await stat(join(privateDir, name))).mode & 0o777,
+        ),
+      ),
       token: docker
         ? (await stat(join(privateDir, 'token'))).isDirectory()
         : existsSync(join(privateDir, 'token')),
       themeAssets: (await stat(join(folder, 'themes/assets'))).isDirectory(),
-    }).toEqual({ code, mode: 0o600, database: true, token: docker, themeAssets: true });
+    }).toEqual({
+      code,
+      mode: 0o600,
+      database: [0o600, 0o600, 0o600],
+      token: docker,
+      themeAssets: true,
+    });
     const response = await fetch(`${origin}/_studio/v1/charts`, {
       headers: { 'X-Request-Id': 'accounts-startup' },
     });

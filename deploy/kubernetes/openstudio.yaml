@@ -130,8 +130,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: openstudio
-          # Pin a full version, such as 0.2.0, to choose when you upgrade.
-          image: ghcr.io/steamfield/openstudio:0.2
+          # A full version, because a node that has a shorter tag doesn't fetch it again.
+          image: ghcr.io/steamfield/openstudio:0.2.0
           ports:
             - name: http
               containerPort: 6170

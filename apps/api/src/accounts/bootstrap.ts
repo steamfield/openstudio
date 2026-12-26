@@ -1,5 +1,6 @@
 /** Opens accounts storage and assembles authentication services from supplied platform dependencies. */
 import { randomBytes } from 'node:crypto';
+import { chmodSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createModelClient } from '@openstudio/assistant/providers';
@@ -54,8 +55,11 @@ export function openAccountsDatabase<DatabaseHandle extends AccountsDatabase>(
   Database: new (path: string, options: { create: boolean; strict: boolean }) => DatabaseHandle,
 ): DatabaseHandle | undefined {
   if (!accounts) return undefined;
-  const db = new Database(join(folder, '.openstudio/server.db'), { create: true, strict: true });
+  const path = join(folder, '.openstudio/server.db');
+  const db = new Database(path, { create: true, strict: true });
   try {
+    // Holds sessions and password hashes. SQLite gives its journal files the same mode.
+    chmodSync(path, 0o600);
     db.run('PRAGMA journal_mode = WAL');
     db.run('PRAGMA foreign_keys = ON');
     db.run('PRAGMA busy_timeout = 5000');
