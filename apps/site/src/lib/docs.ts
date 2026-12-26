@@ -217,7 +217,12 @@ const markdownUrl = (id: string) => new URL(markdownHref(id), site.url).href;
 /** The pages llms.txt tells each area's reader to start with, in order. */
 export const START_PAGES: Readonly<Record<string, readonly string[]>> = {
   use: ['get-started/make-your-first-chart', 'get-started/where-your-charts-are-saved'],
-  run: ['agents/connect-an-agent', 'self-hosting/docker', 'local-mode/overview'],
+  run: [
+    'self-hosting/set-up-for-a-team',
+    'self-hosting/docker',
+    'agents/connect-an-agent',
+    'local-mode/overview',
+  ],
   reference: ['chart-types/list', 'operations/list', 'project-format/studio-json'],
 };
 

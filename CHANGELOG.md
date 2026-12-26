@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.2.0] - Unreleased
+
+### Upgrade notes
+
+- Stop the old server before starting this one. Two servers no longer run on the same chart folder, and the new one waits a short time for the old one's claim before it refuses to start.
+- `deploy/compose.yaml` now reads every setting from `.env`. A Compose file you copied for 0.1 keeps working, but it passes only the settings it lists. Take the new file to use the ones below.
+- The Docker image writes its request log to stdout as well as to the log files. Set `OPENSTUDIO_LOG_STDOUT=0` to turn that off.
+- The server warns at start about `OPENSTUDIO_` variables it doesn't read.
+
+### Added
+
+- Accounts mode for a team: members, roles, invites, password resets by mail or link, personal agent tokens, shared themes and an admin area.
+- Organization sign-in over OpenID Connect with Microsoft Entra ID, Okta, Google and other providers. People can join by invite or by email domain, and passwords can be turned off.
+- A first admin and workspace from settings, for servers set up without anyone at the keyboard.
+- A cap on how long a sign-in lasts.
+- Published charts at a stable address with versions and takedown, from the server itself or from an S3-compatible bucket. The bucket can be shared through a prefix, the reader address can have a path, and AWS roles work in place of keys.
+- Backups on a schedule, with a number to keep.
+- An audit log of sign-ins, access changes and publications.
+- `_FILE` variants for every secret, for Docker and Kubernetes secrets.
+- A Kubernetes manifest, an AWS template for publishing through S3 and CloudFront, an example `.env`, and guides for setting up a team server.
+- Projects for grouping charts, with search, filters, bulk actions and previews in the library.
+- MCP tools that create, edit, file and draw charts, and links that open an OpenChart spec in Studio.
+- Maps from place names or codes, chart sequences, social image sizes, and OpenData search with an assistant that uses your own model key.
+
+### Changed
+
+- The health check answers on any host name, so load balancers and Kubernetes probes work without a custom header.
+
 ## [0.1.0] - 2026-10-14
 
 ### Added

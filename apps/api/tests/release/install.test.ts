@@ -76,7 +76,7 @@ const installedOutput = (dir: string) => ({
 
 describe('install.sh', () => {
   it('names a confirmed releases repository', async () => {
-    expect(await readFile(script, 'utf8')).toContain('default_repo="tryopendata/openstudio"');
+    expect(await readFile(script, 'utf8')).toContain('default_repo="steamfield/openstudio"');
     expect(await readFile(script, 'utf8')).not.toContain('stacks:fill');
   });
 

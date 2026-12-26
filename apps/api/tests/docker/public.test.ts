@@ -1,7 +1,7 @@
 /** Public URL mode across the container boundary, and the documented compose file. */
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { serverTagHtml } from '../../src/assets';
@@ -227,14 +227,18 @@ test('the documented compose file runs the image with its data folder on loopbac
     await copyFile(join(root, 'deploy', file), join(project, file));
   await mkdir(join(project, 'data'));
   const port = await harness.freePort();
-  const env = {
-    ...process.env,
-    OPENSTUDIO_VERSION: tag,
-    OPENSTUDIO_UID: String(uid),
-    OPENSTUDIO_GID: String(gid),
-    OPENSTUDIO_PORT: String(port),
-    COMPOSE_PROJECT_NAME: `openstudio-${randomUUID()}`,
-  };
+  const example = await readFile(join(root, 'deploy/.env.example'), 'utf8');
+  await writeFile(
+    join(project, '.env'),
+    [
+      example.replace('OPENSTUDIO_SECRET=\n', `OPENSTUDIO_SECRET=${'s'.repeat(64)}\n`),
+      `OPENSTUDIO_VERSION=${tag}`,
+      `OPENSTUDIO_UID=${uid}`,
+      `OPENSTUDIO_GID=${gid}`,
+      `OPENSTUDIO_PORT=${port}`,
+    ].join('\n'),
+  );
+  const env = { ...process.env, COMPOSE_PROJECT_NAME: `openstudio-${randomUUID()}` };
   const compose = (...args: string[]) =>
     harness.command(['docker', 'compose', ...args], project, env);
   const proxyConfig = await compose('--profile', 'proxy', 'config', '--quiet');
@@ -246,6 +250,9 @@ test('the documented compose file runs the image with its data folder on loopbac
     expect([health.status, await health.json()]).toEqual([200, { version: APP_VERSION }]);
     const listed = await compose('ps', '--services', '--status', 'running');
     expect(listed.stdout).toBe('openstudio\n');
+    const logs = await compose('logs', '--no-log-prefix', 'openstudio');
+    expect(logs.stdout).toContain('https://charts.example.org/setup');
+    expect(logs.stdout + logs.stderr).not.toContain("doesn't read");
   } finally {
     await compose('down', '-v');
   }

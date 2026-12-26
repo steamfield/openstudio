@@ -3,6 +3,7 @@ import { z } from '@hono/zod-openapi';
 import { parseComputeInput } from '@openstudio/core/assistant/compute';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { newChartFromText } from '@openstudio/core/new-chart';
+import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { saveChart } from '../../src/mcp/chart-target';
 import { textResult } from '../../src/mcp/results';
 import { type McpTool, runTool } from '../../src/mcp/run';
@@ -209,7 +210,7 @@ test.each(['modern', 'legacy'] as const)(
         ...(era === 'modern'
           ? {
               _meta: {
-                'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: '0.1.0' },
+                'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: APP_VERSION },
               },
             }
           : {}),

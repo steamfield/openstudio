@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs openstudio from GitHub Releases:
 #
-#   curl -fsSL https://github.com/tryopendata/openstudio/releases/latest/download/install.sh | bash
+#   curl -fsSL https://github.com/steamfield/openstudio/releases/latest/download/install.sh | bash
 #
 # Downloads the binary for this OS and CPU, checks it against the release's SHA256SUMS, and
 # installs it as $OPENSTUDIO_INSTALL_DIR/openstudio (default ~/.local/bin). Nothing is installed if the
@@ -14,7 +14,7 @@
 # It downloads through GitHub's release download URLs, so it needs no API call and no JSON parsing.
 set -euo pipefail
 
-default_repo="tryopendata/openstudio"
+default_repo="steamfield/openstudio"
 repo="${OPENSTUDIO_RELEASES_REPO:-$default_repo}"
 base="${OPENSTUDIO_RELEASES_URL:-}"
 dir="${OPENSTUDIO_INSTALL_DIR:-$HOME/.local/bin}"

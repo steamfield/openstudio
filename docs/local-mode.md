@@ -27,7 +27,7 @@ bun apps/api/dist/main.js local
 Run `bun apps/api/dist/main.js --help` to list commands or add `local --help`
 to see the local options. Both pages work before you create a chart folder.
 
-Startup prints `OpenStudio 0.1.0, local mode` for this build, followed by the
+Startup prints `OpenStudio 0.2.0, local mode` for this build, followed by the
 chart folder, editor URL, MCP connection command and logs path. The version
 changes with the clone. The folder defaults to `~/OpenStudio` and is created on
 first run. To use another

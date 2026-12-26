@@ -1,10 +1,12 @@
 /** Stateless MCP: one server per request, sharing registrations across both protocol eras. */
+
 import {
   createMcpHandler,
   isLegacyRequest,
   McpServer,
   WebStandardStreamableHTTPServerTransport,
 } from '@modelcontextprotocol/server';
+import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { Attribution } from '../attribution/attribution';
@@ -34,7 +36,7 @@ export interface McpDeps {
 }
 
 function createMcpServer(context: ToolContext, request: Request) {
-  const server = new McpServer({ name: 'openstudio', version: '0.1.0' });
+  const server = new McpServer({ name: 'openstudio', version: APP_VERSION });
   for (const tool of MCP_TOOLS) {
     server.registerTool(
       tool.name,

@@ -15,7 +15,7 @@ Press Ctrl+C to stop the server.
 You can also install a standalone macOS or Linux binary, which runs without Bun:
 
 ```sh
-curl -fsSL https://github.com/tryopendata/openstudio/releases/latest/download/install.sh | bash
+curl -fsSL https://github.com/steamfield/openstudio/releases/latest/download/install.sh | bash
 openstudio local [folder]
 ```
 
@@ -29,5 +29,5 @@ Rerun it to update.
 - `--host 127.0.0.1` listens on this computer; `0.0.0.0` is accepted only in Docker.
 - `--version` or `-v` prints the installed version.
 
-See [local mode documentation](https://github.com/tryopendata/openstudio/blob/main/docs/local-mode.md)
+See [local mode documentation](https://github.com/steamfield/openstudio/blob/main/docs/local-mode.md)
 for Docker, file storage and macOS binary setup.
