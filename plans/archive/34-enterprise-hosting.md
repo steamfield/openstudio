@@ -19,7 +19,7 @@ Decisions by the user, 25 December 2026:
 - A hosted offer is one instance (container, volume, bucket, domain) per customer. No multi-tenant server. This changes the "no hosted service" line in plans 12 and 26.
 - A first organization sign-in creates a member when the verified email's domain is on the operator's list. Off unless set. Passwords can be turned off. No group-to-role mapping.
 - Kubernetes gets one tested single-replica manifest and docs. No Helm chart.
-- v0.2.0 is released after the merge is approved.
+- v0.2.0 is released after the merge is approved. Changed at the merge: the release waits until npm publishing is set up, and the setup docs use the `edge` image until then ([Releasing](../../docs/releasing.md)).
 
 In scope:
 
@@ -403,5 +403,4 @@ Inline: version 0.2.0 in every workspace, CHANGELOG, docs/releasing.md, docs/tes
 - A sole admin without a password is locked out if the provider is lost and no mail is set up. The docs say to create the first admin with a password. A recovery command would remove the trap.
 - Replacing an Entra app registration changes everyone's subject, so each member has to be removed and invited again. An admin action to unlink a member's organization sign-in would do.
 - Files published on the server's disk stay there after a chart is taken down from a server that has moved to a bucket. Readers can't reach them, on the disk or after moving back.
-- The Datawrapper alternative blog post still says OpenStudio has no accounts, maps or hosted publishing.
 - A numbered version published to one bucket redirects to the next bucket once its chart is published again there, where that version may not exist.
