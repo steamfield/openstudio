@@ -1,7 +1,8 @@
-/** Covers create_chart's `value` and `operations`: one call makes a finished chart or saves nothing. */
+/** Covers create_chart's `value`, `assignment` and `operations`: one call makes a finished chart or saves nothing. */
 import { afterEach, expect, test } from 'bun:test';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { readAssignment } from '@openstudio/core/chart-types/assign';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperations } from '@openstudio/core/operations/apply';
 import { parseProject, serializeProject } from '@openstudio/core/project';
@@ -462,4 +463,94 @@ test('the hint to pass value appears only when create_chart picked among number 
     false,
     false,
   ]);
+});
+
+const WIDE_CSV = 'state,price_2019,price_2025\nTexas,10,14\nOhio,8,9\nUtah,20,31';
+const WIDE = { labels: ['state'], values: ['price_2019', 'price_2025'] };
+const wideAdvice = (plural: string, columns = 'price_2019, price_2025') =>
+  `${plural} need Group by or several Values. Number columns: ${columns}. To plot several, send an assignment with the type that names its labels and values.`;
+
+test.each([
+  ['grouped-bar', 'Grouped bar charts'],
+  ['grouped-column', 'Grouped column charts'],
+  ['stacked-bar', 'Stacked bar charts'],
+  ['stacked-column', 'Stacked column charts'],
+  ['split-bars', 'Split bar charts'],
+  ['stacked-area', 'Stacked area charts'],
+])(
+  'wide data refused as %s is plotted once an assignment is sent with it',
+  async (type, plural) => {
+    const { create, saved, store } = await creator();
+    expect(await create({ csv: WIDE_CSV, type })).toEqual(refusal(wideAdvice(plural)));
+    expect(await store.list()).toEqual([]);
+    const created = await create({ id: 'chart-1', csv: WIDE_CSV, type, assignment: WIDE });
+    expect(showing(created)).toEqual(['Showing price_2019, price_2025 by state.']);
+    const project = await saved();
+    expect<string>(project.chartType).toBe(type);
+    expect(readAssignment(project.spec, project.recipe)).toEqual(WIDE);
+  },
+);
+
+test('a value in a type that needs Group by gets the same advice', async () => {
+  const { create } = await creator();
+  expect(await create({ csv: WIDE_CSV, type: 'grouped-bar', value: 'price_2025' })).toEqual(
+    refusal(wideAdvice('Grouped bar charts')),
+  );
+});
+
+test('change_chart gives the advice for the call it refuses', async () => {
+  const { client, create } = await creator();
+  await create({ csv: WIDE_CSV });
+  const refused = await client.callTool({
+    name: 'change_chart',
+    arguments: {
+      id: 'chart-1',
+      operations: [{ name: 'chartType.choose', input: { type: 'grouped-bar' } }],
+    },
+  });
+  expect(outcome(refused)).toEqual({
+    isError: true,
+    text: `Call 1 (chartType.choose): ${wideAdvice('Grouped bar charts')}`,
+  });
+});
+
+test('an assignment of one value names the other columns without offering value', async () => {
+  const { create } = await creator();
+  const assignment = { labels: ['state'], values: ['price_2025'] };
+  const created = await create({ csv: PRICES_CSV, type: 'bar', assignment });
+  expect(showing(created)).toEqual([
+    'Showing price_2025 by state. price_2019, pct_change are available.',
+  ]);
+});
+
+test.each([
+  [
+    'an assignment with no type',
+    { assignment: WIDE },
+    'Name a type with assignment, because its roles depend on the type.',
+  ],
+  [
+    'an assignment with a value',
+    { type: 'grouped-bar', assignment: WIDE, value: 'price_2025' },
+    'Send value or assignment, not both. An assignment names its own values.',
+  ],
+  [
+    'an assignment for a map',
+    { type: 'choropleth', geography: 'us-states', assignment: WIDE },
+    'Choropleth maps have no roles to assign. Leave out assignment.',
+  ],
+  [
+    'an assigned column the data lacks',
+    { type: 'grouped-bar', assignment: { labels: ['county'], values: WIDE.values } },
+    'county is not in the data.',
+  ],
+  [
+    'an assignment of one value and no group',
+    { type: 'grouped-bar', assignment: { labels: ['state'], values: ['price_2019'] } },
+    wideAdvice('Grouped bar charts'),
+  ],
+])('%s is refused and nothing is saved', async (_case, args, message) => {
+  const { create, store } = await creator();
+  expect(await create({ csv: WIDE_CSV, ...args })).toEqual(refusal(message));
+  expect(await store.list()).toEqual([]);
 });

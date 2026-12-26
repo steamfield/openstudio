@@ -109,6 +109,11 @@ const origin = queryInput
   );
 const sort = z.strictObject({ field: z.string(), order: z.enum(['ascending', 'descending']) });
 const names = z.array(z.string());
+const assignment = z.strictObject(
+  Object.fromEntries(
+    CHART_TYPE_METADATA.flatMap(({ roles }) => roles.map(({ id }) => [id, names.optional()])),
+  ),
+);
 const summary = z.array(
   z.strictObject({ op: z.enum(AGGREGATES), field: z.string(), as: z.string() }),
 );
@@ -210,7 +215,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   },
   {
     name: 'create_chart',
-    description: `Create a chart from csv, rows, an OpenData columnar result or an OpenChart spec, keeping the spec’s type or suggesting one for data unless you name a type. Pass value to choose the number column it plots, and operations to set its text and style before it is saved, so one call makes a finished chart. Returns the id, editor link, revision and report, plus the file path and page markup when available. A choropleth map (colors regions by a value) and a symbol map (sized points placed by latitude and longitude columns or by place) both need geography, the boundary set they match places to or draw on: ${BUNDLED_GEOGRAPHY_IDS.join(', ')}.`,
+    description: `Create a chart from csv, rows, an OpenData columnar result or an OpenChart spec, keeping the spec’s type or suggesting one for data unless you name a type. Pass value to choose the number column it plots, or assignment to plot several, and operations to set its text and style before it is saved, so one call makes a finished chart. Returns the id, editor link, revision and report, plus the file path and page markup when available. A choropleth map (colors regions by a value) and a symbol map (sized points placed by latitude and longitude columns or by place) both need geography, the boundary set they match places to or draw on: ${BUNDLED_GEOGRAPHY_IDS.join(', ')}.`,
     inputSchema: z
       .strictObject({
         ...dataSources(DATA_SOURCE_MESSAGE),
@@ -231,6 +236,11 @@ export const MCP_TOOLS: readonly McpTool[] = [
           .describe(
             'The number column to plot, exactly as the data names it. Omit it only when there is one.',
           ),
+        assignment: assignment
+          .optional()
+          .describe(
+            'The columns for each role of the named type, as list_chart_types gives them, such as {"labels":["state"],"values":["price_2019","price_2025"]} for wide data. Needs type; replaces value.',
+          ),
         geography: z
           .enum(BUNDLED_GEOGRAPHY_IDS)
           .optional()
@@ -242,7 +252,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
         operations: operations
           .optional()
           .describe(
-            'Calls applied in order to the new chart after its type, value and title, as for change_chart. A refused call saves nothing. To plot several columns, send chartType.choose with an assignment.',
+            'Calls applied in order to the new chart after its type, value and title, as for change_chart. A refused call saves nothing. To plot several columns, send type and assignment.',
           ),
         project: z.string().optional().describe(PROJECT_NAME_DESCRIPTION),
         image: z.boolean().optional(),

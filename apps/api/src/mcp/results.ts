@@ -2,6 +2,7 @@
 
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
+import { SeveralValuesError } from '@openstudio/core/chart-types/value-column';
 import { GeographyLoadError, ProjectFormatError } from '@openstudio/core/errors';
 import { SocialLossError, socialResets } from '@openstudio/core/operations/social-guard';
 import { OperationInputError, type OperationResult } from '@openstudio/core/operations/types';
@@ -70,7 +71,9 @@ export function operationFailure(
     const resets = socialResets(result.cause.losses);
     const sample = JSON.stringify(resets.slice(0, 12));
     message = `${result.message} Required resets (${Math.min(12, resets.length)} of ${resets.length}) ${sample}`;
-  } else message = result.message;
+  } else if (result.cause instanceof SeveralValuesError)
+    message = `${result.cause.choices} To plot several, send an assignment with the type that names its labels and values.`;
+  else message = result.message;
   return failure(call ? `Call ${call.index + 1} (${call.name}): ${message}` : message);
 }
 

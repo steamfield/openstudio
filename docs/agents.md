@@ -85,7 +85,7 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `list_chart_types` | Lists chart types in gallery order, with what each is for. A map's line says what it needs and which geographies it takes. |
 | `list_charts` | Lists up to 200 charts, optionally filtered by title, chart ID or project, names the project each filed chart is in, and marks the default visible target. |
 | `read_chart` | Chart ID, revision, editor link, theme, columns, settings, prepared rows, recipe, publication details and what a person set since an agent last saved. Values in identity and hidden columns are withheld; their names and types are not. |
-| `create_chart` | Makes a chart from `csv`, `rows`, an OpenData `columnar` result or an [OpenChart](https://openchart.steamfield.io) `spec`. `value` picks the number column it plots, and `operations` sets its text and style [before it is saved](#finish-a-new-chart-in-one-call). Pass `id` to name it and `open: false` to leave the visible tab where it is. A map type also takes `geography`. `project` files it in an existing project by name. |
+| `create_chart` | Makes a chart from `csv`, `rows`, an OpenData `columnar` result or an [OpenChart](https://openchart.steamfield.io) `spec`. `value` picks the number column it plots, `assignment` [plots several](#finish-a-new-chart-in-one-call), and `operations` sets its text and style [before it is saved](#finish-a-new-chart-in-one-call). Pass `id` to name it and `open: false` to leave the visible tab where it is. A map type also takes `geography`. `project` files it in an existing project by name. |
 | `duplicate_chart` | Copies the chart `id` at a specific revision. Pass `newId` to name the copy and `operations` to change it. Returns links to both charts. `project` files the copy by name. Otherwise the copy stays in the source's active project. Copies of examples and archived charts start unfiled. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. A change to a [part a person set](#keep-what-a-person-set) is refused unless `accept` names it. |
 | `replace_data` | Previews or [replaces source data](#replace-source-data). A risky replacement requires confirmation against the chart ID and revision. |
@@ -156,14 +156,17 @@ If the value or any operation is refused, nothing is saved. The refusal names th
 that failed, such as `Call 2 (data.setColumnHidden)`, or lists the number columns when
 `value` is not one of them. Fix it and send the whole call again.
 
-To plot several columns, leave out `type` and `value` and send `chartType.choose` with
-an `assignment` as the first operation:
+To plot several columns, send `type` with an `assignment` that names the columns for each
+of its roles, and leave out `value`:
 
 ```json
 {"csv":"State,2023,2024\nTexas,10,14\nOhio,8,9",
- "operations":[{"name":"chartType.choose","input":{
-  "type":"grouped-bar","assignment":{"labels":["State"],"values":["2023","2024"]}}}]}
+ "type":"grouped-bar","assignment":{"labels":["State"],"values":["2023","2024"]}}
 ```
+
+`list_chart_types` gives each type's roles. Tables and maps have none, so they refuse an
+`assignment`. A type that needs Group by, sent without one, is refused with the number
+columns that could be its Values.
 
 A `spec` sent without a `type` keeps its own drawing, so `value` is refused there. Use
 `operations` to change what it plots.
@@ -630,7 +633,7 @@ You can keep editing while the agent works. If the agent writes while your tab h
 
 **Arrange panels** moves the inspector or assistant in this browser. To switch themes, open **Visualize**, choose the **Layout** tab in the inspector and select a theme such as **Broadsheet**. The agent can read back the saved theme name and ID. If OpenStudio cannot identify the theme, the result says it has a saved snapshot. MCP cannot apply a theme or read the theme library or uploaded font files. When a picture uses a substitute font, the report names it.
 
-For a wide CSV, check the “Showing” line from `create_chart` for the selected measure and other available numeric columns, and pass `value` to plot a different one. Automatic selection favors measures over likely identifiers such as a route number. Bar takes one value. To compare two years in separate columns, preview `chartType.choose` with `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["2023","2024"]}}`. For one observation per row, use `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["Income"],"groupBy":["Period"]}}` with a text Period column.
+For a wide CSV, check the “Showing” line from `create_chart` for the selected measure and other available numeric columns, and pass `value` to plot a different one. Automatic selection favors measures over likely identifiers such as a route number. Bar takes one value. To compare two years in separate columns, pass `create_chart` a `type` and `assignment`, or preview `chartType.choose` on an existing chart, with `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["2023","2024"]}}`. For one observation per row, use `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["Income"],"groupBy":["Period"]}}` with a text Period column.
 
 PNG pictures have a long edge of at most 1,568 px, whatever size is asked for, because that's the largest image Claude reads without downscaling. Ask for SVG when the agent needs exact geometry.
 

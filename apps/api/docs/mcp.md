@@ -58,13 +58,14 @@ move that fails then is reported with the saved chart's id instead of undoing th
 `saveNewChart` uses `expectedRevision: null` and reports a lost race as an id in use.
 With `duplicate_chart`, `id` and `revision` pin the original and `newId` names the copy.
 
-`create_chart` builds the chart in memory in a fixed order: the type, then `value`,
+`create_chart` builds the chart in memory in a fixed order: the type with its
+`assignment`, then `value`,
 then `title`, then `operations`. It saves once, after all of them have worked, so a
 refusal at any step leaves no chart behind. `valueColumnCalls` in
 `packages/core/src/chart-types/value-column.ts` turns `value` into operation calls for
 the chart's type. `operations` run through `applyCalls`, as in `change_chart`, which
 loads any map boundaries they need and numbers the call that failed. The save carries
-the changes those operations made. The type, `value` and `title` are not in that list.
+the changes those operations made. The type, `assignment`, `value` and `title` are not in that list.
 
 `list_operations` with no arguments returns each name with the first sentence of its
 description, so that sentence must say what the operation does. A test keeps the index

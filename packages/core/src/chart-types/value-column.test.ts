@@ -12,7 +12,7 @@ import { newChartFromText } from '../new-chart';
 import type { StudioProject } from '../project';
 import { readAssignment } from './assign';
 import type { ColumnAssignment, GalleryTypeId } from './types';
-import { valueColumnCalls, valueRefusal } from './value-column';
+import { SeveralValuesError, valueColumnCalls, valueRefusal } from './value-column';
 
 const ELECTIONS = newChartFromText(
   [
@@ -186,5 +186,44 @@ describe('refusals', () => {
         '“Votes” was not plotted, because a table shows every column. Leave out value, or name a chart type from list_chart_types.',
       ),
     );
+  });
+});
+
+describe('a type refused for having no Group by', () => {
+  /** What refusing `type` for `table` says to an author, and the choices it carries. */
+  function refusedChoice(table: StudioProject, type: GalleryTypeId, assignment?: ColumnAssignment) {
+    const result = run(table, 'chartType.choose', { type, assignment });
+    if (result.ok) throw new Error(`${type} was not refused.`);
+    const { message, cause } = result;
+    return { message, choices: cause instanceof SeveralValuesError ? cause.choices : undefined };
+  }
+
+  test('keeps its sentence and lists the number columns readers may see', () => {
+    const table = newChartFromText('State,a,b,secret\nTexas,1,2,3\nOhio,4,5,6');
+    const hidden = { ...table, columns: { ...table.columns, secret: { hidden: true } } };
+    expect(refusedChoice(hidden, 'grouped-bar')).toEqual({
+      message: 'Grouped bar charts need Group by.',
+      choices: 'Grouped bar charts need Group by or several Values. Number columns: a, b.',
+    });
+  });
+
+  test('does not offer a number column its Labels took', () => {
+    const assignment = { labels: ['Week'], values: ['a'] };
+    const table = newChartFromText('Week,State,a,b\n1,Ohio,10,20\n2,Ohio,30,40');
+    expect(refusedChoice(table, 'stacked-area', assignment).choices).toBe(
+      'Stacked area charts need Group by or several Values. Number columns: a, b.',
+    );
+    const narrow = newChartFromText('Week,State,a\n1,Ohio,10\n2,Ohio,30');
+    expect(refusedChoice(narrow, 'stacked-area', assignment)).toEqual({
+      message: 'Stacked area charts need Group by.',
+      choices: undefined,
+    });
+  });
+
+  test('offers nothing when another role is what is missing', () => {
+    expect(refusedChoice(STATES, 'grouped-bar', { values: ['price_2019'] })).toEqual({
+      message: 'Grouped bar charts need Labels.',
+      choices: undefined,
+    });
   });
 });

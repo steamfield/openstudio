@@ -10,6 +10,7 @@ import { suggestChartTypes } from '../chart-types/suggest';
 import { switchNotice } from '../chart-types/switch-notice';
 import { type Coordinates, symbolColumns } from '../chart-types/symbol-map';
 import type { ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
+import { SeveralValuesError, severalValuesChoices } from '../chart-types/value-column';
 import { CompositionError, encodingRows } from '../composition';
 import { BUNDLED_GEOGRAPHY_IDS, type BundledGeographyId } from '../geography/types';
 import type { StudioProject } from '../project';
@@ -83,6 +84,7 @@ function readGeographyId(input: unknown, field: FieldPath): BundledGeographyId {
 
 /**
  * `def` built from the project's columns, assigned automatically unless `assignment` is given.
+ * @throws {SeveralValuesError} When only Group by is missing and several Values could replace it.
  * @throws {OperationRefusedError} When the columns do not fit the type or cannot build it.
  */
 function build(
@@ -102,6 +104,8 @@ function build(
     return buildColumnAssignment(project, def, columns, context);
   } catch (cause) {
     if (!(cause instanceof CompositionError)) throw cause;
+    const choices = severalValuesChoices(project, def, profile, columns);
+    if (choices) throw new SeveralValuesError(cause.message, choices, { cause });
     throw new OperationRefusedError(cause.message, { cause });
   }
 }
