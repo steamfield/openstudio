@@ -6,4 +6,225 @@ order: 2
 updated: 2026-12-25
 ---
 
-Go from an empty Linux server to your staff signing in over HTTPS.
+OpenStudio is a web editor for charts, tables and maps. This page puts it on one Linux server with Docker, gives it an HTTPS address, and gets your staff signed in. Charts and accounts stay in a folder on that server.
+
+The examples use `https://studio.example.org`. Replace it with your own address wherever it appears.
+
+## What you need
+
+- A Linux server, x86-64 or ARM, with 2 CPU cores, 2 GB of memory and 10 GB of free disk.
+- [Docker Engine](https://docs.docker.com/engine/install/) with the Compose plugin. `docker compose version` prints a version when both are there.
+- A DNS name for the server. Its A record has to point at the server before you start, because the certificate depends on it.
+- Inbound TCP ports 80 and 443 open to your staff, and to the internet so the certificate authority can check the name. If you already have a proxy or load balancer that handles HTTPS, read [Use your own proxy](#use-your-own-proxy) first.
+
+The memory figure comes from a test in a container limited to 2 cores and 2 GB. Drawing 28 chart and map images at once, the most expensive thing the server does, took 12 seconds and peaked at 1.02 GiB. With a 1 GB limit, the server ran out of memory and restarted. Idle, it used about 140 MiB. The image takes 311 MB of disk, and a folder of 46 charts took 19 MB.
+
+The server makes these outbound connections, all over HTTPS unless noted:
+
+| Host | What for |
+| --- | --- |
+| `raw.githubusercontent.com` | The setup files on this page |
+| `ghcr.io`, `pkg-containers.githubusercontent.com` | The OpenStudio image |
+| Docker Hub (`docker.io` and its download hosts) | The Caddy image |
+| Let's Encrypt, with ZeroSSL as Caddy's fallback | The HTTPS certificate and its renewals |
+| Your identity provider | Organization sign-in, if you connect it |
+| Your mail relay, on port 587 or 465 | Emailed invites and password resets, if you set them up |
+| Your storage bucket | Published charts, if you keep them in a bucket |
+| Your model provider, such as `api.openai.com` | The assistant, if an admin adds a key |
+
+## Download the files
+
+```sh
+mkdir openstudio && cd openstudio
+base=https://raw.githubusercontent.com/steamfield/openstudio/v0.2.0/deploy
+curl -fsSL --remote-name-all "$base/compose.yaml" "$base/Caddyfile"
+curl -fsSL "$base/.env.example" -o .env
+```
+
+`ls -A` should list `.env`, `Caddyfile` and `compose.yaml`. Run every later command from this folder.
+
+Add a second Compose file for your own changes, so you can replace `compose.yaml` when you upgrade. Compose reads both. This one puts backups in their own folder and caps Docker's copy of the server log, which otherwise grows without limit:
+
+```sh
+cat > compose.override.yaml <<'EOF'
+services:
+  openstudio:
+    volumes:
+      - ./backups:/backups
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+EOF
+```
+
+Create the two folders. The server runs as user 1000 inside its container and has to own them. Mode 700 keeps other accounts on the machine from reading the database.
+
+```sh
+mkdir data backups
+sudo chown 1000:1000 data backups
+sudo chmod 700 data backups
+```
+
+## Fill in the settings
+
+All settings live in `.env`. These commands set the address, generate the secret that signs sessions, and schedule a daily backup. Change the address in the first line:
+
+```sh
+url=https://studio.example.org
+sed -i \
+  -e "s|^OPENSTUDIO_PUBLIC_URL=.*|OPENSTUDIO_PUBLIC_URL=$url|" \
+  -e "s|^OPENSTUDIO_SECRET=.*|OPENSTUDIO_SECRET=$(openssl rand -hex 32)|" \
+  -e "s|^#OPENSTUDIO_BACKUP_DIR=.*|OPENSTUDIO_BACKUP_DIR=/backups|" \
+  -e "s|^#OPENSTUDIO_BACKUP_HOURS=.*|OPENSTUDIO_BACKUP_HOURS=24|" .env
+chmod 600 .env
+```
+
+Then turn on the bundled Caddy proxy, which gets and renews the certificate. Skip this command if you use your own proxy.
+
+```sh
+echo "COMPOSE_PROFILES=proxy" >> .env
+```
+
+Check the result:
+
+```sh
+grep -v '^#' .env | grep .
+```
+
+```text
+OPENSTUDIO_PUBLIC_URL=https://studio.example.org
+OPENSTUDIO_ACCOUNTS=1
+OPENSTUDIO_SECRET=<64 letters and digits>
+OPENSTUDIO_TRUST_PROXY=1
+OPENSTUDIO_BACKUP_DIR=/backups
+OPENSTUDIO_BACKUP_HOURS=24
+COMPOSE_PROFILES=proxy
+```
+
+Keep a copy of the secret in your password manager. It also encrypts any assistant key an admin saves, so a restored server needs the same one. The [configuration reference](/docs/configuration/reference/) lists every other setting.
+
+## Start the server
+
+```sh
+docker compose up -d
+docker compose ps
+```
+
+After about half a minute, the `openstudio` row says `(healthy)` and the `caddy` row says `Up`. Now ask for the version through the public address:
+
+```sh
+curl -fsS https://studio.example.org/_studio/v1/health
+```
+
+```json
+{"version":"0.2.0"}
+```
+
+A certificate error in the first minute usually means Caddy is still fetching one. `docker compose logs caddy` shows its progress, and names the problem if DNS or port 80 is wrong. If `openstudio` keeps restarting, `docker compose logs openstudio` ends with a sentence saying which setting to fix. [Troubleshooting](/docs/configuration/troubleshooting/) lists them.
+
+## Create the first admin
+
+The server prints a one-time setup code at its first start:
+
+```sh
+docker compose logs openstudio | grep 'Set up'
+```
+
+```text
+Set up   https://studio.example.org/setup with code c7fe36c2-…
+```
+
+Open `https://studio.example.org/setup`, enter the code, name the workspace, and choose your email and password. You land on the charts screen, signed in as an admin. If the log has scrolled away, `sudo cat data/.openstudio/setup-code` prints the code.
+
+To create the admin without a browser, put these in `.env` before the first start and leave the setup code alone. Single quotes protect a password that contains `$` or `#`.
+
+```dotenv
+OPENSTUDIO_ADMIN_EMAIL=dana@example.org
+OPENSTUDIO_ADMIN_PASSWORD='a password of 12 or more characters'
+OPENSTUDIO_WORKSPACE=Example News
+```
+
+The start-up log then shows `Members  1 (1 admins)`. These settings do nothing once an admin exists, so remove all three after you sign in.
+
+## Let people in
+
+To invite someone, open the account menu, choose **Members**, and press **Create invite link**. Enter their email and role, press **Create link**, and send them the link. It works once, for seven days. Members can make and publish charts. Admins can also manage people and settings.
+
+The server emails invites and password resets itself once you set `OPENSTUDIO_SMTP_HOST` and `OPENSTUDIO_SMTP_FROM`.
+
+If your staff have Microsoft, Okta or Google accounts, connect those instead: [Sign in with your organization](/docs/self-hosting/organization-sign-in/). Keep the password admin you just made as a way back in.
+
+## Copy the backups to another machine
+
+The server took its first backup about 10 seconds after it started, and takes another every 24 hours. It keeps the newest seven.
+
+```sh
+sudo ls backups/scheduled
+```
+
+```text
+2026-12-26T02-16-21Z
+```
+
+These are on the same disk as the charts, so copy them to another machine as well. With SSH access to a storage server, this copies every finished backup:
+
+```sh
+sudo rsync -a --exclude '.*.partial' backups/scheduled/ backup@storage.example.org:openstudio/
+```
+
+Run it from root's crontab once a day. [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/) covers what a backup holds, how to restore one, and upgrades.
+
+## Decide where charts get published
+
+Members publish a chart from the editor's **Publish** step and get a public link and embed code. By default this server serves them, at addresses starting `https://studio.example.org/p/`. Readers need to reach that path, so a server that only your office can reach can't publish to the public this way.
+
+To serve published charts from your own storage and domain, follow [Publish to your own CDN](/docs/self-hosting/publish-to-your-cdn/). Choose before you embed charts in stories, because [changing it later breaks existing embeds](/docs/self-hosting/back-up-and-upgrade/#change-where-charts-are-published).
+
+## Use your own proxy
+
+Follow the page as written, with these differences:
+
+1. Skip the `COMPOSE_PROFILES=proxy` line. Caddy then never starts, and ports 80 and 443 stay free.
+2. Point your proxy at `http://127.0.0.1:6170`. It needs the certificate for your public address.
+3. Keep `OPENSTUDIO_TRUST_PROXY=1`, and have the proxy send `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`.
+4. Allow request bodies of 21 MB, since a project can be 20 MB. Set the idle timeout above 20 seconds and turn off response buffering, because open editor tabs keep a live connection.
+
+This nginx server block does all of that:
+
+```nginx
+server {
+  listen 443 ssl;
+  server_name studio.example.org;
+  ssl_certificate     /etc/ssl/studio.example.org.pem;
+  ssl_certificate_key /etc/ssl/studio.example.org.key;
+  client_max_body_size 21m;
+
+  location / {
+    proxy_pass http://127.0.0.1:6170;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;
+  }
+}
+```
+
+A load balancer on another machine can't reach `127.0.0.1`. Add the server's private address under `openstudio:` in `compose.override.yaml`, and let only the load balancer connect to that port in your firewall:
+
+```yaml
+    ports:
+      - "10.0.0.5:6170:6170"
+```
+
+Use `/_studio/v1/health` for the load balancer's health check. It answers whatever the `Host` header says.
+
+The server takes a visitor's address from the last entry in `X-Forwarded-For`. Behind two proxies in a row, that is the outer proxy's address, so everyone shares one sign-in limit of 30 attempts per 10 minutes. Have the inner proxy pass on the header it received to avoid that.
+
+## Next
+
+- [Sign in with your organization](/docs/self-hosting/organization-sign-in/)
+- [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/)
+- [Connect an agent](/docs/agents/connect-an-agent/)
+- To run this elsewhere: [Kubernetes](/docs/self-hosting/kubernetes/) or [AWS](/docs/self-hosting/aws/)

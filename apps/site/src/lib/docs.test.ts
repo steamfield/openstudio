@@ -13,6 +13,7 @@ import {
   llmsIndex,
   outline,
   pageLinks,
+  START_PAGES,
   toMarkdownExport,
   UnknownSectionError,
   UnknownStartPageError,
@@ -236,6 +237,15 @@ describe('Markdown exports', () => {
       new UnknownStartPageError(
         'llms.txt starts use with "get-started/missing", but no docs page has that id. Fix START_PAGES in docs.ts.',
       ),
+    );
+  });
+
+  it('starts whoever runs a server with the team setup page', () => {
+    const everyStartPage = Object.values(START_PAGES)
+      .flat()
+      .map((id) => page(id));
+    expect(llmsIndex(everyStartPage)).toContain(
+      `${AREA_AUDIENCE.run}\n\nStart with: [self-hosting/set-up-for-a-team](https://studio.steamfield.io/docs/self-hosting/set-up-for-a-team.md), `,
     );
   });
 

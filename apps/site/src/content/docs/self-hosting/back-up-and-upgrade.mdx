@@ -1,18 +1,87 @@
 ---
 title: Back up, move and upgrade
-description: Keep chart backups, move between installations and handle newer project files.
+description: Schedule backups, restore them, change servers or storage, and upgrade.
 section: self-hosting
 order: 8
-updated: 2026-12-06
+updated: 2026-12-25
 ---
 
-Keep a copy of your charts before moving or upgrading OpenStudio. Browser setups need an exported backup; a running accounts server can take a live snapshot. Stop other servers before backing up.
+Back up before you move or upgrade OpenStudio. A server with accounts can take backups on a schedule while people work. Other setups need a manual step.
 
-| Setup | Back up | Move | Upgrade |
-| --- | --- | --- | --- |
-| Browser library, hosted or static | **Back up all**, a zip of project files | **Import projects** on the new origin | Hosted: reload for updates. Static: deploy a new build, then reload. |
-| Local mode | Run `openstudio backup [folder]` live in accounts mode; otherwise stop the server first | Restore the snapshot, then start local mode with its new path | Pull and rebuild the clone; keep the database. |
-| Docker | In accounts mode run `docker compose exec openstudio bun /app/main.js backup /data` live; otherwise stop first | Run `docker compose run --rm -v ./restored:/restored openstudio restore /data/backups/<name> /restored`, then change `./data:/data` to `./restored:/data` and start again (see below) | Pull the new image and recreate the container; keep the database. |
+| Setup | Back up | Upgrade |
+| --- | --- | --- |
+| Team server (accounts mode) | [On a schedule](#schedule-backups), or live with one command | [Pull the new image](#upgrade) |
+| Docker with a shared token, or none | [Stop the server first](#back-up-by-hand) | [Pull the new image](#upgrade) |
+| Local mode on your computer | [Stop it, then run `openstudio backup`](#back-up-by-hand) | Install the new version |
+| Browser library, hosted or static | [**Back up all**](#back-up-browser-charts) | Reload the page. For a static build, deploy the new one first |
+
+## Schedule backups
+
+Only accounts mode can do this. [Set it up for a team](/docs/self-hosting/set-up-for-a-team/) already includes these two settings:
+
+```dotenv
+OPENSTUDIO_BACKUP_DIR=/backups
+OPENSTUDIO_BACKUP_HOURS=24
+```
+
+`/backups` has to be a volume in your Compose file that the container user can write to. Put it on a different disk from the charts if you can.
+
+The server takes the first backup about 10 seconds after it starts, then counts the hours from the newest one, so a restart doesn't add extras. Backups go into `scheduled/` in that folder, each in a folder named for its UTC time. The newest seven are kept. Change that with `OPENSTUDIO_BACKUP_KEEP`, from 1 to 365. Backups you take by hand are never deleted.
+
+A failed backup logs `scheduled backup failed`, and the server tries again at the next interval. Have your log collector alert on that message.
+
+## What a backup holds
+
+Each backup is a plain folder with `charts/`, `themes/`, `.openstudio/` and a `backup.json` that marks it as complete. It includes accounts, settings, deleted charts still in the trash, and published charts stored on the server.
+
+Four things are left out:
+
+- **Files in your storage bucket.** Turn on versioning or replication there if you publish to one.
+- **`.env`**, including `OPENSTUDIO_SECRET`. Keep a copy somewhere private, away from the backups. Without the same secret, everyone has to sign in again and an admin has to re-enter any assistant key.
+- **Logs**, including the audit log. [Ship them](/docs/configuration/reference/#audit-log) if you have to keep them.
+- **The shared token**, in token mode. A restored server generates a new one unless you set `OPENSTUDIO_TOKEN`.
+
+A backup contains your unpublished charts and your members' email addresses, so store it as carefully as the server itself.
+
+## Copy backups to another machine
+
+A backup on the same machine is lost with it. This copies every finished backup to a storage server over SSH:
+
+```sh
+sudo rsync -a --exclude '.*.partial' backups/scheduled/ backup@storage.example.org:openstudio/
+```
+
+To run it every night at 03:30, add this to root's crontab with `sudo crontab -e`. Use the full path to your folder, and give root an SSH key the storage server accepts.
+
+```text
+30 3 * * * rsync -a --exclude '.*.partial' /srv/openstudio/backups/scheduled/ backup@storage.example.org:openstudio/
+```
+
+The copy keeps backups the server has since deleted, so prune old ones on the storage server. Check it worked by listing that folder: each backup should contain `backup.json`.
+
+## Back up by hand
+
+On a running team server:
+
+```sh
+docker compose exec openstudio bun /app/main.js backup /data
+```
+
+```text
+Backed up 46 charts to /backups/2026-12-26T02-16-21Z
+```
+
+A server with a shared token, or with no sign-in, can't back up while it runs. Stop it first:
+
+```sh
+docker compose stop openstudio
+docker compose run --rm openstudio backup /data
+docker compose start openstudio
+```
+
+Outside Docker, stop OpenStudio and run `openstudio backup [folder]`. The folder defaults to `~/OpenStudio`. In these modes, themes and uploaded fonts live in each browser, so also press **Back up all** there.
+
+Backups go to `backups/` inside the chart folder unless you set `OPENSTUDIO_BACKUP_DIR`.
 
 ## Back up browser charts
 
@@ -20,38 +89,77 @@ On **Charts**, press **Back up all**. Keep every part if the download is split a
 
 Browser storage belongs to an origin: scheme, host and port. Moving to another origin starts with separate storage. Make the backup on the old origin before switching, then use **Import projects** on the new one. Clearing site data deletes that browser's charts.
 
-## Back up folder charts
+## Restore a backup
 
-For a host installation, run `openstudio backup [folder]` for a snapshot; the default folder is `~/OpenStudio`. A running accounts server takes the snapshot live; stop other servers first.
-
-For Docker accounts mode, run `docker compose exec openstudio bun /app/main.js backup /data`. In other modes, stop the server first; Docker operators use the one-off container command on the [Docker page](/docs/self-hosting/docker/). Set `OPENSTUDIO_BACKUP_DIR` to an absolute path outside `charts/` and `.openstudio/` to change the destination from `<folder>/backups`.
-
-Each snapshot has `backup.json`, `charts/`, `themes/` and `.openstudio/` when present. When present, the database is copied consistently to `.openstudio/server.db`. The snapshot excludes the original database and its WAL and shared-memory files, `token`, `setup-code`, `backup-key`, `lock`, `logs` and `tmp` from `.openstudio/`, as well as the backup destination itself. Keep backups private and keep `OPENSTUDIO_SECRET` with them, separately and privately.
-
-Outside accounts mode, browser themes and uploaded fonts need **Back up all** in each browser. Check any backup warnings.
-
-## Restore a snapshot
-
-For a host installation, run `openstudio restore <backup folder> <new folder>` with a completed snapshot folder and a new or empty destination. Start the restored folder with `openstudio local <new folder>`.
-
-For Docker, stop the service and restore a completed snapshot into a new or empty `./restored` folder:
+For Docker, run these from the folder that holds `compose.yaml`. The new folder has to be empty and belong to the user the container runs as, which is 1000 unless you changed `user:` through `OPENSTUDIO_UID`.
 
 ```sh
+mkdir restored
+sudo chown 1000:1000 restored
 docker compose stop openstudio
 docker compose run --rm -v ./restored:/restored openstudio restore /data/backups/<name> /restored
 ```
 
-Replace `<name>` with the snapshot folder's name. The restored files belong to the container user configured by `user:` in Compose. Change the service's `./data:/data` mount to `./restored:/data`, then run `docker compose up -d` to start on the restored folder.
+Replace `<name>` with the backup's folder name. On a server set up with the team guide, use `/backups/scheduled/<name>` as the path. The command ends with `Restored 46 charts to /restored`. It also suggests a command for starting outside Docker, which you can ignore.
 
-Keep `OPENSTUDIO_SECRET` with the backups, separately and privately.
+Then switch the server to the restored folder. Add this line under `volumes:` in `compose.override.yaml`, where it replaces the `./data:/data` mount:
+
+```yaml
+      - ./restored:/data
+```
+
+Run `docker compose up -d` and sign in. Keep the old `data` folder until you've opened a few charts.
+
+Outside Docker, run `openstudio restore <backup folder> <new folder>`, then `openstudio local <new folder>`.
+
+Try a restore before you need one. Copying a backup and `.env` to a spare machine and following these steps is enough.
+
+## Move to another server
+
+Only one server can use a chart folder at a time. Stop the old one before you start the new one.
+
+1. On the old server, take a backup by hand, then run `docker compose down`. Anything changed after the backup stays behind.
+2. Copy the backup, `.env` and the Compose files to the new server.
+3. Restore the backup there, as above.
+4. Point DNS at the new server and run `docker compose up -d`.
+
+Keep the same public URL if you can. Links to charts and published embeds contain it, and so does the callback URL at your identity provider.
+
+If two servers do start on the same folder, the second one waits up to 20 seconds and then stops with `Another OpenStudio on <host> is using this folder. Stop it first. Only one server can use a data folder.` After a crash or a `docker kill`, the same wait makes the next start take about 25 seconds.
+
+## Change where charts are published
+
+The storage settings apply to charts published from then on. The server doesn't copy earlier files, and existing embeds keep pointing at the old address.
+
+- **From this server to a bucket:** addresses under `/p/` stop working. Publish each chart again and replace its embed code.
+- **From one bucket or prefix to another:** copy the old files across yourself, and keep `OPENSTUDIO_PUBLISH_URL` the same so existing embeds still work. If you leave the files where they are, they work for as long as the old address still serves them.
+
+Unpublishing a chart published before the change doesn't delete its files from the old place. Unpublish anything you want gone before you switch. The server says so once in its log at the first start after a change:
+
+```text
+publication storage changed; charts published earlier stay in the previous location, and unpublishing no longer reaches them there
+```
+
+To finish deletions there later, set the old storage settings back and restart.
 
 ## Upgrade
 
-Use the clone build steps in [local mode](/docs/local-mode/overview/) or the pull and recreate steps in [Docker](/docs/self-hosting/docker/). Keep the database and the backup until you've opened the charts in the new build. An older build refuses a newer database with “This data folder was written by a newer OpenStudio. Update this install.”
+Read the [release notes](https://github.com/steamfield/openstudio/releases), take a backup by hand, then pull the new image:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+If `.env` pins `OPENSTUDIO_VERSION`, change it first. Without it, `docker compose pull` follows 0.2.x. For a new minor version, also download that release's `compose.yaml`. Your changes in `compose.override.yaml` stay as they are.
+
+`curl -fsS https://studio.example.org/_studio/v1/health` shows the version now running.
+
+To go back, restore the backup you took and set `OPENSTUDIO_VERSION` to the old version. Changing the version alone may fail with `This data folder was written by a newer OpenStudio. Update this install.`, because an upgrade can change the database.
 
 ## Open an older or newer project
 
-OpenStudio migrates version 1 projects when opening them and validates versions 2 and 3 (version 3 is a map). An editor from before maps refuses a map with `NewerProjectError` and keeps opening every other chart. An older editor refuses a newer format, or recipe content it cannot read from a newer writer, with `NewerProjectError`. A higher writer version alone doesn't prevent opening a file whose shape it understands.
+OpenStudio migrates version 1 projects when opening them and reads versions 2 through 5 (version 3 is a map). An editor from before maps refuses a map with `NewerProjectError` and keeps opening every other chart. An older editor refuses a newer format, or recipe content it cannot read from a newer writer, with `NewerProjectError`. A higher writer version alone doesn't prevent opening a file whose shape it understands.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
@@ -62,4 +170,5 @@ The refusal keeps the file from being loaded; it doesn't convert it to an older 
 
 ## Next
 
-- [Troubleshooting](/docs/configuration/troubleshooting/)
+- [Troubleshooting](/docs/configuration/troubleshooting/#backup-and-restore)
+- [Backup settings](/docs/configuration/reference/)
