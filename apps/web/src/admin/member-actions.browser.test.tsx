@@ -1,5 +1,6 @@
 /** Exercises member mutations and one-time invite/reset links against the accounts server. */
 import { expect, test } from 'vitest';
+import { answerWith } from '../library/account-menu/answer-with.test-support';
 import { accountsServer } from '../test/local-server';
 import { network } from '../test/network/browser';
 import { forwardToServer, localRoute, STUDIO_V1 } from '../test/network/studio-server';
@@ -274,3 +275,29 @@ test.each(['sent', 'failed'])(
     await result('Reset', 'bea@example.org', 'Bea');
   },
 );
+
+/** Opens Bea's row menu and reads its item names. */
+async function beaMenuItems(studio: Studio) {
+  await studio.getByRole('button', { name: 'More for Bea' }).click();
+  await expect.element(studio.getByRole('menuitem', { name: 'Remove Bea' })).toBeVisible();
+  return studio
+    .getByRole('menuitem')
+    .elements()
+    .map((item) => item.textContent);
+}
+
+test('a member menu has no Create reset link when the server turned passwords off', async () => {
+  await accountsServer();
+  network.use(answerWith('/me', (me) => ({ ...me, passwords: false })));
+  const studio = await renderStudio({ hash: '#/admin/members' });
+  await rows(studio, 'Members', [ada, bea]);
+  expect(await beaMenuItems(studio)).toEqual(['Make admin', 'Remove Bea']);
+});
+
+test('a server that does not report passwords still offers Create reset link', async () => {
+  await accountsServer();
+  network.use(answerWith('/me', ({ passwords: _reported, ...me }) => me));
+  const studio = await renderStudio({ hash: '#/admin/members' });
+  await rows(studio, 'Members', [ada, bea]);
+  expect(await beaMenuItems(studio)).toEqual(['Make admin', 'Create reset link', 'Remove Bea']);
+});

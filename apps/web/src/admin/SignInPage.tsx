@@ -5,6 +5,9 @@ import { Button, Loading, Notice, Switch, useLoadingTransition } from '../ui';
 import { adminFailure } from './admin-failure';
 
 const SWITCH_LABEL = 'Allow organization sign-in';
+const ONLY_NOTE = "Turned on by the server's settings.";
+const PASSWORDS_OFF = "Password sign-in is turned off by the server's settings.";
+const PASSWORDS_ON = 'Password sign-in is always available.';
 
 /** The first read, or the last settings the server confirmed and any refusal since. */
 type SignInState =
@@ -49,10 +52,16 @@ function useSignInSettings(api: AccountsApi) {
   return { state, load, setEnabled };
 }
 
+/** The line under the switch saying why it can't be changed, or null when it can. */
+function switchNote({ only, issuer }: SignInSettings): string | null {
+  if (only) return ONLY_NOTE;
+  return issuer === null ? 'Configure OpenID Connect on the server first.' : null;
+}
+
 /** The issuer and callback to register, the switch, and the password fallback. */
 export function SignInPage({ api }: { api: AccountsApi }) {
   const { state, load, setEnabled } = useSignInSettings(api);
-  const unconfiguredId = useId();
+  const noteId = useId();
   const loading = useLoadingTransition(state.kind === 'loading');
   if (state.kind === 'loading' || loading.visible)
     return (
@@ -74,12 +83,15 @@ export function SignInPage({ api }: { api: AccountsApi }) {
       </div>
     );
   const { settings, busy, error } = state;
+  const { only } = settings;
   const configured = settings.issuer !== null;
+  const note = switchNote(settings);
   return (
     <div className="grid max-w-2xl gap-4 pt-6">
       <p className="type-body text-ink-2">
-        Members can sign in through your organization. They need a verified email address that
-        matches an existing account the first time they sign in.
+        Members can sign in through your organization with a verified email address. The first time,
+        people at an allowed domain or with an open invite get an account. Anyone else needs an
+        existing account with that email.
       </p>
       <dl className="type-body grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-ink-2">
         <dt>Issuer</dt>
@@ -91,20 +103,20 @@ export function SignInPage({ api }: { api: AccountsApi }) {
       </dl>
       <Switch
         label={SWITCH_LABEL}
-        value={settings.enabled}
+        value={settings.enabled || only}
         onChange={(enabled) => void setEnabled(settings, enabled)}
-        isDisabled={!configured || busy}
-        aria-describedby={configured ? undefined : unconfiguredId}
+        isDisabled={!configured || only || busy}
+        aria-describedby={note ? noteId : undefined}
       />
-      {!configured && (
-        <p id={unconfiguredId} className="type-caption text-muted">
-          Configure OpenID Connect on the server first.
+      {note && (
+        <p id={noteId} className="type-caption text-muted">
+          {note}
         </p>
       )}
       {error && <Notice tone="danger" title={error} />}
       <section aria-label="Password sign-in" className="grid gap-2 border-line border-t pt-4">
         <h2 className="type-heading text-ink">Password sign-in</h2>
-        <p className="type-body text-ink-2">Password sign-in is always available.</p>
+        <p className="type-body text-ink-2">{only ? PASSWORDS_OFF : PASSWORDS_ON}</p>
       </section>
     </div>
   );

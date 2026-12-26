@@ -1,6 +1,7 @@
 /** Coordinates member lists, filters and the admin action dialogs, and the demo's Requests tab. */
 import { useRef, useState } from 'react';
 import type { AccountsApi } from '../accounts/api';
+import { useAccount } from '../accounts/use-account';
 import { demoEnabled } from '../app/demo';
 import { Button, Loading, Notice, Tab, TabList, TabPanel, Tabs, useLoadingTransition } from '../ui';
 import { AccessRequests } from './AccessRequests';
@@ -18,7 +19,8 @@ import { useMembers } from './use-members';
  */
 export function MembersPage({ api, me }: { api: AccountsApi; me: string | null }) {
   const [view, setView] = useState<'people' | 'requests'>('people');
-  if (!demoEnabled()) return <MemberList api={api} me={me} />;
+  const passwords = useCanResetPasswords();
+  if (!demoEnabled()) return <MemberList api={api} me={me} passwords={passwords} />;
   return (
     <Tabs value={view} onChange={setView}>
       <TabList aria-label="Members">
@@ -26,7 +28,7 @@ export function MembersPage({ api, me }: { api: AccountsApi; me: string | null }
         <Tab id="requests">Requests</Tab>
       </TabList>
       <TabPanel id="people">
-        <MemberList api={api} me={me} />
+        <MemberList api={api} me={me} passwords={passwords} />
       </TabPanel>
       <TabPanel id="requests">
         <div className="pt-6">
@@ -37,8 +39,27 @@ export function MembersPage({ api, me }: { api: AccountsApi; me: string | null }
   );
 }
 
+/**
+ * Whether the server has passwords on, which decides if a reset link can be offered. It is null
+ * until the profile loads, so the table never shows an item the server would refuse. A failed
+ * profile read leaves the item offered, since the server still refuses what it doesn't allow.
+ */
+function useCanResetPasswords(): boolean | null {
+  const account = useAccount();
+  if (account.status === 'loading') return null;
+  return account.status === 'ready' ? account.me.passwords : true;
+}
+
 /** Loads Members from the server and keeps the filters across action refreshes. */
-function MemberList({ api, me }: { api: AccountsApi; me: string | null }) {
+function MemberList({
+  api,
+  me,
+  passwords,
+}: {
+  api: AccountsApi;
+  me: string | null;
+  passwords: boolean | null;
+}) {
   const { data, error, refresh, failure, act } = useMembers(api);
   const [query, setQuery] = useState('');
   const [role, setRole] = useState<RoleFilter>('all');
@@ -85,10 +106,12 @@ function MemberList({ api, me }: { api: AccountsApi; me: string | null }) {
             inputRef={inputRef}
           />
           {members.length ? (
-            me && (
+            me &&
+            passwords !== null && (
               <MembersTable
                 members={members}
                 me={me}
+                passwords={passwords}
                 now={now}
                 onRole={(member) =>
                   void act(() =>
