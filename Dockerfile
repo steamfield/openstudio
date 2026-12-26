@@ -16,6 +16,8 @@ COPY --from=build /src/apps/api/dist/fonts ./fonts
 COPY --from=build /src/apps/api/dist/web ./web
 RUN mkdir -p /data && chown bun:bun /data
 ENV OPENSTUDIO_DOCKER=1
+# Container log collectors read stdout.
+ENV OPENSTUDIO_LOG_STDOUT=1
 USER bun
 VOLUME /data
 EXPOSE 6170
