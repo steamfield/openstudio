@@ -23,6 +23,7 @@ const copyLines = (id: string) => [
   `Chart: ${id}`,
   'Revision: 1',
   `Editor: http://127.0.0.1/#/chart/${id}`,
+  `File: /tmp/example/charts/${id}.studio.json`,
 ];
 
 /** An MCP client with the branch chart saved as `source`, and a reader of every stored record. */
@@ -201,9 +202,7 @@ test('a copy whose fresh id is taken is refused and leaves that chart as it was'
   try {
     const current = await charts();
     expect(await duplicate({ id: 'source', revision: 1, image: false })).toEqual(
-      refusal(
-        'The new chart ID was already in use, so no copy was saved. Call list_charts to see whether a copy already exists before duplicating again.',
-      ),
+      refusal('A chart called source exists. Read it with read_chart and use change_chart.'),
     );
     expect(await charts()).toEqual(current);
   } finally {
@@ -253,7 +252,7 @@ test('a picture that fails after the save still names both charts', async () => 
     const result = await duplicate({ id: 'source', revision: 1 });
     const parts = textOf(result).split('\n\n');
     expect([result.isError, (result.content as unknown[]).length]).toEqual([undefined, 1]);
-    expect(parts.slice(0, 7)).toEqual([...sourceLines('source', 1), ...copyLines('chart-1')]);
+    expect(parts.slice(0, 8)).toEqual([...sourceLines('source', 1), ...copyLines('chart-1')]);
     expect(parts.at(-1)).toBe(
       'The chart was saved, but its picture could not be rendered. The server log has the details.',
     );

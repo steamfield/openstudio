@@ -83,10 +83,10 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | Tool | What it does |
 | --- | --- |
 | `list_chart_types` | Lists chart types in gallery order, with what each is for. A map's line says what it needs and which geographies it takes. |
-| `list_charts` | Lists up to 200 charts, optionally filtered by title or by project, names the project each filed chart is in, and marks the default visible target. |
+| `list_charts` | Lists up to 200 charts, optionally filtered by title, chart ID or project, names the project each filed chart is in, and marks the default visible target. |
 | `read_chart` | Chart ID, revision, editor link, theme, columns, settings, prepared rows, recipe and publication details. Values in identity and hidden columns are withheld; their names and types are not. |
-| `create_chart` | Makes a chart from CSV text, rows or an OpenData `columnar` result, taking the first suggested type unless one is named, and asks the visible editor tab to open it. A map type also takes `geography`. `project` files it in an existing project by name. |
-| `duplicate_chart` | Saves an editable copy of a specific chart revision, optionally applying changes to the copy. Returns links to both charts. `project` files the copy by name. Otherwise the copy stays in the source's active project. Copies of examples and archived charts start unfiled. |
+| `create_chart` | Makes a chart from `csv`, `rows`, an OpenData `columnar` result or an OpenChart `spec`. Pass `id` to name it and `open: false` to leave the visible tab where it is. A map type also takes `geography`. `project` files it in an existing project by name. |
+| `duplicate_chart` | Copies the chart `id` at a specific revision. Pass `newId` to name the copy and `operations` to change it. Returns links to both charts. `project` files the copy by name. Otherwise the copy stays in the source's active project. Copies of examples and archived charts start unfiled. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. |
 | `replace_data` | Previews or [replaces source data](#replace-source-data). A risky replacement requires confirmation against the chart ID and revision. |
 | `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
@@ -102,6 +102,25 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 Agents change charts with the same operations as the in-app assistant, and `change_chart` accepts only the ones the assistant may use. Anything the agent makes can be opened and edited by hand, and anything you make can be changed by the agent.
 
 ### What a new chart starts with
+
+Give `create_chart` one source. For `csv`, `rows` or `columnar`, Studio suggests
+a type unless you name one. If no type fits, the data stays in a table. Choose
+a type with `list_chart_types` and apply it with `change_chart`.
+
+For `spec`, pass a single OpenChart object with its rows inline. Studio keeps
+the drawing unless you supply `type`, which it applies after import. A chart
+or map uses the folder's height if it has none. A spec with its own theme
+keeps it. Otherwise it takes the folder's theme when available.
+
+Choose an `id` of 1 to 64 letters, digits or hyphens, or omit it for a generated
+ID. An existing chart keeps its ID even in Trash. For a live chart, use
+`read_chart` and `change_chart`. For one in Trash, ask the author to restore it
+or choose another ID.
+
+In a folder, every chart write returns the absolute path to
+`charts/<id>.studio.json`. When the folder defines `place`, creation and
+duplication also return the line to paste into the page, with each `{id}`
+filled in.
 
 In local or shared-token mode, `create_chart` uses the [folder settings](local-mode.md#folder-settings)
 for CSV, rows and columnar results. New charts start in the folder's theme or
@@ -138,7 +157,9 @@ Pass a complete OpenData `query_sql` result directly as `columnar` to `create_ch
 }
 ```
 
-Studio imports it with the same converter as the editor's OpenData search, so numbers stay numbers and DATE and TIMESTAMP columns become dates, including DuckDB's `2024-01-05 10:30:00` form. `row_count` and `warnings` are accepted as OpenData sends them. Send exactly one of `csv`, `rows` and `columnar`.
+Studio reads DATE and TIMESTAMP columns as dates, including DuckDB's `2024-01-05 10:30:00` form. It accepts `row_count`, `warnings` and `execution_time_ms` as sent by OpenData.
+
+On creation and replacement, a column of integers under a heading such as `year`, `fiscal_year` or `School Year` becomes a date column when every present value is from 1000 through 2999. This works even with `INTEGER` in `types`. A `year` column holding 1 through 12 stays numeric.
 
 Studio refuses the whole result, and writes nothing, when it is truncated, has no rows or more than 20,000, when `rowCount` or `row_count` differs from the rows sent, when a row is not an array with one value per column, when a value is not text, a finite number, a boolean or null, when `types` does not name one type per column, or when a heading is blank, repeated or reserved. Each refusal says what to change in the query. Rename columns with `AS` and cast nested values to text.
 
@@ -159,7 +180,7 @@ With the author's approval, use the returned ID and revision for this `change_ch
 }
 ```
 
-Inspect the field types, sample and credit with `read_chart` and the drawing with `check_chart`. Studio keeps the query's types for `columnar`, so the integer years in this example stay numbers; keyed rows are read like CSV, where the same years would become dates. Compare the reader CSV with the requested observations. A reader credit is public. Leave SQL, parameter values and credentials out of the credit. Imported rows do not carry query history.
+Inspect the field types, sample and credit with `read_chart` and the drawing with `check_chart`. The year in this example reads as a date with `columnar`, keyed rows or CSV. Compare the reader CSV with the requested observations. A reader credit is public. Leave SQL, parameter values and credentials out of the credit. Imported rows do not carry query history.
 
 For a chart already drawn by OpenData's `openchart`, paste the complete JSON result with `spec` and `data` into **New chart**. Review the sample, credit and completeness, then choose **Create snapshot**. Studio keeps the drawing and rows. To save a query for later review, use **Search public data** and review the data plan in Studio.
 
@@ -171,11 +192,12 @@ The check is read-only. The count appears beside the spacing description. Read t
 
 ## Make an alternate without changing the original
 
-Use `read_chart` to get the source ID and revision. Send both to `duplicate_chart`. Omit `operations` to keep the public title and all the chart settings. To try a different headline on the copy, send a batch like this one.
+Use `read_chart` to get the source ID and revision. Send both to `duplicate_chart`. Supply `newId` to name the copy, or Studio generates its ID. Omit `operations` to keep the public title and all the chart settings. To try a different headline on the copy, send a batch like this one.
 
 ```json
 {
   "id": "branches",
+  "newId": "branches-central",
   "revision": 1,
   "operations": [
     {"name":"document.rename","input":{"title":"Central leads library visits"}}
@@ -473,7 +495,7 @@ Geography: us-states (bundled boundaries, not stored in the file). Match columns
 
 ## What the agent sees after a write
 
-Each of `create_chart`, `change_chart` and `replace_data` answers with the change labels, a text report of what was drawn, and usually a PNG of the chart. The picture is left out when the agent passes `image: false`, when the chart can't be drawn, or when a map has more than 4,000 shapes or 4 MB of boundaries, which take the server too long to draw with every write (the report then ends with a sentence saying so; call `render_chart` to draw it). The change is saved either way. `render_chart` refuses a map past 10,000 shapes or 10 MB, the largest upload the editor accepts. The report is measured with the same fonts the picture uses, so its facts about wrapped titles and hidden labels match what's in the image. For the thinning example above, the write returns the label "Add the step “Derived: thinned to 250 points”" and the note "945 → 250 prepared rows". A trimmed example, with an illustrative chart id and colors:
+Each of `create_chart`, `duplicate_chart`, `change_chart` and `replace_data` answers with the change labels, a text report of what was drawn, and usually a PNG of the chart. The picture is left out when the agent passes `image: false`, when the chart can't be drawn, or when a map has more than 4,000 shapes or 4 MB of boundaries, which take the server too long to draw with every write (the report then ends with a sentence saying so; call `render_chart` to draw it). The change is saved either way. `render_chart` refuses a map past 10,000 shapes or 10 MB, the largest upload the editor accepts. The report is measured with the same fonts the picture uses, so its facts about wrapped titles and hidden labels match what's in the image. For the thinning example above, the write returns the label "Add the step “Derived: thinned to 250 points”" and the note "945 → 250 prepared rows". A trimmed example, with an illustrative chart id and colors:
 
 ```text
 Set the title to “Revenue grew in every region”

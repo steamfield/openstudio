@@ -314,7 +314,14 @@ test('a write to a broken draft keeps the receipt and a fresh read gives only th
     const receipt = ['Chart: western', 'Revision: 2', 'Editor: http://127.0.0.1/#/chart/western'];
     expect(
       clean(await client.callTool({ name: 'change_chart', arguments: { id, ...rename } })),
-    ).toEqual(textResult('Rename to “Updated sales”', ...receipt, oldRows));
+    ).toEqual(
+      textResult(
+        'Rename to “Updated sales”',
+        ...receipt,
+        'File: /tmp/example/charts/western.studio.json',
+        oldRows,
+      ),
+    );
     expect(clean(await client.callTool({ name: 'read_chart', arguments: { id } }))).toEqual(
       textResult(oldRows, ...receipt),
     );
@@ -409,6 +416,7 @@ test('replace_data leaves a repair unassigned when another field takes its defau
         'Chart: western',
         'Revision: 2',
         'Editor: http://127.0.0.1/#/chart/western',
+        'File: /tmp/example/charts/western.studio.json',
         oldRows,
       ),
     );

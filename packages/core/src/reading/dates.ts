@@ -158,10 +158,14 @@ function dayPatternMonth(name: string): number {
   return monthNumber(name, MONTH_ABBREVIATIONS) || monthNumber(name, MONTH_NAMES);
 }
 
-/** The patterns worth trying for a column: `YYYY` only under a year-like heading. */
-function candidatePatterns(heading: string): DatePattern[] {
+/** Whether a word in the heading identifies a column of calendar years. */
+export function isYearHeading(heading: string): boolean {
   const words = heading.toLowerCase().match(/\p{L}+/gu) ?? [];
-  const yearLike = words.some((word) => YEAR_HEADING_WORDS.has(word));
+  return words.some((word) => YEAR_HEADING_WORDS.has(word));
+}
+
+function candidatePatterns(heading: string): DatePattern[] {
+  const yearLike = isYearHeading(heading);
   return DETECTION_ORDER.filter((pattern) => pattern !== 'YYYY' || yearLike);
 }
 

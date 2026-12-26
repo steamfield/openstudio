@@ -185,12 +185,12 @@ test.each([
   onTestFinished(() => client.close());
   expect(clean(await client.callTool({ name: 'create_chart', arguments: input }))).toEqual({
     ...textResult(
-      'Input validation error: Invalid arguments for tool create_chart: Supply exactly one of csv, rows or columnar.',
+      'Input validation error: Invalid arguments for tool create_chart: Supply exactly one of csv, rows, columnar or spec.',
     ),
     isError: true,
   });
   expect(await createChart(input, context)).toEqual({
-    ...textResult('Supply exactly one of csv, rows or columnar.'),
+    ...textResult('Supply exactly one of csv, rows, columnar or spec.'),
     isError: true,
   });
   expect(await store.list({ includeDeleted: true })).toEqual([]);
@@ -298,8 +298,7 @@ test.each(ERAS)('%s publishes the columnar shape for both data tools', async (er
   const textList = { type: 'array', items: { type: 'string' } };
   for (const name of ['create_chart', 'replace_data'])
     expect(tools.find((tool) => tool.name === name)?.inputSchema.properties?.columnar).toEqual({
-      description:
-        'An OpenData query_sql result passed unchanged: columns, array rows in column order, and its types, rowCount and truncated. Dates and numbers keep their query types. At most 20,000 complete rows. Supply exactly one of csv, rows or columnar.',
+      description: `An OpenData query_sql result passed unchanged: columns, array rows in column order, and its types, rowCount and truncated. Integer years in year columns become dates. At most 20,000 complete rows. ${name === 'create_chart' ? 'Supply exactly one of csv, rows, columnar or spec.' : 'Supply exactly one of csv, rows or columnar.'}`,
       type: 'object',
       properties: {
         columns: textList,
@@ -322,6 +321,7 @@ test.each(ERAS)('%s publishes the columnar shape for both data tools', async (er
         sources: {},
         caveats: {},
         executionTimeMs: {},
+        execution_time_ms: {},
         resultRef: {},
       },
       required: ['columns', 'rows'],
@@ -340,4 +340,126 @@ test('date and size refusals give a bounded query correction without disclosing 
   expect(() =>
     importedFromColumnar({ columns: ['details'], rows: [['x'.repeat(5_000_001)]] }),
   ).toThrow(new ImportRefusedError(`Choose a document smaller than 5 MB. ${REDUCE}`));
+});
+
+const annual = {
+  columns: ['year', 'value'],
+  types: ['INTEGER', 'DOUBLE'],
+  rows: [
+    [2022, 10],
+    [2023, 11],
+  ],
+  execution_time_ms: 3,
+};
+
+test.each([
+  ['columnar', { columnar: annual }],
+  [
+    'rows',
+    {
+      rows: [
+        { year: 2022, value: 10 },
+        { year: 2023, value: 11 },
+      ],
+    },
+  ],
+] as const)('%s integer years support columns and suggest a line', async (_, source) => {
+  const { client, store } = await mcpClient({ era: 'modern' });
+  onTestFinished(() => client.close());
+  for (const type of ['column', undefined] as const) {
+    const id = type ?? 'suggested';
+    const reply = await client.callTool({
+      name: 'create_chart',
+      arguments: { id, ...source, type },
+    });
+    expect(reply.isError).toBeUndefined();
+    const record = await store.get(id);
+    if (!record) throw new Error('Missing annual chart');
+    const project = parseProject(record.body);
+    expect([
+      project.chartType,
+      project.source.map(({ _rowId, ...row }) => row),
+      project.columns?.year,
+    ]).toEqual([
+      type ?? 'line',
+      [
+        { year: '2022', value: 10 },
+        { year: '2023', value: 11 },
+      ],
+      { format: { type: 'date', date: 'YYYY' }, importedAs: 'year' },
+    ]);
+  }
+});
+
+test('replace_data reads declared integers as years with the REST timing key', async () => {
+  const { client, context, store } = await mcpClient({ era: 'legacy' });
+  onTestFinished(() => client.close());
+  await saveChart(context, 'annual', newChartFromText('year,value\n2020,4'), {
+    expectedRevision: null,
+  });
+  const reply = await client.callTool({
+    name: 'replace_data',
+    arguments: { id: 'annual', columnar: annual },
+  });
+  expect(reply.isError).toBeUndefined();
+  const record = await store.get('annual');
+  if (!record) throw new Error('Missing chart');
+  expect(parseProject(record.body).source.map(({ _rowId, ...row }) => row)).toEqual([
+    { year: '2022', value: 10 },
+    { year: '2023', value: 11 },
+  ]);
+});
+
+test('only whole calendar years under year headings become dates, leaving year 1 to 12 numeric', () => {
+  const columns = [
+    'year',
+    'Fiscal_YEAR',
+    'School-year',
+    'value',
+    'year low',
+    'year high',
+    'year fraction',
+  ];
+  const rows = Array.from({ length: 12 }, (_, i) => [
+    i + 1,
+    i === 0 ? null : 1000,
+    2999,
+    2022,
+    i ? 2020 : 999,
+    i ? 2020 : 3000,
+    i ? 2020 : 2000.5,
+  ]);
+  const imported = importedFromColumnar({ columns, rows, types: columns.map(() => 'INTEGER') });
+  expect(imported.fields).toEqual({
+    year: 'number',
+    Fiscal_YEAR: 'date',
+    'School-year': 'date',
+    value: 'number',
+    'year low': 'number',
+    'year high': 'number',
+    'year fraction': 'number',
+  });
+  expect(imported.rows.map((row) => columns.map((key) => row[key]))).toEqual(
+    rows.map(([year, fiscal, _school, ...rest]) => [
+      year,
+      fiscal === null ? null : '1000',
+      '2999',
+      ...rest,
+    ]),
+  );
+});
+
+test('year-like headings keep formatted numbers in their original units', () => {
+  const imported = importedFromColumnar({ columns: ['year'], rows: [['2022%'], ['2023%']] });
+  expect([imported.fields, imported.rows.map((row) => row.year)]).toEqual([
+    { year: 'number' },
+    [2022, 2023],
+  ]);
+  expect(imported.columns?.year?.format).toMatchObject({ type: 'number', number: { suffix: '%' } });
+});
+
+test('a year heading does not bypass validation of declared date cells', () => {
+  expect(() => importedFromColumnar({ columns: ['year'], types: ['DATE'], rows: [[1]] })).toThrow(
+    'Row 1, column 1 needs a date.',
+  );
 });

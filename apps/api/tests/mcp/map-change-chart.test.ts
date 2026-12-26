@@ -43,6 +43,7 @@ test('with the set unloadable, map.setColorScale applies to a saved map', async 
       'Chart: chart-1',
       'Revision: 2',
       chartLinkLine('http://127.0.0.1', 'chart-1'),
+      'File: /tmp/example/charts/chart-1.studio.json',
       'The chart was saved, but the US states boundaries could not be loaded on the server to report on it or draw it. Call check_chart to try again.',
     ].join('\n\n'),
   });

@@ -232,7 +232,7 @@ test('a row heading with whitespace before a brace remains tabular data', async 
         labels: ['Created Table "What does your data show?"'],
         notes: [
           'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
-          'No chart type fits these columns, so it stays a table.',
+          'No chart type fits these columns, so it stays a table. Name a type from list_chart_types to try it.',
           'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
         project: expected,
@@ -285,7 +285,7 @@ test.each(['modern', 'legacy'] as const)(
       const { tools } = await client.listTools();
       for (const name of ['create_chart', 'replace_data']) {
         expect(tools.find((tool) => tool.name === name)?.inputSchema.properties?.rows).toEqual({
-          description: 'Rows keyed by column name. Supply exactly one of csv, rows or columnar.',
+          description: `Rows keyed by column name. ${name === 'create_chart' ? 'Supply exactly one of csv, rows, columnar or spec.' : 'Supply exactly one of csv, rows or columnar.'}`,
           type: 'array',
           items: {
             type: 'object',

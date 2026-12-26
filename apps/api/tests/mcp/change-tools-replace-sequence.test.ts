@@ -37,6 +37,7 @@ test('a confirmed broken draft retains the point note reminder and reports the s
     'Chart: rates',
     'Revision: 2',
     'Editor: http://127.0.0.1/#/chart/rates',
+    'File: /tmp/example/charts/rates.studio.json',
     'Showing previous data. Filter needs Area. Repair the recipe before using these rows.',
   ]);
 });

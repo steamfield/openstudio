@@ -1,3 +1,5 @@
+/** Formats tool responses and reports expected and unexpected failures. */
+
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
 import { GeographyLoadError, ProjectFormatError } from '@openstudio/core/errors';
@@ -11,6 +13,7 @@ import { measureFor } from '@openstudio/core/render-report/measure';
 import { sequenceReport } from '@openstudio/core/sequence';
 
 import { chartPath } from '@openstudio/library/chart-link';
+import { PLACE_ID } from '@openstudio/library/folder-settings';
 import { statusFor } from '@openstudio/library/wire';
 import { stdSerializers } from 'pino';
 import type { Logger } from '../logging';
@@ -136,6 +139,20 @@ async function shownProject(
   }
 }
 
+/** The saved chart's location, including the site's markup only for a new file. */
+export function savedChartLines(
+  { folder, origin }: ToolContext,
+  { id, revision }: { id: string; revision: number },
+  created = false,
+): string[] {
+  const lines = [`Chart: ${id}`, `Revision: ${revision}`, chartLinkLine(origin, id)];
+  if (!folder) return lines;
+  lines.push(`File: ${folder.path.replace(/\/$/, '')}/charts/${id}.studio.json`);
+  const place = created && folder.settings().settings.place;
+  if (place) lines.push(`For the page: ${place.replaceAll(PLACE_ID, id)}`);
+  return lines;
+}
+
 /** Saved changes, their measured report and an optional chart-size picture. */
 export async function writeResult(
   context: ToolContext,
@@ -143,6 +160,7 @@ export async function writeResult(
     id: string;
     revision: number;
     labels: string[];
+    created?: boolean;
     notes?: string[];
     project: StudioProject;
     image?: boolean;
@@ -151,9 +169,7 @@ export async function writeResult(
   const saved = [
     ...written.labels,
     ...(written.notes ?? []),
-    `Chart: ${written.id}`,
-    `Revision: ${written.revision}`,
-    chartLinkLine(context.origin, written.id),
+    ...savedChartLines(context, written, written.created),
   ];
   const shown = await shownProject(context, written.project);
   if (!shown.ok) return textResult(...saved, shown.note);

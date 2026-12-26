@@ -665,10 +665,11 @@ test('the complete current consequences are required before a broken draft can b
   }
   const saved = await replace({ revision: 1, accept: [...codes].reverse() });
   expect(saved.isError).toBeUndefined();
-  expect(textOf(saved).split('\n\n').slice(-4)).toEqual([
+  expect(textOf(saved).split('\n\n').slice(-5)).toEqual([
     'Chart: rates',
     'Revision: 2',
     'Editor: http://127.0.0.1/#/chart/rates',
+    'File: /tmp/example/charts/rates.studio.json',
     'Showing previous data. Filter needs Region. Repair the recipe before using these rows.',
   ]);
   expect(await store.get(id)).toMatchObject({ meta: { revision: 2 } });

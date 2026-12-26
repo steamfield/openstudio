@@ -1,3 +1,5 @@
+/** Resolves chart targets and saves revisions for the chart tools. */
+
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import { requireCurrentRows } from '@openstudio/core/preparation';
@@ -17,6 +19,53 @@ export const NO_VISIBLE_EDITOR =
 /** The model-facing description of every tool's optional chart id. */
 export const CHART_ID_DESCRIPTION =
   'Use the ID from list_charts or read_chart, including for a background tab. Omit it only to target the most recently active visible editor tab. If unsure, ask before writing.';
+
+/** The correction for a caller-supplied id that cannot name a chart file. */
+export const INVALID_CHART_ID = 'Use 1 to 64 letters, digits or hyphens for the chart id.';
+
+function takenId(id: string): string {
+  return `A chart called ${id} exists. Read it with read_chart and use change_chart.`;
+}
+
+/**
+ * Checks the destination before importing data, reading a source or applying operations.
+ * @throws {OperationInputError} When the requested id is invalid, in use or in Trash.
+ * @throws {Error} When the id generator fails or the store cannot read metadata.
+ */
+export async function availableChartId(context: ToolContext, requested: unknown): Promise<string> {
+  const id = requested === undefined ? context.newId() : requested;
+  if (typeof id !== 'string' || !isChartId(id)) {
+    if (requested === undefined) throw new Error('The chart id generator returned an invalid id.');
+    throw new OperationInputError(INVALID_CHART_ID);
+  }
+  const meta = await context.store.getMeta(id);
+  if (!meta) return id;
+  if (meta.deletedAt !== undefined)
+    throw new OperationInputError(
+      `${id} is in Trash. The author can restore it in the editor, or choose another id.`,
+    );
+  throw new OperationInputError(takenId(id));
+}
+
+/**
+ * Saves a new chart only if its id is still free.
+ * @throws {OperationInputError} When another write claimed the id after the check.
+ * @throws {Error} When the project cannot be serialized or the store cannot save it.
+ */
+export async function saveNewChart(
+  context: ToolContext,
+  id: string,
+  project: StudioProject,
+  origin?: PutOptions['origin'],
+): Promise<ChartMeta> {
+  try {
+    return await saveChart(context, id, project, { expectedRevision: null, origin });
+  } catch (cause) {
+    if (!(cause instanceof StaleWriteError) || (cause.current && cause.current.id !== id))
+      throw cause;
+    throw new OperationInputError(takenId(id), { cause });
+  }
+}
 
 /** Omitted ids target the chart in the most recently visible editor tab. */
 export function resolveChartId(input: { id?: string }, context: ToolContext): string {

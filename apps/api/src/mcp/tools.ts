@@ -1,3 +1,5 @@
+/** Publishes the MCP tool descriptions, input schemas and handlers. */
+
 import { z } from '@hono/zod-openapi';
 import {
   AGGREGATES,
@@ -7,15 +9,18 @@ import {
 } from '@openstudio/core/assistant/compute-schema';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
 import { BUNDLED_GEOGRAPHY_IDS } from '@openstudio/core/geography/types';
-import { isPlainObjectList } from '@openstudio/core/project-format/fields';
+import { isPlainObject, isPlainObjectList } from '@openstudio/core/project-format/fields';
+import { CHART_ID_PATTERN } from '@openstudio/library/chart-id';
 import { changeChart, replaceData } from './change-tools';
-import { CHART_ID_DESCRIPTION } from './chart-target';
+import { CHART_ID_DESCRIPTION, INVALID_CHART_ID } from './chart-target';
 import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
 import {
   columnarProblem,
   DATA_SOURCE_MESSAGE,
   QUERY_METADATA,
+  REPLACEMENT_SOURCE_MESSAGE,
   suppliesOneSource,
+  suppliesReplacement,
 } from './columnar';
 import { duplicateChart } from './duplicate-chart';
 import {
@@ -46,11 +51,9 @@ const write = {
   revision: z.number().int().positive().optional().describe('Refuse if this revision has changed.'),
   image: z.boolean().optional().describe('Include a PNG with the report (default true).'),
 };
-const data = {
-  csv: z
-    .string()
-    .optional()
-    .describe('CSV text with a header row. Supply exactly one of csv, rows or columnar.'),
+const newChartId = z.string().regex(CHART_ID_PATTERN, INVALID_CHART_ID).optional();
+const dataSources = (message: string) => ({
+  csv: z.string().optional().describe(`CSV text with a header row. ${message}`),
   // Array rows, such as an OpenData result's, fail one issue with a conversion example rather than
   // one issue per row; keyed rows pass to the precise element schema, which is the published shape.
   rows: z
@@ -67,7 +70,7 @@ const data = {
       z.array(z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))),
     )
     .optional()
-    .describe('Rows keyed by column name. Supply exactly one of csv, rows or columnar.'),
+    .describe(`Rows keyed by column name. ${message}`),
   // One issue with a correction for the whole result, so a ragged or truncated result of thousands
   // of rows answers in one sentence; the inner schema is the published shape.
   columnar: z
@@ -93,10 +96,9 @@ const data = {
     )
     .optional()
     .describe(
-      'An OpenData query_sql result passed unchanged: columns, array rows in column order, and its types, rowCount and truncated. Dates and numbers keep their query types. At most 20,000 complete rows. Supply exactly one of csv, rows or columnar.',
+      `An OpenData query_sql result passed unchanged: columns, array rows in column order, and its types, rowCount and truncated. Integer years in year columns become dates. At most 20,000 complete rows. ${message}`,
     ),
-};
-const dataMessage = { message: DATA_SOURCE_MESSAGE };
+});
 const sort = z.strictObject({ field: z.string(), order: z.enum(['ascending', 'descending']) });
 const names = z.array(z.string());
 const summary = z.array(
@@ -163,6 +165,7 @@ const transform = z.union([
   z.strictObject({ fold: names, as: z.array(z.string()).length(2).optional() }),
 ]);
 
+/** Tools offered by the server in discovery order. */
 export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'list_chart_types',
@@ -174,7 +177,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'list_charts',
     description:
-      'List live charts in the folder, optionally matching their titles or narrowed to one project. Returns chart ids, metadata and the project each filed chart is in, so you can choose a chart to read, edit or move.',
+      'List live charts in the folder, filtering by title or id and optionally by project. Returns chart ids, metadata and the project each filed chart is in, so you can choose a chart to read, edit or move.',
     inputSchema: z.strictObject({
       query: z.string().optional(),
       projectId: z.string().optional().describe('A project id from list_projects.'),
@@ -199,10 +202,20 @@ export const MCP_TOOLS: readonly McpTool[] = [
   },
   {
     name: 'create_chart',
-    description: `Create a chart from CSV text, rows or an OpenData columnar result, choosing a suggested type unless you name one. Returns the id, editor link, revision and render report; a chart with no suitable suggestion stays a table. A choropleth map (colors regions by a value) and a symbol map (sized points placed by latitude and longitude columns or by place) both need geography, the boundary set they match places to or draw on: ${BUNDLED_GEOGRAPHY_IDS.join(', ')}.`,
+    description: `Create a chart from csv, rows, an OpenData columnar result or an OpenChart spec, keeping the spec’s type or suggesting one for data unless you name a type. Returns the id, editor link, revision and report, plus the file path and page markup when available. A choropleth map (colors regions by a value) and a symbol map (sized points placed by latitude and longitude columns or by place) both need geography, the boundary set they match places to or draw on: ${BUNDLED_GEOGRAPHY_IDS.join(', ')}.`,
     inputSchema: z
       .strictObject({
-        ...data,
+        ...dataSources(DATA_SOURCE_MESSAGE),
+        id: newChartId.describe(
+          'New chart id, 1 to 64 letters, digits or hyphens. Omit to generate one.',
+        ),
+        // A record schema drops __proto__ before the importer can refuse it.
+        spec: z
+          .unknown()
+          .refine(isPlainObject, 'Supply one OpenChart spec as an object.')
+          .meta({ type: 'object' })
+          .optional()
+          .describe(`An OpenChart spec with inline data. ${DATA_SOURCE_MESSAGE}`),
         type: z.enum(CHART_TYPE_METADATA.map(({ id }) => id)).optional(),
         geography: z
           .enum(BUNDLED_GEOGRAPHY_IDS)
@@ -218,7 +231,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
           .optional()
           .describe('Ask a visible editor tab to open the chart (default true).'),
       })
-      .refine(suppliesOneSource, dataMessage),
+      .refine(suppliesOneSource, { message: DATA_SOURCE_MESSAGE }),
     handler: createChart,
   },
   {
@@ -234,9 +247,10 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'duplicate_chart',
     description:
-      "Save a copy of a chart under a new ID, exactly as it was at the revision read_chart returned, optionally applying operation calls to the copy only; the source chart and the open editor stay as they are. Returns both charts' IDs, revisions and editor links. Without a project name, the copy stays in the source’s active project. The copy is taken when the call reads the source, so later edits to the source are not in it; if a call's outcome is unclear, check list_charts for the copy before duplicating again.",
+      "Copy a chart at the revision read_chart returned, optionally naming the copy with newId and applying operations to it alone. Returns both charts' IDs, revisions and links, plus the copy's file and page line when available. Without a project name the copy stays in the source’s active project.",
     inputSchema: z.strictObject({
       id: z.string().describe('The source chart ID from list_charts or read_chart.'),
+      newId: newChartId.describe('The copy’s id. Omit to generate one.'),
       revision: z
         .number()
         .int()
@@ -257,7 +271,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
     inputSchema: z
       .strictObject({
         ...write,
-        ...data,
+        ...dataSources(REPLACEMENT_SOURCE_MESSAGE),
         mapping: z
           .record(z.string(), z.string())
           .optional()
@@ -276,7 +290,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
             'Confirm exactly the current consequence codes with the reviewed data and choices. Omit preview.',
           ),
       })
-      .refine(suppliesOneSource, dataMessage),
+      .refine(suppliesReplacement, { message: REPLACEMENT_SOURCE_MESSAGE }),
     handler: replaceData,
   },
   {

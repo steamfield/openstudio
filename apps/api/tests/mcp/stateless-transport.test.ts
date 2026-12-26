@@ -214,7 +214,7 @@ test('unknown tools remain protocol errors and invalid schemas are refused by th
     },
     {
       params: { name: 'create_chart', arguments: {} },
-      message: 'Supply exactly one of csv, rows or columnar.',
+      message: 'Supply exactly one of csv, rows, columnar or spec.',
     },
   ]) {
     const res = await post({ jsonrpc: '2.0', id: 1, method: 'tools/call', params });

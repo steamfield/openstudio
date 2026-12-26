@@ -37,7 +37,11 @@ Agents change charts only through core operations, the same ones the editor's co
 
 Saves go through `saveChart` in `chart-target.ts`, which mirrors the HTTP chart routes: a store that derives its own metadata gets the body only, and the others get `deriveMeta`. Every save names the revision it was based on. When the editor saved in between, the store refuses with `StaleWriteError`, and `applyAndSave` reads the chart again and applies the same calls once more. A second collision goes back to the agent as a refusal. If the agent passed an explicit `revision` that is already stale, it is refused at once, because the agent asked for that exact base.
 
-`duplicate_chart` pins a single source read. It applies the same allowed calls to that detached project and passes only the project body to the destination save, with `expectedRevision: null`. This is a snapshot. The store has no two-ID transaction, so later source edits can finish before the copy saves. There is no retry or request to open a tab.
+`create_chart` imports one of `csv`, `rows`, `columnar` or `spec`. The first three start as tables. The last goes through `linkedChart`, which preserves an authored theme. The folder supplies a missing theme and height. An explicit `type` is applied after import. When creating or replacing data, keyed rows use CSV detection and typed OpenData results use the same year headings and range.
+
+`create_chart` and `duplicate_chart` check the requested or generated destination ID with `getMeta` before importing or copying. A live ID points the agent to `read_chart` and `change_chart`. A deleted ID points the author to Trash. A competing insert still fails the conditional save. `list_charts` matches the query against IDs and titles.
+
+`duplicate_chart` pins a single source read. `id` names the source. `newId` names the copy, which otherwise gets a generated ID. It applies the same allowed calls to that detached project and passes only the project body to the destination save, with `expectedRevision: null`. This is a snapshot. The store has no two-ID transaction, so later source edits can finish before the copy saves. There is no retry or request to open a tab.
 
 `applyReplacement` runs inside this retry loop. On each attempt it validates mapping targets against the live project, applies `data.replaceData` once in memory, and calls core's `reviewReplacement` on the actual result. A prepared map gets its bundled boundaries on a temporary copy for review. A broken recipe gets a diagnosis without inspecting stale rows. The agent sees redacted review notices in place of the editor's operation notice.
 
@@ -51,7 +55,7 @@ Errors split the same way as everywhere else in OpenStudio. Typed refusals (a mi
 
 ## Feedback: a report and a picture
 
-A successful write returns the change labels and revision. A prepared chart also gets a render report and, when drawing succeeds and the agent allows it, a PNG. `check_chart` returns the report alone and `render_chart` the picture with any font or playback warnings.
+A successful write returns the change labels and revision. In a folder it also names the absolute file path. A new chart or copy includes the folder's `place` line when configured, with every `{id}` replaced by the saved ID. A prepared chart also gets a render report and, when drawing succeeds and the agent allows it, a PNG. `check_chart` returns the report alone and `render_chart` the picture with any font or playback warnings.
 
 Plain checks return the resolved ID and revision. Checks and renders compare any requested revision against one live read of the named chart before loading boundaries. A proposed batch requires both fields and its preview names the base revision. It goes through the same operation checks as a write and returns a report without calling `saveChart`. The same revision is mandatory for a `change_chart` batch containing a sequence operation.
 

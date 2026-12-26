@@ -135,6 +135,9 @@ test.each(['modern', 'legacy'] as const)(
         clean(await client.callTool({ name: 'list_charts', arguments: { query: 'rEvEnUe' } })),
       ).toEqual(textResult(`1 chart\n${lines.find((line) => line.startsWith('second  '))}`));
       expect(
+        clean(await client.callTool({ name: 'list_charts', arguments: { query: 'eCoN' } })),
+      ).toEqual(textResult(`1 chart\n${lines.find((line) => line.startsWith('second  '))}`));
+      expect(
         clean(await client.callTool({ name: 'list_charts', arguments: { query: 'absent' } })),
       ).toEqual(textResult('No charts match "absent".'));
       expect(

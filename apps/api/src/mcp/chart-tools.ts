@@ -1,27 +1,32 @@
+/** Lists and reads charts, and applies the requested type and title to a new chart. */
+
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { checkAnnual, lineSpacing } from '@openstudio/core/annual-continuity';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
 import { withheldColumns } from '@openstudio/core/assistant/withheld';
 import { measureSummary } from '@openstudio/core/chart-types/measure';
 import { CHART_TYPE_METADATA, GALLERY_GROUPS } from '@openstudio/core/chart-types/metadata';
-import { ImportRefusedError } from '@openstudio/core/errors';
 import { BUNDLED_GEOGRAPHY_IDS } from '@openstudio/core/geography/types';
 import { orList } from '@openstudio/core/geography/wording';
-import { isJsonDocument, newChartFromText, tableProject } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { requireCurrentRows } from '@openstudio/core/preparation';
-import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project';
+import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { NewerProjectError } from '@openstudio/core/project-format/version';
 import { sequenceWithheld } from '@openstudio/core/sequence';
 import { folderStartingTheme } from '@openstudio/core/theme/chart-theme';
 import type { StartingTheme } from '@openstudio/core/theme/types';
-import { isChartId } from '@openstudio/library/chart-id';
 import { type LibraryProject, ProjectError } from '@openstudio/library/projects';
-import { NO_VISIBLE_EDITOR, readLiveChart, resolveChartId, saveChart } from './chart-target';
-import { DATA_SOURCE_MESSAGE, importedFromColumnar, suppliesOneSource } from './columnar';
+import { createInput } from './chart-source';
+import {
+  availableChartId,
+  NO_VISIBLE_EDITOR,
+  readLiveChart,
+  resolveChartId,
+  saveNewChart,
+} from './chart-target';
 import { geographySummary } from './geography-summary';
 import { fileSavedChart, filingLabel, requestedDestination } from './project-filing';
 import { publicationSummary } from './publication-summary';
@@ -33,7 +38,6 @@ import {
   thrownFailure,
   writeResult,
 } from './results';
-import { rowsText } from './rows-csv';
 import { operationContext, type ToolContext } from './run';
 import { tableSummary } from './table-summary';
 import { themeSummary } from './theme-summary';
@@ -72,6 +76,7 @@ function typeLine(id: string): string {
   return `${line}${roles || 'none'}. ${needs} ${orList([...BUNDLED_GEOGRAPHY_IDS])}.`;
 }
 
+/** Lists gallery types and the columns and geography they need. */
 export async function listChartTypes(): Promise<CallToolResult> {
   return textResult(
     GALLERY_GROUPS.map((group) => [group.name, ...groupTypes(group).map(typeLine)].join('\n')).join(
@@ -105,6 +110,7 @@ async function projectsForListing(
   return projects;
 }
 
+/** Lists live charts by project, title or id. */
 export async function listCharts(input: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
     const query =
@@ -112,12 +118,13 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
     const projectId =
       isPlainObject(input) && typeof input.projectId === 'string' ? input.projectId : undefined;
     const projects = await projectsForListing(context, projectId);
+    const match = query.toLowerCase();
     const charts = (await context.store.list())
       .filter(
         (meta) =>
           meta.deletedAt === undefined &&
           (projectId === undefined || meta.projectId === projectId) &&
-          meta.title.toLowerCase().includes(query.toLowerCase()),
+          (meta.title.toLowerCase().includes(match) || meta.id.toLowerCase().includes(match)),
       )
       .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
     if (!charts.length) return textResult(emptyListing(query, projects.get(projectId ?? '')));
@@ -139,7 +146,7 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
   }
 }
 
-/** The sentence for a listing with no charts, naming the title query and project it was narrowed to. */
+/** The sentence for a listing with no charts, naming the query and project it was narrowed to. */
 function emptyListing(query: string, project: LibraryProject | undefined): string {
   if (project)
     return query
@@ -148,6 +155,7 @@ function emptyListing(query: string, project: LibraryProject | undefined): strin
   return query ? `No charts match "${query}".` : 'No charts in this folder.';
 }
 
+/** Describes the current chart or a requested sequence step. */
 export async function readChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
     const id = isPlainObject(input) && typeof input.id === 'string' ? input.id : undefined;
@@ -220,32 +228,6 @@ function stepDetail(
 }
 
 /**
- * The checked input and the new table it brings: a columnar result through core's typed
- * converter, or CSV and rows (as CSV) through the text importer, which also reads JSON documents.
- * @throws {ImportRefusedError} When the data inputs are missing, conflict or are refused on import.
- */
-function createInput(
-  input: unknown,
-  theme?: StartingTheme,
-): Record<string, unknown> & { project: StudioProject; fromJson: boolean } {
-  if (!isPlainObject(input) || !suppliesOneSource(input))
-    throw new ImportRefusedError(DATA_SOURCE_MESSAGE);
-  if (input.type !== undefined && !CHART_TYPE_METADATA.some(({ id }) => id === input.type))
-    throw new ImportRefusedError('Choose a chart type from list_chart_types.');
-  if (input.columnar !== undefined)
-    return {
-      ...input,
-      project: tableProject(importedFromColumnar(input.columnar), theme),
-      fromJson: false,
-    };
-  const text = input.csv === undefined ? rowsText(input.rows) : input.csv;
-  if (typeof text !== 'string') throw new ImportRefusedError('Supply CSV as text.');
-  if (new TextEncoder().encode(text).byteLength > MAX_PROJECT_BYTES)
-    throw new ImportRefusedError('Choose a document smaller than 20 MB.');
-  return { ...input, project: newChartFromText(text, theme), fromJson: isJsonDocument(text) };
-}
-
-/**
  * The first type chosen for a new chart: the named one, with its geography for a map once that
  * set has loaded, or else the first suggestion. Undefined for a JSON document with no type named.
  * @throws {GeographyLoadError} When the map's set fails to load.
@@ -283,21 +265,27 @@ function createdNotes(
   noSuggestion: boolean,
   problem?: string | null,
 ): string[] {
-  return [
-    themeSummary(project),
-    ...(problem ? [problem] : []),
-    ...(noSuggestion ? ['No chart type fits these columns, so it stays a table.'] : []),
-    ...(input.type === undefined && input.geography !== undefined
-      ? ['geography was ignored: set type to choropleth or symbolMap to make a map.']
-      : []),
-  ];
+  const notes = [themeSummary(project)];
+  if (problem) notes.push(problem);
+  if (!input.fromJson && input.type === undefined && project.chartType === 'table') {
+    const reason = noSuggestion
+      ? 'No chart type fits these columns, so it stays a table.'
+      : 'Studio suggested a table.';
+    notes.push(`${reason} Name a type from list_chart_types to try it.`);
+  }
+  if (input.type === undefined && input.geography !== undefined)
+    notes.push('geography was ignored: set type to choropleth or symbolMap to make a map.');
+  const measure = measureSummary(project, withheldColumns(project).rows);
+  if (measure) notes.push(`Showing ${measure}`);
+  return notes;
 }
 
 /** Starts a chart from data in the folder's theme or opens an existing JSON document. */
 export async function createChart(raw: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
-    const problem = context.folder?.settings().problem;
-    const input = createInput(raw, folderTheme(context));
+    const id = await availableChartId(context, isPlainObject(raw) ? raw.id : undefined);
+    const folder = context.folder?.settings();
+    const input = createInput(raw, folderTheme(context), folder?.settings.height);
     const { fromJson } = input;
     // `input.project` is the imported StudioProject, so the destination name is read from `raw`.
     const destination = await requestedDestination(context, raw);
@@ -319,17 +307,14 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
       if (!renamed.ok) return operationFailure(renamed, context.logger);
       project = renamed.project;
     }
-    const id = context.newId();
-    if (!isChartId(id)) throw new Error('The chart id generator returned an invalid id.');
-    const notes = createdNotes(input, project, noSuggestion, problem);
-    const measure = measureSummary(project, withheldColumns(project).rows);
-    if (measure) notes.push(`Showing ${measure}`);
-    const meta = await saveChart(context, id, project, { expectedRevision: null });
+    const notes = createdNotes(input, project, noSuggestion, folder?.problem);
+    const meta = await saveNewChart(context, id, project);
     if (destination) notes.push(await fileSavedChart(context, id, destination));
     if (input.open !== false && !context.requestOpen(id)) notes.push(NO_VISIBLE_EDITOR);
     return await writeResult(context, {
       id,
       revision: meta.revision,
+      created: true,
       labels: [`Created ${meta.typeLabel} "${meta.title}"`],
       notes,
       project,

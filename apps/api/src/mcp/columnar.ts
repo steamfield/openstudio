@@ -1,9 +1,10 @@
 /**
  * The `columnar` data input: an OpenData query result passed through unchanged. It is checked
  * here, in fixed words that never echo a submitted value, and then imported by core's shared
- * converter, so dates and numbers keep their query types without a trip through CSV.
+ * converter. Integer years get the same reading as a year column in CSV.
  */
 
+import { withIntegerYears } from '@openstudio/core/chart-link/linked-years';
 import type { ImportedData } from '@openstudio/core/document';
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { MAX_IMPORT_ROWS } from '@openstudio/core/import/limits';
@@ -25,6 +26,7 @@ export const QUERY_METADATA = [
   'sources',
   'caveats',
   'executionTimeMs',
+  'execution_time_ms',
   'resultRef',
 ] as const;
 
@@ -43,17 +45,25 @@ const COLUMNAR_KEYS = new Set([
   'warnings',
 ]);
 
-/** Shown when a data tool gets none or more than one of its three data inputs. */
-export const DATA_SOURCE_MESSAGE = 'Supply exactly one of csv, rows or columnar.';
+/** The sources a new chart can start from. */
+export const DATA_SOURCE_MESSAGE = 'Supply exactly one of csv, rows, columnar or spec.';
+
+/** Replacement takes rows only, leaving the existing drawing in place. */
+export const REPLACEMENT_SOURCE_MESSAGE = 'Supply exactly one of csv, rows or columnar.';
 
 const SHAPE_MESSAGE =
   'Supply columnar as the query result unchanged: { columns, rows, types, rowCount, truncated }, with columns a list of names and rows a list of arrays.';
 const REDUCE_ADVICE =
   'Reduce it in the query instead of cutting it with LIMIT: group by the categories the chart shows, or bucket time per series (for example date_trunc by week or month) and keep each bucket’s min and max beside its value so peaks survive.';
 
-/** True when exactly one of `csv`, `rows` and `columnar` is present. */
+/** Whether exactly one source for a new chart is present. */
 export function suppliesOneSource(input: Record<string, unknown>): boolean {
-  return ['csv', 'rows', 'columnar'].filter((key) => input[key] !== undefined).length === 1;
+  return ['csv', 'rows', 'columnar', 'spec'].filter((key) => input[key] !== undefined).length === 1;
+}
+
+/** Whether exactly one tabular source is present for a replacement. */
+export function suppliesReplacement(input: Record<string, unknown>): boolean {
+  return input.spec === undefined && suppliesOneSource(input);
 }
 
 /** The first correction for a columnar input, or undefined when it can be imported. */
@@ -81,7 +91,7 @@ export function importedFromColumnar(value: unknown): ImportedData {
     types?: string[];
   };
   try {
-    return importedFromResult({ columns, rows, types });
+    return importedFromResult(withIntegerYears({ columns, rows, types }));
   } catch (error) {
     if (
       error instanceof ImportRefusedError &&

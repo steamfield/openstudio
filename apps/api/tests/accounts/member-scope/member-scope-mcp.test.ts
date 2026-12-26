@@ -117,7 +117,7 @@ test('MCP creation opens only a tab of the request member when another member re
           labels: [`Created ${saved.meta.typeLabel} "${saved.meta.title}"`],
           notes: [
             'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
-            'No chart type fits these columns, so it stays a table.',
+            'No chart type fits these columns, so it stays a table. Name a type from list_chart_types to try it.',
           ],
           project: parseProject(saved.body),
         })),

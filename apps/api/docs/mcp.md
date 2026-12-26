@@ -26,6 +26,7 @@ what an author sees is in [Working with an agent](../../../docs/agents.md).
 | `src/mcp/operation-areas.ts`       | Operation areas and filtering from the assistant allowlist                                            |
 | `src/mcp/theme-summary.ts`         | Saved theme reference and directions for switching themes in the editor                               |
 | `src/mcp/chart-tools.ts`           | `list_chart_types`, `list_charts`, `read_chart`, `create_chart`                                       |
+| `src/mcp/chart-source.ts`          | Imports one of `csv`, `rows`, `columnar` or `spec` for `create_chart`                                 |
 | `src/mcp/duplicate-chart.ts`       | `duplicate_chart` takes a pinned snapshot and writes only the new ID                                  |
 | `src/mcp/change-tools.ts`          | `change_chart`, `replace_data`, and `applyAndSave` (apply, save, one retry)                           |
 | `src/mcp/inspect-tools.ts`         | `list_operations`, `compute_rows`, `check_chart`, `render_chart`                                      |
@@ -46,6 +47,21 @@ signed-in member is the actor and the creator-or-admin rule applies. `delete_pro
 store's restore receipt on the server. `create_chart` and `duplicate_chart` take an exact project
 name, refuse a missing or archived one before saving, and move the new chart after the save; a
 move that fails then is reported with the saved chart's id instead of undoing the save.
+
+`list_charts` matches `query` against titles and ids, ignoring case. For a new chart,
+`availableChartId` checks `getMeta` before import or copy, including Trash.
+`saveNewChart` uses `expectedRevision: null` and reports a lost race as an id in use.
+With `duplicate_chart`, `id` and `revision` pin the original and `newId` names the copy.
+
+`create_chart` takes a single OpenChart object as `spec`. The link reader imports it
+before any explicit type change. It keeps the spec's own theme and dimensions and
+uses folder defaults for a missing theme or height. `replace_data` accepts only
+`csv`, `rows` or `columnar`. Both tools recognize integer years from 1000 to 2999
+under year headings, even in typed results with `execution_time_ms`.
+
+`savedChartLines` adds the absolute file path for folder writes. On a new chart or
+copy it also expands `{id}` in the optional `place` setting. Accounts mode has no
+folder and returns neither line.
 
 Read charts with `readLiveChart`: trashed charts count as missing. Save with
 `saveChart`, which matches the HTTP route's `deriveMeta` branch and requires an

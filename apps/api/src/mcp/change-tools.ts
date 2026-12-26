@@ -1,3 +1,5 @@
+/** Applies chart edits and source replacements against the current revision. */
+
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { assistantTools } from '@openstudio/core/assistant/tools';
@@ -37,7 +39,7 @@ import {
   resolveChartId,
   saveChart,
 } from './chart-target';
-import { DATA_SOURCE_MESSAGE, importedFromColumnar, suppliesOneSource } from './columnar';
+import { importedFromColumnar, REPLACEMENT_SOURCE_MESSAGE, suppliesReplacement } from './columnar';
 import { atFolderWidth } from './picture-size';
 import { measuredReport } from './render';
 import { agentInput, operationFailure, reportParts, textResult, writeResult } from './results';
@@ -402,7 +404,7 @@ export async function replaceData(input: unknown, context: ToolContext): Promise
     if (preview && accept !== undefined)
       throw new OperationInputError('Omit accept when previewing a replacement.');
     const id = resolveChartId({ id: suppliedId }, context);
-    if (!suppliesOneSource(value)) throw new OperationInputError(DATA_SOURCE_MESSAGE);
+    if (!suppliesReplacement(value)) throw new OperationInputError(REPLACEMENT_SOURCE_MESSAGE);
     const imported =
       value.columnar !== undefined
         ? importedFromColumnar(value.columnar)

@@ -52,30 +52,29 @@ function schemaFor(name: string) {
   return tool.inputSchema;
 }
 
-test.each(['create_chart', 'replace_data'])(
-  '%s accepts exactly one of csv, rows or columnar',
-  (name) => {
-    const schema = schemaFor(name);
-    for (const input of [
-      { csv: 'region,value\nNorth,12' },
-      { rows: [{ region: 'North', value: 12 }] },
-      { columnar: { columns: ['region', 'value'], rows: [['North', 12]], rowCount: 1 } },
-    ])
-      expect<unknown>(schema.safeParse(input)).toEqual({ success: true, data: input });
-    for (const input of [
-      {},
-      { csv: 'region,value\nNorth,12', rows: [] },
-      { rows: [{ region: 'North' }], columnar: { columns: ['region'], rows: [['North']] } },
-    ]) {
-      const parsed = schema.safeParse(input);
-      expect(parsed.success).toBe(false);
-      if (!parsed.success)
-        expect(parsed.error.issues.map(({ message }) => message)).toEqual([
-          'Supply exactly one of csv, rows or columnar.',
-        ]);
-    }
-  },
-);
+test.each(['create_chart', 'replace_data'])('%s accepts exactly one source', (name) => {
+  const schema = schemaFor(name);
+  for (const input of [
+    { csv: 'region,value\nNorth,12' },
+    { rows: [{ region: 'North', value: 12 }] },
+    { columnar: { columns: ['region', 'value'], rows: [['North', 12]], rowCount: 1 } },
+  ])
+    expect<unknown>(schema.safeParse(input)).toEqual({ success: true, data: input });
+  for (const input of [
+    {},
+    { csv: 'region,value\nNorth,12', rows: [] },
+    { rows: [{ region: 'North' }], columnar: { columns: ['region'], rows: [['North']] } },
+  ]) {
+    const parsed = schema.safeParse(input);
+    expect(parsed.success).toBe(false);
+    if (!parsed.success)
+      expect(parsed.error.issues.map(({ message }) => message)).toEqual([
+        name === 'create_chart'
+          ? 'Supply exactly one of csv, rows, columnar or spec.'
+          : 'Supply exactly one of csv, rows or columnar.',
+      ]);
+  }
+});
 
 test('list_charts accepts the planned title query', () => {
   expect<unknown>(schemaFor('list_charts').safeParse({ query: 'Revenue' })).toEqual({
@@ -347,6 +346,7 @@ test.each(['modern', 'legacy'] as const)(
       expect(targets).toEqual({
         read_chart: description,
         change_chart: description,
+        create_chart: 'New chart id, 1 to 64 letters, digits or hyphens. Omit to generate one.',
         duplicate_chart: 'The source chart ID from list_charts or read_chart.',
         replace_data: description,
         compute_rows: description,

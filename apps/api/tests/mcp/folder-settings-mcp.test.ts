@@ -26,7 +26,12 @@ const theme = {
   config: { colors: { text: { light: '#111111', dark: '#eeeeee' } } },
   footer: { attribution: false, brand: 'City desk' },
 } as const;
-const settings = { theme: 'desk.theme.json', width: 680, height: 510 };
+const settings = {
+  place: '<Figure chart="{id}" key="{id}" />',
+  theme: 'desk.theme.json',
+  width: 680,
+  height: 510,
+};
 const id = 'draft';
 const operations = [{ name: 'chartType.choose', input: { type: 'bar' } }] as const;
 
@@ -225,4 +230,88 @@ test('settled checks and pictures agree at folder and phone widths', async () =>
   const draw = await client.callTool({ name: 'render_chart', arguments: step });
   expect(draw.content[0]).toEqual({ type: 'text', text: sizes(check)[0] });
   expect(textOf(draw).match(/viewBox="0 0 [\d.]+ [\d.]+"/)?.[0]).toBe('viewBox="0 0 680 480"');
+});
+
+test('the folder supplies the missing theme and height of a spec', async () => {
+  const { client, saved } = await desk('modern', false);
+  const { theme: _theme, ...spec } = revenueSpec;
+  const reply = await client.callTool({ name: 'create_chart', arguments: { spec, id: 'revenue' } });
+  expect(reply.isError).toBeUndefined();
+  const project = await saved('revenue');
+  expect(project.theme).toEqual({ ref: { id: 'desk', name: 'Desk' }, darkMode: 'auto' });
+  expect(project.spec).toEqual({
+    ...spec,
+    theme: theme.config,
+    height: 510,
+    watermark: false,
+    chrome: { ...spec.chrome, brand: 'City desk' },
+  });
+});
+
+test('a spec keeps its own theme and height when the folder supplies both', async () => {
+  const { client, saved } = await desk('legacy', false);
+  const spec = { ...revenueSpec, height: 420 };
+  const reply = await client.callTool({ name: 'create_chart', arguments: { spec } });
+  expect(reply.isError).toBeUndefined();
+  expect(await saved('new')).toEqual(parseProject(JSON.stringify(spec)));
+});
+
+test('a named type is applied after importing a table spec', async () => {
+  const { client, saved } = await desk('modern', false);
+  const spec = {
+    type: 'table',
+    columns: [{ key: 'year' }, { key: 'value' }],
+    data: [
+      { year: 2022, value: 12 },
+      { year: 2023, value: 13 },
+    ],
+  };
+  const reply = await client.callTool({
+    name: 'create_chart',
+    arguments: { spec, type: 'column' },
+  });
+  expect(reply.isError).toBeUndefined();
+  const project = await saved('new');
+  expect([project.chartType, project.spec.data, sizes(reply)]).toEqual([
+    'column',
+    [
+      { year: '2022', value: 12 },
+      { year: '2023', value: 13 },
+    ],
+    ['chart (680 x 510 px)', 'phone (320 x 510 px)'],
+  ]);
+});
+
+test('a named chart and its named copy get their own page lines, edits get just the file', async () => {
+  const { client, saved } = await desk('modern', false);
+  const lines = async (name: string, args: Record<string, unknown>) => {
+    const reply = await client.callTool({ name, arguments: args });
+    expect(reply.isError).toBeUndefined();
+    return textOf(reply)
+      .split('\n\n')
+      .filter((line) => /^(File|For the page|Chart|Revision):/.test(line));
+  };
+  expect(await lines('create_chart', { id, csv, type: 'table' })).toEqual([
+    'Chart: draft',
+    'Revision: 1',
+    'File: /tmp/example/charts/draft.studio.json',
+    'For the page: <Figure chart="draft" key="draft" />',
+  ]);
+  expect(await lines('duplicate_chart', { id, newId: 'draft-2', revision: 1 })).toEqual([
+    'Chart: draft-2',
+    'Revision: 1',
+    'File: /tmp/example/charts/draft-2.studio.json',
+    'For the page: <Figure chart="draft-2" key="draft-2" />',
+  ]);
+  expect(await saved('draft-2')).toEqual(await saved(id));
+  expect(await lines('change_chart', { id, operations })).toEqual([
+    'Chart: draft',
+    'Revision: 2',
+    'File: /tmp/example/charts/draft.studio.json',
+  ]);
+  expect(await lines('replace_data', { id, csv: csv.replace('20', '22') })).toEqual([
+    'Chart: draft',
+    'Revision: 3',
+    'File: /tmp/example/charts/draft.studio.json',
+  ]);
 });

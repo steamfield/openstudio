@@ -1,13 +1,16 @@
 /** Covers create_chart: suggested charts, named types, refusals and editor-open requests. */
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, serializeProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { deriveMeta } from '@openstudio/library/derive-meta';
+import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createFileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
+import { createChart } from '../../src/mcp/chart-tools';
 import { textResult, writeResult } from '../../src/mcp/results';
-import { mcpClient } from '../helpers/mcp-client';
+import { mcpClient, mcpTestApp } from '../helpers/mcp-client';
 import { textOf } from '../helpers/mcp-results';
 import { tempFolder } from '../helpers/temp-folder';
 import { clean, createdResult, csv, normalizeIdentities } from './chart-tools.test-support';
@@ -197,7 +200,7 @@ test('data with no suggestion stays a table', async () => {
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
           'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
-          'No chart type fits these columns, so it stays a table.',
+          'No chart type fits these columns, so it stays a table. Name a type from list_chart_types to try it.',
           'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
         project: expected,
@@ -235,7 +238,7 @@ test('unbuildable first suggestions leave repeated categories as a table', async
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
           'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
-          'No chart type fits these columns, so it stays a table.',
+          'No chart type fits these columns, so it stays a table. Name a type from list_chart_types to try it.',
           'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
         project,
@@ -249,26 +252,140 @@ test('unbuildable first suggestions leave repeated categories as a table', async
   }
 });
 
-test('creating with an existing id refuses without replacing or reviving it', async () => {
-  const { client, context, store } = await mcpClient({
-    era: 'modern',
-    newId: () => 'existing',
-  });
-  try {
-    await saveChart(context, 'existing', newChartFromText('name\nOriginal'), {
-      expectedRevision: null,
-    });
-    for (const trashed of [false, true]) {
-      if (trashed) await store.delete('existing', 100);
-      const before = await store.get('existing');
-      expect(
-        clean(await client.callTool({ name: 'create_chart', arguments: { csv: 'name\nNew' } })),
-      ).toEqual({ ...textResult('This chart was changed in another tab.'), isError: true });
-      expect(await store.get('existing')).toEqual(before);
+test.each(['a.b', 'a/b', 'x'.repeat(65), ''])(
+  'refuses invalid chart id %j before writing',
+  async (id) => {
+    const { client, store } = await mcpClient({ era: 'modern' });
+    onTestFinished(() => client.close());
+    for (const name of ['create_chart', 'duplicate_chart']) {
+      const args = name === 'create_chart' ? { id, csv } : { id: 'source', newId: id, revision: 1 };
+      expect(clean(await client.callTool({ name, arguments: args }))).toEqual({
+        ...textResult(
+          `Input validation error: Invalid arguments for tool ${name}: ${name === 'create_chart' ? 'id' : 'newId'}: Use 1 to 64 letters, digits or hyphens for the chart id.`,
+        ),
+        isError: true,
+      });
     }
-  } finally {
-    await client.close();
-  }
+    expect(await store.list({ includeDeleted: true })).toEqual([]);
+  },
+);
+
+test.each([false, true])(
+  'a taken id is refused before import or copying (trashed=%j)',
+  async (trashed) => {
+    const { client, context, store } = await mcpClient({ era: 'modern' });
+    onTestFinished(() => client.close());
+    const id = 'existing';
+    await saveChart(context, id, newChartFromText('name\nOriginal'), { expectedRevision: null });
+    if (trashed) await store.delete(id, 100);
+    const before = await store.get(id);
+    const message = trashed
+      ? 'existing is in Trash. The author can restore it in the editor, or choose another id.'
+      : 'A chart called existing exists. Read it with read_chart and use change_chart.';
+    for (const [name, args] of [
+      ['create_chart', { id, csv: '{"type":' }],
+      ['duplicate_chart', { id: 'absent', newId: id, revision: 1 }],
+    ] as const) {
+      expect(clean(await client.callTool({ name, arguments: args }))).toEqual({
+        ...textResult(message),
+        isError: true,
+      });
+      expect(await store.get(id)).toEqual(before);
+    }
+  },
+);
+
+test('a competing save after the id check wins without losing its chart', async () => {
+  const library = createMemoryStore();
+  const body = serializeProject(newChartFromText('name\nOriginal'));
+  const store = {
+    ...library,
+    async put(...args: Parameters<typeof library.put>) {
+      await library.put(
+        { meta: deriveMeta('income', body, null, 100), body },
+        { expectedRevision: null },
+      );
+      return library.put(...args);
+    },
+  };
+  const { client } = await mcpClient({ era: 'modern', store });
+  onTestFinished(() => client.close());
+  expect(
+    clean(await client.callTool({ name: 'create_chart', arguments: { id: 'income', csv } })),
+  ).toEqual({
+    ...textResult('A chart called income exists. Read it with read_chart and use change_chart.'),
+    isError: true,
+  });
+  expect(await library.get('income')).toEqual({
+    meta: { ...deriveMeta('income', body, null, 100), revision: 1 },
+    body,
+  });
+});
+
+test.each([
+  [
+    'two sources',
+    { spec: revenueSpec, csv },
+    'Input validation error: Invalid arguments for tool create_chart: Supply exactly one of csv, rows, columnar or spec.',
+  ],
+  [
+    'a remote URL',
+    { spec: { ...revenueSpec, data: { url: 'https://example.invalid/data' } } },
+    'Supply the rows in the spec instead of a data.url.',
+  ],
+  [
+    'a top-level prototype key',
+    { spec: { ...revenueSpec, ['__proto__']: {} } },
+    'Remove reserved keys (__proto__, constructor or prototype) from the spec.',
+  ],
+  [
+    'a prototype key',
+    {
+      spec: { ...revenueSpec, data: revenueSpec.data.map((row) => ({ ...row, ['__proto__']: 1 })) },
+    },
+    'Remove reserved keys (__proto__, constructor or prototype) from the spec.',
+  ],
+  [
+    'a graph',
+    {
+      spec: {
+        type: 'graph',
+        nodes: [{ id: 'a' }, { id: 'b' }],
+        edges: [{ source: 'a', target: 'b' }],
+      },
+    },
+    'Studio edits single charts, tables and maps. This link holds a different kind of OpenChart graphic.',
+  ],
+] as const)('create_chart refuses %s in a spec without writing', async (_, args, message) => {
+  const { client, store } = await mcpClient({ era: 'modern' });
+  onTestFinished(() => client.close());
+  expect(clean(await client.callTool({ name: 'create_chart', arguments: args }))).toEqual({
+    ...textResult(message),
+    isError: true,
+  });
+  expect(await store.list({ includeDeleted: true })).toEqual([]);
+});
+
+test('an oversized spec is refused at the import limit even for a direct call', async () => {
+  const { context, store } = mcpTestApp();
+  const spec = { ...revenueSpec, chrome: { title: 'é'.repeat(2_500_000) } };
+  expect(await createChart({ spec }, context)).toEqual({
+    ...textResult('Choose a document smaller than 5 MB.'),
+    isError: true,
+  });
+  expect(await store.list()).toEqual([]);
+});
+
+test('a table suggested for too many categories tells the agent how to name a type', async () => {
+  const { client } = await mcpClient({ era: 'modern' });
+  onTestFinished(() => client.close());
+  const rows = Array.from({ length: 51 }, (_, i) => ({ region: `Place ${i}`, value: i }));
+  const reply = await client.callTool({ name: 'create_chart', arguments: { rows, open: false } });
+  expect(
+    textOf(reply)
+      .split('\n\n')
+      .filter((line) => line.includes('list_chart_types')),
+  ).toEqual(['Studio suggested a table. Name a type from list_chart_types to try it.']);
 });
 
 test('new charts request an editor open only when enabled and report the result', async () => {
@@ -308,7 +425,7 @@ test('new charts request an editor open only when enabled and report the result'
       if (!saved) throw new Error('Missing created chart');
       const notes = [
         'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
-        'No chart type fits these columns, so it stays a table.',
+        'No chart type fits these columns, so it stays a table. Name a type from list_chart_types to try it.',
       ];
       if (index === 0)
         notes.push(

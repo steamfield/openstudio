@@ -2,8 +2,10 @@
 
 import type { DataRow, TableSpec } from '@opendata-ai/openchart-core';
 import { isDateFormat } from '../date-format';
+import type { ColumnarResult } from '../opendata/columnar';
 import type { StudioProject } from '../project';
 import { readValue } from '../reading/cells';
+import { isYearHeading, readDate } from '../reading/dates';
 import { readColumn } from '../reading/detect';
 import { tableOf } from '../spec-kind';
 
@@ -97,4 +99,30 @@ export function withLinkedYears(project: StudioProject): StudioProject {
     sourceFields: fields,
     columns,
   };
+}
+
+function isYearOrMissing(value: unknown): boolean {
+  return (
+    value == null ||
+    value === '' ||
+    (typeof value === 'number' && readDate(String(value), 'YYYY') !== null)
+  );
+}
+
+/** Sends calendar years through the text reader used by keyed rows, preserving declared date validation. */
+export function withIntegerYears(query: ColumnarResult): ColumnarResult {
+  const candidates = query.columns.flatMap((heading, index) =>
+    isYearHeading(heading) &&
+    !/^(date|timestamp)/i.test(query.types?.[index] ?? '') &&
+    query.rows.every((row) => isYearOrMissing(row[index]))
+      ? [index]
+      : [],
+  );
+  if (!candidates.length) return query;
+  const rows = query.rows.map((row) => {
+    const copy = [...row];
+    for (const index of candidates) if (row[index] != null) copy[index] = String(row[index]);
+    return copy;
+  });
+  return { ...query, rows };
 }

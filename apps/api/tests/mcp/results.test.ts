@@ -148,18 +148,21 @@ test('write result preserves labels, notes, chart id, revision, encoded editor l
     content: [
       {
         type: 'text',
-        text: `Title changed\n\nLegend hidden\n\nClarity theme\n\nEditor opened\n\nChart: chart-1\n\nRevision: 3\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${report}`,
+        text: `Title changed\n\nLegend hidden\n\nClarity theme\n\nEditor opened\n\nChart: chart-1\n\nRevision: 3\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nFile: /tmp/example/charts/chart-1.studio.json\n\n${report}`,
       },
     ],
   });
   expect(
-    await writeResult(context, {
-      id: 'chart-1',
-      revision: 1,
-      labels: [],
-      project,
-      image: false,
-    }),
+    await writeResult(
+      { ...context, folder: null },
+      {
+        id: 'chart-1',
+        revision: 1,
+        labels: [],
+        project,
+        image: false,
+      },
+    ),
   ).toEqual({
     content: [
       {

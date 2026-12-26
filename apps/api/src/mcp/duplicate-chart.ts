@@ -13,20 +13,21 @@ import {
 } from '@openstudio/core/operations/define';
 import { type OperationCall, OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import { isChartId } from '@openstudio/library/chart-id';
-import { StaleWriteError } from '@openstudio/library/errors';
 import type { LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { stdSerializers } from 'pino';
 import { type AppliedChange, applyCalls, readCalls } from './change-tools';
-import { readInspection, saveChart } from './chart-target';
+import { availableChartId, readInspection, saveNewChart } from './chart-target';
 import { fileSavedChart, resolveDestination } from './project-filing';
-import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
+import {
+  chartLinkLine,
+  operationFailure,
+  savedChartLines,
+  textResult,
+  thrownFailure,
+  writeResult,
+} from './results';
 import type { ToolContext } from './run';
-
-/** The refusal when the fresh id is already taken, which can only be another write's chart. */
-const ID_TAKEN =
-  'The new chart ID was already in use, so no copy was saved. Call list_charts to see whether a copy already exists before duplicating again.';
 
 /** What follows a saved copy whose report failed, so the caller still learns its id. */
 const REPORT_FAILED =
@@ -36,8 +37,7 @@ const REPORT_FAILED =
  * The pinned source and the batch for its copy, read from the arguments.
  * @throws {OperationInputError} When the id, revision, image or batch has the wrong shape.
  */
-function duplicateInput(input: unknown) {
-  const value = readObject(input, []);
+function duplicateInput(value: Record<string, unknown>) {
   const id = readString(value, 'id');
   const revision = readNumber(value, 'revision');
   if (!Number.isSafeInteger(revision) || revision < 1)
@@ -50,16 +50,15 @@ function duplicateInput(input: unknown) {
 
 /**
  * Save `project` as a new chart, announcing the batch that made it when there was one.
- * @returns Undefined when the fresh id was already taken and nothing was saved.
- * @throws Whatever the store throws for a failed write other than a taken id.
+ * @throws {OperationInputError} When another writer claimed the id.
+ * @throws {Error} When the project cannot be serialized or the store cannot save it.
  */
 async function saveCopy(
   context: ToolContext,
+  id: string,
   project: StudioProject,
   changes: readonly AppliedChange[],
-): Promise<ChartMeta | undefined> {
-  const id = context.newId();
-  if (!isChartId(id)) throw new Error('The chart id generator returned an invalid id.');
+): Promise<ChartMeta> {
   const origin = {
     by: context.clientName,
     changes: changes.map(({ operation, label, ref }) => ({
@@ -68,14 +67,7 @@ async function saveCopy(
       ...(ref ? { ref: formatRef(ref) } : {}),
     })),
   };
-  try {
-    return await saveChart(context, id, project, {
-      expectedRevision: null,
-      ...(changes.length ? { origin } : {}),
-    });
-  } catch (error) {
-    if (!(error instanceof StaleWriteError)) throw error;
-  }
+  return saveNewChart(context, id, project, changes.length ? origin : undefined);
 }
 
 /** The receipt lines that identify the source, naming only the operations' kinds. */
@@ -107,7 +99,9 @@ export async function duplicateChart(
 ): Promise<CallToolResult> {
   let receipt: { lines: string[]; saved: ChartMeta } | undefined;
   try {
-    const { id, revision, image, project, calls } = duplicateInput(input);
+    const value = readObject(input, []);
+    const target = await availableChartId(context, value.newId);
+    const { id, revision, image, project, calls } = duplicateInput(value);
     if (!Array.isArray(calls)) return operationFailure(calls, context.logger);
     const source = await readInspection(context, { id, revision });
     const original = source.record.meta.projectId;
@@ -119,8 +113,7 @@ export async function duplicateChart(
       );
     const applied = await applyCalls(source.project, calls, context);
     if (!applied.ok) return operationFailure(applied.failure, context.logger, applied.call);
-    const saved = await saveCopy(context, applied.project, applied.changes);
-    if (!saved) return { ...textResult(ID_TAKEN), isError: true };
+    const saved = await saveCopy(context, target, applied.project, applied.changes);
     const lines = sourceLines(context, source, calls);
     if (destination) lines.push(await fileSavedChart(context, saved.id, destination));
     receipt = { lines, saved };
@@ -128,6 +121,7 @@ export async function duplicateChart(
       id: saved.id,
       revision: saved.revision,
       labels: receipt.lines,
+      created: true,
       project: applied.project,
       image,
     });
@@ -138,12 +132,6 @@ export async function duplicateChart(
       'MCP duplicate report failed',
     );
     const { lines, saved } = receipt;
-    return textResult(
-      ...lines,
-      `Chart: ${saved.id}`,
-      `Revision: ${saved.revision}`,
-      chartLinkLine(context.origin, saved.id),
-      REPORT_FAILED,
-    );
+    return textResult(...lines, ...savedChartLines(context, saved, true), REPORT_FAILED);
   }
 }

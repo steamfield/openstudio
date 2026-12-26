@@ -42,8 +42,8 @@ test('a failed boundary load makes create_chart fail with the server sentence, w
 
   const retried = await client.callTool(call);
   expect(retried.isError).not.toBe(true);
-  expect(await readdir(join(folder, 'charts'))).toEqual(['chart-1.studio.json']);
-  expect(JSON.parse(await stored(folder, 'chart-1')).geography.source).toEqual({
+  expect(await readdir(join(folder, 'charts'))).toEqual(['chart-2.studio.json']);
+  expect(JSON.parse(await stored(folder, 'chart-2')).geography.source).toEqual({
     kind: 'bundled',
     id: 'us-states',
   });

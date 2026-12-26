@@ -50,7 +50,7 @@ test('a write includes the complete report of the saved revenue chart', async ()
     expect(result.content).toEqual([
       {
         type: 'text',
-        text: `Rename to “Revised revenue”\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${report}`,
+        text: `Rename to “Revised revenue”\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nFile: /tmp/example/charts/chart-1.studio.json\n\n${report}`,
       },
     ]);
   } finally {

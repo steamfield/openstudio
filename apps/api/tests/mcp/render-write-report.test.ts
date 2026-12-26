@@ -58,7 +58,7 @@ test('write feedback preserves labels and notes before the measured report and e
       content: [
         {
           type: 'text',
-          text: `Title changed\n\nLegend hidden\n\nClarity theme\n\nChart: chart-1\n\nRevision: 4\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${report}`,
+          text: `Title changed\n\nLegend hidden\n\nClarity theme\n\nChart: chart-1\n\nRevision: 4\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nFile: /tmp/example/charts/chart-1.studio.json\n\n${report}`,
         },
         await image(project),
       ],
@@ -92,7 +92,7 @@ test.each(['change_chart', 'replace_data'] as const)(
           content: [
             {
               type: 'text',
-              text: `${label}\n\nChart: chart-1\n\nRevision: ${record.meta.revision}\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(report)}`,
+              text: `${label}\n\nChart: chart-1\n\nRevision: ${record.meta.revision}\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nFile: /tmp/example/charts/chart-1.studio.json\n\n${formatReport(report)}`,
             },
             ...(include ? [await image(saved)] : []),
           ],
@@ -138,7 +138,7 @@ test('create_chart inherits the measured report and PNG from writeResult', async
       content: [
         {
           type: 'text',
-          text: `Created Bar chart "Created"\n\nTheme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.\n\nShowing value by name.\n\nNo visible editor tab. Bring the chart forward or use list_charts and supply its ID.\n\nChart: chart-1\n\nRevision: 1\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${report}`,
+          text: `Created Bar chart "Created"\n\nTheme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.\n\nShowing value by name.\n\nNo visible editor tab. Bring the chart forward or use list_charts and supply its ID.\n\nChart: chart-1\n\nRevision: 1\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nFile: /tmp/example/charts/chart-1.studio.json\n\n${report}`,
         },
         (await expectedPNG(saved, { width: 768, height: 480 })).image,
       ],
@@ -218,7 +218,7 @@ test('without render deps rendering refuses and writes retain estimated text onl
       content: [
         {
           type: 'text',
-          text: `Rename to “Estimated”\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${report}`,
+          text: `Rename to “Estimated”\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nFile: /tmp/example/charts/chart-1.studio.json\n\n${report}`,
         },
       ],
       isError: undefined,
@@ -352,7 +352,7 @@ test('a PNG viewport refusal preserves the saved revision, project and complete 
       content: [
         {
           type: 'text',
-          text: `${expected.label}\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${report}\n\nThe chart was saved, but its picture could not be rendered: Choose image dimensions that remain at least 1 px per side after scaling.`,
+          text: `${expected.label}\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nFile: /tmp/example/charts/chart-1.studio.json\n\n${report}\n\nThe chart was saved, but its picture could not be rendered: Choose image dimensions that remain at least 1 px per side after scaling.`,
         },
       ],
       isError: undefined,
@@ -400,7 +400,7 @@ test('a saved page CSS color keeps the write and names the paint the picture can
       content: [
         {
           type: 'text',
-          text: `${expected.label}\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(report)}\n\nThe chart was saved, but its picture could not be rendered: ${reason}`,
+          text: `${expected.label}\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nFile: /tmp/example/charts/chart-1.studio.json\n\n${formatReport(report)}\n\nThe chart was saved, but its picture could not be rendered: ${reason}`,
         },
       ],
       isError: undefined,
@@ -440,7 +440,7 @@ test('a rasterizer font failure keeps the successful write and logs its cause on
       content: [
         {
           type: 'text',
-          text: `${expected.label}\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${formatReport(revenueReport(expected.project, shortTitle))}\n\nThe chart was saved, but its picture could not be rendered. The server log has the details.`,
+          text: `${expected.label}\n\nChart: chart-1\n\nRevision: 2\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nFile: /tmp/example/charts/chart-1.studio.json\n\n${formatReport(revenueReport(expected.project, shortTitle))}\n\nThe chart was saved, but its picture could not be rendered. The server log has the details.`,
         },
       ],
       isError: undefined,
