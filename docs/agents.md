@@ -4,7 +4,7 @@ description: Connect Claude Code or any MCP client to local mode, and watch its 
 section: agents
 slug: connect-an-agent
 order: 1
-updated: 2026-12-17
+updated: 2026-12-26
 ---
 
 # Working with an agent
@@ -85,11 +85,11 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `list_chart_types` | Lists chart types in gallery order, with what each is for. A map's line says what it needs and which geographies it takes. |
 | `list_charts` | Lists up to 200 charts, optionally filtered by title, chart ID or project, names the project each filed chart is in, and marks the default visible target. |
 | `read_chart` | Chart ID, revision, editor link, theme, columns, settings, prepared rows, recipe, publication details and what a person set since an agent last saved. Values in identity and hidden columns are withheld; their names and types are not. |
-| `create_chart` | Makes a chart from `csv`, `rows`, an OpenData `columnar` result or an [OpenChart](https://openchart.steamfield.io) `spec`. Pass `id` to name it and `open: false` to leave the visible tab where it is. A map type also takes `geography`. `project` files it in an existing project by name. |
+| `create_chart` | Makes a chart from `csv`, `rows`, an OpenData `columnar` result or an [OpenChart](https://openchart.steamfield.io) `spec`. `value` picks the number column it plots, and `operations` sets its text and style [before it is saved](#finish-a-new-chart-in-one-call). Pass `id` to name it and `open: false` to leave the visible tab where it is. A map type also takes `geography`. `project` files it in an existing project by name. |
 | `duplicate_chart` | Copies the chart `id` at a specific revision. Pass `newId` to name the copy and `operations` to change it. Returns links to both charts. `project` files the copy by name. Otherwise the copy stays in the source's active project. Copies of examples and archived charts start unfiled. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. A change to a [part a person set](#keep-what-a-person-set) is refused unless `accept` names it. |
 | `replace_data` | Previews or [replaces source data](#replace-source-data). A risky replacement requires confirmation against the chart ID and revision. |
-| `list_operations` | The operations `change_chart` accepts and the input each one takes, by area. |
+| `list_operations` | The operations `create_chart`, `change_chart`, `duplicate_chart` and `check_chart` accept. With no arguments it is a short index of names by area. `names` or `area` returns full descriptions and input schemas. |
 | `compute_rows` | Summaries and derived values from the chart's rows, without changing the chart. At most 50 rows back. |
 | `check_chart` | The inspected chart ID, revision and report at chart size and Phone (320 px wide with automatic or authored height). Supply both `id` and `revision` to require that snapshot. Add `operations` to preview a change without saving. For the settled SVG dimensions of one step, supply `stepId`, `id` and `revision`. |
 | `render_chart` | A PNG (default) or SVG of the shared chart at a size preset or explicit size, light or dark. |
@@ -104,8 +104,8 @@ Agents change charts with the same operations as the in-app assistant, and `chan
 ### What a new chart starts with
 
 Give `create_chart` one source. For `csv`, `rows` or `columnar`, Studio suggests
-a type unless you name one. If no type fits, the data stays in a table. Choose
-a type with `list_chart_types` and apply it with `change_chart`.
+a type unless you name one from `list_chart_types`. If no type fits, the data stays
+in a table.
 
 For `spec`, pass a single [OpenChart](https://openchart.steamfield.io) object with its rows inline. Studio keeps
 the drawing unless you supply `type`, which it applies after import. A chart
@@ -121,6 +121,52 @@ In a folder, every chart write returns the absolute path to
 `charts/<id>.studio.json`. When the folder defines `place`, creation and
 duplication also return the line to paste into the page, with each `{id}`
 filled in.
+
+### Finish a new chart in one call
+
+`value` names the number column to plot, exactly as the data spells it. Studio plots
+it as the chart's value: a scatter plot's Y, a choropleth's color or a symbol map's
+size. It fills the other columns itself. `value` works with or without `type`. If you
+leave it out and the data has several number columns, Studio picks one, and the reply
+names the others.
+
+`operations` takes the same calls as `change_chart`. Studio applies the type first,
+then `value`, then `title`, then the operations in order, and saves the result as
+revision 1:
+
+```json
+{"csv":"state,price_2019,price_2025,pct_change\nTexas,10,14,40\nOhio,8,9,12.5\nUtah,20,31,55",
+ "type":"choropleth","geography":"us-states","value":"pct_change",
+ "operations":[
+  {"name":"document.rename","input":{"title":"Prices rose most in Utah"}},
+  {"name":"map.setPalette","input":{"scheme":"blue"}}]}
+```
+
+```text
+Created Choropleth map "Prices rose most in Utah"
+
+Rename to “Prices rose most in Utah”
+
+Set the map palette to Blues
+...
+Showing pct_change by state. price_2019, price_2025 are available.
+```
+
+If the value or any operation is refused, nothing is saved. The refusal names the call
+that failed, such as `Call 2 (data.setColumnHidden)`, or lists the number columns when
+`value` is not one of them. Fix it and send the whole call again.
+
+To plot several columns, leave out `type` and `value` and send `chartType.choose` with
+an `assignment` as the first operation:
+
+```json
+{"csv":"State,2023,2024\nTexas,10,14\nOhio,8,9",
+ "operations":[{"name":"chartType.choose","input":{
+  "type":"grouped-bar","assignment":{"labels":["State"],"values":["2023","2024"]}}}]}
+```
+
+A `spec` sent without a `type` keeps its own drawing, so `value` is refused there. Use
+`operations` to change what it plots.
 
 In local or shared-token mode, `create_chart` uses the [folder settings](local-mode.md#folder-settings)
 for CSV, rows and columnar results. New charts start in the folder's theme or
@@ -258,7 +304,7 @@ If the source has changed when the server reads it, read it again before trying 
 
 Read the chart first. If the editor tab is in the background, call `list_charts` and pass its ID to `read_chart`. Ask the author which chart they mean if several titles match. Use the returned ID and revision for the preview and the eventual edit, even if the author switches tabs.
 
-The schema for `list_operations` lists the available areas. Use `{"area":"text"}` for a source credit and `{"area":"annotation"}` for a note. Omit the area for the full list.
+Call `list_operations` with no arguments for an index of every operation by area. Then ask for the inputs you need by name, such as `{"names":["text.set"]}`, or for a whole area: `{"area":"text"}` covers a source credit and `{"area":"annotation"}` a note. Send `names` or `area`, not both.
 
 Suppose a horizontal bar chart shows 8,700 visits to Central and 6,700 to Valley. Send this to `check_chart`, substituting the ID and revision from your read.
 
@@ -399,7 +445,7 @@ A choropleth map colors regions by a value; a symbol map draws sized symbols on 
 | `us-counties` | Counties | Five-digit FIPS in one column, or a county column and a state column |
 | `europe-countries` | European countries | Name, ISO code, common aliases |
 
-`create_chart` takes `type` and `geography` together with the data. A map type with no `geography` is refused with the list of ids, because a wrong guess would put a city map on the world. The matcher picks the place column from the data, and for counties the County and State pair when the table has both. Read the geography line in `read_chart` to see what it picked, and change it with `map.setMatchColumns` (`{"columns":["County","State"]}`, or one column of FIPS codes). `list_operations` with `area` set to `map` gives every map operation and its input.
+`create_chart` takes `type` and `geography` together with the data. A map type with no `geography` is refused with the list of ids, because a wrong guess would put a city map on the world. Add `value` to choose the column that colors the regions or sizes the symbols. The matcher picks the place column from the data, and for counties the County and State pair when the table has both. Read the geography line in `read_chart` to see what it picked, and change it with `map.setMatchColumns` (`{"columns":["County","State"]}`, or one column of FIPS codes). `list_operations` with `area` set to `map` gives every map operation and its input.
 
 Rows are matched when the chart is prepared, so a data change or a new summary re-matches at once. The chart file stores the geography's id and the match settings, not the boundaries. `read_chart` shows `"features":"bundled: us-states"` for that reason. Pictures and reports draw the boundaries on a copy.
 
@@ -448,7 +494,7 @@ A symbol map is placed one of two ways. `create_chart` takes the way the data su
 
 Sizes are proportional by default: a sized map's size scale runs from 0 to the largest value among the symbols drawn, at radii 0 to 20 px, so twice the value draws twice the area. `radius` is `[smallest, largest]` in px, the smallest 0 to 59 and the largest 1 to 60 (“Set symbol radius to 3 to 20 px”); a smallest above 0 keeps small values visible and areas are no longer proportional. A size column with negative values runs from its smallest value (drawn at the smallest radius) to its largest. `{"radius":[-1,20]}` is refused with `The smallest radius must be below the largest. Both are 0 to 60 px.`
 
-By coordinates, `latitude` and `longitude` name the number columns the symbols read. Naming one places the symbols by coordinates with it (“Read latitude from Y”, “Read longitude from X”), and naming both the other way round swaps them (“Swap latitude and longitude”). A table whose coordinate columns have other names, such as Y and X, gets them through `chartType.choose` on an existing chart: `{"type":"symbolMap","geography":"us-states","coordinates":{"latitude":"Y","longitude":"X"}}`. `create_chart` has no `coordinates` input and would put that table's symbols on regions.
+By coordinates, `latitude` and `longitude` name the number columns the symbols read. Naming one places the symbols by coordinates with it (“Read latitude from Y”, “Read longitude from X”), and naming both the other way round swaps them (“Swap latitude and longitude”). A table whose coordinate columns have other names, such as Y and X, gets them through `chartType.choose`: `{"type":"symbolMap","geography":"us-states","coordinates":{"latitude":"Y","longitude":"X"}}`. `create_chart` has no `coordinates` input, so leave out its `type` and send that call in `operations`.
 
 Coordinates need no matching, so a map placed by coordinates has no match line. Moving it onto regions picks the place column from the table, and is refused when no column's places match half the rows, as with the City column of a coordinate map of two cities:
 
@@ -584,7 +630,7 @@ You can keep editing while the agent works. If the agent writes while your tab h
 
 **Arrange panels** moves the inspector or assistant in this browser. To switch themes, open **Visualize**, choose the **Layout** tab in the inspector and select a theme such as **Broadsheet**. The agent can read back the saved theme name and ID. If OpenStudio cannot identify the theme, the result says it has a saved snapshot. MCP cannot apply a theme or read the theme library or uploaded font files. When a picture uses a substitute font, the report names it.
 
-For a wide CSV, check the “Showing” line from `create_chart` for the selected measure and other available numeric columns. Automatic selection favors measures over likely identifiers such as a route number. Bar takes one value. To compare two years in separate columns, preview `chartType.choose` with `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["2023","2024"]}}`. For one observation per row, use `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["Income"],"groupBy":["Period"]}}` with a text Period column.
+For a wide CSV, check the “Showing” line from `create_chart` for the selected measure and other available numeric columns, and pass `value` to plot a different one. Automatic selection favors measures over likely identifiers such as a route number. Bar takes one value. To compare two years in separate columns, preview `chartType.choose` with `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["2023","2024"]}}`. For one observation per row, use `{"type":"grouped-bar","assignment":{"labels":["State"],"values":["Income"],"groupBy":["Period"]}}` with a text Period column.
 
 PNG pictures have a long edge of at most 1,568 px, whatever size is asked for, because that's the largest image Claude reads without downscaling. Ask for SVG when the agent needs exact geometry.
 

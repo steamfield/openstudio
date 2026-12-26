@@ -1,0 +1,179 @@
+/** The create_chart tool: builds a chart in memory from one source, then saves, files and opens it. */
+
+import type { CallToolResult } from '@modelcontextprotocol/server';
+import { withheldColumns } from '@openstudio/core/assistant/withheld';
+import { readMeasure } from '@openstudio/core/chart-types/measure';
+import { valueColumnCalls } from '@openstudio/core/chart-types/value-column';
+import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
+import { readOptional, readString } from '@openstudio/core/operations/define';
+import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
+import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
+import type { StudioProject } from '@openstudio/core/project';
+import { isPlainObject } from '@openstudio/core/project-format/fields';
+import { folderStartingTheme } from '@openstudio/core/theme/chart-theme';
+import type { StartingTheme } from '@openstudio/core/theme/types';
+import { type AppliedBatch, applyCalls, readCalls, replyChanges } from './change-tools';
+import { createInput } from './chart-source';
+import { availableChartId, NO_VISIBLE_EDITOR, saveNewChart } from './chart-target';
+import { fileSavedChart, requestedDestination } from './project-filing';
+import { queryNotes, readQuery, withQuery } from './query-input';
+import { agentInput, operationFailure, thrownFailure, writeResult } from './results';
+import { operationContext, type ToolContext } from './run';
+import { themeSummary } from './theme-summary';
+
+type CreateInput = ReturnType<typeof createInput>;
+type Refusal = Extract<OperationResult, { ok: false }>;
+
+/** The project after one step of creation, or why that step was refused. */
+type Step = { ok: true; project: StudioProject } | Refusal;
+
+/** The chart before it is saved, or the step or operation call that was refused. */
+type BuiltChart =
+  | (Extract<AppliedBatch, { ok: true }> & { noSuggestion: boolean })
+  | (Pick<Extract<AppliedBatch, { ok: false }>, 'failure'> &
+      Partial<Pick<Extract<AppliedBatch, { ok: false }>, 'call'>> & { ok: false });
+
+/** True for a spec or JSON document sent with no type, which keeps the drawing it came with. */
+const keepsOwnDrawing = (input: CreateInput) => input.fromJson && input.type === undefined;
+
+/**
+ * The project in its first type: the named one, with its geography for a map once that set has
+ * loaded, or else the first suggestion. It stays as imported when it keeps its own drawing, and
+ * stays a table, with `noSuggestion`, when no type fits its columns.
+ * @throws {GeographyLoadError} When the map's set fails to load.
+ */
+async function withInitialType(
+  input: CreateInput,
+  context: ToolContext,
+): Promise<Refusal | { ok: true; project: StudioProject; noSuggestion: boolean }> {
+  const { project, type, geography } = input;
+  if (keepsOwnDrawing(input)) return { ok: true, project, noSuggestion: false };
+  const call: OperationCall =
+    type === undefined
+      ? { name: 'chartType.applyFirstSuggestion', input: {} }
+      : {
+          name: 'chartType.choose',
+          input: geography === undefined ? { type } : { type, geography },
+        };
+  const needed = geographyNeededBy(project, call);
+  if (needed !== undefined) await context.boundaries.ensure(needed);
+  const chosen = applyOperation(project, call, operationContext(context));
+  if (chosen.ok) return { ok: true, project: chosen.project, noSuggestion: false };
+  const noSuggestion =
+    type === undefined && chosen.reason === 'refused' && chosen.message === 'Choose a chart type.';
+  return noSuggestion ? { ok: true, project, noSuggestion } : chosen;
+}
+
+/** The project plotting the `value` column in the type it has, or as it was with no `value`. */
+function withValue(project: StudioProject, input: CreateInput, context: ToolContext): Step {
+  const value = readOptional(input, 'value', readString);
+  if (value === undefined) return { ok: true, project };
+  if (keepsOwnDrawing(input))
+    return {
+      ok: false,
+      reason: 'refused',
+      message: `“${agentInput(value)}” was not plotted, because a spec or JSON document sent without a type keeps its own drawing. Leave out value and use operations to change what it plots.`,
+    };
+  const calls = valueColumnCalls(project, value);
+  return Array.isArray(calls) ? applyOperations(project, calls, operationContext(context)) : calls;
+}
+
+function withTitle(project: StudioProject, input: CreateInput, context: ToolContext): Step {
+  if (input.title === undefined) return { ok: true, project };
+  const rename: OperationCall = { name: 'document.rename', input: { title: input.title } };
+  return applyOperation(project, rename, operationContext(context));
+}
+
+/**
+ * The finished chart in memory: its type, value and title, then the caller's operations in order.
+ * @throws {GeographyLoadError} When the map type's set fails to load.
+ */
+async function buildChart(
+  input: CreateInput,
+  calls: readonly OperationCall[],
+  context: ToolContext,
+): Promise<BuiltChart> {
+  const typed = await withInitialType(input, context);
+  if (!typed.ok) return { ok: false, failure: typed };
+  const valued = withValue(typed.project, input, context);
+  if (!valued.ok) return { ok: false, failure: valued };
+  const titled = withTitle(valued.project, input, context);
+  if (!titled.ok) return { ok: false, failure: titled };
+  const edited = await applyCalls(titled.project, calls, context);
+  return edited.ok ? { ...edited, noSuggestion: typed.noSuggestion } : edited;
+}
+
+/** The theme and dark mode the served folder starts charts in, when it names a theme. */
+function folderTheme({ folder }: ToolContext): StartingTheme | undefined {
+  const theme = folder?.settings().theme;
+  return theme ? folderStartingTheme(theme) : undefined;
+}
+
+/** The plotted columns, and how to choose another when the caller could have and did not. */
+function measureNote(input: CreateInput, project: StudioProject): string | undefined {
+  const measure = readMeasure(project, withheldColumns(project).rows);
+  if (!measure) return undefined;
+  const offersValue =
+    measure.hasAlternatives && input.value === undefined && !keepsOwnDrawing(input);
+  return `Showing ${measure.sentence}${offersValue ? ' Pass value to plot another.' : ''}`;
+}
+
+/**
+ * What the reply says about how the chart was made: the operations' notices, then its theme, type
+ * and plotted columns.
+ */
+function createdNotes(
+  input: CreateInput,
+  { project, changes, noSuggestion }: Extract<BuiltChart, { ok: true }>,
+  problem?: string | null,
+): string[] {
+  const notes = changes.flatMap(({ notice }) => (notice ? [notice] : []));
+  notes.push(themeSummary(project));
+  if (problem) notes.push(problem);
+  if (!input.fromJson && input.type === undefined && project.chartType === 'table') {
+    const reason = noSuggestion
+      ? 'No chart type fits these columns, so it stays a table.'
+      : 'Studio suggested a table.';
+    notes.push(`${reason} Name a type from list_chart_types to try it.`);
+  }
+  if (input.type === undefined && input.geography !== undefined)
+    notes.push('geography was ignored: set type to choropleth or symbolMap to make a map.');
+  const measure = measureNote(input, project);
+  if (measure) notes.push(measure);
+  return notes;
+}
+
+/**
+ * Starts a chart from data in the folder's theme or opens an existing JSON document, plots the
+ * `value` column and applies the caller's operations. Nothing is saved until all of it has worked.
+ */
+export async function createChart(raw: unknown, context: ToolContext): Promise<CallToolResult> {
+  try {
+    const id = await availableChartId(context, isPlainObject(raw) ? raw.id : undefined);
+    const folder = context.folder?.settings();
+    const input = createInput(raw, folderTheme(context), folder?.settings.height);
+    const calls = input.operations === undefined ? [] : readCalls(input.operations);
+    if (!Array.isArray(calls)) return operationFailure(calls, context.logger);
+    // `input.project` is the imported StudioProject, so the destination name is read from `raw`.
+    const destination = await requestedDestination(context, raw);
+    const built = await buildChart(input, calls, context);
+    if (!built.ok) return operationFailure(built.failure, context.logger, built.call);
+    const query = readQuery(input, context.now());
+    const project = withQuery(built.project, query);
+    const notes = [...createdNotes(input, built, folder?.problem), ...queryNotes(query)];
+    const meta = await saveNewChart(context, id, project, replyChanges(built.changes));
+    if (destination) notes.push(await fileSavedChart(context, id, destination));
+    if (input.open !== false && !context.requestOpen(id)) notes.push(NO_VISIBLE_EDITOR);
+    return await writeResult(context, {
+      id,
+      revision: meta.revision,
+      created: true,
+      labels: [`Created ${meta.typeLabel} "${meta.title}"`, ...built.changes.map((c) => c.label)],
+      notes,
+      project,
+      image: typeof input.image === 'boolean' ? input.image : undefined,
+    });
+  } catch (error) {
+    return thrownFailure(error, context.logger);
+  }
+}

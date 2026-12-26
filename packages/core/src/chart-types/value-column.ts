@@ -1,0 +1,109 @@
+/** Turns the one number column an author names into the operation calls that plot it. */
+import { encodingRows } from '../composition';
+import { cut } from '../geography/wording';
+import { columnInputSpec } from '../operations/columns';
+import type { OperationCall, OperationResult } from '../operations/types';
+import type { StudioProject } from '../project';
+import { rowIdentities } from '../row-identities';
+import { autoAssign, profileColumns, readAssignment } from './assign';
+import { chartTypeDef } from './registry';
+import type { ChartTypeDef, ColumnAssignment, ColumnProfile, RoleId } from './types';
+
+type Refusal = Extract<OperationResult, { ok: false }>;
+
+const MAX_LISTED_COLUMNS = 8;
+const MAX_NAME_LENGTH = 100;
+
+const quoted = (column: string) => `“${cut(column, MAX_NAME_LENGTH)}”`;
+
+function refusal(message: string): Refusal {
+  return { ok: false, reason: 'refused', message };
+}
+
+/** The columns a refusal may list: every one that is neither hidden nor a row identity. */
+function publicColumns(project: StudioProject, profile: ColumnProfile): ColumnProfile['columns'] {
+  const identities = rowIdentities(project);
+  return profile.columns.filter(
+    ({ field }) => !identities.has(field) && !project.columns?.[field]?.hidden,
+  );
+}
+
+function numberColumnsLine(columns: ColumnProfile['columns']): string {
+  const numbers = columns.filter(({ type }) => type === 'number');
+  if (!numbers.length) return 'The data has no number columns.';
+  const listed = numbers
+    .slice(0, MAX_LISTED_COLUMNS)
+    .map(({ field }) => cut(field, MAX_NAME_LENGTH))
+    .join(', ');
+  const rest = numbers.length - MAX_LISTED_COLUMNS;
+  return `Number columns: ${listed}${rest > 0 ? ` and ${rest} more` : ''}.`;
+}
+
+/** Why `value` cannot be plotted, or undefined when it is a number column readers may see. */
+function valueProblem(
+  project: StudioProject,
+  profile: ColumnProfile,
+  value: string,
+): string | undefined {
+  const columns = publicColumns(project, profile);
+  const column = columns.find(({ field }) => field === value);
+  if (column?.type === 'number') return undefined;
+  const choices = numberColumnsLine(columns);
+  if (column) {
+    const readAs = column.type === 'date' ? 'dates' : 'text';
+    return `${quoted(value)} is read as ${readAs}, so it cannot be the value. ${choices}`;
+  }
+  if (rowIdentities(project).has(value) || project.columns?.[value]?.hidden)
+    return `${quoted(value)} is hidden or identifies rows, so it cannot be the value. ${choices}`;
+  return `There is no ${quoted(value)} column in the data. ${choices}`;
+}
+
+/** The current roles with `value` alone in `role`, taken out of any other role that held it. */
+function assignmentWithValue(
+  current: ColumnAssignment,
+  role: RoleId,
+  value: string,
+): ColumnAssignment {
+  const others = Object.entries(current).filter(([, columns]) => !columns.includes(value));
+  return { ...Object.fromEntries(others), [role]: [value] };
+}
+
+function chooseWithValue(
+  project: StudioProject,
+  def: ChartTypeDef,
+  profile: ColumnProfile,
+  value: string,
+): OperationCall {
+  const role = def.roles.some(({ id }) => id === 'values') ? 'values' : 'y';
+  const current = readAssignment(project.spec, project.recipe);
+  const assignment = autoAssign(
+    def,
+    profile,
+    encodingRows(columnInputSpec(project)),
+    assignmentWithValue(current, role, value),
+  );
+  return { name: 'chartType.choose', input: { type: def.id, assignment } };
+}
+
+/**
+ * The calls that make `value` the plotted column of the project's current chart type: its Values
+ * role, a scatter plot's Y, a choropleth's color or a symbol map's size. The other roles keep
+ * their columns, and one that `value` was taken from is filled again automatically.
+ *
+ * @returns The calls to apply in order, or a refusal naming the column. A refusal never lists a
+ * hidden or identity column.
+ * @throws {Error} When the project's rows cannot be prepared or its transforms cannot run.
+ */
+export function valueColumnCalls(project: StudioProject, value: string): OperationCall[] | Refusal {
+  const def = chartTypeDef(project.chartType);
+  if (!def || def.id === 'table')
+    return refusal(
+      `${quoted(value)} was not plotted, because a table shows every column. Leave out value, or name a chart type from list_chart_types.`,
+    );
+  const profile = profileColumns(columnInputSpec(project));
+  const problem = valueProblem(project, profile, value);
+  if (problem) return refusal(problem);
+  if (def.id === 'choropleth') return [{ name: 'map.setMeasure', input: { field: value } }];
+  if (def.id === 'symbolMap') return [{ name: 'map.setSymbols', input: { sizeField: value } }];
+  return [chooseWithValue(project, def, profile, value)];
+}

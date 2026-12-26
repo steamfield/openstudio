@@ -363,23 +363,16 @@ test('read_chart and a table chart need no boundaries, so they work while every 
     arguments: { csv: STATES_CSV, type: 'table', geography: 'us-states' },
   });
   const scope = '4 rows in saved order, across all pages. Search is ignored.';
-  const phoneScope = `${scope} Omitted at 320 px: "Rate".`;
   const tableSizes = [
-    [
-      `chart · Layout input 768 px wide (row height). SVG 768 x 358.5 px. Browser PNG at 1x 768 x 358 px. MCP PNG 1536 x 717 px. ${scope}`,
-      '"State", "Rate"',
-    ],
-    [
-      `phone · Layout input 320 px wide (row height). SVG 320 x 298.75 px. Browser PNG at 1x 320 x 298 px. MCP PNG 640 x 598 px. ${phoneScope}`,
-      '"State"',
-    ],
-  ].map(([size, columns]) =>
+    `chart · Layout input 768 px wide (row height). SVG 768 x 358.5 px. Browser PNG at 1x 768 x 358 px. MCP PNG 1536 x 717 px. ${scope}`,
+    `phone · Layout input 320 px wide (row height). SVG 320 x 298.75 px. Browser PNG at 1x 320 x 298 px. MCP PNG 640 x 598 px. ${scope}`,
+  ].map((size) =>
     [
       size,
       // With the headline's negative tracking, the starter title fits even at 320 px.
       'title: "What does your data show?"; 1 line',
       'Legend: none',
-      `Table: 4 of 4 rows; columns ${columns}; phone overflow: no`,
+      'Table: 4 of 4 rows; columns "State", "Rate" (,.1f); phone overflow: no',
       STARTER_CHECK,
     ].join('\n'),
   );
@@ -406,16 +399,21 @@ test('read_chart and a table chart need no boundaries, so they work while every 
     arguments: { id: 'offline-1', revision: 1, format: 'svg', size: 'phone' },
   });
   expect(phone.isError).toBeUndefined();
-  expect(phone.content.slice(0, -1)).toEqual([{ type: 'text', text: phoneScope }]);
+  expect(phone.content.slice(0, -1)).toEqual([{ type: 'text', text: scope }]);
   const svg = textOf(phone);
   expect(/viewBox="([^"]+)"/.exec(svg)?.[1]).toBe('0 0 320 298.75');
   expect(svg).toContain('>What does your data show?<');
   expect([...svg.matchAll(/data-column="([^"]+)"/g)].map((match) => match[1])).toEqual([
     'State',
+    'Rate',
     'State',
+    'Rate',
     'State',
+    'Rate',
     'State',
+    'Rate',
     'State',
+    'Rate',
   ]);
 });
 
@@ -452,7 +450,7 @@ for (const [type, label, report] of [
           viewport,
           `title: "What does your data show?"; ${index === 0 ? '1 line' : '2 lines'}`,
           'Legend: none',
-          'Table: 4 of 4 rows; columns "State", "Rate"; phone overflow: no',
+          'Table: 4 of 4 rows; columns "State", "Rate" (,.1f); phone overflow: no',
           STARTER_CHECK,
         ].join('\n'),
       ),
@@ -473,6 +471,7 @@ for (const [type, label, report] of [
         text: [
           `Created ${label} "What does your data show?"`,
           'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
+          ...(type === 'choropleth' ? ['Showing Rate by State.'] : []),
           'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
           'Chart: chart-1',
           'Revision: 1',

@@ -153,6 +153,7 @@ test('create_chart matches a county table on its County and State columns, so sa
     text: [
       'Created Choropleth map "What does your data show?"',
       'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
+      'Showing Rate by County, State.',
       'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
       'Chart: chart-1',
       'Revision: 1',

@@ -86,32 +86,26 @@ test('compute_rows refuses an invalid field', async () => {
   }
 });
 
-test.each(['modern', 'legacy'] as const)(
-  '%s lists the complete exposed operation set and filters by area',
-  async (era) => {
-    const { assistantTools } = await import('@openstudio/core/assistant/tools');
-    const { client } = await mcpClient({ era });
-    try {
-      for (const area of [undefined, 'axis']) {
-        const expected = assistantTools()
-          .filter((item) => area === undefined || item.operation.startsWith(`${area}.`))
-          .map(({ operation, description, input }) => ({
-            name: operation,
-            description,
-            inputSchema: input,
-          }));
-        const result = await client.callTool({
-          name: 'list_operations',
-          arguments: area ? { area } : {},
-        });
-        expect(result.isError).not.toBe(true);
-        expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }]);
-      }
-    } finally {
-      await client.close();
-    }
-  },
-);
+test.each(['modern', 'legacy'] as const)('%s lists the full entries of one area', async (era) => {
+  const { client } = await mcpClient({ era });
+  try {
+    const expected = assistantTools()
+      .filter((item) => item.operation.startsWith('axis.'))
+      .map(({ operation, description, input }) => ({
+        name: operation,
+        description,
+        inputSchema: input,
+      }));
+    const result = await client.callTool({
+      name: 'list_operations',
+      arguments: { area: 'axis' },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }]);
+  } finally {
+    await client.close();
+  }
+});
 
 test('compute_rows names the invalid transform operand', async () => {
   const { parseComputeInput } = await import('@openstudio/core/assistant/compute');

@@ -329,7 +329,13 @@ test.each(['modern', 'legacy'] as const)(
             type: 'string',
             enum: areas,
             description:
-              'One area, such as text for the title, subtitle, source credit, byline or notes, or axis for axes. Omit to list every operation.',
+              'One area, such as text for the title, subtitle, source credit, byline or notes, or axis for axes. Do not send it with names.',
+          },
+          names: {
+            type: 'array',
+            items: { type: 'string' },
+            description:
+              'Operation names from the index, such as ["text.set", "colors.setHighlight"], for just those entries. Do not send it with area.',
           },
         },
         additionalProperties: false,

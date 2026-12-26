@@ -25,14 +25,16 @@ what an author sees is in [Working with an agent](../../../docs/agents.md).
 | `src/mcp/publication-summary.ts`   | Read-only publication policy and projected row counts from the same revision as the prepared rows     |
 | `src/mcp/operation-areas.ts`       | Operation areas and filtering from the assistant allowlist                                            |
 | `src/mcp/theme-summary.ts`         | Saved theme reference and directions for switching themes in the editor                               |
-| `src/mcp/chart-tools.ts`           | `list_chart_types`, `list_charts`, `read_chart`, `create_chart`                                       |
+| `src/mcp/chart-tools.ts`           | `list_chart_types`, `list_charts`, `read_chart`                                                       |
+| `src/mcp/create-chart.ts`          | `create_chart`: builds the whole chart in memory, then saves, files and opens it                      |
 | `src/mcp/chart-source.ts`          | Imports one of `csv`, `rows`, `columnar` or `spec` for `create_chart`                                 |
 | `src/mcp/duplicate-chart.ts`       | `duplicate_chart` takes a pinned snapshot and writes only the new ID                                  |
 | `src/mcp/change-tools.ts`          | `change_chart`, and `applyAndSave` and `saveBatch` (apply, check, save, one retry)                    |
 | `src/mcp/replace-data.ts`          | `replace_data`, its review and its confirmation                                                       |
 | `src/mcp/part-approval.ts`         | Whether a change may touch the parts a person set, and the wording of refusals                        |
 | `src/mcp/query-input.ts`           | The `origin` input: the query saved with the rows                                                     |
-| `src/mcp/inspect-tools.ts`         | `list_operations`, `compute_rows`, `check_chart`, `render_chart`                                      |
+| `src/mcp/inspect-tools.ts`         | `compute_rows`, `check_chart`, `render_chart`                                                         |
+| `src/mcp/list-operations.ts`       | `list_operations`: the index, or full entries by area or name                                         |
 | `src/mcp/project-tools.ts`         | `list_projects`, `create_project`, `update_project`, `delete_project`, `move_charts`                  |
 | `src/mcp/project-filing.ts`        | Resolving a named destination before a save and filing the new chart after it                         |
 | `src/mcp/render.ts`                | Font measurement, fallback reporting, PNG and SVG rendering                                           |
@@ -55,6 +57,18 @@ move that fails then is reported with the saved chart's id instead of undoing th
 `availableChartId` checks `getMeta` before import or copy, including Trash.
 `saveNewChart` uses `expectedRevision: null` and reports a lost race as an id in use.
 With `duplicate_chart`, `id` and `revision` pin the original and `newId` names the copy.
+
+`create_chart` builds the chart in memory in a fixed order: the type, then `value`,
+then `title`, then `operations`. It saves once, after all of them have worked, so a
+refusal at any step leaves no chart behind. `valueColumnCalls` in
+`packages/core/src/chart-types/value-column.ts` turns `value` into operation calls for
+the chart's type. `operations` run through `applyCalls`, as in `change_chart`, which
+loads any map boundaries they need and numbers the call that failed. The save carries
+the changes those operations made. The type, `value` and `title` are not in that list.
+
+`list_operations` with no arguments returns each name with the first sentence of its
+description, so that sentence must say what the operation does. A test keeps the index
+under 20,000 characters.
 
 `create_chart` takes a single OpenChart object as `spec`. The link reader imports it
 before any explicit type change. It keeps the spec's own theme and dimensions and
