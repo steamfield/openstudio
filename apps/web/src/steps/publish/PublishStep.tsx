@@ -8,6 +8,7 @@ import { EmbedSection } from './EmbedSection';
 import { FontNotice } from './FontNotice';
 import { HostedSection } from './HostedSection';
 import { ImageSection } from './ImageSection';
+import { PlaceSection } from './PlaceSection';
 import { SocialDownload } from './SocialImageControls';
 
 /** The Publish aside. */
@@ -52,6 +53,7 @@ export function PublishStep(): JSX.Element {
         </nav>
         <FontNotice />
         <HostedSection publication={publication} />
+        <PlaceSection />
         <ImageSection
           footer={footer}
           focusRequest={destination === 'Image' ? focusRequest : undefined}

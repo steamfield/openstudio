@@ -48,6 +48,20 @@ bun apps/api/dist/main.js local
 ```
 See [local mode](docs/local-mode.md) for installation, Docker and shared-machine access.
 
+### Charts in a site's repository
+
+An agent can make charts in the repository of the site that draws them. Install the `openstudio` command from this clone, then set the site up once:
+
+```sh
+bun run install:local          # builds the binary and links it into ~/.local/bin
+cd ~/my-site
+openstudio init site/charts
+```
+
+`init` creates the chart folder with an `openstudio.json`, adds the `openstudio` server to the nearest `.mcp.json` and prints the command for Codex. Running it again changes nothing. Set `place` in `openstudio.json` to the line your pages use, such as `<ChartFigure chart="{id}" />`, and the Publish step offers it to copy with the chart's id filled in. The site reads the chart files with [the reader package](packages/reader/README.md).
+
+`bun run install:local --dir <bin>` links the command into another folder. The link points into this clone, so keep the clone, and run the command again after pulling.
+
 ## Develop
 
 Install Bun 1.4.2 and Node.js 24, then run:

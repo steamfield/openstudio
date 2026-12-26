@@ -1,4 +1,4 @@
-/** Covers `openstudio --help` and `openstudio local --help`: the full pages, and near misses that stay invalid. */
+/** Covers `openstudio --help` and each command's own page: the full pages, and near misses that stay invalid. */
 import { afterEach, expect, test } from 'bun:test';
 import { spawn } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
@@ -53,11 +53,14 @@ const COMMANDS_PAGE = `Usage: openstudio <command> [options]
 
 Commands
   local [folder]                        Start the editor and MCP server for a chart folder
+  init <folder>                         Set up a chart folder in a site's repository
+  mcp <folder>                          Serve a chart folder to an agent over stdio
+  stop <folder>                         Stop a chart folder's server
   backup [folder]                       Back up a chart folder into its backups folder
   restore <backup folder> <new folder>  Restore a backup into a new or empty folder
 
 Options
-  --help         Show this page. Run openstudio local --help for local options
+  --help         Show this page. local, init, mcp and stop have their own, as in openstudio local --help
   --version, -v  Print the version
 `;
 
@@ -68,7 +71,7 @@ Starts the editor and MCP server for a chart folder. The folder defaults to
 unless you pass --no-open.
 
 Options
-  --port <port>        The port to listen on, 1 to 65535 (default 6170)
+  --port <port>        1 to 65535, or auto to pick a free one (default 6170)
   --no-open            Print the editor address without opening a browser
   --token              Require the printed token link in the editor and a bearer token on /mcp
   --host <address>     127.0.0.1, or 0.0.0.0 inside the Docker image (default 127.0.0.1)
@@ -77,10 +80,50 @@ Options
   --public-url <url>   Set the HTTP or HTTPS origin. Enables token mode outside accounts mode
   --trust-proxy        Trust forwarded headers from a proxy. Requires a public URL
 
-Example
+For a site's own tools
+  --ensure  Join the folder's server or start one in the background, then exit
+  --json    With --ensure, print its url, pid, folder, version and started as JSON
+
+Examples
   openstudio local ./example-charts --port 6170 --no-open
+  openstudio local ./example-charts --ensure --json
 
 Connect an agent: https://studio.steamfield.io/docs/agents/connect-an-agent/
+`;
+
+const MCP_PAGE = `Usage: openstudio mcp <folder>
+
+Serves a chart folder to an agent over stdio. An MCP client runs this command;
+openstudio init writes the client's entry. A relative folder starts at the git
+root of the checkout the agent works in, and needs an openstudio.json.
+
+The first tool call joins the folder's server or starts one in the background.
+A server started this way stops after 30 minutes without use.
+
+Example
+  openstudio mcp site/charts
+
+Connect an agent: https://studio.steamfield.io/docs/agents/connect-an-agent/
+`;
+
+const INIT_PAGE = `Usage: openstudio init <folder>
+
+Sets up a chart folder in a site's git repository. It creates the folder with
+openstudio.json and charts/, adds the openstudio server to the nearest .mcp.json
+and prints the command that does the same for Codex. Running it again changes
+nothing.
+
+Example
+  openstudio init site/charts
+`;
+
+const STOP_PAGE = `Usage: openstudio stop <folder>
+
+Stops the folder's server, including one an agent started in the background.
+The charts stay in the folder, and an agent's next tool call starts a new server.
+
+Example
+  openstudio stop site/charts
 `;
 
 test('--help lists the commands and exits without starting anything', async () => {
@@ -93,10 +136,15 @@ test('--help lists the commands and exits without starting anything', async () =
   });
 });
 
-test('local --help lists the public local options and exits without starting anything', async () => {
-  expect(await runInFreshHome(['local', '--help'])).toEqual({
+test.each([
+  ['local', LOCAL_PAGE],
+  ['mcp', MCP_PAGE],
+  ['init', INIT_PAGE],
+  ['stop', STOP_PAGE],
+])('%s --help shows its own page and exits without starting anything', async (command, page) => {
+  expect(await runInFreshHome([command, '--help'])).toEqual({
     status: 0,
-    stdout: LOCAL_PAGE,
+    stdout: page,
     stderr: '',
     home: [],
     work: [],
