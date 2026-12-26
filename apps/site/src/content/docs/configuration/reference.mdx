@@ -62,11 +62,37 @@ An option wins over its variable, and an empty variable counts as unset.
 | `OPENSTUDIO_SMTP_USER` | Accounts mode | Username for an authenticated mail relay. |
 | `OPENSTUDIO_SMTP_PASSWORD` | Accounts mode | Password for the relay user. Supply both together. |
 | `OPENSTUDIO_LOG_LEVEL` | Local mode | The same as `--log-level` |
+| `OPENSTUDIO_LOG_STDOUT` | Local mode | `1` writes each log record to standard output as one JSON line, so a log collector can read it. Warnings then go there instead of standard error. The log files are still written. The Docker image sets it |
 | `OPENSTUDIO_FOLDER_LABEL` | Local mode | The folder name the editor and the start lines show, in place of the container's `/data` |
 | `OPENSTUDIO_ASSETS` | Local mode | A folder of built editor files to serve instead of the bundled ones |
 | `STUDIO_CSP_SCRIPT_SRC` | The static build (`bun run build`) | The script source written into the editor's Content Security Policy: `'self'` (the default) or an absolute URL ending in `/`. See [Host the static build](/docs/self-hosting/static-build/) |
 | `VITE_OPENDATA_API_URL` | The static build | The OpenData API the editor searches, in place of `https://api.tryopendata.ai` |
 | `VITE_STUDIO_SITE_URL` | The static build | Shows an **About OpenStudio** link on the charts screen, pointing at this address |
+
+The server prints one warning at start naming any `OPENSTUDIO_` variable it doesn't read, such as a misspelled one, and starts anyway.
+
+### Secrets from files
+
+Docker and Kubernetes can mount a secret as a file. To use one, add `_FILE` to the variable's name and set it to the path inside the container:
+
+```bash
+OPENSTUDIO_SECRET_FILE=/run/secrets/openstudio_secret
+```
+
+These variables accept a file:
+
+- `OPENSTUDIO_SECRET_FILE`
+- `OPENSTUDIO_TOKEN_FILE`
+- `OPENSTUDIO_OIDC_CLIENT_SECRET_FILE`
+- `OPENSTUDIO_SMTP_PASSWORD_FILE`
+- `OPENSTUDIO_ORIGIN_SECRET_FILE`
+- `OPENSTUDIO_S3_ACCESS_KEY_ID_FILE`
+- `OPENSTUDIO_S3_SECRET_ACCESS_KEY_FILE`
+- `OPENSTUDIO_CF_PURGE_TOKEN_FILE`
+
+The file holds only the secret. One line ending at the end is ignored, and any other whitespace counts as part of the value. The server reads the file once, so restart it after changing a secret.
+
+The server refuses to start when a file is missing, unreadable or empty, or when both forms of a variable are set.
 
 ## Commands
 

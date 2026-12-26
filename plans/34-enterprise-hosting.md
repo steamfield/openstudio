@@ -78,6 +78,7 @@ heartbeatMs?: number; abandonedMs?: number;
 ### Phase 1: Runs safely behind a load balancer or orchestrator (MVP)
 
 Demo: `docker build` the image, then `curl -H 'Host: 10.0.0.1' .../_studio/v1/health` answers 200, `docker logs` shows request lines, a second container on the same folder exits 1, and `OPENSTUDIO_SECRET_FILE` starts accounts mode.
+Scaffold: 32fae1d5eeb5611bf7f756069755f98ed81a4044
 Test cases:
 
 - Health answers 200 to a foreign Host, with `X-Forwarded-Proto: http` on an https site, and with an origin secret set. Every other path still answers 421 to a foreign Host. Local mode's Host rule is unchanged.
@@ -92,9 +93,9 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/guards.ts, apps/api/src/main.ts, apps/api/src/cli/args.ts, Dockerfile, apps/api/tests/public-mode/guards.test.ts, apps/api/tests/logs/log-stdout.test.ts, apps/api/tests/docker/public.test.ts | contracts, apps/api/src/logging.ts, apps/api/tests/logs/log-files.test-support.ts | | opus | pending | | health and stdout cases pass |
-| b | M | apps/api/src/file-store/folder-lock.ts, apps/api/tests/file-store/folder-lock.test.ts, apps/api/tests/file-store/folder-lock-hosts.test.ts, apps/api/tests/backup/command.test.ts, apps/api/tests/backup/backup-process.test.ts | contracts, apps/api/src/backup-command.ts | | opus | pending | | lock cases pass |
-| c | M | apps/api/src/cli/environment.ts, apps/api/tests/cli/environment.test.ts, apps/api/tests/cli/environment-process.test.ts, apps/site/src/content/docs/configuration/reference.mdx | contracts, apps/api/tests/accounts/config/accounts-config-process.test.ts | | opus | pending | | environment cases pass |
+| a | M | apps/api/src/guards.ts, apps/api/src/main.ts, apps/api/src/cli/args.ts, Dockerfile, apps/api/tests/public-mode/guards.test.ts, apps/api/tests/logs/log-stdout.test.ts, apps/api/tests/docker/public.test.ts | contracts, apps/api/src/logging.ts, apps/api/tests/logs/log-files.test-support.ts | | opus | running | deliver/enterprise-hosting-1a | health and stdout cases pass |
+| b | M | apps/api/src/file-store/folder-lock.ts, apps/api/tests/file-store/folder-lock.test.ts, apps/api/tests/file-store/folder-lock-hosts.test.ts, apps/api/tests/backup/command.test.ts, apps/api/tests/backup/backup-process.test.ts | contracts, apps/api/src/backup-command.ts | | opus | running | deliver/enterprise-hosting-1b | lock cases pass |
+| c | M | apps/api/src/cli/environment.ts, apps/api/tests/cli/environment.test.ts, apps/api/tests/cli/environment-process.test.ts, apps/site/src/content/docs/configuration/reference.mdx | contracts, apps/api/tests/accounts/config/accounts-config-process.test.ts | | opus | merged | deliver/enterprise-hosting-1c | environment cases pass |
 
 #### Lane a brief
 
@@ -157,7 +158,58 @@ Rules:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/api/src/accounts/oidc/provider.ts, apps/api/src/accounts/oidc/identity.ts, apps/api/src/accounts/removed.ts, apps/api/src/accounts/users.ts, apps/api/src/pages/oidc.ts, apps/api/tests/pages/oidc-provider.ts, apps/api/tests/pages/oidc-members.test.ts, apps/api/tests/pages/oidc-flow.test.ts, apps/api/tests/accounts/identity/users.test.ts | | | opus | pending | | |
 | b | M | apps/api/src/accounts/first-admin.ts, apps/api/src/accounts/bootstrap.ts, apps/api/src/accounts/auth.ts, apps/api/src/accounts/sessions.ts, apps/api/src/accounts/oidc/settings.ts, apps/api/src/pages/credentials.ts, apps/api/src/pages/link-pages.ts, apps/api/src/pages/index.ts, apps/api/src/routes/accounts.ts, apps/api/src/routes/admin.ts, apps/api/src/routes/sign-in.ts, apps/api/tests/accounts/identity/first-admin.test.ts, apps/api/tests/pages/organization-only.test.ts, apps/api/tests/accounts/identity/sessions.test.ts | | | opus | pending | | |
-| c | S | apps/web/src/admin/SignInPage.tsx, apps/web/src/admin/MemberMenu.tsx, apps/web/src/accounts/api.ts, apps/web/src/library/account-menu/, apps/web/src/admin/sign-in.browser.test.tsx, apps/web/src/admin/member-actions.browser.test.tsx | | | sonnet | pending | | |
+| c | S | apps/web/src/admin/SignInPage.tsx, apps/web/src/admin/MemberMenu.tsx, apps/web/src/admin/MembersPage.tsx, apps/web/src/admin/MembersTable.tsx, apps/web/src/accounts/api.ts, apps/web/src/library/account-menu/, apps/web/src/admin/sign-in.browser.test.tsx, apps/web/src/admin/member-actions.browser.test.tsx | | | sonnet | pending | | |
+
+Contracts, implemented in the scaffold: `OidcSettings` gains `trustEmail?: true`, `allowedDomains?: string[]` (lowercase) and `only?: true`. `organizationOnly(deps): boolean` in `accounts/oidc/settings.ts`. `LocalArgs.accounts` gains `sessionHours?: number` and `firstAdmin?: { email; workspace; password? }`. Migration `removed-members` creates `removed_member (email text not null, issuer text, subject text, removedAt integer not null)`. `AccountProfile` gains `passwords: boolean` and `SignInSettings` gains `only: boolean`, on the wire and in `apps/web/src/accounts/api.ts` types.
+
+Test cases (each through the pages or routes unless noted):
+
+- An existing member signs in when the ID token has the email but only UserInfo says `email_verified: true` (Okta's shape), and when the ID token has no email at all. UserInfo with another subject, or with a different email, is refused. UserInfo failing or missing from discovery is refused as unavailable or unverified, never a crash. A complete ID token makes no UserInfo request.
+- With no claim anywhere (Entra ID's shape): refused by default, accepted with trust on. `email_verified: false` in either place is refused with trust on.
+- A new colleague at an allowed domain becomes a member with the provider's name, or the local part without one. Near misses are refused: a subdomain, a lookalike suffix (`evil-example.org`), an unverified email, no list set. A Unicode or over-long name is cut to 100 characters.
+- An open admin invite makes an admin and is used up; expired, used or revoked invites don't count. The invite's own link then shows as used.
+- A removed member with an allowed domain is refused, also after their email changed at the provider (same subject). A new invite lets them back in by either way of accepting it, and later removals block again.
+- Two callbacks at once for one new person: one member, both signed in.
+- A member created without a password can be given one by a reset link once passwords are on, and signs in with it.
+- Organization-only: the sign-in page has no password form and organization sign-in works with the admin switch never touched; `POST /sign-in`, `/me/password`, admin reset, an existing reset link and an invite's password form are refused without changing anything; an invite page shows the organization button and that sign-in creates the member; the refusals don't mention passwords; sessions from before the first start end and later ones survive a restart; turning the mode off brings passwords back.
+- Session cap: with 8 hours, a session active all day still ends 8 hours after sign-in, cookie cache included. Unset keeps the 30-day slide.
+- First admin: created with a password, or without one under organization-only and then linked at first sign-in; no setup code file or line; ignored once an admin exists, even with a different email; a bad email, short password or missing workspace is refused before the database opens; organization-only with no admin and no email is refused with its fix; a start that failed halfway can be started again.
+
+#### Lane a brief
+
+- Goal: Entra ID, Okta and Google accounts sign in, and new colleagues get a member account by invite or domain.
+- Interface: `OidcProvider.verify` returns `VerifiedIdentity` with `name: string | null` and an `emailVerified` that already accounts for UserInfo and `trustEmail`. `matchMember(db, identity, { now, newId, allowedDomains })` keeps its result kinds. `insertMember(db, member, at)` in users.ts. `removed.ts` exports `rememberRemoval`, `isRemoved`, `forgetRemoval`.
+- Behavior: the Phase 2 rules on verification, order, creation, removal and concurrency. Ids and dates match what Better Auth writes, so sessions, the members list and `createMemberSession` treat the new row like any other.
+- Entry points: `verify`, `matchMember`, `createMember` (forgets a removal), `removeMember` (remembers email and every linked subject), `setPassword` (creates a missing credential row), `memberFor` in pages/oidc.ts, and the REFUSALS wording under `organizationOnly`.
+- Invalid inputs: non-string `email`, `name` or `email_verified`; `"true"` as a string is not verified; an email that fails `checkEmail` is unverified; UserInfo over plain HTTP follows the existing `assertAllowed` rule.
+- Mutations: trust accepting `false`; matching a domain with `endsWith` on the whole address; skipping the subject check on UserInfo; creating the member outside the invite's transaction; forgetting the removed subject.
+- Decisions already made: exact domains only. Role from a domain is always `member`. No group claims. No new refusal copy beyond dropping the password sentence.
+- Out of scope: settings parsing, organization-only enforcement on password routes, UI.
+- Done when: `bun test apps/api/tests/pages apps/api/tests/accounts/identity` passes.
+
+#### Lane b brief
+
+- Goal: an operator can require organization sign-in, cap session length and start a server without a setup code.
+- Interface: `organizationOnly(deps)`, `sessionHours`, `firstAdmin` from the contracts; `createFirstAdmin(deps, settings)` in first-admin.ts called from `accountsStartState` before `ensureSetupCode`. It uses `createMember` with a password, and `insertMember` (stubbed in the scaffold, written by lane a and therefore implemented in the scaffold) without one.
+- Behavior: the Phase 2 rules for organization-only, sessions, first admin, and the test cases above. A refused password route answers 403 with `Passwords are turned off here. Sign in with your organization.` `signInSettings.enabled` is true and the switch write is refused under organization-only.
+- Entry points: `signInPage`, `passwordSignIn`, `postSetup`, `linkPage`, `postLink`, `limitedPage`, `/me/password`, `/admin/members/{id}/reset`, `setSignInEnabled`, `createAuth` session options, `SESSION_CACHE_SECONDS`' cookie cache, `accountsStartState`.
+- Invalid inputs: covered by the settings parsing in the scaffold; the start-time refusal that needs the database throws `UsageError`.
+- Mutations: hiding the form without refusing the POST; ending sessions on every start; the cap sliding with activity; creating a second admin when one exists.
+- Decisions already made: agent tokens are unaffected. The invite link still works as the way in; its email must match the identity.
+- Out of scope: provider and identity logic, UI, idle timeouts.
+- Done when: `bun test apps/api/tests/pages apps/api/tests/accounts apps/api/tests/routes` passes.
+
+#### Lane c brief
+
+- Goal: the editor doesn't offer password controls the server refuses.
+- Interface: `AccountProfile.passwords`, `SignInSettings.only`.
+- Behavior: with `passwords: false`, the account menu has no Change password item and a member's menu has no Create reset link. The Sign-in admin page under `only` shows the switch on and disabled, described by `Turned on by the server's settings.`, and its password section reads `Password sign-in is turned off by the server's settings.` The introduction says that people at an allowed domain or with an open invite get an account the first time.
+- Entry points: `AccountMenu`, `MemberMenu` through `MembersTable` and `MembersPage`, `SignInPage`.
+- Invalid inputs: a server without the new fields (an older version during an upgrade) reads as passwords on and `only` false.
+- Mutations: hiding the item from admins only; leaving the switch enabled.
+- Decisions already made: copy as written above.
+- Out of scope: new settings screens.
+- Done when: `bun run test -- apps/web/src/admin apps/web/src/library/account-menu apps/web/src/accounts` passes.
 
 ### Phase 3: Publishes to the organization's bucket and looks after itself
 

@@ -312,7 +312,7 @@ test('public startup leaves an existing token file untouched and never opens a b
   await installOpeners(folder);
   const running = await startPublic(folder, {
     OPENSTUDIO_TOKEN: token,
-    OPENSTUDIO_OPENED_URL: opened,
+    TEST_OPENED_URL: opened,
     PATH: `${folder}:${process.env.PATH}`,
   });
   const health = await fetch(`http://127.0.0.1:${running.port}/_studio/v1/health`);
@@ -332,7 +332,7 @@ test('public startup leaves an existing token file untouched and never opens a b
   expect(
     await harness.command([join(folder, 'open'), 'opener probe'], folder, {
       ...process.env,
-      OPENSTUDIO_OPENED_URL: opened,
+      TEST_OPENED_URL: opened,
     }),
   ).toEqual({ status: 0, stdout: '', stderr: '' });
   expect(await readFile(opened, 'utf8')).toBe('opener probe\n');
@@ -367,7 +367,7 @@ async function installOpeners(folder: string): Promise<void> {
   for (const opener of ['open', 'xdg-open'])
     await writeFile(
       join(folder, opener),
-      '#!/bin/sh\nprintf "%s\\n" "$1" >> "$OPENSTUDIO_OPENED_URL"\n',
+      '#!/bin/sh\nprintf "%s\\n" "$1" >> "$TEST_OPENED_URL"\n',
       { mode: 0o755 },
     );
 }

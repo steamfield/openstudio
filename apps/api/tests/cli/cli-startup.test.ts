@@ -39,13 +39,13 @@ test('the token flag prints and opens the folder token link', async () => {
   const assets = await assetsIn(folder);
   const opened = join(folder, 'opened-url');
   const opener = join(folder, process.platform === 'darwin' ? 'open' : 'xdg-open');
-  await writeFile(opener, '#!/bin/sh\nprintf "%s\\n" "$1" > "$OPENSTUDIO_OPENED_URL"\n', {
+  await writeFile(opener, '#!/bin/sh\nprintf "%s\\n" "$1" > "$TEST_OPENED_URL"\n', {
     mode: 0o755,
   });
   const running = await launchAvailable(folder, assets, {
     token: true,
     open: true,
-    env: { PATH: `${folder}:${process.env.PATH}`, OPENSTUDIO_OPENED_URL: opened },
+    env: { PATH: `${folder}:${process.env.PATH}`, TEST_OPENED_URL: opened },
   });
   await running.ready;
   const { port } = running;
