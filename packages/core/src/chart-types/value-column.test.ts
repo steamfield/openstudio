@@ -220,6 +220,15 @@ describe('a type refused for having no Group by', () => {
     });
   });
 
+  test('offers nothing when several values are refused for another reason', () => {
+    const table = newChartFromText('State,a,b\nTexas,1,2\nTexas,3,4\nOhio,5,6');
+    const assignment = { labels: ['State'], values: ['a', 'b'] };
+    expect(refusedChoice(table, 'grouped-bar', assignment)).toEqual({
+      message: '1 category repeats. Sum them, average them, or show a table.',
+      choices: undefined,
+    });
+  });
+
   test('offers nothing when another role is what is missing', () => {
     expect(refusedChoice(STATES, 'grouped-bar', { values: ['price_2019'] })).toEqual({
       message: 'Grouped bar charts need Labels.',

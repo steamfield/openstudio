@@ -61,7 +61,7 @@ export class SeveralValuesError extends OperationRefusedError {
 }
 
 /**
- * The ways to build `def` when `assignment` lacks only its required Group by and two or more number
+ * The ways to build `def` when `assignment` has one value and lacks only its required Group by, and two or more number
  * columns could be its Values instead, or undefined when that is not what is missing. Never lists a
  * hidden or identity column.
  */
@@ -73,8 +73,9 @@ export function severalValuesChoices(
 ): string | undefined {
   const values = def.roles.find(({ id }) => id === 'values');
   const group = def.roles.find(({ id }) => id === 'groupBy');
-  if (!values?.stacks || !group || group.min < 1 || assignment.groupBy?.length) return undefined;
-  const assigned = [assignment.labels?.[0], assignment.values?.[0]];
+  if (!values?.stacks || !group || group.min < 1) return undefined;
+  if (assignment.groupBy?.length || assignment.values?.length !== 1) return undefined;
+  const assigned = [assignment.labels?.[0], assignment.values[0]];
   if (!assigned.every((field) => profile.columns.some((column) => column.field === field)))
     return undefined;
   const numbers = publicColumns(project, profile).filter(

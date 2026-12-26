@@ -2,14 +2,18 @@
 
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { withheldColumns } from '@openstudio/core/assistant/withheld';
+import { checkAssignment, profileColumns } from '@openstudio/core/chart-types/assign';
 import { readMeasure } from '@openstudio/core/chart-types/measure';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
+import { chartTypeDef } from '@openstudio/core/chart-types/registry';
+import type { ColumnAssignment, RoleId } from '@openstudio/core/chart-types/types';
 import {
   valueAssignment,
   valueColumnCalls,
   valueRefusal,
 } from '@openstudio/core/chart-types/value-column';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
+import { columnInputSpec } from '@openstudio/core/operations/columns';
 import { readOptional, readString } from '@openstudio/core/operations/define';
 import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
@@ -44,16 +48,28 @@ type BuiltChart =
 /** True for a spec or JSON document sent with no type, which keeps the drawing it came with. */
 const keepsOwnDrawing = (input: CreateInput) => input.fromJson && input.type === undefined;
 
-/** Why `assignment` cannot be used with the rest of the call, before anything is built. */
+/**
+ * Why `assignment` cannot be used with the rest of the call or fill the named type's roles, before
+ * a build could leave out a role or column it has no place for.
+ * @throws {Error} When the project's rows cannot be prepared or its transforms cannot run.
+ */
 function refusedAssignment(input: CreateInput): Refusal | undefined {
   if (input.assignment === undefined) return undefined;
   const refused = (message: string): Refusal => ({ ok: false, reason: 'refused', message });
   const named = CHART_TYPE_METADATA.find(({ id }) => id === input.type);
-  if (!named) return refused('Name a type with assignment, because its roles depend on the type.');
-  if (!named.roles.length)
-    return refused(`${named.plural} have no roles to assign. Leave out assignment.`);
+  const def = named && chartTypeDef(named.id);
+  if (!def) return refused('Name a type with assignment, because its roles depend on the type.');
+  if (!def.roles.length)
+    return refused(`${def.plural} have no roles to assign. Leave out assignment.`);
   if (input.value !== undefined)
     return refused('Send value or assignment, not both. An assignment names its own values.');
+  // The tool's schema has checked the roles and their column lists.
+  const assignment = input.assignment as ColumnAssignment;
+  const profile = profileColumns(columnInputSpec(input.project));
+  for (const [role, columns] of Object.entries(assignment)) {
+    const problem = checkAssignment(def, assignment, role as RoleId, columns, profile);
+    if (problem) return refused(problem);
+  }
   return undefined;
 }
 

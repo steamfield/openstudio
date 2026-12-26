@@ -545,6 +545,21 @@ test.each([
     'county is not in the data.',
   ],
   [
+    'a later assigned value the data lacks',
+    { type: 'grouped-bar', assignment: { labels: ['state'], values: ['price_2019', 'price'] } },
+    'price is not in the data.',
+  ],
+  [
+    'an assigned role the type lacks',
+    { type: 'grouped-bar', assignment: { ...WIDE, x: ['price_2019'] } },
+    'Grouped bar charts have no X.',
+  ],
+  [
+    'several values for a type that takes one',
+    { type: 'bar', assignment: WIDE },
+    'Bar charts take one Values column.',
+  ],
+  [
     'an assignment of one value and no group',
     { type: 'grouped-bar', assignment: { labels: ['state'], values: ['price_2019'] } },
     wideAdvice('Grouped bar charts'),
