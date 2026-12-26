@@ -141,6 +141,18 @@ test('newer schema is refused before a nonempty target; nonempty restores never 
   expect(await files(target)).toEqual(['keep']);
 });
 
+test('a new volume, empty but for lost+found, takes a restore and keeps that folder', async () => {
+  const { backups } = await fixture();
+  const backup = await backups.take();
+  const plain = await temp();
+  await restoreSnapshot(backup.path, plain, { knownSchema: MIGRATIONS.length });
+  const volume = await temp();
+  await fs.mkdir(join(volume, 'lost+found'));
+  await fs.writeFile(join(volume, 'lost+found', 'recovered'), 'original');
+  await restoreSnapshot(backup.path, volume, { knownSchema: MIGRATIONS.length });
+  expect(await files(volume)).toEqual([...(await files(plain)), 'lost+found/recovered'].sort());
+});
+
 test('restore excludes backup.json and symlinks even from a modified snapshot', async () => {
   const { backups } = await fixture();
   const backup = await backups.take();

@@ -24,7 +24,9 @@ export async function startServer(
     reusePort: false,
     fetch: (request, server) =>
       app.fetch(request, { remoteAddress: server.requestIP(request)?.address }),
-    idleTimeout: 60,
+    // Load balancers keep idle connections for 60 seconds by default. The server has to outlast
+    // them, or a request can meet a connection it is closing and the reader gets a 502.
+    idleTimeout: 120,
   });
   const boundPort = server.port;
   if (boundPort === undefined) {

@@ -15,6 +15,7 @@ import { createServerGeography } from '../../../src/geography';
 import { createLogger } from '../../../src/logging';
 import type { ReaderBuild } from '../../../src/publish/build';
 import { defaultLimits } from '../../../src/publish/quota';
+import type { PublishOptions } from '../../../src/publish/service';
 import { accountsDeps, addMember, type Browser, setUp, signIn } from '../../helpers/accounts';
 
 export async function fixture() {
@@ -68,6 +69,7 @@ export async function fixture() {
       })),
     ),
   };
+  const publishing: PublishOptions = { reader, storage, limits };
   const start = () =>
     createApp({
       mode: 'accounts',
@@ -83,7 +85,7 @@ export async function fixture() {
           logs.push(JSON.parse(line));
         },
       }),
-      publishing: { reader, storage, limits },
+      publishing,
     });
   let app = start();
   const request = (url: string, who: Browser = member, init: RequestInit = {}) =>
@@ -128,6 +130,12 @@ export async function fixture() {
       site.origin = origin;
       site.host = new URL(origin).host;
       reader.base = `${origin}/p/`;
+      app = start();
+    },
+    /** Restarts with a bucket behind this reader address, keeping the disk readable. */
+    useBucket(base: string, bucket: PublishOptions['storage']) {
+      reader.base = base;
+      Object.assign(publishing, { storage: bucket, disk: storage });
       app = start();
     },
     async close() {

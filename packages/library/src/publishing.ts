@@ -8,7 +8,11 @@ export const publishRefusals = {
   publish_writes: { status: 429, message: 'This server has reached its monthly publishing limit.' },
   publish_size: { status: 413, message: 'The chart is too large to publish.' },
   publish_off: { status: 403, message: 'An admin has turned off publishing on this server.' },
-  publish_failed: { status: 503, message: 'The storage service did not answer. Try again.' },
+  publish_failed: {
+    status: 503,
+    message:
+      'Published files could not be updated. Try again. If it keeps failing, ask an admin to check the server log.',
+  },
   publish_render: {
     status: 422,
     message: 'The chart image could not be rendered. Check the chart and try again.',

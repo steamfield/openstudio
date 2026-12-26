@@ -103,7 +103,8 @@ test('a refused unpublish stays in the dialog and the chart stays live and undel
     refuseRequests('DELETE', (path) => path === `${STUDIO_V1}/charts/rents/publish`, {
       status: 503,
       code: 'publish_failed',
-      message: 'The storage service did not answer. Try again.',
+      message:
+        'Published files could not be updated. Try again. If it keeps failing, ask an admin to check the server log.',
     }),
   );
   const studio = await renderStudio({ hash: '#/' });
@@ -112,7 +113,11 @@ test('a refused unpublish stays in the dialog and the chart stays live and undel
   const dialog = studio.getByRole('dialog', { name: 'Unpublish before deleting' });
   await dialog.getByRole('button', { name: 'Unpublish Household rents' }).click();
   await expect
-    .element(dialog.getByText('The storage service did not answer. Try again.'))
+    .element(
+      dialog.getByText(
+        'Published files could not be updated. Try again. If it keeps failing, ask an admin to check the server log.',
+      ),
+    )
     .toBeVisible();
   await expect.element(dialog.getByRole('button', { name: 'Delete chart' })).toBeDisabled();
   await expect

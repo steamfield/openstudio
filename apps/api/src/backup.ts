@@ -23,6 +23,9 @@ import type { Logger } from './logging';
 /** A scheduled snapshot whose deletion has started. */
 const PRUNED_NAME = /^\.\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z(-\d+)?\.pruned$/;
 
+/** Every new ext4 volume has this folder at its root, so a restore onto one can't expect it gone. */
+const LOST_AND_FOUND = 'lost+found';
+
 /** Filesystem operations used to copy and publish snapshots. */
 export type BackupFs = Pick<
   typeof nodeFs,
@@ -246,7 +249,7 @@ export async function restoreSnapshot(
   try {
     const manifest = await restoreManifest(snapshot, options.knownSchema);
     existing = await exists(folder, fs);
-    if (existing && (await fs.readdir(folder)).length !== 0)
+    if (existing && (await fs.readdir(folder)).some((name) => name !== LOST_AND_FOUND))
       throw new RestoreRefusedError(
         `Restore into a new or empty folder. ${folder} already has files.`,
       );

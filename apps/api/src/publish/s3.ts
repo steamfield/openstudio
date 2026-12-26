@@ -1,6 +1,7 @@
 /**
  * Publication objects in any path-style S3-compatible bucket.
- * Every request names one exact key, path style; nothing lists the bucket.
+ * Every request names one exact key, path style; nothing lists the bucket. Amazon S3 still needs
+ * `s3:ListBucket` to answer 404 rather than 403 for a missing key.
  */
 
 import type { PublishedFile } from '@openstudio/core/published-folder';

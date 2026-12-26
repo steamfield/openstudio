@@ -5,6 +5,7 @@ import { StaleVersionError } from '@openstudio/library/publishing';
 import type { LinkClock } from '../accounts/links';
 import type { Member } from '../accounts/types';
 import type { SqlDatabase } from '../db/sqlite';
+import { type ReaderAddresses, readerBase } from './addresses';
 import { sizeOf } from './inventory';
 
 type Row = Omit<PublicationSummary, 'published' | 'noindex' | 'url'> & {
@@ -53,8 +54,10 @@ export function editionKeys(rows: Edition[]): string[] {
   return rows.flatMap((row) => JSON.parse(row.keys) as string[]);
 }
 
-function summary(row: Row, base: string): PublicationSummary {
+function summary(db: SqlDatabase, row: Row, addresses: ReaderAddresses): PublicationSummary {
   const { chartId, version, fingerprint, publishedBy, publisher, publishedAt, title } = row;
+  const folder = `c/${row.publicId}/`;
+  const base = readerBase(db, `${folder}index.html`, addresses);
   return {
     chartId,
     version,
@@ -63,20 +66,21 @@ function summary(row: Row, base: string): PublicationSummary {
     publisher,
     publishedAt,
     title,
-    url: `${base}c/${row.publicId}/`,
+    // An earlier bucket's address is only known from when the chart was published.
+    url: base ? `${base}${folder}` : row.url,
     published: !!row.published,
     noindex: !!row.noindex,
   };
 }
 
 /** Include missing chart files so an admin can still take their publications down. */
-export function publishedCharts(db: SqlDatabase, base: string) {
+export function publishedCharts(db: SqlDatabase, addresses: ReaderAddresses) {
   return db
     .prepare<Row>(
       'SELECT * FROM chart_publish WHERE published=1 ORDER BY publishedAt DESC, chartId',
     )
     .all()
-    .map((row) => summary(row, base));
+    .map((row) => summary(db, row, addresses));
 }
 
 /** Rewrite only generated attributes. Titles and alt text may themselves contain the old URL. */
@@ -100,7 +104,7 @@ export function publicationStatus(
   db: SqlDatabase,
   chartId: string,
   actor: Member,
-  { base, fingerprint }: { base: string; fingerprint?: string },
+  { addresses, fingerprint }: { addresses: ReaderAddresses; fingerprint?: string },
 ): PublishStatus {
   const row = publication(db, chartId);
   const initial: PublicationSummary = {
@@ -115,7 +119,7 @@ export function publicationStatus(
     fingerprint: null,
     noindex: false,
   };
-  const current = row ? summary(row, base) : initial;
+  const current = row ? summary(db, row, addresses) : initial;
   return {
     ...current,
     enabled: publishingEnabled(db),
@@ -124,11 +128,11 @@ export function publicationStatus(
     heightChanged: !!row?.heightChanged,
     snippets: row && current.url ? snippets(row, current.url) : null,
     versions: row
-      ? editions(db, chartId).map(({ version, createdAt }) => ({
-          version,
-          createdAt,
-          url: `${current.url}v/${version}/`,
-        }))
+      ? editions(db, chartId).map(({ version, createdAt }) => {
+          const folder = `c/${row.publicId}/v/${version}/`;
+          const base = readerBase(db, `${folder}index.html`, addresses);
+          return { version, createdAt, url: base ? base + folder : `${current.url}v/${version}/` };
+        })
       : [],
   };
 }

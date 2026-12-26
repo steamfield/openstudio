@@ -80,6 +80,7 @@ export function assistantTurnRoutes(
         model: body.request.model,
       };
       const relay = { prepared, body, fields, release };
+      c.header('X-Accel-Buffering', 'no');
       return streamSSE(c, (stream) => relayTurn(stream, deps, relay, options));
     } catch (error) {
       release?.();

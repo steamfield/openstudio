@@ -14,6 +14,7 @@ import type { AccountsDeps } from '../accounts/deps';
 import type { Member } from '../accounts/types';
 import type { Logger } from '../logging';
 import type { RouteStore } from '../routes/charts';
+import { diskReaderBase, type ReaderAddresses } from './addresses';
 import { buildPublication, type ReaderBuild } from './build';
 import { commitFiles, type PublicationStore, recoverFiles, rollback, stageFiles } from './journal';
 import { defaultLimits } from './quota';
@@ -35,6 +36,8 @@ import { publicationWriter } from './writer';
 
 export interface PublishOptions {
   storage: PublishStorage;
+  /** This server's own disk, when `storage` is a bucket. It still serves what was published there. */
+  disk?: PublishStorage;
   writer?: ReturnType<typeof publicationWriter>;
   reader: ReaderBuild;
   limits?: typeof defaultLimits;
@@ -56,6 +59,7 @@ export function createPublishing(deps: Dependencies) {
   const { db } = deps.accounts;
   const writer = deps.writer ?? publicationWriter();
   const write = publicationQueue(deps, writer);
+  const addresses = readerAddresses(deps);
   return {
     async status(id: string, actor: Member) {
       const row = publication(db, id);
@@ -63,9 +67,9 @@ export function createPublishing(deps: Dependencies) {
       if (!chart && !row) throw new ChartNotFoundError(id);
       const fingerprint =
         chart && row?.published ? publishedFingerprint(parseProject(chart.body)) : undefined;
-      return publicationStatus(db, id, actor, { base: deps.reader.base, fingerprint });
+      return publicationStatus(db, id, actor, { addresses, fingerprint });
     },
-    list: () => ({ enabled: publishingEnabled(db), charts: publishedCharts(db, deps.reader.base) }),
+    list: () => ({ enabled: publishingEnabled(db), charts: publishedCharts(db, addresses) }),
     configure(enabled: boolean) {
       const changed = publishingEnabled(db) !== enabled;
       setPublishingEnabled(db, enabled);
@@ -74,7 +78,7 @@ export function createPublishing(deps: Dependencies) {
     publish: (id: string, actor: Member, revision: number, input: PublishInput) =>
       write((state) => publish(deps, state, { id, actor, revision, input })),
     unpublish: (id: string, actor: Member, version: number) =>
-      write((state) => takedown(state, id, actor, { version, base: deps.reader.base })),
+      write((state) => takedown(state, id, actor, { version, addresses })),
     deleteChart: (id: string, remove: () => Promise<void>) =>
       writer.hold(async () => {
         if (publication(db, id)?.published) throw new PublishRefusedError('publish_live');
@@ -141,14 +145,18 @@ async function publish(
         fingerprint,
       }),
   });
-  return publicationStatus(db, id, actor, { base: deps.reader.base, fingerprint });
+  return publicationStatus(db, id, actor, { addresses: readerAddresses(deps), fingerprint });
+}
+
+function readerAddresses({ reader, accounts }: Dependencies): ReaderAddresses {
+  return { base: reader.base, disk: diskReaderBase(accounts.site) };
 }
 
 async function takedown(
   state: PublicationStore,
   id: string,
   actor: Member,
-  { version, base }: { version: number; base: string },
+  { version, addresses }: { version: number; addresses: ReaderAddresses },
 ) {
   const { db, storage } = state;
   const row = publication(db, id);
@@ -158,7 +166,7 @@ async function takedown(
   if (version !== row.version) throw new StaleVersionError(row.version);
   const prefix = `c/${row.publicId}/`;
   const pinned = editions(db, id);
-  const runtime = new URL(`runtime/${pinned[0].runtime}/runtime.js`, base);
+  const runtime = new URL(`runtime/${pinned[0].runtime}/runtime.js`, addresses.base);
   const page: PublishedFile = {
     key: `${prefix}index.html`,
     cache: 'stable',
@@ -170,7 +178,7 @@ async function takedown(
   const remove = [...editionKeys(pinned), `${prefix}fallback.png`];
   const purge = [...remove, page.key, `${prefix}embed.js`];
   commitFiles(state, files, { remove, purge, record: () => recordTakedown(db, id) });
-  return publicationStatus(db, id, actor, { base });
+  return publicationStatus(db, id, actor, { addresses });
 }
 
 function publicationQueue(deps: Dependencies, writer: ReturnType<typeof publicationWriter>) {

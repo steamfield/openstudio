@@ -1,7 +1,6 @@
 /** The disk reader and the write budget share the committed object inventory. */
 import type { PublishedFile } from '@openstudio/core/published-folder';
 import type { SqlDatabase } from '../db/sqlite';
-import { currentLocation } from './location';
 
 type Stored = {
   key: string;
@@ -25,12 +24,16 @@ export function sizeOf(file: PublishedFile) {
     : file.contents.byteLength;
 }
 
-/** Until commit, the old stable bytes in the undo journal are the public version. */
-export function committedBytes(db: SqlDatabase, key: string, bytes: Uint8Array | null) {
+/** Until commit, the old stable bytes in a location's undo journal are its public version. */
+export function committedBytes(
+  db: SqlDatabase,
+  { key, location }: { key: string; location: string },
+  bytes: Uint8Array | null,
+) {
   const pending = db
     .prepare<{ previous: Uint8Array | null }>(
       "SELECT previous FROM publish_journal WHERE key=? AND location=? AND action IN ('restore','remove')",
     )
-    .get(key, currentLocation(db));
+    .get(key, location);
   return pending ? pending.previous : bytes;
 }

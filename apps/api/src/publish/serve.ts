@@ -3,6 +3,7 @@ import type { MiddlewareHandler } from 'hono';
 import type { SqlDatabase } from '../db/sqlite';
 import type { AppEnv } from '../router';
 import { committedBytes, storedFile } from './inventory';
+import { currentLocation, DISK } from './location';
 import { type PublishStorage, publicationCache } from './storage';
 
 // Older editions contain the origin they were built on, even after a later
@@ -22,20 +23,41 @@ function readerBytes(key: string, bytes: Uint8Array, base: string) {
   return text === source ? bytes : new TextEncoder().encode(text);
 }
 
-/** Only the runtime in this installation may execute. The sandbox gives it a null origin. */
+interface DiskReader {
+  /** The server's own disk. */
+  storage: PublishStorage;
+  /** This server's own reader address, ending in `/p/`. */
+  base: string;
+  /** The reader address of the bucket that new charts go to, when there is one. */
+  movedTo?: string;
+}
+
+/**
+ * Serves the files published on this disk, and redirects to the ones published to a bucket since.
+ * Only the runtime in this installation may execute. The sandbox gives it a null origin.
+ */
 export function publicFiles(
   db: SqlDatabase,
-  storage: PublishStorage,
-  base: string,
+  { storage, base, movedTo }: DiskReader,
 ): MiddlewareHandler<AppEnv> {
+  // Behind a bucket this disk is an earlier location, with undo records of its own.
+  const location = movedTo ? DISK : currentLocation(db);
   return async (c) => {
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return c.body(null, 405);
     const raw = c.req.path.slice('/p/'.length);
     const key = raw.endsWith('/') ? `${raw}index.html` : raw;
     const object = storedFile(db, key);
     if (!object) return c.body(null, 404);
+    // Shared files never change, so a page still on this disk loads its own copies from here.
+    if (movedTo && object.cache !== 'shared' && object.location !== DISK)
+      return c.body(null, 302, {
+        Location: `${movedTo}${raw}`,
+        'Cache-Control': publicationCache.stable,
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'Access-Control-Allow-Origin': '*',
+      });
     const file = await storage.read(key);
-    const bytes = object.cache === 'stable' ? committedBytes(db, key, file) : file;
+    const bytes = object.cache === 'stable' ? committedBytes(db, { key, location }, file) : file;
     if (!bytes) return c.body(null, 404);
     const runtime = `${base}runtime/`;
     const policy = [

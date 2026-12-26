@@ -43,6 +43,7 @@ import { openLogFiles } from './log-files';
 import { createLogger, type Logger } from './logging';
 import { createRenderDeps } from './mcp/render';
 import type { Site } from './public-url';
+import { diskReaderBase } from './publish/addresses';
 import { recoverFiles } from './publish/journal';
 import { noteStorageLocation, storageLocation } from './publish/location';
 import { withCachePurge } from './publish/purge';
@@ -211,8 +212,9 @@ async function localServices(
   const bundled = await bundledFaces();
   const geography = createServerGeography();
   const publishing = args.accounts?.publishing;
-  const base = publishing?.bucket?.base ?? `${accounts.site.origin}/p/`;
-  const files = publishing?.bucket ? s3Publications(publishing.bucket) : diskPublications(folder);
+  const base = publishing?.bucket?.base ?? diskReaderBase(accounts.site);
+  const disk = diskPublications(folder);
+  const files = publishing?.bucket ? s3Publications(publishing.bucket) : disk;
   const storage = withCachePurge(files, base, publishing?.purge);
   noteStorageLocation(accounts.db, storageLocation(publishing?.bucket), options.logger);
   await recoverFiles({ db: accounts.db, storage }, options.logger);
@@ -227,7 +229,13 @@ async function localServices(
   return {
     geography,
     mcp: await localMcp(args, bundled),
-    publishing: { writer: options.writer, storage, reader, limits: publishing?.limits },
+    publishing: {
+      writer: options.writer,
+      storage,
+      ...(publishing?.bucket ? { disk } : {}),
+      reader,
+      limits: publishing?.limits,
+    },
   };
 }
 

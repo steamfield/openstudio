@@ -1,5 +1,5 @@
 /** Publishing after the operator moved storage, for example from the server's disk to a bucket. */
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { diskPublications } from '../../../src/file-store/publications';
@@ -97,4 +97,73 @@ test('a deletion that failed before a move waits for its own storage', async () 
   expect(await disk.read(pinned)).not.toBeNull();
   await startOn('disk', disk);
   expect(await disk.read(pinned)).toBeNull();
+});
+
+describe('a chart published on the disk before the server moved to a bucket', () => {
+  const CDN = 'https://cdn.example.org/';
+  let bucket: ReturnType<typeof emptyStorage>;
+  let embedded: string;
+
+  beforeEach(async () => {
+    const logger = createLogger('silent');
+    noteStorageLocation(f.db, 'disk', logger);
+    embedded = (await result(await f.publish(0))).url ?? '';
+    bucket = emptyStorage();
+    noteStorageLocation(f.db, 'bucket', logger);
+    f.useBucket(CDN, bucket);
+  });
+
+  /** What a reader who follows an article's old address gets. */
+  async function atOldAddress(path = '') {
+    const response = await f.readerGet(`${embedded}${path}`);
+    return { status: response.status, location: response.headers.get('location') };
+  }
+  const served = { status: 200, location: null };
+  const folder = () => `c/${new URL(embedded).pathname.split('/').at(-2)}/`;
+
+  test('keeps its address, runtime and fonts', async () => {
+    expect(await loadedBy(embedded)).toEqual(complete);
+    expect(await result(await f.request(f.path))).toMatchObject({
+      url: embedded,
+      versions: [{ version: 1, url: `${embedded}v/1/` }],
+    });
+  });
+
+  test('keeps answering while its correction uploads to the bucket', async () => {
+    const seen: unknown[] = [];
+    const { put } = bucket;
+    bucket.put = async (file) => {
+      seen.push(await atOldAddress());
+      return put(file);
+    };
+    await result(await f.publish(1));
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen).toEqual(seen.map(() => served));
+  });
+
+  test('sends its old address to the bucket once it is published again', async () => {
+    const corrected = await result(await f.publish(1));
+    expect(corrected).toMatchObject({
+      url: `${CDN}${folder()}`,
+      versions: [
+        { version: 2, url: `${CDN}${folder()}v/2/` },
+        { version: 1, url: `${embedded}v/1/` },
+      ],
+    });
+    expect(await atOldAddress()).toEqual({ status: 302, location: `${CDN}${folder()}` });
+    expect(await atOldAddress('embed.js')).toEqual({
+      status: 302,
+      location: `${CDN}${folder()}embed.js`,
+    });
+    expect(await loadedBy(`${embedded}v/1/`)).toEqual(complete);
+  });
+
+  test('is gone from its old address once it is taken down', async () => {
+    expect(await atOldAddress('v/1/')).toEqual(served);
+    await result(await f.request(`${f.path}?expectedVersion=1`, f.admin, { method: 'DELETE' }));
+    expect(await atOldAddress()).toEqual({ status: 302, location: `${CDN}${folder()}` });
+    expect(await atOldAddress('v/1/')).toEqual({ status: 404, location: null });
+    const page = await bucket.read(`${folder()}index.html`);
+    expect(new TextDecoder().decode(page ?? undefined)).toContain('no longer available');
+  });
 });

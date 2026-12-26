@@ -51,7 +51,7 @@ test('a location is the disk, or the endpoint, bucket and prefix', () => {
   ]);
 });
 
-test('moving storage after publishing warns once and names both places', () => {
+test('moving off the disk warns once, and says charts there are still served', () => {
   const { store, start } = server();
   expect(start('disk')).toEqual([]);
   store('c/123456789A/index.html', 'stable');
@@ -61,10 +61,24 @@ test('moving storage after publishing warns once and names both places', () => {
       level: 'warn',
       previous: 'disk',
       location: 'https://s3.eu-west-1.amazonaws.com/desk',
-      msg: 'publication storage changed; charts published earlier stay in the previous location, and unpublishing no longer reaches them there',
+      msg: 'publication storage changed; charts published earlier are still served from this server under /p/ until they are published again',
     },
   ]);
   expect(start(storageLocation(BUCKET))).toEqual([]);
+});
+
+test('moving to another bucket warns that charts stay in the first one', () => {
+  const { store, start } = server();
+  start(storageLocation(BUCKET));
+  store('c/123456789A/index.html', 'stable');
+  expect(start(storageLocation({ ...BUCKET, prefix: 'new' }))).toEqual([
+    {
+      level: 'warn',
+      previous: 'https://s3.eu-west-1.amazonaws.com/desk',
+      location: 'https://s3.eu-west-1.amazonaws.com/desk/new',
+      msg: 'publication storage changed; charts published earlier stay in the previous location, and unpublishing no longer reaches them there',
+    },
+  ]);
 });
 
 test('moving storage while nothing is published stays quiet', () => {

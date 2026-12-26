@@ -15,7 +15,8 @@ import { memberDate } from './member-times';
 const STORAGE_REFUSAL = {
   status: 503,
   code: 'publish_failed',
-  message: 'The storage service did not answer. Try again.',
+  message:
+    'Published files could not be updated. Try again. If it keeps failing, ask an admin to check the server log.',
 };
 
 test('an admin takes down a member’s chart after confirming, even with publishing off and its file damaged', async () => {
