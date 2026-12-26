@@ -217,6 +217,7 @@ Test cases (each through the pages or routes unless noted):
 
 Demo: publish through a prefix in a loopback S3 bucket with temporary credentials; a server with a short backup interval keeps the last two snapshots; signing in and publishing each write one audit line.
 Depends on: phase 2
+Scaffold: 7cba244bd8b5b1a8a55bb52a9afb7e5a5b57fac7
 
 Settings: `OPENSTUDIO_S3_PREFIX`, `OPENSTUDIO_S3_AUTH` (`keys`, the default, or `aws` for the AWS provider chain), a path allowed in `OPENSTUDIO_PUBLISH_URL`, `OPENSTUDIO_BACKUP_HOURS`, `OPENSTUDIO_BACKUP_KEEP` (default 7).
 
