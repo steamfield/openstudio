@@ -1,5 +1,5 @@
 /** Imports an accepted OpenData plan as one edit, including provenance and source credit. */
-import { isSafeLink } from '@opendata-ai/openchart-core';
+import { isSafeLink, type TableSpec } from '@opendata-ai/openchart-core';
 import type { ImportedData } from '../document';
 import { tableProject } from '../new-chart';
 import { isPendingData } from '../pending-data';
@@ -8,6 +8,8 @@ import { checkDataOrigin } from '../project-format/data-origin';
 import type { DataOrigin } from '../project-format/types';
 import type { ReplacementChoices } from '../replace-source';
 import type { ReplacementInput } from '../replacement-review';
+import { tableOf } from '../spec-kind';
+import { withStartingLayout } from '../table/starting-layout';
 import { callInput, defineOperation, readObject, readString } from './define';
 import { OperationInputError, OperationRefusedError } from './types';
 
@@ -81,17 +83,32 @@ export function replacedData(
   mapping: Record<string, string>,
   choices: ReplacementChoices = {},
 ): ReplacedSource {
-  if (!isPendingData(project)) return replacedSource(project, imported, mapping, choices);
+  const pending = isPendingData(project) ? tableOf(project.spec) : undefined;
+  if (!pending) return replacedSource(project, imported, mapping, choices);
   if (choices.keepExtra?.length || choices.renameMapped?.length)
     throw new OperationRefusedError(
       'A first import uses every heading. Remove the replacement choices.',
     );
-  return { project: importedTable(project, imported) };
+  return { project: importedTable(project, pending, imported) };
 }
 
-/** A pending table takes the imported data while keeping the author's content and layout. */
-function importedTable(project: StudioProject, imported: ImportedData): StudioProject {
+/**
+ * A pending table takes the imported data while keeping the author's content. Its `priority`
+ * layout is the placeholder's own, so the data picks the layout again; one the author chose stays.
+ */
+function importedTable(
+  project: StudioProject,
+  pending: TableSpec,
+  imported: ImportedData,
+): StudioProject {
   const table = tableProject(imported);
+  const spec: TableSpec = {
+    ...pending,
+    data: table.spec.data,
+    fields: table.spec.fields,
+    columns: table.sourceColumns ?? [],
+    rowKey: imported.key,
+  };
   return {
     ...project,
     source: table.source,
@@ -101,13 +118,6 @@ function importedTable(project: StudioProject, imported: ImportedData): StudioPr
     columns: table.columns,
     recipe: table.recipe,
     sourceReading: table.sourceReading,
-    spec: {
-      ...project.spec,
-      type: 'table',
-      data: table.spec.data,
-      fields: table.spec.fields,
-      columns: table.sourceColumns ?? [],
-      rowKey: imported.key,
-    },
+    spec: spec.mobileLayout === 'priority' ? withStartingLayout(spec) : spec,
   };
 }

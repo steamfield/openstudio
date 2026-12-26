@@ -168,9 +168,9 @@ test('a table draws its rows at the preview width without embedding the theme fo
     'COUNTRY',
     'INCOME',
     'Norway',
-    '82.50',
+    '82.5',
     'Chile',
-    '17.10',
+    '17.1',
     'OpenChart',
   ]);
 });

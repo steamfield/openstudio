@@ -1,7 +1,7 @@
 /** Builds the project a new chart starts from, shared by the library and the editor's import. */
 
-import type { FieldMetadata } from '@opendata-ai/openchart-core';
-import { tableUnits } from './chart-types/unit-defaults';
+import type { FieldMetadata, TableSpec } from '@opendata-ai/openchart-core';
+import { withUnitDefaults } from './chart-types/unit-defaults';
 import { type ImportedData, importDelimited } from './document';
 import { IDENTITY_KEY } from './import/table';
 import { chartSnapshot } from './opendata/chart-result';
@@ -43,30 +43,29 @@ function importedFields(imported: ImportedData): Record<string, FieldMetadata> {
 
 /**
  * A new table document that shows every imported column, keeping how each column was read in
- * `columns` when the import says. With `theme`, the table starts in that theme instead of Clarity.
+ * `columns` when the import says. Its formats and phone layout are chosen from the rows. With
+ * `theme`, the table starts in that theme instead of Clarity.
  * @throws {ProjectFormatError} When the imported rows do not make a supported table.
  */
 export function tableProject(imported: ImportedData, theme?: StartingTheme): StudioProject {
-  const born = newProject({
+  const table: TableSpec = {
     type: 'table',
-    theme: CLARITY_SNAPSHOT,
+    // The layout is measured in the theme's own fonts.
+    theme: theme?.config ?? CLARITY_SNAPSHOT,
     watermark: true,
-    mobileLayout: 'priority',
     rowKey: imported.key,
     fields: {
       ...importedFields(imported),
       [imported.key]: { type: 'text', role: 'identity' },
     },
     data: imported.rows,
-    columns: tableUnits(
-      Object.keys(imported.fields).map((key) => ({ key, label: key, sortable: true })),
-      imported.columns,
-    ),
+    columns: Object.keys(imported.fields).map((key) => ({ key, label: key, sortable: true })),
     pagination: { pageSize: 10 },
     chrome: {
       title: STARTER_TITLE,
     },
-  });
+  };
+  const born = newProject(withUnitDefaults(table, { columns: imported.columns }));
   const project = theme ? startedInTheme(born, theme) : born;
   return imported.columns ? { ...project, columns: imported.columns } : project;
 }

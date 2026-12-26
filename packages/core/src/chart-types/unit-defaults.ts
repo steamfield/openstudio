@@ -1,23 +1,32 @@
-/** Set display units when building a visualization. Never reinterpret a saved spec on read. */
+/** Set display units and formats when building a visualization. Never reinterpret a saved spec on read. */
 import type { EncodingChannel, GeoMapPointsLayer, TableSpec } from '@opendata-ai/openchart-core';
 import { pointColorChannel } from '../geography/predicates';
 import type { StudioProject } from '../project';
 import { unitFormat } from '../reading/units';
 import { axisConfigOf } from '../refine/readers';
 import type { SupportedSpec } from '../spec-kind';
+import { startingDecimals } from '../table/starting-decimals';
+import { withStartingLayout } from '../table/starting-layout';
 
 type Readings = StudioProject['columns'];
 
-/** Add a recognized unit to each new table column unless it already has a display format. */
+/**
+ * The new table's columns, each with a display format when it needs one: its own, else the one
+ * `previous` stored for it, else its recognized unit, else one number of decimals for the column.
+ */
 export function tableUnits(
-  columns: TableSpec['columns'],
+  table: TableSpec,
   readings: Readings,
   previous?: TableSpec['columns'],
 ): TableSpec['columns'] {
   const authored = new Map(previous?.map(({ key, format }) => [key, format]));
-  return columns.map((column) => {
+  return table.columns.map((column) => {
+    const reading = readings?.[column.key];
     const format =
-      column.format ?? authored.get(column.key) ?? unitFormat(readings?.[column.key]?.format);
+      column.format ??
+      authored.get(column.key) ??
+      unitFormat(reading?.format) ??
+      (reading?.hidden ? undefined : startingDecimals(table, column.key));
     return format ? { ...column, format } : column;
   });
 }
@@ -62,7 +71,10 @@ export function symbolUnits(points: GeoMapPointsLayer, readings: Readings): GeoM
   };
 }
 
-/** Supply units once, after a build has chosen its final fields and orientation. */
+/**
+ * Supply units once, after a build has chosen its final fields and orientation. A table's phone
+ * layout is chosen again here, because the formats change how wide its cells are.
+ */
 export function withUnitDefaults(
   spec: SupportedSpec,
   project: Pick<StudioProject, 'columns' | 'sourceColumns'>,
@@ -70,7 +82,8 @@ export function withUnitDefaults(
 ): SupportedSpec {
   if ('type' in spec) {
     if (spec.type === 'table') {
-      return { ...spec, columns: tableUnits(spec.columns, project.columns, project.sourceColumns) };
+      const columns = tableUnits(spec, project.columns, project.sourceColumns);
+      return withStartingLayout({ ...spec, columns });
     }
     if (spec.points && !spec.encoding.color)
       return { ...spec, points: symbolUnits(spec.points, project.columns) };

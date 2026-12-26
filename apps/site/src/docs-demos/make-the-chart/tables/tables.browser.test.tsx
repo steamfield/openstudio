@@ -167,17 +167,17 @@ describe('W11 tables', () => {
     await expect
       .poll(() => rowsOf(view.root))
       .toEqual([
-        ['Oil', 'Fossil', '33.90', '31.50', '−2.40'],
-        ['Coal', 'Fossil', '28.90', '26.20', '−2.70'],
-        ['Gas', 'Fossil', '23', '23.60', '0.60'],
+        ['Oil', 'Fossil', '33.9', '31.5', '−2.4'],
+        ['Coal', 'Fossil', '28.9', '26.2', '−2.7'],
+        ['Gas', 'Fossil', '23.0', '23.6', '0.6'],
       ]);
     await view.root.getByRole('button', { name: 'Sort by Source', exact: true }).click();
     await expect
       .poll(() => rowsOf(view.root))
       .toEqual([
-        ['Coal', 'Fossil', '28.90', '26.20', '−2.70'],
-        ['Gas', 'Fossil', '23', '23.60', '0.60'],
-        ['Oil', 'Fossil', '33.90', '31.50', '−2.40'],
+        ['Coal', 'Fossil', '28.9', '26.2', '−2.7'],
+        ['Gas', 'Fossil', '23.0', '23.6', '0.6'],
+        ['Oil', 'Fossil', '33.9', '31.5', '−2.4'],
       ]);
     await view.root.getByRole('checkbox', { name: 'Let readers search' }).click();
     await expect.element(search).not.toBeInTheDocument();

@@ -4,6 +4,7 @@ import { visibleFields } from '../composition';
 import type { StudioProject } from '../project';
 import { stackOutputs } from '../recipe/stack';
 import { type SupportedSpec, tableOf } from '../spec-kind';
+import { withStartingLayout } from '../table/starting-layout';
 import { hasTotalSettings } from '../table/total-selection';
 import { rowKeyOf } from './build-base';
 import type { ChartTypeBehavior } from './types';
@@ -34,7 +35,7 @@ export const tableBehaviors: Record<'table', ChartTypeBehavior> = {
   table: {
     fits: () => undefined,
     build(spec) {
-      return {
+      return withStartingLayout({
         data: spec.data,
         fields: spec.fields,
         chrome: spec.chrome,
@@ -43,16 +44,14 @@ export const tableBehaviors: Record<'table', ChartTypeBehavior> = {
         animation: spec.animation,
         type: 'table',
         rowKey: rowKeyOf(spec),
-        mobileLayout: 'priority',
         search: true,
         pagination: { pageSize: 10 },
-        columns: visibleFields(spec).map((field, index) => ({
+        columns: visibleFields(spec).map((field) => ({
           key: field,
           label: field,
           sortable: true,
-          priority: index < 2 ? 1 : 2,
         })),
-      };
+      });
     },
   },
 };
