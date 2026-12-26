@@ -73,7 +73,7 @@
     "@modelcontextprotocol/server": "2.4.0",
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/inspector": "2.20.0",
-    "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
+    "@modelcontextprotocol/conformance": "0.2.0",
     "@opendata-ai/openchart-core": "10.0.0-rc.4",
     "@opendata-ai/openchart-engine": "10.0.0-rc.4",
     "@opendata-ai/openchart-vanilla": "10.0.0-rc.4",
