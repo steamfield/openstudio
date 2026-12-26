@@ -21,6 +21,8 @@ import { type AppOptions, createApp, type OperationsDeps } from './app';
 import type { AssetSource } from './assets';
 import { createAttribution } from './attribution/attribution';
 import { type Audit, createAudit } from './audit';
+import { runEnsure, runStop } from './background/command';
+import { attach, ensureServer, type ServerProcesses } from './background/ensure';
 import { type Backups, createBackups } from './backup';
 import { runBackupCommand } from './backup-command';
 import { backupDirectory, backupKeyPath } from './backup-format';
@@ -31,6 +33,8 @@ import { checkAssets } from './cli/check-assets';
 import { unreadSettings, withSecretFiles } from './cli/environment';
 import { folderFailure } from './cli/folder-failure';
 import { helpPage } from './cli/help';
+import { runInit } from './cli/init';
+import type { LineOutput } from './cli/line-output';
 import { localToken } from './cli/local-token';
 import { NewerDatabaseError } from './db/migrate';
 import type { FileStore } from './file-store/file-store';
@@ -53,6 +57,7 @@ import { s3Publications } from './publish/s3';
 import { publicationWriter } from './publish/writer';
 import { purgeExpiredCharts } from './retention';
 import { startServer } from './server';
+import { runStdio } from './stdio/command';
 import { readDiskSpace, storageWarning } from './system';
 import type { FileThemeStore } from './theme-store/file-theme-store';
 
@@ -768,24 +773,75 @@ function runCommand(
     process.stdout.write(help);
     return Promise.resolve();
   }
-  return argv[0] === 'backup' || argv[0] === 'restore'
-    ? runBackupCommand(argv, process.env, {
-        stdout: (line) => {
-          process.stdout.write(`${line}\n`);
-        },
-        stderr: (line) => {
-          process.stderr.write(`${line}\n`);
-        },
+  const command = oneShotCommand(argv, runtime);
+  return command
+    ? command.then((code) => {
+        process.exitCode = code;
+      })
+    : main(embedded, runtime);
+}
+
+/** Runs any command but the server itself, returning its exit status, or nothing for `local`. */
+function oneShotCommand(argv: string[], runtime: ServerRuntime): Promise<number> | undefined {
+  const processes = serverProcesses(runtime);
+  switch (argv[0]) {
+    case 'backup':
+    case 'restore':
+      return runBackupCommand(argv, process.env, {
+        ...TERMINAL,
         openDatabase: openBackupDatabase,
         hostname: hostname(),
         pid: process.pid,
         isRunning,
         fetch,
         now: runtime.now,
-      }).then((code) => {
-        process.exitCode = code;
-      })
-    : main(embedded, runtime);
+      });
+    case 'init':
+      return runInit(argv, { ...TERMINAL, cwd: process.cwd(), path: process.env.PATH });
+    case 'mcp':
+      return runStdio(
+        argv,
+        { input: process.stdin, output: process.stdout, log: TERMINAL.stderr },
+        {
+          cwd: process.cwd(),
+          ensureServer: (folder) => ensureServer(folder, processes),
+          attach: (server) => attach(server, processes),
+          fetch,
+          setInterval: runtime.setInterval,
+        },
+      );
+    case 'stop':
+      return runStop(argv, TERMINAL, processes);
+    case 'local':
+      return argv.includes('--ensure') ? runEnsure(argv, TERMINAL, processes) : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/** Prints a command's lines on this process's streams. */
+const TERMINAL: LineOutput = {
+  stdout: (line) => {
+    process.stdout.write(`${line}\n`);
+  },
+  stderr: (line) => {
+    process.stderr.write(`${line}\n`);
+  },
+};
+
+/** The process services for finding, starting and stopping a folder's server. */
+function serverProcesses(runtime: ServerRuntime): ServerProcesses {
+  return {
+    fetch,
+    now: runtime.now,
+    isRunning,
+    stop: (pid) => {
+      process.kill(pid, 'SIGTERM');
+    },
+    start: () => {
+      throw new Error('Starting a background server is not built yet.');
+    },
+  };
 }
 
 /**

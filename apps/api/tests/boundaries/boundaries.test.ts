@@ -64,6 +64,8 @@ test.each([
 
 test.each([
   ['src/folder-settings/read.ts', 'import { realpath } from "node:fs/promises";'],
+  ['src/background/ensure.ts', 'import { realpath } from "node:fs/promises";'],
+  ['src/stdio/command.ts', 'import { createReadStream } from "node:fs";'],
   ['src/backup.ts', 'import { copyFile } from "node:fs/promises";'],
   ['src/backup-format.ts', 'import { readFile } from "node:fs/promises";'],
   ['src/backup-command.ts', 'import { readFile } from "node:fs/promises";'],

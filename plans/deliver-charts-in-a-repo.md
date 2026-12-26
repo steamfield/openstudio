@@ -47,6 +47,7 @@ Layout:
 
 Demo: a folder with an `openstudio.json` gives a new chart its theme, width and height in the editor and over MCP, and `readChart` from the packed tarball draws it in plain Node.
 Scaffold: d3356285c470d8c86c342bf790773a8a7c8343cf
+Tag: deliver-charts-in-a-repo-phase-1
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
