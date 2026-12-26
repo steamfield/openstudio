@@ -109,44 +109,45 @@ async function send(
   return reply.result;
 }
 
-/** One shared startup and heartbeat per folder, including concurrent first calls. */
+/**
+ * Finds each folder's server anew for every call, because the port of one that stopped can belong to
+ * another folder's server by then. Concurrent calls share the search, and each server one heartbeat.
+ */
 function connections(deps: StdioDeps) {
   const pending = new Map<string, Promise<EnsuredServer>>();
-  const beats = new Map<string, ReturnType<typeof setInterval>>();
+  const beats = new Map<string, { server: EnsuredServer; timer: ReturnType<typeof setInterval> }>();
   let closed = false;
-  function forget(folder: string, opening?: Promise<EnsuredServer>) {
-    if (opening && pending.get(folder) !== opening) return;
-    clearInterval(beats.get(folder));
+  function stopBeat(folder: string) {
+    clearInterval(beats.get(folder)?.timer);
     beats.delete(folder);
-    pending.delete(folder);
   }
-  function ensure(folder: string) {
-    const known = pending.get(folder);
-    if (known) return known;
-    const opening = deps
-      .ensureServer(folder)
-      .then((server) => {
-        if (!closed) {
-          const attachment = deps.attach(server);
-          const beat = () => void attachment.beat();
-          beat();
-          beats.set(folder, deps.setInterval(beat, BEAT_MS));
-        }
-        return server;
-      })
-      .catch((error) => {
-        forget(folder);
-        throw error;
-      });
-    pending.set(folder, opening);
-    return opening;
+  function keepAlive(folder: string, server: EnsuredServer) {
+    if (closed) return;
+    const beating = beats.get(folder)?.server;
+    if (beating?.pid === server.pid && beating.url === server.url) return;
+    stopBeat(folder);
+    const attachment = deps.attach(server);
+    const beat = () => void attachment.beat();
+    beat();
+    beats.set(folder, { server, timer: deps.setInterval(beat, BEAT_MS) });
   }
   return {
-    ensure,
-    forget,
+    ensure(folder: string) {
+      const known = pending.get(folder);
+      if (known) return known;
+      const finding = deps
+        .ensureServer(folder)
+        .then((server) => {
+          keepAlive(folder, server);
+          return server;
+        })
+        .finally(() => pending.delete(folder));
+      pending.set(folder, finding);
+      return finding;
+    },
     close() {
       closed = true;
-      for (const folder of pending.keys()) forget(folder);
+      for (const folder of beats.keys()) stopBeat(folder);
     },
   };
 }
@@ -191,8 +192,7 @@ export function toolForwarder(deps: StdioDeps, files: FileAccess) {
     const body = await requestBody(params, client, files);
     signal.throwIfAborted();
     async function attempt() {
-      const opening = servers.ensure(folder);
-      const server = await opening;
+      const server = await servers.ensure(folder);
       const headers = {
         'Content-Type': 'application/json',
         Accept: 'application/json, text/event-stream',
@@ -201,16 +201,7 @@ export function toolForwarder(deps: StdioDeps, files: FileAccess) {
         'Mcp-Name': params.name,
         ...(await authorization(server.folder, files)),
       };
-      try {
-        return await send(
-          server,
-          { method: 'POST', headers, body, signal, redirect: 'error' },
-          deps.fetch,
-        );
-      } catch (cause) {
-        if (cause instanceof ConnectionDropped) servers.forget(folder, opening);
-        throw cause;
-      }
+      return send(server, { method: 'POST', headers, body, signal, redirect: 'error' }, deps.fetch);
     }
     return retryAfterDrop(params.name, attempt, () => servers.ensure(folder));
   }

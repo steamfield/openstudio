@@ -54,8 +54,8 @@ test('a client entering a worktree changes the first root for the next call', as
   roots[0] = join(work, 'blog');
   await client.sendRootsListChanged();
   await call('list_charts');
-  expect({ starts, lookups: lookups() }).toEqual({
-    starts: [join(main, 'charts'), join(work, 'charts')],
+  expect({ folders: [...new Set(starts)], lookups: lookups() }).toEqual({
+    folders: [join(main, 'charts'), join(work, 'charts')],
     lookups: 2,
   });
 });
@@ -96,7 +96,7 @@ test('absolute folders bypass roots and reuse one authenticated attachment with 
     errors,
     clients: records.filter((r) => r.event === 'mcp.tool').map((r) => r.client),
   }).toEqual({
-    starts: [folder],
+    starts: [folder, folder],
     beats: [folder, folder],
     lookups: 0,
     errors: [],
@@ -106,6 +106,43 @@ test('absolute folders bypass roots and reuse one authenticated attachment with 
       token: 'Bearer test-token',
     })),
     clients: ['Test Editor', 'Test Editor'],
+  });
+});
+
+test("a call after the folder's server moved goes to the new address, and so do the beats", async () => {
+  const beats: string[] = [];
+  const asked: string[] = [];
+  const moves = [
+    { url: 'http://127.0.0.1:6170', pid: 1 },
+    { url: 'http://127.0.0.1:6171', pid: 2 },
+  ];
+  const { call, timers } = await session({
+    overrides: {
+      async ensureServer(folder) {
+        const server = moves.shift() ?? { url: 'http://127.0.0.1:6171', pid: 2 };
+        return { ...server, folder, version: '', build: '', started: false, startedBy: 'agent' };
+      },
+      attach: ({ url }) => ({
+        async beat() {
+          beats.push(url);
+        },
+      }),
+      fetch: Object.assign(
+        async (input: Parameters<typeof fetch>[0]) => {
+          asked.push(String(input));
+          return Response.json({ jsonrpc: '2.0', id: 1, result: { content: [] } });
+        },
+        { preconnect: fetch.preconnect },
+      ),
+    },
+  });
+  await call('create_chart');
+  await call('create_chart');
+  await call('create_chart');
+  expect({ asked, beats, timers: timers.length }).toEqual({
+    asked: ['6170', '6171', '6171'].map((port) => `http://127.0.0.1:${port}/mcp`),
+    beats: ['http://127.0.0.1:6170', 'http://127.0.0.1:6171'],
+    timers: 2,
   });
 });
 
