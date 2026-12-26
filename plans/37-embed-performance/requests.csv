@@ -1,0 +1,172 @@
+Example,Asset URL,Content type,Decoded bytes,Gzip-9 or original binary bytes,Observed encoding,Cache-Control
+line,http://127.0.0.1:39281/c/abcdefghj1/embed.js,text/javascript; charset=utf-8,1345,770,gzip,"public, max-age=60"
+line,http://127.0.0.1:39281/c/abcdefghj1/index.html,text/html; charset=utf-8,5966,1910,gzip,"public, max-age=60"
+line,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/openchart.css,text/css; charset=utf-8,70202,11003,gzip,"public, max-age=31536000, immutable"
+line,http://127.0.0.1:39281/c/abcdefghj1/v/1/fonts/fonts.css,text/css; charset=utf-8,476,271,gzip,"public, max-age=86400"
+line,http://127.0.0.1:39281/c/abcdefghj1/v/1/fallback.png,image/png,86754,86754,identity,"public, max-age=86400"
+line,http://127.0.0.1:39281/fonts/693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3.woff2,font/woff2,352240,352240,identity,"public, max-age=31536000, immutable"
+line,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/runtime.js,text/javascript; charset=utf-8,978010,326364,gzip,"public, max-age=31536000, immutable"
+line,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/chart-BqXSNgmv.js,text/javascript; charset=utf-8,2032,1000,gzip,"public, max-age=31536000, immutable"
+line,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/chunk-SY62L3NV-Bkt2jbgj.js,text/javascript; charset=utf-8,381829,123024,gzip,"public, max-age=31536000, immutable"
+line,http://127.0.0.1:39281/fonts/4c8b93f431d462c696e12b9d6a033feb3394d36e66e781357c496b95d8a75e05.woff2,font/woff2,46752,46752,identity,"public, max-age=31536000, immutable"
+ranking,http://127.0.0.1:39281/c/abcdefghj2/embed.js,text/javascript; charset=utf-8,1345,770,gzip,"public, max-age=60"
+ranking,http://127.0.0.1:39281/c/abcdefghj2/index.html,text/html; charset=utf-8,4230,1529,gzip,"public, max-age=60"
+ranking,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/openchart.css,text/css; charset=utf-8,70202,11003,gzip,"public, max-age=31536000, immutable"
+ranking,http://127.0.0.1:39281/c/abcdefghj2/v/1/fonts/fonts.css,text/css; charset=utf-8,476,271,gzip,"public, max-age=86400"
+ranking,http://127.0.0.1:39281/c/abcdefghj2/v/1/fallback.png,image/png,76170,76170,identity,"public, max-age=86400"
+ranking,http://127.0.0.1:39281/fonts/693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3.woff2,font/woff2,352240,352240,identity,"public, max-age=31536000, immutable"
+ranking,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/runtime.js,text/javascript; charset=utf-8,978010,326364,gzip,"public, max-age=31536000, immutable"
+ranking,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/chart-BqXSNgmv.js,text/javascript; charset=utf-8,2032,1000,gzip,"public, max-age=31536000, immutable"
+ranking,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/chunk-SY62L3NV-Bkt2jbgj.js,text/javascript; charset=utf-8,381829,123024,gzip,"public, max-age=31536000, immutable"
+ranking,http://127.0.0.1:39281/fonts/4c8b93f431d462c696e12b9d6a033feb3394d36e66e781357c496b95d8a75e05.woff2,font/woff2,46752,46752,identity,"public, max-age=31536000, immutable"
+table,http://127.0.0.1:39281/c/abcdefghj7/embed.js,text/javascript; charset=utf-8,1345,770,gzip,"public, max-age=60"
+table,http://127.0.0.1:39281/c/abcdefghj7/index.html,text/html; charset=utf-8,9414,2969,gzip,"public, max-age=60"
+table,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/openchart.css,text/css; charset=utf-8,70202,11003,gzip,"public, max-age=31536000, immutable"
+table,http://127.0.0.1:39281/c/abcdefghj7/v/1/fonts/fonts.css,text/css; charset=utf-8,476,271,gzip,"public, max-age=86400"
+table,http://127.0.0.1:39281/fonts/693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3.woff2,font/woff2,352240,352240,identity,"public, max-age=31536000, immutable"
+table,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/runtime.js,text/javascript; charset=utf-8,978010,326364,gzip,"public, max-age=31536000, immutable"
+table,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/table-CGcX7aMG.js,text/javascript; charset=utf-8,2594,1308,gzip,"public, max-age=31536000, immutable"
+table,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/dist-Bgr4nn2S.js,text/javascript; charset=utf-8,68214,21810,gzip,"public, max-age=31536000, immutable"
+table,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/chunk-SY62L3NV-Bkt2jbgj.js,text/javascript; charset=utf-8,381829,123024,gzip,"public, max-age=31536000, immutable"
+table,http://127.0.0.1:39281/fonts/4c8b93f431d462c696e12b9d6a033feb3394d36e66e781357c496b95d8a75e05.woff2,font/woff2,46752,46752,identity,"public, max-age=31536000, immutable"
+map,http://127.0.0.1:39281/c/abcdefghj6/embed.js,text/javascript; charset=utf-8,1345,770,gzip,"public, max-age=60"
+map,http://127.0.0.1:39281/c/abcdefghj6/index.html,text/html; charset=utf-8,112217,40335,gzip,"public, max-age=60"
+map,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/openchart.css,text/css; charset=utf-8,70202,11003,gzip,"public, max-age=31536000, immutable"
+map,http://127.0.0.1:39281/c/abcdefghj6/v/1/fonts/fonts.css,text/css; charset=utf-8,476,271,gzip,"public, max-age=86400"
+map,http://127.0.0.1:39281/c/abcdefghj6/v/1/fallback.png,image/png,170896,170896,identity,"public, max-age=86400"
+map,http://127.0.0.1:39281/fonts/693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3.woff2,font/woff2,352240,352240,identity,"public, max-age=31536000, immutable"
+map,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/runtime.js,text/javascript; charset=utf-8,978010,326364,gzip,"public, max-age=31536000, immutable"
+map,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/map-XonXdYwQ.js,text/javascript; charset=utf-8,1746,912,gzip,"public, max-age=31536000, immutable"
+map,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/chunk-SY62L3NV-Bkt2jbgj.js,text/javascript; charset=utf-8,381829,123024,gzip,"public, max-age=31536000, immutable"
+map,http://127.0.0.1:39281/fonts/4c8b93f431d462c696e12b9d6a033feb3394d36e66e781357c496b95d8a75e05.woff2,font/woff2,46752,46752,identity,"public, max-age=31536000, immutable"
+zip,http://127.0.0.1:39282/folder/embed.js,text/javascript,1345,770,gzip,no-cache
+zip,http://127.0.0.1:39282/folder/index.html,text/html,4539,1548,gzip,no-cache
+zip,http://127.0.0.1:39282/folder/runtime/openchart.css,text/css,70202,11003,gzip,no-cache
+zip,http://127.0.0.1:39282/folder/fonts/fonts.css,text/css,302,163,gzip,no-cache
+zip,http://127.0.0.1:39282/folder/fallback.png,image/png,191082,191082,identity,no-cache
+zip,http://127.0.0.1:39282/folder/runtime/runtime.js,text/javascript,977991,326354,gzip,no-cache
+zip,http://127.0.0.1:39282/folder/runtime/chart-D-rj8Xix.js,text/javascript,2032,1002,gzip,no-cache
+zip,http://127.0.0.1:39282/folder/runtime/chunk-SY62L3NV-B6ToA5Sn.js,text/javascript,381829,123023,gzip,no-cache
+zip,http://127.0.0.1:39282/folder/fonts/font-2.woff2,font/woff2,46752,46752,identity,no-cache
+zip,http://127.0.0.1:39282/folder/fonts/font-1.woff2,font/woff2,352240,352240,identity,no-cache
+removed,http://127.0.0.1:39281/unpublished.html,text/html,687,455,gzip,no-store
+removed,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/runtime.js,text/javascript; charset=utf-8,978010,326364,gzip,"public, max-age=31536000, immutable"
+line-static,http://127.0.0.1:39281/c/abcdefghj1/embed.js,text/javascript; charset=utf-8,1345,770,gzip,"public, max-age=60"
+line-static,http://127.0.0.1:39281/c/abcdefghj1/index.html?static=,text/html; charset=utf-8,5966,1910,gzip,"public, max-age=60"
+line-static,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/openchart.css,text/css; charset=utf-8,70202,11003,gzip,"public, max-age=31536000, immutable"
+line-static,http://127.0.0.1:39281/c/abcdefghj1/v/1/fonts/fonts.css,text/css; charset=utf-8,476,271,gzip,"public, max-age=86400"
+line-static,http://127.0.0.1:39281/c/abcdefghj1/v/1/fallback.png,image/png,86754,86754,identity,"public, max-age=86400"
+line-static,http://127.0.0.1:39281/fonts/693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3.woff2,font/woff2,352240,352240,identity,"public, max-age=31536000, immutable"
+line-static,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/runtime.js,text/javascript; charset=utf-8,978010,326364,gzip,"public, max-age=31536000, immutable"
+line-static,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/chart-BqXSNgmv.js,text/javascript; charset=utf-8,2032,1000,gzip,"public, max-age=31536000, immutable"
+line-static,http://127.0.0.1:39281/runtime/8d15a81a1c1ed7e6bcdfb4619aafea13177175bc4751cb3605d3f19f6b37effb/chunk-SY62L3NV-Bkt2jbgj.js,text/javascript; charset=utf-8,381829,123024,gzip,"public, max-age=31536000, immutable"
+line-static,http://127.0.0.1:39281/fonts/4c8b93f431d462c696e12b9d6a033feb3394d36e66e781357c496b95d8a75e05.woff2,font/woff2,46752,46752,identity,"public, max-age=31536000, immutable"
+line-img,http://127.0.0.1:39281/c/abcdefghj1/fallback.png,image/png,86754,86754,identity,"public, max-age=60"
+dw-line,https://datawrapper.dwcdn.net/yXZBk/embed.js,text/javascript,72482,16269,br,max-age=1
+dw-line,https://datawrapper.dwcdn.net/lib/vendor/dw-2.0.min.f3aa16d4.js,text/javascript,197271,69624,br,"public, max-age=31536000"
+dw-line,https://datawrapper.dwcdn.net/lib/vendor/web-component.efa13b5d.js,text/javascript,353003,116348,br,"public, max-age=31536000"
+dw-line,https://datawrapper.dwcdn.net/lib/vis/d3-lines.daf42cf6.js,text/javascript,495515,164020,br,"public, max-age=31536000"
+dw-line,https://static.dwcdn.net/css/roboto.css,text/css,2658,360,br,max-age=2678400
+dw-line,https://datawrapper.dwcdn.net/yXZBk/2/dataset.csv,application/octet-stream,7283,2842,identity,"public, max-age=31536000"
+dw-line,https://static.dwcdn.net/css/fonts/roboto/roboto_700.woff2,font/woff2,15816,15816,identity,max-age=2678400
+dw-line,https://static.dwcdn.net/css/fonts/roboto/roboto_400.woff2,font/woff2,15736,15736,identity,max-age=2678400
+dw-line,https://static.dwcdn.net/workspaces/datawrapper/entitlements,application/json,40,60,identity,"public, max-age=600"
+dw-line,http://pt.dwcdn.net/yXZBk.css,,0,20,identity,
+dw-ranking,https://datawrapper.dwcdn.net/FdWeD/embed.js,text/javascript,69013,15645,br,max-age=1
+dw-ranking,https://datawrapper.dwcdn.net/lib/vendor/dw-2.0.min.3af3e408.js,text/javascript,209942,71517,br,"public, max-age=31536000"
+dw-ranking,https://datawrapper.dwcdn.net/lib/vendor/web-component.62cc3d68.js,text/javascript,392843,127706,br,"public, max-age=31536000"
+dw-ranking,https://datawrapper.dwcdn.net/lib/vis/d3-bars.b80ccf1a.js,text/javascript,415804,137113,br,"public, max-age=31536000"
+dw-ranking,https://static.dwcdn.net/css/roboto.css,text/css,2658,360,br,max-age=2678400
+dw-ranking,https://static.dwcdn.net/css/fonts/roboto/roboto_400.woff2,font/woff2,15736,15736,identity,max-age=2678400
+dw-ranking,https://static.dwcdn.net/css/fonts/roboto/roboto_700.woff2,font/woff2,15816,15816,identity,max-age=2678400
+dw-ranking,http://pt.dwcdn.net/FdWeD.css,,0,20,identity,
+dw-ranking,https://static.dwcdn.net/css/fonts/roboto/roboto_400italic.woff2,font/woff2,17324,17324,identity,max-age=2678400
+dw-ranking,https://datawrapper.dwcdn.net/FdWeD/11/dataset.csv,application/octet-stream,236,180,identity,"public, max-age=31536000"
+dw-table,https://datawrapper.dwcdn.net/siojf/embed.js,text/javascript,264193,18339,br,max-age=1
+dw-table,https://datawrapper.dwcdn.net/lib/vendor/dw-2.0.min.6a6f1e16.js,text/javascript,199710,70527,br,"public, max-age=31536000"
+dw-table,https://datawrapper.dwcdn.net/lib/vendor/web-component.b992bcbb.js,text/javascript,360752,119080,br,"public, max-age=31536000"
+dw-table,https://datawrapper.dwcdn.net/lib/vis/tables.b81f84bb.js,text/javascript,290710,96527,br,"public, max-age=31536000"
+dw-table,https://static.dwcdn.net/css/roboto.css,text/css,2658,360,br,max-age=2678400
+dw-table,https://static.dwcdn.net/workspaces/datawrapper/entitlements,application/json,40,60,identity,"public, max-age=600"
+dw-table,https://static.dwcdn.net/css/fonts/roboto/roboto_400.woff2,font/woff2,15736,15736,identity,max-age=2678400
+dw-table,https://static.dwcdn.net/css/fonts/roboto/roboto_700.woff2,font/woff2,15816,15816,identity,max-age=2678400
+dw-table,http://pt.dwcdn.net/siojf.css,,0,20,identity,
+dw-table,https://datawrapper.dwcdn.net/siojf/1/dataset.csv,application/octet-stream,66659,17619,identity,"public, max-age=31536000"
+dw-table,http://static.dwcdn.net/css/flag-icons/flag-icon.min.css,text/css,34039,2585,gzip,max-age=2678400
+dw-table,http://static.dwcdn.net/css/flag-icons/flags/1x1/by.svg,image/svg+xml,2082,919,gzip,max-age=2678400
+dw-table,http://static.dwcdn.net/css/flag-icons/flags/1x1/lv.svg,image/svg+xml,234,185,gzip,max-age=2678400
+dw-table,http://static.dwcdn.net/css/flag-icons/flags/1x1/ru.svg,image/svg+xml,233,173,gzip,max-age=2678400
+dw-table,http://static.dwcdn.net/css/flag-icons/flags/1x1/bg.svg,image/svg+xml,233,173,gzip,max-age=2678400
+dw-table,http://static.dwcdn.net/css/flag-icons/flags/1x1/ua.svg,image/svg+xml,232,185,gzip,max-age=2678400
+dw-map,https://datawrapper.dwcdn.net/zCcmU/embed.js,text/javascript,81485,18979,br,max-age=1
+dw-map,https://datawrapper.dwcdn.net/lib/vendor/web-component.a257c1b1.js,text/javascript,380657,124931,br,"public, max-age=31536000"
+dw-map,https://datawrapper.dwcdn.net/lib/vendor/dw-2.0.min.7f7553a9.js,text/javascript,189003,65390,br,"public, max-age=31536000"
+dw-map,https://datawrapper.dwcdn.net/lib/vis/d3-maps-choropleth.98ce253b.js,text/javascript,546049,183556,br,"public, max-age=31536000"
+dw-map,https://static.dwcdn.net/css/roboto.css,text/css,2658,360,br,max-age=2678400
+dw-map,https://static.dwcdn.net/css/fonts/roboto/roboto_700.woff2,font/woff2,15816,15816,identity,max-age=2678400
+dw-map,https://static.dwcdn.net/css/fonts/roboto/roboto_400.woff2,font/woff2,15736,15736,identity,max-age=2678400
+dw-map,http://pt.dwcdn.net/zCcmU.css,,0,20,identity,
+dw-map,https://datawrapper.dwcdn.net/zCcmU/3/dataset.csv,application/octet-stream,25987,9700,identity,"public, max-age=31536000"
+dw-map,https://datawrapper.dwcdn.net/lib/basemaps/australia-lga-2018.f3ed9ff1.json,application/json,3056493,1222195,br,"public, max-age=31536000"
+if-line,https://datawrapper.dwcdn.net/yXZBk/,text/html,239,171,br,max-age=1
+if-line,https://datawrapper.dwcdn.net/yXZBk/2/,text/html,69684,14708,br,max-age=1
+if-line,https://datawrapper.dwcdn.net/lib/vis/d3-lines.datawrapper.fc8cc818.css,text/css,10124,1924,br,"public, max-age=31536000"
+if-line,https://datawrapper.dwcdn.net/lib/load-polyfills.bf470363.js,text/javascript,1802,961,br,"public, max-age=31536000"
+if-line,https://datawrapper.dwcdn.net/lib/vendor/dw-2.0.min.f3aa16d4.js,text/javascript,197271,69624,br,"public, max-age=31536000"
+if-line,https://static.dwcdn.net/css/roboto.css,text/css,2658,360,br,max-age=2678400
+if-line,https://datawrapper.dwcdn.net/lib/main.1cc31e40.js,text/javascript,342376,113146,br,"public, max-age=31536000"
+if-line,https://datawrapper.dwcdn.net/lib/vis/d3-lines.daf42cf6.js,text/javascript,495515,164020,br,"public, max-age=31536000"
+if-line,https://datawrapper.dwcdn.net/lib/vis/d3-lines.datawrapper-dark.cf7d9bc9.css,text/css,10130,1930,br,"public, max-age=31536000"
+if-line,https://static.dwcdn.net/css/fonts/roboto/roboto_400.woff2,font/woff2,15736,15736,identity,max-age=2678400
+if-line,https://static.dwcdn.net/css/fonts/roboto/roboto_700.woff2,font/woff2,15816,15816,identity,max-age=2678400
+if-line,https://datawrapper.dwcdn.net/yXZBk/2/dataset.csv,application/octet-stream,7283,2842,identity,"public, max-age=31536000"
+if-line,https://pt.dwcdn.net/yXZBk.css,,0,20,identity,
+if-line,https://static.dwcdn.net/workspaces/datawrapper/entitlements,application/json,40,60,identity,"public, max-age=600"
+if-ranking,https://datawrapper.dwcdn.net/FdWeD/,text/html,241,168,br,max-age=1
+if-ranking,https://datawrapper.dwcdn.net/FdWeD/11/,text/html,80461,17004,br,max-age=1
+if-ranking,https://datawrapper.dwcdn.net/lib/load-polyfills.c5f6fd05.js,text/javascript,1159,637,br,"public, max-age=31536000"
+if-ranking,https://datawrapper.dwcdn.net/lib/vendor/dw-2.0.min.3af3e408.js,text/javascript,209942,71517,br,"public, max-age=31536000"
+if-ranking,https://datawrapper.dwcdn.net/lib/vis/d3-bars.datawrapper.93201075.css,text/css,8158,1715,br,"public, max-age=31536000"
+if-ranking,https://datawrapper.dwcdn.net/lib/vis/d3-bars.b80ccf1a.js,text/javascript,415804,137113,br,"public, max-age=31536000"
+if-ranking,https://datawrapper.dwcdn.net/lib/main.0cc8a6a6.js,text/javascript,381162,124204,br,"public, max-age=31536000"
+if-ranking,https://datawrapper.dwcdn.net/lib/vis/d3-bars.datawrapper-dark.93201075.css,text/css,8158,1715,br,"public, max-age=31536000"
+if-ranking,https://static.dwcdn.net/css/roboto.css,text/css,2658,360,br,max-age=2678400
+if-ranking,https://static.dwcdn.net/css/fonts/roboto/roboto_700.woff2,font/woff2,15816,15816,identity,max-age=2678400
+if-ranking,https://static.dwcdn.net/css/fonts/roboto/roboto_400italic.woff2,font/woff2,17324,17324,identity,max-age=2678400
+if-ranking,https://static.dwcdn.net/css/fonts/roboto/roboto_400.woff2,font/woff2,15736,15736,identity,max-age=2678400
+if-ranking,https://datawrapper.dwcdn.net/FdWeD/11/dataset.csv,application/octet-stream,236,180,identity,"public, max-age=31536000"
+if-ranking,https://pt.dwcdn.net/FdWeD.css,,0,20,identity,
+if-table,https://datawrapper.dwcdn.net/siojf/,text/html,239,164,br,max-age=1
+if-table,https://datawrapper.dwcdn.net/siojf/1/,text/html,304591,18369,br,max-age=1
+if-table,https://datawrapper.dwcdn.net/lib/vis/tables.datawrapper.fea819ec.css,text/css,4895,1039,br,"public, max-age=31536000"
+if-table,https://datawrapper.dwcdn.net/lib/load-polyfills.bf470363.js,text/javascript,1802,961,br,"public, max-age=31536000"
+if-table,https://datawrapper.dwcdn.net/lib/vendor/dw-2.0.min.6a6f1e16.js,text/javascript,199710,70527,br,"public, max-age=31536000"
+if-table,https://static.dwcdn.net/css/roboto.css,text/css,2658,360,br,max-age=2678400
+if-table,https://datawrapper.dwcdn.net/lib/vis/tables.b81f84bb.js,text/javascript,290710,96527,br,"public, max-age=31536000"
+if-table,https://datawrapper.dwcdn.net/lib/vis/tables.datawrapper-dark.c937bd08.css,text/css,4894,1039,br,"public, max-age=31536000"
+if-table,https://datawrapper.dwcdn.net/lib/main.bfa436af.js,text/javascript,350445,115920,br,"public, max-age=31536000"
+if-table,https://static.dwcdn.net/css/fonts/roboto/roboto_700.woff2,font/woff2,15816,15816,identity,max-age=2678400
+if-table,https://static.dwcdn.net/workspaces/datawrapper/entitlements,application/json,40,60,identity,"public, max-age=600"
+if-table,https://static.dwcdn.net/css/fonts/roboto/roboto_400.woff2,font/woff2,15736,15736,identity,max-age=2678400
+if-table,https://datawrapper.dwcdn.net/siojf/1/dataset.csv,application/octet-stream,66659,17619,identity,"public, max-age=31536000"
+if-table,https://pt.dwcdn.net/siojf.css,,0,20,identity,
+if-table,https://static.dwcdn.net/css/flag-icons/flag-icon.min.css,text/css,34039,2585,br,max-age=2678400
+if-table,https://static.dwcdn.net/css/flag-icons/flags/1x1/lv.svg,image/svg+xml,234,185,br,max-age=2678400
+if-table,https://static.dwcdn.net/css/flag-icons/flags/1x1/ru.svg,image/svg+xml,233,173,br,max-age=2678400
+if-table,https://static.dwcdn.net/css/flag-icons/flags/1x1/bg.svg,image/svg+xml,233,173,br,max-age=2678400
+if-table,https://static.dwcdn.net/css/flag-icons/flags/1x1/ua.svg,image/svg+xml,232,185,br,max-age=2678400
+if-table,https://static.dwcdn.net/css/flag-icons/flags/1x1/by.svg,image/svg+xml,2082,919,br,max-age=2678400
+if-map,https://datawrapper.dwcdn.net/zCcmU/,text/html,239,170,br,max-age=1
+if-map,https://datawrapper.dwcdn.net/zCcmU/3/,text/html,93878,20250,br,max-age=1
+if-map,https://datawrapper.dwcdn.net/lib/load-polyfills.c5f6fd05.js,text/javascript,1159,637,br,"public, max-age=31536000"
+if-map,https://datawrapper.dwcdn.net/lib/vendor/dw-2.0.min.7f7553a9.js,text/javascript,189003,65390,br,"public, max-age=31536000"
+if-map,https://datawrapper.dwcdn.net/lib/main.38aa17bc.js,text/javascript,369462,121480,br,"public, max-age=31536000"
+if-map,https://datawrapper.dwcdn.net/lib/vis/d3-maps-choropleth.98ce253b.js,text/javascript,546049,183556,br,"public, max-age=31536000"
+if-map,https://datawrapper.dwcdn.net/lib/vis/d3-maps-choropleth.datawrapper-blog.e80e6835.css,text/css,11226,2278,br,"public, max-age=31536000"
+if-map,https://static.dwcdn.net/css/roboto.css,text/css,2658,360,br,max-age=2678400
+if-map,https://datawrapper.dwcdn.net/lib/vis/d3-maps-choropleth.datawrapper-blog-dark.e80e6835.css,text/css,11226,2278,br,"public, max-age=31536000"
+if-map,https://static.dwcdn.net/css/fonts/roboto/roboto_400.woff2,font/woff2,15736,15736,identity,max-age=2678400
+if-map,https://static.dwcdn.net/css/fonts/roboto/roboto_700.woff2,font/woff2,15816,15816,identity,max-age=2678400
+if-map,https://datawrapper.dwcdn.net/zCcmU/3/dataset.csv,application/octet-stream,25987,9700,identity,"public, max-age=31536000"
+if-map,https://pt.dwcdn.net/zCcmU.css,,0,20,identity,
+if-map,https://datawrapper.dwcdn.net/lib/basemaps/australia-lga-2018.f3ed9ff1.json,application/json,3056493,1222195,br,"public, max-age=31536000"
