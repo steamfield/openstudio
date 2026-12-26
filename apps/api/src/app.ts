@@ -331,7 +331,7 @@ function mountResourceRoutes(
         }),
       );
       if (options.operations.backups)
-        app.route('/_studio/v1', backupRoutes(options.operations.backups));
+        app.route('/_studio/v1', backupRoutes(options.operations.backups, options.accounts));
     }
   }
   mountMcpRoutes(app, options, dependencies);

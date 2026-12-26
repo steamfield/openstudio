@@ -2,7 +2,7 @@
  * Turns an approved request into an RFC 12 member invite when its requester asks. The invite is
  * created at that moment, because its code exists only once and is stored only as a hash.
  */
-import { createInvite, type LinkClock } from '../accounts/links';
+import { createInvite, type Link, type LinkClock } from '../accounts/links';
 import { listMembers } from '../accounts/users';
 import { inTransaction, type SqlDatabase } from '../db/sqlite';
 import { type RequestStage, requestStage } from './stage';
@@ -11,7 +11,7 @@ import { type AccessRequest, replaceRequestInvite, requestByToken, requestInvite
 /** What pressing Create your account did. */
 export type InviteOutcome =
   | { kind: 'unknown' }
-  | { kind: 'issued'; code: string }
+  | { kind: 'issued'; code: string; invite: Link }
   | { kind: 'refused'; request: AccessRequest; stage: RequestStage };
 
 /**
@@ -49,7 +49,7 @@ export function issueRequestInvite(
     );
     if (!replaceRequestInvite(db, { id: request.id, previous: request.inviteId, next: link.id }))
       throw new Error('Could not record the request invitation');
-    return { kind: 'issued', code };
+    return { kind: 'issued', code, invite: link };
   });
 }
 

@@ -57,6 +57,8 @@ export function createPublishing(deps: Dependencies) {
   const writer = deps.writer ?? publicationWriter();
   const write = publicationQueue(deps, writer);
   return {
+    /** Where the routes record who published, took down or paused publishing. */
+    accounts: deps.accounts,
     async status(id: string, actor: Member) {
       const row = publication(db, id);
       const chart = await deps.store.get(id, { assistant: false });
@@ -67,8 +69,9 @@ export function createPublishing(deps: Dependencies) {
     },
     list: () => ({ enabled: publishingEnabled(db), charts: publishedCharts(db, deps.reader.base) }),
     configure(enabled: boolean) {
+      const changed = publishingEnabled(db) !== enabled;
       setPublishingEnabled(db, enabled);
-      return { enabled };
+      return { enabled, changed };
     },
     publish: (id: string, actor: Member, revision: number, input: PublishInput) =>
       write((state) => publish(deps, state, { id, actor, revision, input })),

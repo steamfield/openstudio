@@ -1,9 +1,10 @@
 /** Setup and password sign-in pages, including session cookies and safe chart redirects. */
 import type { Context } from 'hono';
 import type { AccountsDeps } from '../accounts/deps';
-import { AccountInputError } from '../accounts/input';
+import { AccountInputError, checkEmail } from '../accounts/input';
 import { organizationOnly, PASSWORDS_OFF, signInSettings } from '../accounts/oidc/settings';
 import { completeSetup, SetupCodeError, SetupDoneError, workspaceName } from '../accounts/setup';
+import { recordRequest } from '../audit';
 import { document, escapeHtml, type FormState, field, formMessage } from './document';
 import { landingPage } from './landing';
 import { SETUP_SCRIPT, signInScript } from './scripts';
@@ -71,7 +72,7 @@ export function organizationForm(next: string): string {
 export async function postSetup(c: Context, deps: AccountsDeps, values: Fields): Promise<Response> {
   if (organizationOnly(deps)) return passwordsOffPage(c, deps);
   try {
-    await completeSetup(
+    const admin = await completeSetup(
       { db: deps.db, auth: deps.auth, file: deps.setupFile },
       {
         code: values.code,
@@ -81,6 +82,7 @@ export async function postSetup(c: Context, deps: AccountsDeps, values: Fields):
         workspace: values.workspace,
       },
     );
+    recordRequest(deps, c, { action: 'setup', actor: admin });
   } catch (error) {
     if (error instanceof SetupDoneError) return c.redirect('/sign-in', 303);
     if (error instanceof SetupCodeError || error instanceof AccountInputError) {
@@ -107,12 +109,17 @@ export async function passwordSignIn(
   deps: AccountsDeps,
   values: Fields,
 ): Promise<Response> {
-  if (organizationOnly(deps)) return passwordsOffPage(c, deps, values);
+  const { email } = values;
+  if (organizationOnly(deps)) {
+    recordPasswordFailure(c, deps, { reason: 'passwords_off', email });
+    return passwordsOffPage(c, deps, values);
+  }
   const result = await deps.sessions.signIn({
     email: (values.email ?? '').trim(),
     password: values.password ?? '',
   });
   if (result.kind === 'mismatch') {
+    recordPasswordFailure(c, deps, { reason: 'wrong_credentials', email });
     const attempt = deps.backoff.check((values.email ?? '').trim());
     const retryAfterSeconds =
       attempt.kind === 'wait' ? boundedSeconds(attempt.retryAfterSeconds) : undefined;
@@ -127,11 +134,46 @@ export async function passwordSignIn(
       retryAfterSeconds,
     });
   }
-  if (result.kind === 'wait') return waitPage(c, deps, values, result.retryAfterSeconds);
+  if (result.kind === 'wait') {
+    recordPasswordFailure(c, deps, { reason: 'rate_limited', email });
+    return waitPage(c, deps, values, result.retryAfterSeconds);
+  }
+  recordRequest(deps, c, {
+    action: 'sign_in',
+    actor: result.member,
+    detail: { method: 'password' },
+  });
   for (const cookie of result.headers.getSetCookie())
     c.header('Set-Cookie', cookie, { append: true });
   const landing = chartLanding(values.next ?? '');
   return deps.site.editorPath ? landingPage(c, deps, landing) : c.redirect(landing, 303);
+}
+
+/** Records a refused password sign-in, with the typed email when it is one. */
+function recordPasswordFailure(
+  c: Context,
+  deps: AccountsDeps,
+  failure: {
+    reason: 'wrong_credentials' | 'rate_limited' | 'passwords_off';
+    email: string | undefined;
+  },
+): void {
+  const email = typedAddress(failure.email);
+  recordRequest(deps, c, {
+    action: 'sign_in_failed',
+    actor: null,
+    detail: { method: 'password', reason: failure.reason, ...(email ? { email } : {}) },
+  });
+}
+
+/** The typed email, or undefined for anything else, since people type passwords into this field. */
+function typedAddress(text: string | undefined): string | undefined {
+  try {
+    return checkEmail(text ?? '');
+  } catch (error) {
+    if (error instanceof AccountInputError) return undefined;
+    throw error;
+  }
 }
 
 /**

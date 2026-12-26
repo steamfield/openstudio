@@ -1,4 +1,5 @@
 /** Defines portable backup names, manifests and folder locations. */
+import type { Dirent } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from '@hono/zod-openapi';
@@ -38,6 +39,8 @@ export const BackupManifest = z
   .openapi('BackupManifest');
 /** The validated snapshot inventory. */
 export type BackupManifest = z.infer<typeof BackupManifest>;
+/** A completed snapshot with its folder name and full path. */
+export type Snapshot = BackupManifest & { name: string; path: string };
 /** Credentials for asking the running server to back up its folder. */
 export type BackupKeyFile = { url: string; origin: string; key: string };
 
@@ -71,33 +74,68 @@ export async function readManifest(snapshot: string): Promise<BackupManifest | n
   return result.success ? result.data : null;
 }
 
-/** Finds the newest completed snapshot with a valid manifest.
- * @throws Filesystem errors other than a missing backup directory or manifest.
+/** Finds the newest completed snapshot, whether a person or the schedule took it.
+ * @throws Filesystem errors other than a missing backup directory or an unreadable manifest.
  */
-export async function lastBackup(
-  directory: string,
-): Promise<(BackupManifest & { name: string; path: string }) | null> {
-  let entries: string[];
+export async function lastBackup(directory: string): Promise<Snapshot | null> {
+  const manual = await newestSnapshot(directory);
+  const scheduled = await newestSnapshot(scheduledDirectory(directory));
+  if (!manual || !scheduled) return manual ?? scheduled;
+  return scheduled.createdAt > manual.createdAt ? scheduled : manual;
+}
+
+/** Finds the newest completed snapshot directly inside one folder.
+ * @throws Filesystem errors other than a missing folder or an unreadable manifest.
+ */
+export async function newestSnapshot(directory: string): Promise<Snapshot | null> {
+  for await (const snapshot of completedSnapshots(directory)) return snapshot;
+  return null;
+}
+
+/** Yields the completed snapshots directly inside one folder, newest first by name.
+ * Links, other files and folders without a readable manifest are passed over.
+ * @throws Filesystem errors other than a missing folder or an unreadable manifest.
+ */
+export async function* completedSnapshots(directory: string): AsyncGenerator<Snapshot> {
+  let entries: Dirent[];
   try {
-    entries = await readdir(directory);
+    entries = await readdir(directory, { withFileTypes: true });
   } catch (error) {
-    if (missing(error)) return null;
+    if (missing(error)) return;
     throw error;
   }
   const names = entries
-    .filter((name) => SNAPSHOT_NAME.test(name))
+    .filter((entry) => entry.isDirectory() && SNAPSHOT_NAME.test(entry.name))
+    .map((entry) => entry.name)
     .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
   for (const name of names) {
     const path = join(directory, name);
-    const manifest = await readManifest(path);
-    if (manifest) return { ...manifest, name, path };
+    const manifest = await listedManifest(path);
+    if (manifest) yield { ...manifest, name, path };
   }
-  return null;
+}
+
+/** Reads a listed folder's manifest, or null when the filesystem refuses to.
+ * One damaged or private entry must not hide the readable snapshots beside it.
+ * @throws Errors that did not come from the filesystem.
+ */
+async function listedManifest(snapshot: string): Promise<BackupManifest | null> {
+  try {
+    return await readManifest(snapshot);
+  } catch (error) {
+    if (error instanceof Error && 'code' in error) return null;
+    throw error;
+  }
 }
 
 /** Resolves the configured backup destination or the folder default. */
 export function backupDirectory(folder: string, setting: string | undefined): string {
   return setting || join(folder, 'backups');
+}
+
+/** Locates the folder for scheduled snapshots, the only one that is ever pruned. */
+export function scheduledDirectory(directory: string): string {
+  return join(directory, 'scheduled');
 }
 
 /** Locates the running server's private backup credentials. */

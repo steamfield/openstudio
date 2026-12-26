@@ -6,6 +6,7 @@ import { accountFailure } from './accounts/http-errors';
 import { assistantFailure } from './assistant-proxy/errors';
 import { AppError, envelope, toAppError } from './errors';
 import { type Logger, logUnhandledError } from './logging';
+import { PublicationStorageError } from './publish/s3';
 import type { AppEnv } from './router';
 
 /** Renders typed refusals and logs unexpected failures. */
@@ -20,7 +21,14 @@ export function installErrorHandlers(app: OpenAPIHono<AppEnv>, logger: Logger): 
     });
     if (wire) {
       if (error instanceof PublishRefusedError && error.cause)
-        logger.error({ requestId: c.get('requestId'), reason: error.reason }, 'Publication failed');
+        logger.error(
+          {
+            requestId: c.get('requestId'),
+            reason: error.reason,
+            ...storageFailure(error.cause),
+          },
+          'Publication failed',
+        );
       const { status, ...failure } = wire;
       return c.json({ error: { ...failure, requestId: c.get('requestId') } }, status);
     }
@@ -29,4 +37,18 @@ export function installErrorHandlers(app: OpenAPIHono<AppEnv>, logger: Logger): 
       logUnhandledError(logger, error, c.get('requestId'));
     return c.json(envelope(appError, c.get('requestId')), appError.status);
   });
+}
+
+/**
+ * What a bucket failure may say in the log, so an operator can tell a missing role from a refused
+ * write. Its message and cause never hold credentials; any other failure's might, and is left out.
+ */
+function storageFailure(cause: unknown) {
+  if (!(cause instanceof PublicationStorageError)) return {};
+  const origin = cause.cause instanceof Error ? cause.cause : undefined;
+  return {
+    storage: cause.message,
+    causeName: origin?.name,
+    causeCode: origin && 'code' in origin ? origin.code : undefined,
+  };
 }

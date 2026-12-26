@@ -1,4 +1,5 @@
 /** Creates the first admin from the operator's settings, so a server can start without a setup code. */
+import type { AuditEntry } from '../audit';
 import type { AccountsDeps } from './deps';
 import { defaultName } from './input';
 import { needsSetup } from './setup';
@@ -28,21 +29,36 @@ export async function createFirstAdmin(
   deps.db
     .prepare('INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?)')
     .run('workspace.name', settings.workspace);
-  const member = await memberFor(deps, settings);
+  const { email } = settings;
+  const existing = listMembers(deps.db).find((member) => member.email === email);
+  const member = existing ?? (await newMember(deps, settings));
+  if (existing && settings.password) {
+    await setPassword({ ...accessWrites(deps), auth: deps.auth }, existing.id, settings.password);
+    recordStart(deps, { action: 'password_changed', target: email });
+  }
   changeRole(accessWrites(deps), member.id, 'admin');
+  recordStart(deps, { action: 'setup', target: email });
+  if (existing)
+    recordStart(deps, {
+      action: 'role_changed',
+      target: email,
+      detail: { from: existing.role, to: 'admin' },
+    });
 }
 
-/** Finds the member with the configured email, or creates one, with the configured password.
+/** Records what the server did by itself at start: nobody was signed in, and no client asked. */
+function recordStart(
+  { audit }: AccountsDeps,
+  entry: Pick<AuditEntry, 'action' | 'target' | 'detail'>,
+): void {
+  audit.record({ ...entry, actor: null, address: null });
+}
+
+/** Creates the member with the configured email and, when there is one, password.
  * @throws Authentication, database and hashing errors when the member cannot be saved.
  */
-async function memberFor(deps: AccountsDeps, settings: FirstAdminSettings): Promise<Member> {
+async function newMember(deps: AccountsDeps, settings: FirstAdminSettings): Promise<Member> {
   const { email, password } = settings;
-  const existing = listMembers(deps.db).find((member) => member.email === email);
-  if (existing) {
-    if (password)
-      await setPassword({ ...accessWrites(deps), auth: deps.auth }, existing.id, password);
-    return existing;
-  }
   const member = {
     name: defaultName(null, email),
     email,
