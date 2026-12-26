@@ -2,6 +2,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { isChartId } from '@openstudio/library/chart-id';
 import type { Member } from '../accounts/types';
+import { recordRequest } from '../audit';
 import { AppError, errorResponse } from '../errors';
 import type { Publishing } from '../publish/service';
 import { createRouter } from '../router';
@@ -155,34 +156,40 @@ function actor(member: Member | null) {
 
 /** The session guard supplies the member and verifies write origins and CSRF. */
 export function publishRoutes(service: Publishing) {
+  const { accounts } = service;
   const router = createRouter();
   router.use('/admin/published', requireAdmin());
   router.openapi(list, (c) => c.json(service.list(), 200));
   router.openapi(admin, (c) => c.json(service.list(), 200));
-  router.openapi(toggle, (c) => c.json(service.configure(c.req.valid('json').enabled), 200));
+  router.openapi(toggle, (c) => {
+    const { enabled, changed } = service.configure(c.req.valid('json').enabled);
+    if (changed)
+      recordRequest(accounts, c, { action: 'publishing_settings_changed', detail: { enabled } });
+    return c.json({ enabled }, 200);
+  });
   router.openapi(get, async (c) =>
     c.json(await service.status(c.req.valid('param').id, actor(c.get('member'))), 200),
   );
-  router.openapi(publish, async (c) =>
-    c.json(
-      await service.publish(
-        c.req.valid('param').id,
-        actor(c.get('member')),
-        Number(c.req.valid('header')['if-match'].slice(1, -1)),
-        c.req.valid('json'),
-      ),
-      200,
-    ),
-  );
-  router.openapi(takeDown, async (c) =>
-    c.json(
-      await service.unpublish(
-        c.req.valid('param').id,
-        actor(c.get('member')),
-        Number(c.req.valid('query').expectedVersion),
-      ),
-      200,
-    ),
-  );
+  router.openapi(publish, async (c) => {
+    const { id } = c.req.valid('param');
+    const published = await service.publish(
+      id,
+      actor(c.get('member')),
+      Number(c.req.valid('header')['if-match'].slice(1, -1)),
+      c.req.valid('json'),
+    );
+    recordRequest(accounts, c, { action: 'published', target: id });
+    return c.json(published, 200);
+  });
+  router.openapi(takeDown, async (c) => {
+    const { id } = c.req.valid('param');
+    const unpublished = await service.unpublish(
+      id,
+      actor(c.get('member')),
+      Number(c.req.valid('query').expectedVersion),
+    );
+    recordRequest(accounts, c, { action: 'unpublished', target: id });
+    return c.json(unpublished, 200);
+  });
   return router;
 }

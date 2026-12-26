@@ -13,6 +13,7 @@ import {
   renameMember,
   setPassword,
 } from '../accounts/users';
+import { recordRequest } from '../audit';
 import { AppError, errorResponse, NotFoundError } from '../errors';
 import { createRouter } from '../router';
 import {
@@ -226,6 +227,7 @@ function passwordRoutes(deps: AccountsDeps) {
       member.id,
       input.next,
     );
+    recordRequest(deps, c, { action: 'password_changed' });
     const signedIn = await deps.sessions.signIn({ email: member.email, password: input.next });
     if (signedIn.kind !== 'signed-in') throw new AppError('internal');
     for (const cookie of signedIn.headers.getSetCookie())
@@ -249,11 +251,16 @@ function tokenRoutes(deps: AccountsDeps) {
     const input = c.req.valid('json');
     if (input.expiresAt !== null && input.expiresAt <= deps.clock.now())
       throw invalidField('expiresAt', 'Choose a time in the future.');
-    return c.json(createAgentToken(deps.db, { ...input, userId: id }, deps.clock), 201);
+    const created = createAgentToken(deps.db, { ...input, userId: id }, deps.clock);
+    recordRequest(deps, c, { action: 'agent_token_created', target: created.info.name });
+    return c.json(created, 201);
   });
   router.openapi(deleteToken, (c) => {
     const id = memberId(c.get('member')?.id);
-    if (!revokeAgentToken(deps.db, id, c.req.valid('param').id)) throw new NotFoundError();
+    const tokenId = c.req.valid('param').id;
+    const revoked = listAgentTokens(deps.db, id).find((token) => token.id === tokenId);
+    if (!revokeAgentToken(deps.db, id, tokenId)) throw new NotFoundError();
+    recordRequest(deps, c, { action: 'agent_token_revoked', target: revoked?.name });
     return c.body(null, 204);
   });
   return router;

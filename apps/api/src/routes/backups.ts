@@ -2,9 +2,12 @@
 
 import { createRoute } from '@hono/zod-openapi';
 import { ForbiddenError } from '@openstudio/library/errors';
+import type { MiddlewareHandler } from 'hono';
+import type { AccountsDeps } from '../accounts/deps';
+import { recordRequest } from '../audit';
 import type { Backups } from '../backup';
 import { errorResponse } from '../errors';
-import { createRouter } from '../router';
+import { type AppEnv, createRouter } from '../router';
 import { Backup } from '../schemas/system';
 import { jsonContent } from './openapi';
 
@@ -22,6 +25,14 @@ const take = createRoute({
     507: errorResponse('Insufficient space for the backup'),
   },
 });
+
+/** Records each snapshot a member's request completed. The backup command's key names nobody. */
+export function recordBackups(deps: AccountsDeps): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    await next();
+    if (c.get('member') && c.res.status === 201) recordRequest(deps, c, { action: 'backup_taken' });
+  };
+}
 
 /** Builds the live backup route.
  * @throws {ForbiddenError} When the caller is neither an admin nor the backup key holder.

@@ -28,11 +28,25 @@ import {
   clearedAttemptCookie,
   createSignInAttempts,
 } from '../accounts/oidc/state';
+import { findMember } from '../accounts/users';
+import { recordRequest } from '../audit';
 import { chartLanding, type Fields, signInPage } from './credentials';
 import { landingPage } from './landing';
 
+/** Why an organization sign-in failed, as the audit trail records it. */
+type FailureReason =
+  | 'organization_off'
+  | 'provider_unavailable'
+  | 'attempt_expired'
+  | 'provider_rejected'
+  | 'email_unverified'
+  | 'no_account'
+  | 'linked_elsewhere'
+  | 'rate_limited';
+
 /** A refusal the sign-in page shows in place of a session. */
 interface Refusal {
+  reason: FailureReason;
   status: ContentfulStatusCode;
   title: string;
   message: string;
@@ -42,35 +56,47 @@ interface Refusal {
 
 const PASSWORD_INSTEAD = 'Sign in with your email and password instead.';
 const REFUSALS = {
-  off: { status: 403, title: 'Organization sign-in is off', message: '', offersPassword: true },
+  off: {
+    reason: 'organization_off',
+    status: 403,
+    title: 'Organization sign-in is off',
+    message: '',
+    offersPassword: true,
+  },
   unavailable: {
+    reason: 'provider_unavailable',
     status: 503,
     title: "Your organization's sign-in isn't responding",
     message: 'Try again in a few minutes.',
     offersPassword: true,
   },
   expired: {
+    reason: 'attempt_expired',
     status: 400,
     title: 'This sign-in attempt expired',
     message: 'Start again from this page, in the same browser.',
   },
   rejected: {
+    reason: 'provider_rejected',
     status: 401,
     title: "Your organization's sign-in didn't go through",
     message: 'Start again from this page.',
     offersPassword: true,
   },
   unverified: {
+    reason: 'email_unverified',
     status: 403,
     title: "Your organization hasn't verified your email",
     message: 'Ask your organization to verify it, then try again.',
   },
   stranger: {
+    reason: 'no_account',
     status: 403,
     title: 'No account here matches your organization sign-in',
     message: 'Ask an admin of this workspace to invite you.',
   },
   'linked-elsewhere': {
+    reason: 'linked_elsewhere',
     status: 403,
     title: 'Your account is linked to a different organization sign-in',
     message: 'Sign in with that one, or ask an admin for help.',
@@ -125,7 +151,11 @@ export function organizationSignIn(deps: AccountsDeps): OrganizationSignIn {
       if (!settings) return refuse(c, deps, REFUSALS.off, attempt?.landing);
       if (!state || !attempt) return refuse(c, deps, REFUSALS.expired);
       const callbackUrl = new URL(`${CALLBACK_PATH}${new URL(c.req.url).search}`, deps.site.origin);
-      const member = await memberFor(deps, providers(settings), callbackUrl, { state, ...attempt });
+      const member = await memberFor(c, deps, {
+        provider: providers(settings),
+        callbackUrl,
+        checks: { state, ...attempt },
+      });
       if ('status' in member) return refuse(c, deps, member, attempt.landing);
       for (const cookie of member.headers.getSetCookie())
         c.header('Set-Cookie', cookie, { append: true });
@@ -134,16 +164,34 @@ export function organizationSignIn(deps: AccountsDeps): OrganizationSignIn {
   };
 }
 
+/** Records an organization sign-in that didn't start a session, with a fixed reason only. */
+export function recordOrganizationFailure(
+  c: Context,
+  deps: AccountsDeps,
+  reason: FailureReason,
+): void {
+  recordRequest(deps, c, {
+    action: 'sign_in_failed',
+    actor: null,
+    detail: { method: 'organization', reason },
+  });
+}
+
 /**
- * Verifies the provider's answer, finds or creates its member and starts their session.
+ * Verifies the provider's answer, finds or creates its member and starts their session, recording
+ * each as it commits.
  * @throws Database and authentication errors, and unexpected provider errors.
  */
 async function memberFor(
+  c: Context,
   deps: AccountsDeps,
-  provider: OidcProvider,
-  callbackUrl: URL,
-  checks: Parameters<OidcProvider['verify']>[1],
+  answer: {
+    provider: OidcProvider;
+    callbackUrl: URL;
+    checks: Parameters<OidcProvider['verify']>[1];
+  },
 ): Promise<{ headers: Headers } | Refusal> {
+  const { provider, callbackUrl, checks } = answer;
   const identity = await verifiedIdentity(provider, callbackUrl, checks);
   if ('status' in identity) return identity;
   // The exchange took a round trip; an admin may have turned sign-in off meanwhile.
@@ -153,7 +201,20 @@ async function memberFor(
     allowedDomains: deps.oidc?.allowedDomains ?? [],
   });
   if (match.kind !== 'member') return refusalFor(match);
-  return (await deps.sessions.startSession(match.userId)) ?? REFUSALS.stranger;
+  if (match.joined)
+    recordRequest(deps, c, {
+      action: 'member_joined',
+      actor: findMember(deps.db, match.userId),
+      detail: { how: match.joined },
+    });
+  const session = await deps.sessions.startSession(match.userId);
+  if (!session) return REFUSALS.stranger;
+  recordRequest(deps, c, {
+    action: 'sign_in',
+    actor: session.member,
+    detail: { method: 'organization' },
+  });
+  return session;
 }
 
 /**
@@ -221,10 +282,11 @@ function refusalFor(match: Exclude<MemberMatch, { kind: 'member' }>): Refusal {
 }
 
 /**
- * Shows the sign-in page with a fixed refusal.
+ * Records a refused sign-in and shows the sign-in page with its fixed sentence.
  * @throws Database errors when the page details cannot be read.
  */
 function refuse(c: Context, deps: AccountsDeps, refusal: Refusal, landing = '/'): Response {
+  recordOrganizationFailure(c, deps, refusal.reason);
   const suggestion = refusal.offersPassword && !organizationOnly(deps) ? PASSWORD_INSTEAD : '';
   const message = [refusal.message, suggestion].filter(Boolean).join(' ');
   return signInPage(c, deps, {

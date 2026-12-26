@@ -205,6 +205,16 @@ export function listOpenInvites(db: SqlDatabase, now: number): Link[] {
 }
 
 /**
+ * Returns an invite in any state by its id, or null when there is none.
+ * @throws Storage errors.
+ */
+export function findInvite(db: SqlDatabase, id: string): Link | null {
+  return db
+    .prepare<Link>(`SELECT ${LINK_COLUMNS} FROM "link" WHERE "id" = ? AND "kind" = 'invite'`)
+    .get(id);
+}
+
+/**
  * Deletes an invite, returning false when there was none with this id.
  * @throws Storage errors.
  */

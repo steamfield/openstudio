@@ -23,6 +23,7 @@ import {
   MemberNotFoundError,
   setPassword,
 } from '../accounts/users';
+import { recordRequest } from '../audit';
 import { inTransaction } from '../db/sqlite';
 import {
   type Fields,
@@ -202,12 +203,13 @@ async function finishLink(
   const { kind, code, current, consumed } = target;
   try {
     if (kind === 'invite') {
-      await createMember(deps.auth, {
+      const actor = await createMember(deps.auth, {
         name: values.name ?? '',
         email: current.email,
         role: current.role,
         password: values.password ?? '',
       });
+      recordRequest(deps, c, { action: 'member_joined', actor, detail: { how: 'link' } });
     } else {
       await setPassword(
         {
@@ -219,6 +221,10 @@ async function finishLink(
         current.userId,
         values.password ?? '',
       );
+      recordRequest(deps, c, {
+        action: 'password_changed',
+        actor: { id: current.userId, email: current.email },
+      });
     }
   } catch (error) {
     releaseLink(deps.db, consumed.id);

@@ -5,12 +5,20 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AccountsDeps } from '../accounts/deps';
 import { CALLBACK_PATH, organizationOnly } from '../accounts/oidc/settings';
+import { recordRequest } from '../audit';
 import { type AppEnv, createRouter } from '../router';
 import { clientAddress } from '../token-limit';
 import { postRequest, postRequestInvite, requestFormPage, requestPage } from './access';
-import { passwordSignIn, passwordsOffPage, postSetup, setupPage, signInPage } from './credentials';
+import {
+  passwordSignIn,
+  passwordsOffPage,
+  postSetup,
+  recordPasswordFailure,
+  setupPage,
+  signInPage,
+} from './credentials';
 import { linkPage, postLink } from './link-pages';
-import { organizationSignIn } from './oidc';
+import { organizationSignIn, recordOrganizationFailure } from './oidc';
 
 /**
  * Builds accounts pages with a shared origin check and address budget on every POST.
@@ -32,8 +40,10 @@ export function accountPages(deps: AccountsDeps) {
     if (c.req.method === 'POST') {
       if (!sameOrigin(c, deps)) return c.body(null, 403);
       // Sign-out guesses nothing, so it never spends or meets the shared form budget.
-      if (c.req.path !== '/sign-out' && !deps.backoff.formPosted(clientAddress(c, deps.site)))
+      if (c.req.path !== '/sign-out' && !deps.backoff.formPosted(clientAddress(c, deps.site))) {
+        await recordLimitedSignIn(c, deps);
         return limitedPage(c, deps);
+      }
     }
     return next();
   };
@@ -49,7 +59,8 @@ export function accountPages(deps: AccountsDeps) {
   app.post('/sign-in/oidc', async (c) => organization.start(c, await formFields(c)));
   app.get(CALLBACK_PATH, (c) => organization.callback(c));
   app.post('/sign-out', async (c) => {
-    const { headers } = await deps.sessions.signOut(c.req.raw.headers);
+    const { headers, sessionId } = await deps.sessions.signOut(c.req.raw.headers);
+    if (sessionId) recordRequest(deps, c, { action: 'sign_out' });
     for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
     return c.redirect('/sign-in', 303);
   });
@@ -86,6 +97,15 @@ function sameOrigin(c: Context, deps: AccountsDeps): boolean {
     ((origin === undefined || origin === 'null') &&
       c.req.header('sec-fetch-site') === 'same-origin')
   );
+}
+
+/** Records a sign-in the network's POST budget refused; the other forms aren't sign-ins.
+ * @throws Unexpected body-reading errors.
+ */
+async function recordLimitedSignIn(c: Context<AppEnv>, deps: AccountsDeps): Promise<void> {
+  if (c.req.path === '/sign-in/oidc') recordOrganizationFailure(c, deps, 'rate_limited');
+  if (c.req.path === '/sign-in')
+    recordPasswordFailure(c, deps, { reason: 'rate_limited', email: (await formFields(c)).email });
 }
 
 /** Renders the addressed form when the network's POST budget is exhausted.
