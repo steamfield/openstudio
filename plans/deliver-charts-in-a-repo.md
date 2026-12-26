@@ -231,6 +231,7 @@ Contracts for this phase, in its scaffold:
 
 Demo: an agent makes a chart, a person retitles it, and the agent's next title is refused until it names the title in `accept`.
 Depends on: phase 2
+Scaffold: b88d9d109fd0071b161aa89f58cdb0a6d250fe49
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
