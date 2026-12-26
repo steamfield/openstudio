@@ -99,7 +99,7 @@ Paths and hosts in these messages appear as `${directory}`, `${folder}`, `${snap
 
 Local mode and Docker write JSON lines in `<folder>/.openstudio/logs/`: `server.log` for activity, `mcp.log` for tool calls, and `errors.log` for warnings and failures. In Docker, read them in the host folder you mounted at `/data`. There is no top-level `logs/` directory.
 
-`--log-level` changes the server file's level; stderr stays at `warn`. MCP arguments are omitted unless `--log-mcp-args` is set, which records up to 4 KB per call and can include chart data. Logs rotate at 20 MiB with five older generations, and also rotate on startup.
+`--log-level` changes the server file's level; stderr stays at `warn`. In the Docker image, or with `OPENSTUDIO_LOG_STDOUT=1`, records go to stdout at the same level as the file, so `docker logs` shows them. MCP arguments are omitted unless `--log-mcp-args` is set, which records up to 4 KB per call and can include chart data. Logs rotate at 20 MiB with five older generations, and also rotate on startup.
 
 ## Next
 

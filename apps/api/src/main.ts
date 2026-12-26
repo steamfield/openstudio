@@ -8,7 +8,7 @@ import { readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
-import { type DestinationStream, multistream } from 'pino';
+import { type DestinationStream, multistream, type StreamEntry } from 'pino';
 import {
   accountsDependencies,
   accountsStartState,
@@ -102,8 +102,34 @@ function announceStart(
   if (args.open && !server.site) openEditor(editorUrl(server.port, token));
 }
 
+/**
+ * Picks the one terminal stream that carries log records, so a collector reading both never sees
+ * a record twice: stdout at the configured level when asked for, otherwise warnings on stderr.
+ */
+function terminalLog(args: LocalArgs): StreamEntry<string | number> {
+  if (!args.logStdout)
+    return {
+      level: 'warn',
+      stream: {
+        write: (line) => {
+          process.stderr.write(line);
+        },
+      },
+    };
+  const level = args.logLevel ?? 'info';
+  return {
+    // multistream has no name for silent; no record reaches an infinite threshold.
+    level: level === 'silent' ? Number.POSITIVE_INFINITY : level,
+    stream: {
+      write: (line) => {
+        process.stdout.write(line);
+      },
+    },
+  };
+}
+
 /** Redacts credentials from every process log sink, including structured string values. */
-function processLogger(logs: Awaited<ReturnType<typeof openLogFiles>>, secrets: string[]): Logger {
+function processLogger(sinks: StreamEntry<string | number>[], secrets: string[]): Logger {
   const redact = (stream: DestinationStream): DestinationStream => ({
     write(line) {
       stream.write(
@@ -117,17 +143,9 @@ function processLogger(logs: Awaited<ReturnType<typeof openLogFiles>>, secrets: 
       );
     },
   });
-  const destination = multistream([
-    ...logs.streams.map((entry) => ({ ...entry, stream: redact(entry.stream) })),
-    {
-      level: 'warn',
-      stream: redact({
-        write: (line: string) => {
-          process.stderr.write(line);
-        },
-      }),
-    },
-  ]);
+  const destination = multistream(
+    sinks.map((entry) => ({ ...entry, stream: redact(entry.stream) })),
+  );
   // Keep every sink eligible: each multistream entry owns its own level threshold.
   return createLogger('trace', destination);
 }
@@ -236,7 +254,7 @@ async function main(
       args.accounts?.publishing?.bucket?.accessKeyId,
       args.accounts?.publishing?.purge?.token,
     ].filter((value): value is string => Boolean(value));
-    const logger = processLogger(logs, secrets);
+    const logger = processLogger([...logs.streams, terminalLog(args)], secrets);
     failureLogs = logs;
     failureLogger = logger;
 

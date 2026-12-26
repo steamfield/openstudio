@@ -7,6 +7,7 @@ import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { serverTagHtml } from '../../src/assets';
 import { dockerHarness, root } from '../helpers/docker';
 import { processHarness } from '../helpers/process';
+import { until } from '../helpers/until';
 
 const harness = processHarness();
 const containers = dockerHarness(harness);
@@ -117,6 +118,47 @@ test('a public container answers only its host and signs in with the token', asy
   ]);
   const proxied = await send('/charts?x=1', { headers: { 'x-forwarded-proto': 'http' } });
   expect([proxied.status, proxied.headers.get('location')]).toEqual([308, `${ORIGIN}/charts?x=1`]);
+}, 120_000);
+
+test('a public container answers a probe on any host and logs its requests to stdout', async () => {
+  const { send, name } = await runPublic({
+    OPENSTUDIO_PUBLIC_URL: ORIGIN,
+    OPENSTUDIO_TOKEN: TOKEN,
+    OPENSTUDIO_TRUST_PROXY: '1',
+  });
+  const probe = await send('/_studio/v1/health', {
+    headers: { host: '10.0.0.1', 'x-forwarded-proto': 'http' },
+  });
+  expect([probe.status, await probe.json()]).toEqual([200, { version: APP_VERSION }]);
+  const charts = await send('/_studio/v1/charts', {
+    headers: { 'x-openstudio-token': TOKEN, 'x-request-id': 'collected' },
+  });
+  expect(charts.status).toBe(200);
+  await charts.text();
+  let output = { stdout: '', stderr: '' };
+  await until('the request record in docker logs', async () => {
+    output = await harness.command(['docker', 'logs', name], root);
+    return output.stdout.includes('"requestId":"collected"');
+  });
+  // The probes log at debug, so the image's default level leaves only the charts request.
+  expect(
+    output.stdout
+      .split('\n')
+      .filter((line) => line.startsWith('{'))
+      .map((line) => JSON.parse(line)),
+  ).toEqual([
+    {
+      level: 'info',
+      time: expect.any(String),
+      requestId: 'collected',
+      method: 'GET',
+      route: '/_studio/v1/charts',
+      status: 200,
+      durationMs: expect.any(Number),
+      msg: 'request',
+    },
+  ]);
+  expect(output.stderr).toBe('');
 }, 120_000);
 
 test('a public container serves MCP to the bearer token only', async () => {

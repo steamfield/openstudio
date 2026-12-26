@@ -22,7 +22,10 @@ function escapeHtml(text: string): string {
     .replaceAll("'", '&#39;');
 }
 
-/** Accepts loopback or the configured public Host, then canonicalizes the transport. */
+/**
+ * Accepts loopback or the configured public Host, then canonicalizes the transport.
+ * A public site answers its health probe on any Host; local mode keeps the loopback rule there too.
+ */
 export function hostGuard(site?: Site, backupKey?: string): MiddlewareHandler<AppEnv> {
   if (site) return publicHostGuard(site, backupKey);
   return async (c, next) => {
@@ -41,9 +44,10 @@ export function hostGuard(site?: Site, backupKey?: string): MiddlewareHandler<Ap
 
 function publicHostGuard(site: Site, backupKey?: string): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
+    // Load balancers and orchestrators probe by IP address over plain http, without the secret.
+    if (c.req.path === HEALTH_PATH) return next();
     if (
       site.originSecret &&
-      c.req.path !== HEALTH_PATH &&
       !routedByOrigin(c, site) &&
       backupAuthorization(c, backupKey) !== 'valid'
     )

@@ -93,7 +93,7 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/guards.ts, apps/api/src/main.ts, apps/api/src/cli/args.ts, Dockerfile, apps/api/tests/public-mode/guards.test.ts, apps/api/tests/logs/log-stdout.test.ts, apps/api/tests/docker/public.test.ts | contracts, apps/api/src/logging.ts, apps/api/tests/logs/log-files.test-support.ts | | opus | running | deliver/enterprise-hosting-1a | health and stdout cases pass |
+| a | M | apps/api/src/guards.ts, apps/api/src/main.ts, apps/api/src/cli/args.ts, Dockerfile, apps/api/tests/public-mode/public-mode-guards.test.ts, apps/api/tests/mcp/guards.test.ts, apps/api/tests/logs/log-stdout.test.ts, apps/api/tests/docker/public.test.ts | contracts, apps/api/src/logging.ts, apps/api/tests/logs/log-files.test-support.ts | | opus | merged | deliver/enterprise-hosting-1a | health and stdout cases pass |
 | b | M | apps/api/src/file-store/folder-lock.ts, apps/api/tests/file-store/folder-lock.test.ts, apps/api/tests/file-store/folder-lock-hosts.test.ts, apps/api/tests/backup/command.test.ts, apps/api/tests/backup/backup-process.test.ts | contracts, apps/api/src/backup-command.ts | | opus | running | deliver/enterprise-hosting-1b | lock cases pass |
 | c | M | apps/api/src/cli/environment.ts, apps/api/tests/cli/environment.test.ts, apps/api/tests/cli/environment-process.test.ts, apps/site/src/content/docs/configuration/reference.mdx | contracts, apps/api/tests/accounts/config/accounts-config-process.test.ts | | opus | merged | deliver/enterprise-hosting-1c | environment cases pass |
 
@@ -247,6 +247,7 @@ Inline: version 0.2.0 in every workspace, CHANGELOG, docs/releasing.md, docs/tes
 
 - Plan critique, 25 December. All eight findings held and are folded in: member creation path, lock owner id, exit on a lost lock, snapshot retention, organization-only wording and sessions, setting registration, changed storage location, audit level.
 - Lanes write their own tests from the case lists instead of the scaffold. The user's standing rule is one review per phase and none per lane, so auth lanes carry no `review: lane`.
+- Lane 1a put its public health cases in `tests/mcp/guards.test.ts`; they moved to `tests/public-mode/public-mode-guards.test.ts` when it landed, since they test public mode.
 
 ## Follow-ups
 

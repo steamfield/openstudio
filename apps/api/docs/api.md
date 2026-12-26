@@ -35,7 +35,7 @@ Expected startup failures use `UsageError` with a corrective stderr line. Unexpe
 
 `requestLogger` omits guard refusals (421 and 403). Other requests produce one `request` record with `requestId`, `method`, `route` (the pattern, never the URL with its query), `status` and `durationMs`. Health probes log at debug.
 
-The local CLI uses level `warn` and writes logs to stderr, leaving stdout for its four startup lines. Guard refusals produce only one warning per remote address; the address history clears before adding an address beyond its 1024-entry limit.
+The local CLI writes every record at the configured level to the log files, and warnings and errors to stderr too, leaving stdout for its startup lines. With `OPENSTUDIO_LOG_STDOUT=1`, which the Docker image sets, records at the configured level go to stdout as JSON lines instead and stderr gets none. Guard refusals produce only one warning per remote address; the address history clears before adding an address beyond its 1024-entry limit.
 
 ## Token files
 
@@ -200,7 +200,7 @@ for the server's lifetime, like the events stream itself.
 Listener failures are caught individually and logged through pino; they cannot
 fail a landed write or prevent delivery to another listener.
 
-Watcher startup, runtime and refresh errors go through pino on stderr. The watcher
+Watcher startup, runtime and refresh errors go through pino. The watcher
 also watches the parent directory to follow a replaced `charts/`. It retries errors
 with backoff from 100 ms to a two-second cap, logs once per outage and successful
 re-arm, and rescans

@@ -28,6 +28,8 @@ export interface LocalArgs {
   devProxy?: string;
   logLevel?: LogLevel;
   logMcpArgs?: boolean;
+  /** Present only when OPENSTUDIO_LOG_STDOUT=1 asks for the process log on stdout. */
+  logStdout?: true;
   /** Public mode's site, from --public-url or OPENSTUDIO_PUBLIC_URL; omitted in local mode. */
   publicUrl?: PublicSite;
   /** Present only when --trust-proxy or OPENSTUDIO_TRUST_PROXY=1 asks to believe forwarded headers. */
@@ -78,7 +80,7 @@ export function parseLocalArgs(argv: string[], env: Record<string, string | unde
       !!(values.token || publicSettings.publicUrl || publicSettings.tokenValue),
     host,
     ...publicSettings,
-    ...logOptions(values, env.OPENSTUDIO_LOG_LEVEL),
+    ...logOptions(values, env),
     ...(devProxy === undefined ? {} : { devProxy }),
   };
 }
@@ -231,16 +233,23 @@ function localOptions(args: string[]) {
 }
 
 /**
- * Resolves logging flags and the optional environment level.
- * @throws {UsageError} When the selected log level is unknown.
+ * Resolves logging flags, the optional environment level and the stdout switch.
+ * @throws {UsageError} When the selected log level is unknown or the switch isn't 1 or 0.
  */
-function logOptions(values: { 'log-level'?: string; 'log-mcp-args'?: boolean }, envLevel?: string) {
-  const level = values['log-level'] ?? (envLevel || undefined);
+function logOptions(
+  values: { 'log-level'?: string; 'log-mcp-args'?: boolean },
+  env: Record<string, string | undefined>,
+): Pick<LocalArgs, 'logLevel' | 'logMcpArgs' | 'logStdout'> {
+  const level = values['log-level'] ?? (env.OPENSTUDIO_LOG_LEVEL || undefined);
   if (level !== undefined && !isLogLevel(level))
     throw new UsageError(`Choose --log-level ${LOG_LEVELS.join('|')}. ${USAGE_HINT}`);
+  const stdout = env.OPENSTUDIO_LOG_STDOUT || '0';
+  if (stdout !== '0' && stdout !== '1')
+    throw new UsageError('Set OPENSTUDIO_LOG_STDOUT to 1 or 0.');
   return {
     ...(isLogLevel(level) ? { logLevel: level } : {}),
     ...(values['log-mcp-args'] ? { logMcpArgs: true } : {}),
+    ...(stdout === '1' ? { logStdout: true } : {}),
   };
 }
 
