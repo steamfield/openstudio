@@ -15,7 +15,7 @@ import { STEP_KINDS } from '../recipe/kinds';
 import { isStepKind } from '../recipe/kinds/types';
 import { checkStepOrder } from '../recipe/order';
 import type { RecipeStep } from '../recipe/types';
-import { sequenceProblem } from '../sequence';
+import { sequenceProblem } from '../sequence-problem';
 import { type SupportedSpec, supportedSpec } from '../spec-kind';
 import { readAnnotationLists, withAnnotationIds } from './annotation-ids';
 import { checkColumnTotals } from './column-meta';

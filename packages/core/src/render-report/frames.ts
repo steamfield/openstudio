@@ -5,7 +5,7 @@ import { exportFrame } from '../export-frame';
 import { DEFAULT_IMAGE_OPTIONS, type SizePreset } from '../export-options';
 import { OperationInputError } from '../operations/types';
 import type { StudioProject } from '../project';
-import { sequenceProblem } from '../sequence';
+import { sequenceProblem } from '../sequence-problem';
 import type { SupportedSpec } from '../spec-kind';
 import { automaticHeight } from './automatic-height';
 import type { MeasureText } from './report';

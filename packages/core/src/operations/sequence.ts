@@ -2,7 +2,8 @@
 import type { SequenceSpec, SequenceStep, SequenceViewSpec } from '@opendata-ai/openchart-core';
 import { validateSequence } from '@opendata-ai/openchart-engine';
 import type { StudioProject } from '../project';
-import { playbackProblem, sequenceProblem, sequenceWithheld } from '../sequence';
+import { playbackProblem, sequenceWithheld } from '../sequence';
+import { sequenceProblem } from '../sequence-problem';
 import { callInput, defineOperation, readBoolean, readOptional } from './define';
 import { fields, parseEdit, type StepEdit } from './sequence-edit';
 import { OperationInputError, OperationRefusedError } from './types';

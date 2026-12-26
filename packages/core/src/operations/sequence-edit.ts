@@ -1,7 +1,7 @@
 /** Parse a single authoring action before reading any data. */
 import type { SequenceSpec, SequenceStep } from '@opendata-ai/openchart-core';
 import { validateSequence } from '@opendata-ai/openchart-engine';
-import { sequenceProblem } from '../sequence';
+import { sequenceProblem } from '../sequence-problem';
 import { readBoolean, readNumber, readObject, readOneOf, readOptional, readString } from './define';
 import { OperationInputError } from './types';
 

@@ -1,10 +1,11 @@
-import type { SequenceDiagnostic, SequencePoint, SequenceSpec } from '@opendata-ai/openchart-core';
+import type { SequencePoint, SequenceSpec } from '@opendata-ai/openchart-core';
 import { prepareSequence } from '@opendata-ai/openchart-engine';
 import { withheldColumns } from './assistant/withheld';
 import { sameJson } from './document';
 import type { StudioProject } from './project';
 import { type RenderReport, renderReport } from './render-report/report';
 import { reportSizes } from './render-report/sizes';
+import { sequenceProblem } from './sequence-problem';
 import type { SupportedSpec } from './spec-kind';
 
 /** Point notes may still identify a row after its value has changed. */
@@ -15,11 +16,6 @@ export function pointNoteReminder(before: StudioProject, after: StudioProject): 
     !sameJson(before.spec.data, after.spec.data)
   )
     return 'The data changed. Review the wording of point notes in Steps.';
-}
-
-/** Keep the engine's field and remedy together for the editor and operation errors. */
-export function sequenceProblem(d: SequenceDiagnostic): string {
-  return [d.stepId, d.path, d.message, d.suggestion].filter(Boolean).join(' · ');
 }
 
 /** Check both the authored chart and the narrow reader before accepting a sequence. */
