@@ -229,4 +229,4 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `deploy/edge` | The optional demo router, including missing secrets and origin forwarding. |
 | `deploy/publishing` | A real S3-compatible service on loopback, through the storage contract and server lifecycle. |
 | `scripts` | The deploy assembly, the Vitest duration sequencer and shared-host passes, the timing report and this layout check. |
-| `.claude/hooks` | The guard that asks before a branch switch in the primary checkout. |
+| `.claude/hooks` | The guard that asks before a branch switch in the primary checkout, and the one that sends full suites to rr. |

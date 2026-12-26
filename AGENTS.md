@@ -36,7 +36,7 @@ Work whose goal is how something looks or feels (landing demos, docs walkthrough
 | `bun test scripts/assemble-deploy.test.ts` | The deploy assembly and the editor's `/app/*` headers; in the gate |
 | `bunx playwright test -c apps/site/playwright.routes.config.ts` | The assembled deploy's routes, headers, redirects and CSPs under `wrangler dev`, after `build:deploy` with the key; in the gate |
 
-The full gate is `bun run gate`, or `rr gate` across the configured hosts. It covers lint, typechecking, the site check, all Vitest projects, server tests, root and site Playwright suites, and deploy assembly and routes. `test:release` and `test:mcp-conformance` run separately in CI, outside the gate.
+The full gate is `bun run gate`, or `rr gate` across the configured hosts. It covers lint, typechecking, the site check, all Vitest projects, server tests, root and site Playwright suites, and deploy assembly and routes. `test:release` and `test:mcp-conformance` run separately in CI, outside the gate. Where rr is set up, `.claude/hooks/prefer-rr.mjs` refuses a full suite on this machine and names the rr task; a run that names a test file is allowed, and `OPENSTUDIO_LOCAL=1` in front allows any.
 
 ## Invariants
 
