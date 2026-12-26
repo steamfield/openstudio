@@ -18,6 +18,7 @@ import { ChartList } from './ChartList';
 import { BrowserCharts } from './demo/BrowserCharts';
 import { FirstRun } from './FirstRun';
 import { FolderProblemsNotice } from './FolderProblemsNotice';
+import { FolderSettingsNotice } from './FolderSettingsNotice';
 import { LibraryFeedback } from './LibraryFeedback';
 import { LibraryHeading } from './LibraryHeading';
 import { LibraryLoading } from './LibraryLoading';
@@ -156,6 +157,7 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
                 <LibraryLoading place={place} />
               </div>
             )}
+            <FolderSettingsNotice />
             {charts && <FolderProblemsNotice />}
             {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
             {migrationProblem && (

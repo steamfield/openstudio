@@ -392,3 +392,8 @@ describe('assistant setup primary action', () => {
     expect(run(undone, { type: 'redone' }).assistantSetupVisible).toBe(true);
   });
 });
+
+it("starts the canvas and the first preview measurement at the width it's given", () => {
+  const { width, previewWidth } = initialEditorState(680);
+  expect({ width, previewWidth }).toEqual({ width: 680, previewWidth: 680 });
+});

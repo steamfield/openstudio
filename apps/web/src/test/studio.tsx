@@ -13,7 +13,7 @@ import { App } from '../app/App';
 import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../app/routes';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { THEMES_DB } from '../store/open-theme-store';
-import { localServer } from './local-server';
+import { type LocalServer, localServer } from './local-server';
 import { seedRawThemes, seedThemes } from './storage';
 
 interface StudioOptions {
@@ -21,8 +21,8 @@ interface StudioOptions {
   hash?: string;
   project?: StudioProject;
   empty?: boolean;
-  /** Change the page or server between seeding browser data and opening the app. */
-  beforeMount?: () => void | Promise<void>;
+  /** Change the page or server between seeding browser data and opening the app; gets the local server, if any. */
+  beforeMount?: (local?: LocalServer) => void | Promise<void>;
   charts?: StudioProject[];
   themes?: {
     stored?: StudioTheme[];
@@ -109,7 +109,7 @@ export async function renderStudio({
   if (window.innerWidth !== viewport.width || window.innerHeight !== viewport.height)
     await page.viewport(viewport.width, viewport.height);
 
-  await beforeMount?.();
+  await beforeMount?.(local);
   const studio = await render(<App />);
   await waitForMountedApp(studio);
   await document.fonts.ready;

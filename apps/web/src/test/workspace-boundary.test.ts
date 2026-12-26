@@ -57,7 +57,8 @@ it('keeps packages independent of apps and web imports behind package names', ()
     const inPackage = inside(PACKAGES, file);
     const findings = inPackage
       ? appNames
-          .filter((appName) => text.includes(appName))
+          // A longer package name can start with an app's: openstudio-reader is not the app.
+          .filter((appName) => new RegExp(`${appName}(?![\\w-])`).test(text))
           .map((appName) => `${name}: names ${appName}`)
       : [];
     for (const [, specifier] of text.matchAll(SPECIFIER)) {

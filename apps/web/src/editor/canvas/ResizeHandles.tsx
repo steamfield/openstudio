@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { startingChartWidth } from '../../store/folder-settings';
 import { classes } from '../../ui';
 import { useEditor } from '../EditorProvider';
 import { PREVIEW_WIDTH_RANGE } from '../state/state';
@@ -207,7 +208,7 @@ export function ResizeHandles({
   };
   const reset = (edge: Edge) => {
     closeEditGroup(HEIGHT_KEYS);
-    if (edge === 'width') dispatch({ type: 'widthChanged', width: 768 });
+    if (edge === 'width') dispatch({ type: 'widthChanged', width: startingChartWidth() });
     else apply({ name: 'layout.setHeight', input: { height: null } });
   };
   const key = (event: KeyboardEvent<HTMLElement>, edge: 'width' | 'height') => {

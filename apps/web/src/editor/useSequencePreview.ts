@@ -11,9 +11,10 @@ import {
   type SequenceSnapshot,
 } from '@openstudio/mount';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { startingChartWidth } from '../store/folder-settings';
 
 function inspect(project: StudioProject, preview: SequenceSpec, width: number) {
-  const sizes = reportSizes(project);
+  const sizes = reportSizes(project, startingChartWidth());
   const warnings = new Set<string>();
   let motion = false;
   let descriptions = new Map<string, string>();
@@ -59,7 +60,7 @@ export function useSequencePreview(
   replay: boolean,
   selected: React.RefObject<string | null>,
 ) {
-  const [width, setWidth] = useState(768);
+  const [width, setWidth] = useState(startingChartWidth);
   const [error, setError] = useState('');
   const [status, setStatus] = useState<SequenceSnapshot>();
   const target = useRef<HTMLDivElement>(null);

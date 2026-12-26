@@ -113,7 +113,7 @@ export function ThemeSection(): JSX.Element {
         ? row.unreadable === 'newer'
           ? 'Needs a newer OpenStudio'
           : "Can't be read"
-        : loaded && !row.builtIn && 'Yours',
+        : loaded && !row.builtIn && (row.source === 'folder' ? 'From this folder' : 'Yours'),
     ]
       .filter(Boolean)
       .join(' · ');

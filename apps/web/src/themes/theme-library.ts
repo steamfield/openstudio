@@ -7,6 +7,7 @@ import { resolveTheme } from '@opendata-ai/openchart-core';
 import { sameJson } from '@openstudio/core/document';
 import type { StudioProject } from '@openstudio/core/project';
 import { BUILT_IN_THEMES, builtInTheme } from '@openstudio/core/theme/built-in';
+import { hasDarkColors } from '@openstudio/core/theme/chart-theme';
 import {
   checkWoff2,
   decodeFontData,
@@ -16,7 +17,7 @@ import {
   themeFamilies,
 } from '@openstudio/core/theme/files';
 import { parseTheme, ThemeFormatError } from '@openstudio/core/theme/parse';
-import type { StudioTheme } from '@openstudio/core/theme/types';
+import type { StartingTheme, StudioTheme } from '@openstudio/core/theme/types';
 import { type UploadedFace, uploadedFaces } from '@openstudio/library/published-fonts';
 import {
   StaleThemeError,
@@ -41,6 +42,8 @@ export interface ListedTheme {
   id: string;
   name: string;
   builtIn: boolean;
+  /** Set when the theme comes from the served folder's files, which own it. */
+  source?: 'folder';
   /** False for damaged and newer stored themes. */
   selectable: boolean;
   /** Why a stored row cannot be selected; null for a readable theme. */
@@ -59,7 +62,8 @@ export async function listThemes(store: ThemeStore): Promise<ThemeListing> {
     const stored = records.map(({ meta, body }): ListedTheme => {
       if (meta.status === 'ok') {
         try {
-          return listed(parseTheme(JSON.parse(body)), false);
+          const row = listed(parseTheme(JSON.parse(body)), false);
+          return meta.source ? { ...row, source: meta.source } : row;
         } catch (cause) {
           warnUnreadable(meta.id, 'damaged', cause);
         }
@@ -81,8 +85,15 @@ export async function listThemes(store: ThemeStore): Promise<ThemeListing> {
   }
 }
 
-/** The default for new charts. Never rejects: null when unset, missing, damaged, newer or unreadable. */
-export async function defaultTheme(store: ThemeStore): Promise<StudioTheme | null> {
+/** A folder's theme with dark colors was made for a site that has a dark mode, so charts follow it. */
+function startingTheme(theme: StudioTheme, { source }: ThemeMeta): StartingTheme {
+  return source === 'folder' && hasDarkColors(theme.config)
+    ? { ...theme, darkMode: 'auto' }
+    : theme;
+}
+
+/** The theme and dark mode new charts start in. Never rejects: null when unset, missing, damaged, newer or unreadable. */
+export async function defaultTheme(store: ThemeStore): Promise<StartingTheme | null> {
   try {
     const id = await store.getDefaultId();
     if (id === null) return null;
@@ -91,7 +102,7 @@ export async function defaultTheme(store: ThemeStore): Promise<StudioTheme | nul
     const record = await store.get(id);
     if (record?.meta.status === 'ok') {
       try {
-        return parseTheme(JSON.parse(record.body));
+        return startingTheme(parseTheme(JSON.parse(record.body)), record.meta);
       } catch (cause) {
         warnDefault(id, cause);
         return null;

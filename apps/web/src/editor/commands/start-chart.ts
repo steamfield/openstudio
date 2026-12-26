@@ -3,8 +3,8 @@
 import type { Result } from '@openstudio/core/errors';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
-import { withTheme } from '@openstudio/core/theme/chart-theme';
-import type { StudioTheme } from '@openstudio/core/theme/types';
+import { startedInTheme } from '@openstudio/core/theme/chart-theme';
+import type { StartingTheme } from '@openstudio/core/theme/types';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { chartHash, type EditorRoute } from '../../app/routes';
@@ -85,7 +85,7 @@ function chartDestination(
 }
 
 /** Builds a new data or sample chart using the default resolved after saving the current chart. */
-export type ProjectBuilder = (theme: StudioTheme | null) => StudioProject;
+export type ProjectBuilder = (theme: StartingTheme | null) => StudioProject;
 
 /**
  * Saves any pending edit and opens a separate chart for the new document.
@@ -121,7 +121,7 @@ export async function chooseSample(deps: CommandDeps, id: string): Promise<Start
     deps,
     (theme) => {
       const project = newProject(structuredClone(sample.spec));
-      return theme ? withTheme(project, theme) : project;
+      return theme ? startedInTheme(project, theme) : project;
     },
     { name: 'visualize', tab },
   ).then((result) => showStartFailure(deps, result));

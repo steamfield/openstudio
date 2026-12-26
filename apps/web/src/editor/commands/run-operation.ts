@@ -16,6 +16,7 @@ import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
 import type { SocialLayout } from '@openstudio/core/social-layout';
 import { attachIfLoaded, loadedGeography } from '../../charts/geography';
+import { currentFolderSettings } from '../../store/folder-settings';
 import type { EditorNotice, SocialLossChange } from '../state/state';
 import type { CommandDeps } from './commands';
 
@@ -55,11 +56,18 @@ const VIEWER_EDIT_REFUSED = 'This chart is open in another tab. Take over to edi
 const ASSISTANT_GROUP_PREFIX = 'assistant:';
 const ASSISTANT_SPLIT_SUFFIX = ':split';
 
-/** The browser's clock, id source and loaded map boundaries that every editor operation runs with. */
+/**
+ * The browser's clock, id source, loaded map boundaries and the folder's chart height that every
+ * editor and assistant operation runs with.
+ */
 export const OPERATION_CONTEXT = {
   now: Date.now,
   newId: () => crypto.randomUUID(),
   geography: loadedGeography,
+  /** Read per operation, so a changed settings file applies to the next chart. */
+  get newChartHeight() {
+    return currentFolderSettings().settings.height;
+  },
 };
 
 /**

@@ -13,6 +13,7 @@ import { forgetMember } from '../store/demo-mode';
 import { DemoSessionUnavailableError } from '../store/demo-session';
 import { enterLibrary } from '../store/library-scope';
 import { Button, Notice } from '../ui';
+import { type FolderLibrary, openFolderLibrary } from './folder-library';
 import { OpeningFrame, useOpeningStep } from './Opening';
 
 type LibraryStore = Awaited<ReturnType<typeof bootstrapLibrary>> & {
@@ -110,6 +111,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // Each attempt, Retry's included, asks the server anew.
     void attempt;
     let active = true;
+    let folder: FolderLibrary | null = null;
     // A new window can inherit its opener's sessionStorage. A reload stays in the same tab.
     const navigation = performance.getEntriesByType('navigation')[0] as
       | PerformanceNavigationTiming
@@ -129,10 +131,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return { ...result, pendingOwner };
       })
       .then(
-        (result) => {
+        async (result) => {
           if (!active) return;
           enterLibrary(result.location);
-          setLibrary(result);
+          folder = openFolderLibrary(result);
+          if (!folder) return setLibrary(result);
+          // The first screen can be a chart, whose canvas starts at the folder's width.
+          await folder.opened;
+          if (active) setLibrary({ ...result, themes: folder.themes });
         },
         (cause: unknown) => {
           if (!active) return;
@@ -147,6 +153,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       );
     return () => {
       active = false;
+      folder?.stop();
     };
   }, [attempt]);
   const reopen = () => {

@@ -4,6 +4,7 @@ import type { StudioTheme } from '@openstudio/core/theme/types';
 import { BUILT_IN_IDS } from '@openstudio/core/theme/types';
 import { wrap } from 'idb';
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { withFolderTheme } from '../store/folder-theme-store';
 import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
 import { seedRawThemes } from '../test/storage';
 import { defaultTheme, listThemes, setDefaultTheme } from './theme-library';
@@ -249,3 +250,27 @@ it('lists a consistent snapshot when a theme is deleted during listing', async (
   expect(warn.mock.calls).toEqual([]);
   expect(error.mock.calls).toEqual([]);
 });
+
+const dark: StudioTheme = {
+  ...custom('house', 'House'),
+  config: { colors: { text: { light: '#111111', dark: '#eeeeee' } } },
+};
+
+it.each([
+  ['the folder and it has dark colors', dark, true, 'auto'],
+  ['the folder and it has no dark colors', custom('house', 'House'), true, undefined],
+  ['the browser and it has dark colors', dark, false, undefined],
+] as const)(
+  'a default from %s starts charts in dark mode %#',
+  async (_name, theme, own, darkMode) => {
+    const { store } = await setup();
+    await save(store, theme);
+    await store.setDefaultId(theme.id);
+    const themes = withFolderTheme(store, () => ({ theme: own ? theme : null }));
+    expect(await defaultTheme(themes)).toEqual({ ...theme, ...(darkMode && { darkMode }) });
+    const rows = (await listThemes(themes)).themes.slice(BUILT_IN_IDS.length);
+    expect(rows.map(({ id, source }) => ({ id, source }))).toEqual([
+      { id: 'house', source: own ? 'folder' : undefined },
+    ]);
+  },
+);

@@ -142,6 +142,9 @@ export async function localServer() {
   };
 }
 
+/** A running local server and its helpers. */
+export type LocalServer = Awaited<ReturnType<typeof localServer>>;
+
 /** A 64-character hex token, the shape `openstudio local` writes. */
 function randomToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));

@@ -25,6 +25,7 @@ import {
 import { useOpeningStep } from '../app/Opening';
 import { chartHash, type EditorRoute } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
+import { startingChartWidth } from '../store/folder-settings';
 import type { ThemeAssets } from '../themes/theme-library';
 import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
@@ -227,7 +228,7 @@ function publishingIsPrimary(primary: PrimaryAction, publishing: Publishing): Pr
 }
 
 function editorStateForRoute(): EditorState {
-  const initial = initialEditorState();
+  const initial = initialEditorState(startingChartWidth());
   return history.state?.visualizeTab === 'chart-type'
     ? { ...initial, visualizeTab: 'chart-type' }
     : initial;

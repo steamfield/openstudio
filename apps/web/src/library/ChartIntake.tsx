@@ -5,7 +5,7 @@
  */
 
 import type { StudioProject } from '@openstudio/core/project';
-import { withTheme } from '@openstudio/core/theme/chart-theme';
+import { startedInTheme } from '@openstudio/core/theme/chart-theme';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { useEffect, useState } from 'react';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
@@ -137,7 +137,7 @@ export function ChartIntake({ projectId, first = false }: ChartIntakeProps) {
               async () => {
                 const theme = await defaultTheme(themes);
                 const project = buildProject();
-                return theme ? withTheme(project, theme) : project;
+                return theme ? startedInTheme(project, theme) : project;
               },
               { firstSuggestion: false, example: true },
             )

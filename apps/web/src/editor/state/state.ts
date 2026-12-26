@@ -24,6 +24,7 @@ import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { RepeatRetry } from '@openstudio/core/operations/repeat-fixes';
 import type { OperationName } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject } from '@openstudio/core/project';
+import { DEFAULT_CHART_WIDTH } from '@openstudio/core/render-report/sizes';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { SocialLayout } from '@openstudio/core/social-layout';
 import { tableOf } from '@openstudio/core/spec-kind';
@@ -252,8 +253,8 @@ export interface EditorState {
 /** The narrowest and widest preview width, in pixels, that the canvas toolbar accepts. */
 export const PREVIEW_WIDTH_RANGE = { min: 280, max: 2400 } as const;
 
-/** The editor before a chart is read: the revenue sample on Visualize, Refine, at 768px. */
-export function initialEditorState(): EditorState {
+/** The editor before a chart is read: the revenue sample on Visualize, Refine, at `width` pixels. */
+export function initialEditorState(width: number = DEFAULT_CHART_WIDTH): EditorState {
   return {
     history: { past: [], present: newProject(revenueSpec), future: [] },
     assistant: null,
@@ -271,7 +272,7 @@ export function initialEditorState(): EditorState {
     routeStep: null,
     question: null,
     roles: {},
-    width: 768,
+    width,
     zoom: { fit: true },
     replay: 0,
     previewYear: null,
@@ -292,7 +293,7 @@ export function initialEditorState(): EditorState {
     revealedCell: null,
     social: initialSocial(),
     imageOptions: structuredClone(DEFAULT_IMAGE_OPTIONS),
-    previewWidth: 768,
+    previewWidth: width,
     exporting: false,
     dialog: null,
     importDraft: null,

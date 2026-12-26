@@ -11,6 +11,8 @@ import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import { onLibraryChange } from '../charts/library-events';
 import { Brand } from '../shared/Brand';
 import { downloadBlob } from '../shared/download';
+import { useFolderSettings } from '../store/folder-settings';
+import { FOLDER_OWNS_THEME, FOLDER_SETS_DEFAULT } from '../store/folder-theme-store';
 import {
   type ApplyAllProgress,
   type ApplyAllResult,
@@ -70,6 +72,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
   const { themes: store, themesUnavailableReason } = useThemeStore();
   const { store: charts, location: chartLocation } = useChartStore();
   const words = themeWords(chartLocation);
+  const folderSetsDefault = useFolderSettings().theme !== null;
   const [uploadingFonts, setUploadingFonts] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const uploading = uploadingFonts || uploadingLogo;
@@ -481,6 +484,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
   }
   const theme = draft.draft;
   const readonly = !meta?.editable;
+  const fromFolder = meta?.source === 'folder';
   const defaultName =
     listing.themes.find((item) => item.id === defaultId && item.selectable)?.name ?? 'Clarity';
   return (
@@ -517,7 +521,8 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                         {
                           id: 'delete',
                           label: 'Delete theme…',
-                          isDisabled: !countsReady,
+                          isDisabled: !countsReady || fromFolder,
+                          detail: fromFolder ? FOLDER_OWNS_THEME : undefined,
                           isDanger: true,
                           onAction: () => setDeleting(true),
                         },
@@ -742,7 +747,11 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                   {readonly && (
                     <Notice
                       isLive={false}
-                      title={`${theme.name} is built in and opens read-only.`}
+                      title={
+                        fromFolder
+                          ? `${theme.name} comes from this folder's files and opens read-only.`
+                          : `${theme.name} is built in and opens read-only.`
+                      }
                       actions={
                         <Button variant="primary" onPress={duplicate} isDisabled={busy}>
                           Duplicate to edit
@@ -772,9 +781,13 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                   </fieldset>
                   <Checkbox
                     label="Use for new charts"
-                    description={`New charts start with ${defaultName} now. Charts you already made keep their theme.`}
+                    description={
+                      folderSetsDefault
+                        ? FOLDER_SETS_DEFAULT
+                        : `New charts start with ${defaultName} now. Charts you already made keep their theme.`
+                    }
                     value={defaultId === theme.id}
-                    isDisabled={busy}
+                    isDisabled={busy || folderSetsDefault}
                     onChange={(value) => {
                       void action(async () => {
                         await setDefaultTheme(store, value ? theme.id : null);

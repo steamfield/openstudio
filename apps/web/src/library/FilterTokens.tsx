@@ -3,6 +3,7 @@ import { EXAMPLES_ID, type LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { useEffect, useState } from 'react';
 import { useThemeStore } from '../app/StoreProvider';
+import { onThemeChange } from '../themes/theme-events';
 import { listThemes } from '../themes/theme-library';
 import { Button } from '../ui';
 import type { EditedPeriod, LibraryQuery } from './query';
@@ -31,11 +32,19 @@ function useThemeNames(): ReadonlyMap<string, string> {
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
   useEffect(() => {
     let live = true;
-    void listThemes(themes).then((listing) => {
-      if (live) setNames(new Map(listing.themes.map((theme) => [theme.id, theme.name])));
-    });
+    let sequence = 0;
+    const refresh = () => {
+      const request = ++sequence;
+      void listThemes(themes).then((listing) => {
+        if (live && request === sequence)
+          setNames(new Map(listing.themes.map((theme) => [theme.id, theme.name])));
+      });
+    };
+    const unsubscribe = onThemeChange(refresh);
+    refresh();
     return () => {
       live = false;
+      unsubscribe();
     };
   }, [themes]);
   return names;

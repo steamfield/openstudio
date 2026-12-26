@@ -11,6 +11,7 @@ import {
 import { useRef, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import { useChartStore } from '../app/StoreProvider';
+import { useFolderSettings } from '../store/folder-settings';
 import {
   chartsByTheme,
   importTheme,
@@ -41,6 +42,8 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const selection = useRef(0);
+  const folderTheme = useFolderSettings().theme;
+  const isFolderTheme = plan !== null && plan.theme.id === folderTheme?.id;
 
   function close(open: boolean) {
     if (saving) return;
@@ -229,10 +232,20 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
           {error.message}
         </Notice>
       )}
-      {plan?.kind === 'same' && <p>{themeWords(location).identical(plan.theme.name)}</p>}
+      {plan?.kind === 'same' && (
+        <p>
+          {isFolderTheme
+            ? `“${plan.theme.name}” is already this folder's theme.`
+            : themeWords(location).identical(plan.theme.name)}
+        </p>
+      )}
       {plan?.kind === 'collision' && (
         <>
-          <p>{themeWords(location).collision(plan.theme.name)}</p>
+          <p>
+            {isFolderTheme
+              ? `“${plan.theme.name}” has the same id as this folder's theme. Only the folder's file can replace it.`
+              : themeWords(location).collision(plan.theme.name)}
+          </p>
           {plan.canReplace && count !== null && (
             <p>
               Replace changes it for the {count}{' '}

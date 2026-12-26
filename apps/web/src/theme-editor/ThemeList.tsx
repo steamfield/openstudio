@@ -25,13 +25,15 @@ export function ThemeList({
             <span className="type-caption text-muted">
               {item.builtIn
                 ? 'Built in'
-                : !item.selectable
-                  ? item.unreadable === 'newer'
-                    ? 'Newer version'
-                    : 'Damaged'
-                  : counts.get(item.id)
-                    ? `${counts.get(item.id)} ${counts.get(item.id) === 1 ? 'chart' : 'charts'}`
-                    : 'No charts'}
+                : item.source === 'folder'
+                  ? 'From this folder'
+                  : !item.selectable
+                    ? item.unreadable === 'newer'
+                      ? 'Newer version'
+                      : 'Damaged'
+                    : counts.get(item.id)
+                      ? `${counts.get(item.id)} ${counts.get(item.id) === 1 ? 'chart' : 'charts'}`
+                      : 'No charts'}
             </span>
           </span>
         </span>

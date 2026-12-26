@@ -2,7 +2,7 @@
 
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { withTheme } from '@openstudio/core/theme/chart-theme';
+import { startedInTheme } from '@openstudio/core/theme/chart-theme';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import type { ChartStore } from '@openstudio/library/types';
@@ -70,7 +70,7 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
             if (location.hash === from) location.hash = hash;
           },
         },
-        theme ? withTheme(project, theme) : project,
+        theme ? startedInTheme(project, theme) : project,
         DEFAULT_ROUTE,
       );
       if (!started.ok) this.setState({ message: started.message });
