@@ -494,6 +494,49 @@ test('valid ids that match Object prototype names save and rebuild as ordinary c
   });
 });
 
+test('restore keeps the record and targeted purge removes only the confirmed chart', async () => {
+  const folder = await temp();
+  const store = await open(folder, { now: () => 100 });
+  const record = join(folder, '.openstudio/person-parts/chart-1.json');
+  const id = 'chart-1';
+  const origin = { by: 'Agent', changes: [] };
+  for (const key of [id, 'copy']) {
+    await store.put(chartFixture(key), { origin });
+    await store.put(chartFixture(key, { title: 'Mine' }));
+    await store.delete(key, 200);
+  }
+  expect(await store.purgeRemoved(300, { only: [id] })).toEqual({ purged: 1, removed: [id] });
+  await expect(fs.stat(record)).rejects.toMatchObject({ code: 'ENOENT' });
+  await store.put(chartFixture(id, { title: 'Reused' }), { expectedRevision: null });
+  expect(await store.personParts(id)).toEqual({ status: 'none' });
+  await store.restore('copy');
+  expect(await store.personParts('copy')).toEqual({
+    status: 'known',
+    parts: [{ part: 'title', at: 100, revision: 2 }],
+  });
+  await store.delete('copy', 300);
+  expect(await store.purge(400)).toBe(1);
+  await store.put(chartFixture('copy'));
+  expect(await store.personParts('copy')).toEqual({ status: 'none' });
+});
+
+test('rebuilding the index dates an offline title change before the next save', async () => {
+  const folder = await temp();
+  const store = await open(folder);
+  await store.put(chartFixture(), { origin: { by: 'Agent', changes: [] } });
+  await store.close();
+  await fs.unlink(join(folder, '.openstudio/library.json'));
+  await fs.writeFile(chartPath(folder), chartFixture('chart-1', { title: 'Offline' }).body);
+  const clock = { time: 2000 };
+  const rebuilt = await open(folder, { now: () => clock.time });
+  clock.time = 3000;
+  await rebuilt.put(chartFixture('chart-1', { title: 'Further edits' }));
+  expect(await rebuilt.personParts('chart-1')).toEqual({
+    status: 'known',
+    parts: [{ part: 'title', at: 2000, revision: 1 }],
+  });
+});
+
 test('rebuilding a missing index retains trash for 30 more days instead of using the old project mtime', async () => {
   const folder = await temp();
   const store = await open(folder);

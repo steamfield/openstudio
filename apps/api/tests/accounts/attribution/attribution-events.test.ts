@@ -106,6 +106,7 @@ test('MCP create_chart and change_chart act as the agent token member and emit t
     f.clock.time = 2000;
     await call('change_chart', {
       id: 'agent-chart',
+      accept: ['title'],
       image: false,
       operations: [{ name: 'document.rename', input: { title: 'Agent revision' } }],
     });

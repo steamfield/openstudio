@@ -31,3 +31,13 @@ test('file writes carry origin to subscribers and the events stream, while ordin
   expect(events).toEqual([first, second]);
   expect(decoder.decode((await reader.read()).value)).toBe(`data: ${JSON.stringify(second)}\n\n`);
 });
+
+test('an agent creation without operations starts tracking without announcing a batch', async () => {
+  const store = await createFileStore(tempFolder('studio-origin-'), { now: () => 100 });
+  onTestFinished(() => store.close());
+  const events: unknown[] = [];
+  onTestFinished(store.subscribe((event) => events.push(event)));
+  await store.put(chartFixture(), { origin: { by: 'Agent', changes: [] } });
+  expect(events).toEqual([{ id: 'chart-1', revision: 1 }]);
+  expect(await store.personParts('chart-1')).toEqual({ status: 'known', parts: [] });
+});

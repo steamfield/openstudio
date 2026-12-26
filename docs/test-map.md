@@ -148,7 +148,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/docker` | The Docker image (outside the gate, `bun run test:docker`). |
 | `apps/api/tests/docs` | Docs that name CLI flags match the CLI. |
 | `apps/api/tests/events` | The events stream: writes, the stream, the folder watcher and lifecycle. |
-| `apps/api/tests/file-store` | The file chart store: the folder lock, large uploads, origins, transient agent edit summaries, review and assistant files. |
+| `apps/api/tests/file-store` | The file chart store: the folder lock, large uploads, origins, transient agent edit summaries, the record of what a person set, review and assistant files. |
 | `apps/api/tests/folder-settings` | Folder defaults, theme paths, replacement saves and recovery after invalid settings. |
 | `apps/api/tests/helpers` | Process and polling helpers, declared upstream requests and refusals. |
 | `apps/api/tests/http` | The public HTTP contract through `app.request()` and the real server on a socket. |

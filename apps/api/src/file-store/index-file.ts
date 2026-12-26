@@ -10,6 +10,7 @@ import { deriveMeta } from '@openstudio/library/derive-meta';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { FileStoreFs } from './file-store';
 import { atomicWrite, hasCode, readProjectText, remove } from './io';
+import type { PersonPartsFile } from './person-parts';
 
 /** One indexed chart with the file identity used to detect external edits. */
 export interface IndexEntry {
@@ -217,7 +218,9 @@ export async function rebuildIndex(
     now,
     fs = nodeFs,
     createdAtFor,
+    parts,
   }: {
+    parts: PersonPartsFile;
     now: () => number;
     fs?: FileStoreFs;
     createdAtFor?: (id: string) => number | undefined;
@@ -240,6 +243,7 @@ export async function rebuildIndex(
         if (path !== join(folder, 'charts', `${id}${SUFFIX}`))
           result.entry.meta.deletedAt = result.entry.meta.updatedAt;
         index.charts[id] = result.entry;
+        await parts.observe(result.entry.meta, result.body);
         return { id, thumbnail: result.meta.thumbnail };
       } catch (error) {
         if (hasCode(error, 'ENOENT')) return null;

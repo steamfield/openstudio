@@ -135,6 +135,7 @@ function memberStore(
     },
     delete: (id, at) => inner.delete(id, at).catch(recover),
     restore: (id) => inner.restore(id).catch(recover),
+    personParts: async (id) => inner.personParts?.(id) ?? { status: 'none' },
     misnamed: () => (inner.misnamed?.() ?? Promise.resolve([])).catch(recover),
     purge: (before, options) => purge(inner, before, options),
   };

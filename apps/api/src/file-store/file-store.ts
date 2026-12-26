@@ -41,7 +41,7 @@ import {
   writeIndex,
 } from './index-file';
 import { atomicWrite, hasCode, readProjectText, remove, withSpaceError } from './io';
-import type { PersonParts } from './person-parts';
+import { type PersonParts, PersonPartsFile } from './person-parts';
 import { CATALOGUE_FILE, CatalogueFile } from './projects';
 import { upgradeSearch } from './search-index';
 
@@ -123,12 +123,14 @@ export async function createFileStore(
     }
     const firstRun = await isFirstRun(folder, fs);
     const saved = await readIndex(folder, { fs });
-    const index = saved ?? (await rebuildIndex(folder, { ...options, fs }));
     const logger = options.logger ?? createLogger('warn');
+    const parts = new PersonPartsFile(folder, fs, logger);
+    const index = saved ?? (await rebuildIndex(folder, { ...options, fs, parts }));
     if (saved) await upgradeSearch(folder, index, fs, logger);
     const store = new DiskStore(folder, fs, options.now, {
       index,
       logger,
+      parts,
     });
     await store.loadThumbnails();
     await store.openCatalogue();
@@ -173,14 +175,16 @@ class DiskStore implements FileStore {
   private readonly index: FileIndex;
   private readonly logger: Logger;
   private readonly catalogue: CatalogueFile;
+  private readonly parts: PersonPartsFile;
 
   constructor(
     private readonly folder: string,
     private readonly fs: FileStoreFs,
     private readonly now: () => number,
-    options: { index: FileIndex; logger: Logger },
+    options: { index: FileIndex; logger: Logger; parts: PersonPartsFile },
   ) {
     this.index = options.index;
+    this.parts = options.parts;
     this.logger = options.logger;
     this.catalogue = new CatalogueFile(
       folder,
@@ -234,7 +238,7 @@ class DiskStore implements FileStore {
         listener({
           id,
           revision,
-          ...(origin === undefined ? {} : { change: origin }),
+          ...(origin?.changes.length ? { change: origin } : {}),
           ...(editor === undefined ? {} : { editor }),
         });
       } catch (error) {
@@ -537,6 +541,7 @@ class DiskStore implements FileStore {
       (this.removedRevisions.get(id) ?? 0) + 1,
     );
     await this.save(id, result.entry, result.meta.thumbnail);
+    await this.parts.observe(result.entry.meta, result.body);
     this.removedRevisions.delete(id);
     this.emit(id, result.entry.meta.revision);
     return this.meta(id);
@@ -719,6 +724,8 @@ class DiskStore implements FileStore {
     if (assistant !== undefined && sidecarOption !== false)
       await writeAssistant(this.folder, id, assistant, this.fs);
     const path = this.path(id, meta.deletedAt !== undefined);
+    const previous = origin ? this.entry(id)?.meta : undefined;
+    const previousBody = previous?.status === 'ok' ? await readProjectText(path, this.fs) : null;
     const stat = await atomicWrite(this.folder, path, body, this.fs);
     const { thumbnail, projectId: _projectId, ...indexedMeta } = meta;
     await this.save(
@@ -733,7 +740,12 @@ class DiskStore implements FileStore {
       thumbnail,
     );
     this.removedRevisions.delete(id);
-    if (origin) this.agentEdits.record(id, meta.revision, origin);
+    if (origin) {
+      const replaced =
+        previous && previousBody !== null ? { meta: previous, body: previousBody } : null;
+      await this.parts.agentSaved(id, body, replaced);
+      this.agentEdits.record(id, meta.revision, origin);
+    } else await this.parts.observe(meta, body);
     this.emit(id, meta.revision, origin, editor);
     return this.meta(id) ?? meta;
   }
@@ -857,6 +869,7 @@ class DiskStore implements FileStore {
     }
     if (meta.deletedAt >= before) return 'kept';
     await remove(this.path(id, true), this.fs);
+    await this.parts.purge(id);
     await this.forget(id);
     return 'chart';
   }
@@ -913,9 +926,17 @@ class DiskStore implements FileStore {
     return edit;
   }
 
-  // Nothing records a person's parts yet, so none is protected.
-  async personParts(_id: string): Promise<PersonParts> {
-    return { status: 'none' };
+  async personParts(id: string): Promise<PersonParts> {
+    if (!isChartId(id)) return { status: 'none' };
+    const held = this.drains.length > 0;
+    const compare = async (): Promise<PersonParts> => {
+      const chart = held
+        ? await this.heldRecord(id, { assistant: false })
+        : await this.readRecord(id, false, { assistant: false });
+      if (!chart) return { status: 'none' };
+      return this.parts.observe(chart.meta, chart.body, !held);
+    };
+    return held ? this.heldRead(compare) : this.queued(id, compare);
   }
 
   async close(): Promise<void> {

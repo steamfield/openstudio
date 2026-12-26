@@ -64,6 +64,10 @@ test('an agent copy records its member as creator and keeps the source author', 
     { ...(await f.rawMeta('agent-chart')), createdBy: bea, updatedBy: bea },
   ]);
   expect((await f.rawRecord('agent-chart')).body).toBe((await f.rawRecord('chart-1')).body);
+  expect([
+    await reader.personParts?.('chart-1'),
+    await reader.personParts?.('agent-chart'),
+  ]).toEqual([{ status: 'none' }, { status: 'known', parts: [] }]);
 });
 
 test('an agent copy carries no assistant record for any member', async () => {

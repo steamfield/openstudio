@@ -405,10 +405,24 @@ test('quota exhaustion maps to StoreFullError and leaves the old chart intact', 
   expect(await store.get('chart-1')).toEqual({ meta: first, body: pretty('Revenue') });
 });
 
+test('a checkout with different capitalization cannot inherit or purge the missing chart’s record', async () => {
+  const folder = await temp();
+  const store = await open(folder);
+  await store.put(chartFixture('chart'), { origin: { by: 'Agent', changes: [] } });
+  await fs.unlink(chart(folder, 'chart'));
+  expect(await store.get('chart')).toBeNull();
+  await fs.writeFile(chart(folder, 'Chart'), pretty('Different chart', 'Chart'));
+  expect(await store.personParts('Chart')).toEqual({ status: 'none' });
+  await store.delete('Chart', 1000);
+  expect(await store.purge(2000)).toBe(1);
+  await fs.writeFile(chart(folder, 'chart'), pretty('Revenue', 'chart'));
+  expect(await store.personParts('chart')).toEqual({ status: 'known', parts: [] });
+});
+
 test('purge ages shadowed trash by its mtime, honors keep and retains the live chart after refused restore', async () => {
   const folder = await temp();
   const store = await open(folder);
-  const first = await store.put(chartFixture());
+  const first = await store.put(chartFixture(), { origin: { by: 'Agent', changes: [] } });
   await store.delete(first.id, 1000);
   await fs.utimes(trash(folder), new Date(2000), new Date(2000));
   const body = pretty('Live replacement');
@@ -422,7 +436,12 @@ test('purge ages shadowed trash by its mtime, honors keep and retains the live c
   expect(await store.purge(2000)).toBe(0);
   expect(await store.purge(2001, { keep: [first.id] })).toBe(0);
   expect(await fs.readFile(trash(folder), 'utf8')).toBe(pretty('Revenue'));
+  expect(await store.purge(2001, { only: [first.id] })).toBe(0);
   expect(await store.purge(2001)).toBe(1);
+  expect(await store.personParts(first.id)).toEqual({
+    status: 'known',
+    parts: [{ part: 'title', at: 1000, revision: 3 }],
+  });
   expect(await fs.readdir(join(folder, '.openstudio/trash'))).toEqual([]);
   expect(await store.get(first.id)).toEqual({ meta: live, body });
 });
