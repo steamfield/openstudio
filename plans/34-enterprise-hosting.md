@@ -140,7 +140,7 @@ Test cases:
 
 Demo: against a local provider shaped like Entra ID and Okta, a new colleague signs in and appears under Members; with organization-only sign-in there is no password form and the first admin comes from settings.
 Depends on: phase 1
-Scaffold: 5c9c3616335f40178d32d2e9f76a35f4e91a39d2
+Scaffold: PENDING
 
 Each phase's scaffold registers its new settings in `cli/environment.ts` (known names, and `SECRET_SETTINGS` for secrets), in main.ts's redaction list and in `cli/args.ts`. `OPENSTUDIO_ADMIN_PASSWORD` is a secret.
 
@@ -162,7 +162,7 @@ Rules:
 | b | M | apps/api/src/accounts/first-admin.ts, apps/api/src/accounts/bootstrap.ts, apps/api/src/accounts/auth.ts, apps/api/src/accounts/sessions.ts, apps/api/src/accounts/oidc/settings.ts, apps/api/src/pages/credentials.ts, apps/api/src/pages/link-pages.ts, apps/api/src/pages/index.ts, apps/api/src/routes/accounts.ts, apps/api/src/routes/admin.ts, apps/api/src/routes/sign-in.ts, apps/api/tests/accounts/identity/first-admin.test.ts, apps/api/tests/pages/organization-only.test.ts, apps/api/tests/accounts/identity/sessions.test.ts | | | opus | running | deliver/enterprise-hosting-2b | |
 | c | S | apps/web/src/admin/SignInPage.tsx, apps/web/src/admin/MemberMenu.tsx, apps/web/src/admin/MembersPage.tsx, apps/web/src/admin/MembersTable.tsx, apps/web/src/accounts/api.ts, apps/web/src/library/account-menu/, apps/web/src/admin/sign-in.browser.test.tsx, apps/web/src/admin/member-actions.browser.test.tsx | | | sonnet | running | deliver/enterprise-hosting-2c | |
 
-Contracts, implemented in the scaffold: `OidcSettings` gains `trustEmail?: true`, `allowedDomains?: string[]` (lowercase) and `only?: true`. `organizationOnly(deps): boolean` in `accounts/oidc/settings.ts`. `LocalArgs.accounts` gains `sessionHours?: number` and `firstAdmin?: { email; workspace; password? }`. Migration `removed-members` creates `removed_member (email text not null, issuer text, subject text, removedAt integer not null)`. `AccountProfile` gains `passwords: boolean` and `SignInSettings` gains `only: boolean`, on the wire and in `apps/web/src/accounts/api.ts` types.
+Contracts, implemented in the scaffold: `OidcSettings` gains `trustEmail?: true`, `allowedDomains?: string[]` (lowercase) and `only?: true`. `organizationOnly(deps): boolean` in `accounts/oidc/settings.ts`. `LocalArgs.accounts` gains `sessionHours?: number` and `firstAdmin?: { email; workspace; password? }`. Migration `removed-members` creates `removed_member (email text not null, issuer text, subject text, removedAt integer not null)`, whose time SQLite fills in. `AccountProfile` gains `passwords: boolean` and `SignInSettings` gains `only: boolean`, on the wire and in `apps/web/src/accounts/api.ts` types.
 
 Test cases (each through the pages or routes unless noted):
 

@@ -126,7 +126,8 @@ export const MIGRATIONS: readonly Migration[] = [
     name: 'removed-members',
     up(db) {
       db.run(`CREATE TABLE removed_member (
-        email TEXT NOT NULL, issuer TEXT, subject TEXT, removedAt INTEGER NOT NULL
+        email TEXT NOT NULL, issuer TEXT, subject TEXT,
+        removedAt INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
       );
       CREATE INDEX removed_member_email ON removed_member(email);
       CREATE INDEX removed_member_subject ON removed_member(issuer, subject);`);
