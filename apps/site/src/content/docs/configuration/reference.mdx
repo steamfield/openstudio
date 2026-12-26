@@ -3,11 +3,12 @@ title: Configuration reference
 description: Every option and environment variable local mode, the Docker image and the static build read.
 section: configuration
 order: 1
+updated: 2026-12-25
 ---
 
-Local mode is configured with options on `openstudio local` and a few environment variables. The static build reads three variables at build time. There is no config file.
+OpenStudio's server is set up with environment variables, or with options on the `openstudio local` command. With Docker Compose, the variables go in `.env`. There is no other config file, and a change takes effect when the server restarts.
 
-Until the first release, build it from a clone and run it as `bun apps/api/dist/main.js local`, or through the Docker image, which passes `local /data --host 0.0.0.0 --no-open`. [Local mode](/docs/local-mode/overview/) and [Run it with Docker](/docs/self-hosting/docker/) show both.
+The Docker image runs `openstudio local /data --host 0.0.0.0 --no-open`, so everything here applies to it too. [Set it up for a team](/docs/self-hosting/set-up-for-a-team/) shows which settings a new server needs.
 
 ## Options
 
@@ -28,65 +29,67 @@ Until the first release, build it from a clone and run it as `bun apps/api/dist/
 
 ## Environment variables
 
-An option wins over its variable, and an empty variable counts as unset.
+An option wins over its variable, and an empty variable counts as unset. "Local mode" below means every way of running the server, and "Accounts mode" means the setting is only used with `OPENSTUDIO_ACCOUNTS=1`. A server with a value it refuses stops at start and prints the sentence quoted here.
 
-| Variable | Read by | Effect |
-| --- | --- | --- |
-| `OPENSTUDIO_DOCKER` | Local mode | `1` allows `--host 0.0.0.0` and turns `/mcp` off outside accounts or token mode. The Docker image sets it |
-| `OPENSTUDIO_ACCOUNTS` | Local mode | `1` enables accounts mode; off by default. Requires a public URL and `OPENSTUDIO_SECRET`. Unset `OPENSTUDIO_TOKEN` and omit `--token`. Use HTTPS, or `http://127.0.0.1` or `http://localhost` to try it on one machine. First start prints a setup code, also saved in `.openstudio/setup-code`; open `/setup`. Accounts data lives in `.openstudio/server.db`; the shared token file is left untouched |
-| `OPENSTUDIO_BACKUP_DIR` | Local mode | Absolute backup destination outside `charts/` and `.openstudio/`; defaults to `<folder>/backups` |
-| `OPENSTUDIO_BACKUP_HOURS` | Accounts mode | Takes a backup every this many hours, from 1 to 720, into `scheduled/` inside the backup destination. Unset, the server takes none by itself |
-| `OPENSTUDIO_BACKUP_KEEP` | Accounts mode | How many scheduled backups to keep, from 1 to 365. Defaults to 7. Backups you take yourself are never deleted |
-| `OPENSTUDIO_SECRET` | Accounts mode | At least 32 characters with no whitespace. Keep it private and stable across restarts: it signs session cookies |
-| `OPENSTUDIO_SESSION_HOURS` | Accounts mode | Whole hours from 1 to 720. People sign in again this long after they last signed in, however active they are. Unset, a session ends after 30 days without use |
-| `OPENSTUDIO_ADMIN_EMAIL` | Accounts mode | Creates the first admin at start, so nobody needs the setup code. Set it with the workspace and either a password or organization-only sign-in. It does nothing once the server has an admin |
-| `OPENSTUDIO_ADMIN_PASSWORD` | Accounts mode | That admin's password, 12 to 256 characters. Unneeded with organization-only sign-in |
-| `OPENSTUDIO_WORKSPACE` | Accounts mode | The workspace name for a server created this way, up to 60 characters |
-| `OPENSTUDIO_PUBLIC_URL` | Local mode | The same as `--public-url` |
-| `OPENSTUDIO_TOKEN` | Local mode | The shared token, at least 32 characters containing only ASCII letters, digits or `.`, `_`, `~`, `+`, `/`, `=` and `-`. Accounts mode refuses it. Turns token mode on. Unset, token mode uses the token in `.openstudio/token` |
-| `OPENSTUDIO_TRUST_PROXY` | Local mode | `1` is the same as `--trust-proxy` |
-| `OPENSTUDIO_OIDC_ISSUER` | Accounts mode | HTTPS issuer from your identity provider. Leave all three OIDC settings empty for password-only sign-in. |
-| `OPENSTUDIO_OIDC_CLIENT_ID` | Accounts mode | Client ID of the web application registered with that provider. |
-| `OPENSTUDIO_OIDC_CLIENT_SECRET` | Accounts mode | Client secret for that registration. Keep this on the server. |
-| `OPENSTUDIO_OIDC_TRUST_EMAIL` | Accounts mode | `1` accepts an email the provider sends without saying whether it is verified. Microsoft Entra ID needs this. Set it only when your organization controls every address in the directory. An email the provider marks unverified is always refused |
-| `OPENSTUDIO_OIDC_ALLOWED_DOMAINS` | Accounts mode | Email domains, separated by commas. Someone with a verified address there gets a member account the first time they sign in with the organization. Subdomains don't count. Unset, only invited people can join |
-| `OPENSTUDIO_OIDC_ONLY` | Accounts mode | `1` makes organization sign-in the only way in and turns passwords off. The first start with it ends every session |
-| `OPENSTUDIO_EDITOR_PATH` | Accounts mode | Set to `/app/` only for the static demo. This turns on public access requests and the handoff from sign-in to the static editor. |
-| `OPENSTUDIO_ORIGIN_SECRET` | Accounts mode | Shared secret for an origin behind the routing Worker. Use at least 32 random URL-safe characters. Keep it different from the account secret. |
-| `OPENSTUDIO_PUBLISH_DAILY` | Accounts mode | Successful editions per member per UTC day. Defaults to 50. |
-| `OPENSTUDIO_PUBLISH_BYTES` | Accounts mode | Total stored bytes for publications. Defaults to 8,000,000,000. |
-| `OPENSTUDIO_PUBLISH_WRITES` | Accounts mode | Object writes per UTC month. Defaults to 800,000. Takedowns remain available. |
-| `OPENSTUDIO_PUBLISH_URL` | Accounts mode | HTTPS address of the bucket’s public files, such as `https://cdn.example.org/charts/`. Use a different host from the editor and the storage endpoint. |
-| `OPENSTUDIO_R2_ACCOUNT_ID` | Accounts mode | Optional Cloudflare R2 shortcut. Use the account ID instead of an S3 endpoint. |
-| `OPENSTUDIO_S3_ENDPOINT` | Accounts mode | HTTPS S3 API origin for the publication bucket. Unneeded for Amazon S3 with `OPENSTUDIO_S3_AUTH=aws`. Leave all bucket settings unset to publish on disk. |
-| `OPENSTUDIO_S3_AUTH` | Accounts mode | `keys`, the default, uses the two access key settings. `aws` uses the credentials AWS gives the machine, task or pod. |
-| `OPENSTUDIO_S3_REGION` | Accounts mode | Signing region. Required with `OPENSTUDIO_S3_AUTH=aws`. Otherwise defaults to `auto` for Cloudflare R2 and `us-east-1` elsewhere. |
-| `OPENSTUDIO_S3_BUCKET` | Accounts mode | Name of the bucket. |
-| `OPENSTUDIO_S3_PREFIX` | Accounts mode | Folder inside the bucket for every published file, such as `team/charts`. Readers’ addresses don’t include it unless your host adds it. |
-| `OPENSTUDIO_S3_ACCESS_KEY_ID` | Accounts mode | Access key ID scoped to this bucket. |
-| `OPENSTUDIO_S3_SECRET_ACCESS_KEY` | Accounts mode | Secret for that key. Keep it on the server. |
-| `OPENSTUDIO_CF_ZONE_ID` | Accounts mode | Optional Cloudflare zone ID for purging cached files on unpublish. Set with the purge token. |
-| `OPENSTUDIO_CF_PURGE_TOKEN` | Accounts mode | API token with Cache Purge permission for that zone only. |
-| `OPENSTUDIO_SMTP_HOST` | Accounts mode | Hostname of the outgoing mail server. |
-| `OPENSTUDIO_SMTP_FROM` | Accounts mode | One plain sender address. Set both to email invitations and reset links. Copy the link from Members if delivery can’t be confirmed. |
-| `OPENSTUDIO_SMTP_PORT` | Accounts mode | Defaults to 587. Uses TLS on 465 and requires STARTTLS on other ports. |
-| `OPENSTUDIO_SMTP_USER` | Accounts mode | Username for an authenticated mail relay. |
-| `OPENSTUDIO_SMTP_PASSWORD` | Accounts mode | Password for the relay user. Supply both together. |
-| `OPENSTUDIO_LOG_LEVEL` | Local mode | The same as `--log-level` |
-| `OPENSTUDIO_LOG_STDOUT` | Local mode | `1` writes each log record to standard output as one JSON line, so a log collector can read it. Warnings then go there instead of standard error. The log files are still written. The Docker image sets it |
-| `OPENSTUDIO_FOLDER_LABEL` | Local mode | The folder name the editor and the start lines show, in place of the container's `/data` |
-| `OPENSTUDIO_ASSETS` | Local mode | A folder of built editor files to serve instead of the bundled ones |
-| `STUDIO_CSP_SCRIPT_SRC` | The static build (`bun run build`) | The script source written into the editor's Content Security Policy: `'self'` (the default) or an absolute URL ending in `/`. See [Host the static build](/docs/self-hosting/static-build/) |
-| `VITE_OPENDATA_API_URL` | The static build | The OpenData API the editor searches, in place of `https://api.tryopendata.ai` |
-| `VITE_STUDIO_SITE_URL` | The static build | Shows an **About OpenStudio** link on the charts screen, pointing at this address |
+| Variable | Read by | Default | Effect | What it refuses |
+| --- | --- | --- | --- | --- |
+| `OPENSTUDIO_PUBLIC_URL` | Local mode | none | The address people open. The same as `--public-url` | Anything but an HTTP or HTTPS origin: "Choose an http or https address with no path for --public-url (OPENSTUDIO_PUBLIC_URL)." |
+| `OPENSTUDIO_TRUST_PROXY` | Local mode | `0` | `1` is the same as `--trust-proxy` | "Set OPENSTUDIO_TRUST_PROXY to 1 or 0." Also `1` without a public URL |
+| `OPENSTUDIO_TOKEN` | Local mode | The token in `.openstudio/token`, made at first start | The shared token. Turns token mode on | Fewer than 32 characters, or any outside ASCII letters, digits and `.`, `_`, `~`, `+`, `/`, `=`, `-`. Accounts mode: "Accounts mode doesn't use OPENSTUDIO_TOKEN. Unset it." |
+| `OPENSTUDIO_ACCOUNTS` | Local mode | `0` | `1` gives each person an account. Needs a public URL and `OPENSTUDIO_SECRET`. The first start prints a setup code for `/setup` | "Set OPENSTUDIO_ACCOUNTS to 1 or 0." Also an HTTP public URL other than `http://127.0.0.1` or `http://localhost` |
+| `OPENSTUDIO_SECRET` | Accounts mode | none, required | Signs sessions and encrypts assistant keys. Keep it private and the same across restarts | Fewer than 32 characters, or whitespace: "Accounts mode needs OPENSTUDIO_SECRET with at least 32 characters." |
+| `OPENSTUDIO_SESSION_HOURS` | Accounts mode | none; a session ends after 30 days without use | People sign in again this many hours after they last did, however active they are | "Set OPENSTUDIO_SESSION_HOURS to a whole number of hours from 1 to 720." |
+| `OPENSTUDIO_ADMIN_EMAIL` | Accounts mode | none | Creates the first admin at start, with no setup code. Set it with the workspace and a password, or with organization-only sign-in. Ignored once there is an admin. A member who already has this email becomes the admin | "Set OPENSTUDIO_ADMIN_EMAIL to an email address like dana@example.org." Set without its partners: "Set OPENSTUDIO_ADMIN_EMAIL, OPENSTUDIO_ADMIN_PASSWORD and OPENSTUDIO_WORKSPACE together." |
+| `OPENSTUDIO_ADMIN_PASSWORD` | Accounts mode | none | That admin's password. Ignored with organization-only sign-in | "Set OPENSTUDIO_ADMIN_PASSWORD to a password of 12 to 256 characters." |
+| `OPENSTUDIO_WORKSPACE` | Accounts mode | none | The workspace name for a server set up this way | "Set OPENSTUDIO_WORKSPACE to a name of 60 characters or fewer." |
+| `OPENSTUDIO_OIDC_ISSUER` | Accounts mode | none | Your identity provider's issuer. See [Sign in with your organization](/docs/self-hosting/organization-sign-in/) | "Set OPENSTUDIO_OIDC_ISSUER to the HTTPS issuer without credentials, query or fragment." |
+| `OPENSTUDIO_OIDC_CLIENT_ID` | Accounts mode | none | Client ID from that provider | Set without the other two: "Set OPENSTUDIO_OIDC_ISSUER, OPENSTUDIO_OIDC_CLIENT_ID and OPENSTUDIO_OIDC_CLIENT_SECRET together." |
+| `OPENSTUDIO_OIDC_CLIENT_SECRET` | Accounts mode | none | Client secret from that provider | The same |
+| `OPENSTUDIO_OIDC_TRUST_EMAIL` | Accounts mode | `0` | `1` accepts an email the provider sends without saying whether it is verified. Entra ID needs this. Use it only with an issuer for your own tenant. An email marked unverified is always refused | "Set OPENSTUDIO_OIDC_TRUST_EMAIL to 1 or 0." |
+| `OPENSTUDIO_OIDC_ALLOWED_DOMAINS` | Accounts mode | none; only invited people join | Email domains, separated by commas, whose people can join as members. Subdomains don't count | "Set OPENSTUDIO_OIDC_ALLOWED_DOMAINS to email domains separated by commas, such as example.org,news.example.org." |
+| `OPENSTUDIO_OIDC_ONLY` | Accounts mode | `0` | `1` turns passwords off. The first start with it ends every session | "Set OPENSTUDIO_OIDC_ONLY to 1 or 0." |
+| `OPENSTUDIO_SMTP_HOST` | Accounts mode | none; no mail is sent | Hostname of the mail relay for invites and reset links. Set it with the sender | A URL, or a host with a port: "Set OPENSTUDIO_SMTP_HOST to the mail server hostname." |
+| `OPENSTUDIO_SMTP_FROM` | Accounts mode | none | The sender address | "Set OPENSTUDIO_SMTP_FROM to one email address." |
+| `OPENSTUDIO_SMTP_PORT` | Accounts mode | `587` | 465 uses TLS from the start. Every other port requires STARTTLS | "Set OPENSTUDIO_SMTP_PORT to a port from 1 to 65535." |
+| `OPENSTUDIO_SMTP_USER` | Accounts mode | none | Username for the relay | "Set both OPENSTUDIO_SMTP_USER and OPENSTUDIO_SMTP_PASSWORD or leave both empty." |
+| `OPENSTUDIO_SMTP_PASSWORD` | Accounts mode | none | Password for the relay | The same |
+| `OPENSTUDIO_BACKUP_DIR` | Local mode | `<folder>/backups` | Where backups go | A relative path, or one inside `charts/` or `.openstudio/` |
+| `OPENSTUDIO_BACKUP_HOURS` | Accounts mode | none; no scheduled backups | Takes a backup every this many hours, into `scheduled/` in the backup folder | "Set OPENSTUDIO_BACKUP_HOURS to a whole number of hours from 1 to 720." |
+| `OPENSTUDIO_BACKUP_KEEP` | Accounts mode | `7` | How many scheduled backups to keep. Backups you take by hand are never deleted | "Set OPENSTUDIO_BACKUP_KEEP to a whole number of backups from 1 to 365." Set alone: "Set OPENSTUDIO_BACKUP_HOURS to use OPENSTUDIO_BACKUP_KEEP." |
+| `OPENSTUDIO_PUBLISH_URL` | Accounts mode | `/p/` on the public URL | HTTPS address readers use for charts in your bucket, such as `https://cdn.example.org/charts/`. See [Publish to your own CDN](/docs/self-hosting/publish-to-your-cdn/) | The editor's host or the storage endpoint's: "Set OPENSTUDIO_PUBLISH_URL to a separate HTTPS reader address." |
+| `OPENSTUDIO_S3_BUCKET` | Accounts mode | none; charts are published on this server's disk | The bucket for published charts | "Invalid S3 bucket name or region." With settings missing: "Set the S3 endpoint or R2 account ID, bucket, access key ID, secret access key and publication URL together." |
+| `OPENSTUDIO_S3_REGION` | Accounts mode | `auto` for R2, otherwise `us-east-1` | Signing region. Required with `OPENSTUDIO_S3_AUTH=aws` | "Set OPENSTUDIO_S3_REGION, OPENSTUDIO_S3_BUCKET and OPENSTUDIO_PUBLISH_URL with OPENSTUDIO_S3_AUTH=aws." |
+| `OPENSTUDIO_S3_PREFIX` | Accounts mode | none | Folder inside the bucket for every published file. Readers' addresses don't include it unless your CDN adds it | "Set OPENSTUDIO_S3_PREFIX to a folder path like team/charts, with no slash at either end." Also more than 200 characters |
+| `OPENSTUDIO_S3_AUTH` | Accounts mode | `keys` | `keys` uses the two access key settings. `aws` uses the role of the machine, task or pod | "Set OPENSTUDIO_S3_AUTH to keys or aws." Also `aws` with access keys or an R2 account set |
+| `OPENSTUDIO_S3_ACCESS_KEY_ID` | Accounts mode | none | Access key ID, limited to this bucket | |
+| `OPENSTUDIO_S3_SECRET_ACCESS_KEY` | Accounts mode | none | Secret for that key | |
+| `OPENSTUDIO_S3_ENDPOINT` | Accounts mode | Amazon S3 with `OPENSTUDIO_S3_AUTH=aws`; otherwise none | The storage service's S3 address | "Set OPENSTUDIO_S3_ENDPOINT to an HTTPS origin." |
+| `OPENSTUDIO_R2_ACCOUNT_ID` | Accounts mode | none | Cloudflare R2 account ID, in place of the endpoint | "Use a 32-character R2 account ID or an S3 endpoint, never both." |
+| `OPENSTUDIO_CF_ZONE_ID` | Accounts mode | none | Cloudflare zone whose cache is cleared when a chart is republished or taken down | Anything but 32 lowercase hex characters: "Set OPENSTUDIO_CF_PURGE_TOKEN and OPENSTUDIO_CF_ZONE_ID together for cache purge." |
+| `OPENSTUDIO_CF_PURGE_TOKEN` | Accounts mode | none | API token with Cache Purge permission for that zone only | The same |
+| `OPENSTUDIO_PUBLISH_DAILY` | Accounts mode | `50` | Times each member can publish per UTC day | "Publishing limits must be positive whole numbers." |
+| `OPENSTUDIO_PUBLISH_BYTES` | Accounts mode | `8000000000` | Total bytes of published files | The same |
+| `OPENSTUDIO_PUBLISH_WRITES` | Accounts mode | `800000` | Files written per UTC month. Taking a chart down still works past the limit | The same |
+| `OPENSTUDIO_LOG_LEVEL` | Local mode | `info` | The same as `--log-level` | A level that isn't in the list above |
+| `OPENSTUDIO_LOG_STDOUT` | Local mode | `0`; the Docker image sets `1` | `1` also writes each log record to standard output, one JSON object per line. The log files are still written | "Set OPENSTUDIO_LOG_STDOUT to 1 or 0." |
+| `OPENSTUDIO_FOLDER_LABEL` | Local mode | The folder's path | The folder name shown in the editor and the start lines | |
+| `OPENSTUDIO_ASSETS` | Local mode | The built-in editor | A folder of built editor files to serve instead | |
+| `OPENSTUDIO_DOCKER` | Local mode | `0`; the Docker image sets `1` | `1` allows `--host 0.0.0.0`, and turns `/mcp` off outside accounts and token mode | |
+| `OPENSTUDIO_EDITOR_PATH` | Accounts mode | none | For the public OpenStudio demo only. `/app/` turns on access requests and hands sign-in to the static editor | "OPENSTUDIO_EDITOR_PATH must be /app/ or unset." |
+| `OPENSTUDIO_ORIGIN_SECRET` | Accounts mode | none | For the public demo's routing Worker only. Use a different value from `OPENSTUDIO_SECRET` | "Use at least 32 random URL-safe characters for OPENSTUDIO_ORIGIN_SECRET." |
+| `STUDIO_CSP_SCRIPT_SRC` | The static build | `'self'` | The script source in the editor's Content Security Policy. See [Host the static build](/docs/self-hosting/static-build/) | Anything but `'self'` or an absolute URL ending in `/` |
+| `VITE_OPENDATA_API_URL` | The static build | `https://api.tryopendata.ai` | The OpenData API the editor searches | |
+| `VITE_STUDIO_SITE_URL` | The static build | none | Shows an **About OpenStudio** link to this address on the charts screen | |
 
-The server prints one warning at start naming any `OPENSTUDIO_` variable it doesn't read, such as a misspelled one, and starts anyway.
+Four more names appear in `.env.example`. Compose uses them itself: `OPENSTUDIO_VERSION`, `OPENSTUDIO_PORT`, `OPENSTUDIO_UID` and `OPENSTUDIO_GID`. [Run it with Docker](/docs/self-hosting/docker/#variables) describes them.
+
+A misspelled name doesn't stop the server. It prints one line such as `OpenStudio 0.2.0 doesn't read OPENSTUDIO_PUBLIC_ULR. Check the spelling and the version.` and starts without the setting.
 
 ### Secrets from files
 
 Docker and Kubernetes can mount a secret as a file. To use one, add `_FILE` to the variable's name and set it to the path inside the container:
 
-```bash
+```dotenv
 OPENSTUDIO_SECRET_FILE=/run/secrets/openstudio_secret
 ```
 
@@ -104,12 +107,68 @@ These variables accept a file:
 
 The file holds only the secret. One line ending at the end is ignored, and any other whitespace counts as part of the value. The server reads the file once, so restart it after changing a secret.
 
-The server refuses to start when a file is missing, unreadable or empty, or when both forms of a variable are set.
+The server refuses to start when both forms are set (`Set OPENSTUDIO_SECRET or OPENSTUDIO_SECRET_FILE, not both.`), when it can't read the file (`Could not read OPENSTUDIO_SECRET_FILE at <path>.`), or when the file is empty (`OPENSTUDIO_SECRET_FILE at <path> is empty.`).
 
 ## Commands
 
 - `openstudio backup [folder]` takes a snapshot. A running accounts server backs up live; stop other servers first.
 - `openstudio restore <backup folder> <new folder>` restores a snapshot into a new or empty folder.
+
+In Docker, the command is `bun /app/main.js` in place of `openstudio`. [Back up, move and upgrade](/docs/self-hosting/back-up-and-upgrade/) has the full commands.
+
+## Log files
+
+The server writes JSON lines to `.openstudio/logs/` in the chart folder. With Docker Compose, that is `./data/.openstudio/logs/` on the host.
+
+| File | What it holds |
+| --- | --- |
+| `server.log` | Everything at the log level you set |
+| `errors.log` | Warnings and errors |
+| `mcp.log` | Agents' tool calls |
+| `audit.log` | Who signed in, changed access or published, in accounts mode |
+
+A file is renamed when it reaches 20 MB, and the five before it are kept. All but `audit.log` also start fresh when the server starts.
+
+The Docker image sends the same records to standard output, so `docker compose logs openstudio` shows them. Docker keeps that copy without a size limit by default. The [team guide](/docs/self-hosting/set-up-for-a-team/#download-the-files) caps it.
+
+## Audit log
+
+In accounts mode, the server records each sign-in, change of access and publication in `audit.log`. This line records an invite, spread out here for reading:
+
+```json
+{
+  "level": "info",
+  "time": "2026-12-26T02:13:26.087Z",
+  "event": "audit",
+  "action": "invite_created",
+  "actor": { "id": "KYvh0091is96Vkd4t7GJNHlysHrzfHzw", "email": "dana@example.org" },
+  "target": "sam@example.org",
+  "detail": { "role": "member" },
+  "address": "192.168.227.1",
+  "requestId": "bfb1921c-bc82-49fe-a4dc-c51b8d8a8c46",
+  "msg": "audit"
+}
+```
+
+`actor` is who did it, `target` is who or what it was done to, and `address` is where the request came from. `requestId` matches the same request in `server.log`. The actions are:
+
+- Sign-in: `sign_in`, `sign_in_failed`, `sign_out`, `password_changed`, `reset_link_created`
+- Members: `setup`, `member_joined`, `member_removed`, `role_changed`, `invite_created`, `invite_revoked`, `access_request_decided`
+- Agents: `agent_token_created`, `agent_token_revoked`
+- Settings: `sign_in_settings_changed`, `publishing_settings_changed`, `assistant_settings_changed`
+- Charts and data: `published`, `unpublished`, `backup_taken`
+
+Edits to charts aren't recorded.
+
+**The audit log contains your members' email addresses and network addresses.** Only the container's user can read the file, but the same lines go to standard output, so apply your retention and access rules wherever you send them.
+
+To ship it, point your log collector at the container's output and keep the lines where `event` is `audit`. This shows what it will pick up:
+
+```sh
+docker compose logs --no-log-prefix openstudio | grep '"event":"audit"'
+```
+
+You can also have the collector follow `audit.log` itself. That file keeps recording at any log level, including `silent`. The server keeps at most 120 MB of it and backups leave it out, so ship it if you need a long history.
 
 ## Next
 
