@@ -6,6 +6,7 @@ import { importDelimited } from './document';
 import { DEFAULT_IMAGE_OPTIONS, imageSpec } from './export-options';
 import { newChartFromText, pendingTableProject, tableProject } from './new-chart';
 import { newProject, parseProject, serializeProject } from './project';
+import { tableOf } from './spec-kind';
 import { builtInTheme, CLARITY_SNAPSHOT } from './theme/built-in';
 import { chartTheme, withTheme } from './theme/chart-theme';
 
@@ -83,6 +84,59 @@ describe('opening an OpenData chart result', () => {
   });
 });
 
+describe('a new table before anyone edits it', () => {
+  it('shows every column on a phone when they fit, with one number of decimals per column', () => {
+    const spec = tableOf(newChartFromText('State,Rate\nOhio,4.5\nUtah,3.125\nIowa,3').spec);
+    expect(spec).toMatchObject({
+      mobileLayout: 'scroll',
+      columns: [
+        { key: 'State', label: 'State', sortable: true, priority: 1 },
+        { key: 'Rate', label: 'Rate', sortable: true, priority: 1, format: ',.2f' },
+      ],
+    });
+  });
+
+  it('shows the first two columns on a phone when they do not all fit', () => {
+    const spec = tableOf(
+      newChartFromText(
+        'State,County,Households,Renters,Median rent\nIllinois,Cook,2086940,891234,1200',
+      ).spec,
+    );
+    expect(spec?.mobileLayout).toBe('priority');
+    expect(spec?.columns.map(({ key, priority }) => [key, priority])).toEqual([
+      ['State', 1],
+      ['County', 1],
+      ['Households', 2],
+      ['Renters', 2],
+      ['Median rent', 2],
+    ]);
+  });
+
+  it('measures the columns in the fonts of the theme it starts in', () => {
+    const large = {
+      ...broadsheet,
+      config: { ...broadsheet.config, fonts: { sizes: { body: 60 } } },
+    };
+    const layouts = [broadsheet, large].map(
+      (theme) => tableOf(newChartFromText('State,Rent\nIllinois,1200', theme).spec)?.mobileLayout,
+    );
+    expect(layouts).toEqual(['scroll', 'priority']);
+  });
+
+  it('opens a saved table with the layout and formats it was saved with', () => {
+    const saved = newProject({
+      type: 'table',
+      data: [
+        { State: 'Ohio', Rate: 4.5 },
+        { State: 'Utah', Rate: 3.125 },
+      ],
+      mobileLayout: 'priority',
+      columns: [{ key: 'State' }, { key: 'Rate' }],
+    });
+    expect(newChartFromText(serializeProject(saved))).toEqual(saved);
+  });
+});
+
 describe('the placeholder chart a find-data search starts', () => {
   it('is a titled table with one identity-only row that saves, reopens and validates', () => {
     const project = pendingTableProject('HUD Fair Market Rents', broadsheet);
@@ -91,6 +145,7 @@ describe('the placeholder chart a find-data search starts', () => {
     expect(parseProject(serializeProject(project))).toEqual(project);
     expect(project.spec).toMatchObject({
       type: 'table',
+      mobileLayout: 'priority',
       chrome: { title: 'HUD Fair Market Rents' },
       data: [{ _rowId: expect.any(String) }],
       columns: [],

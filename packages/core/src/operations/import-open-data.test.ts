@@ -167,6 +167,53 @@ it('registers the import for editor commands and deliberately excludes it from m
   expect(assistantTools().map((tool) => tool.operation)).not.toContain('data.importOpenData');
 });
 
+it.each([
+  ['data.importOpenData', input],
+  ['data.replaceData', { imported, mapping }],
+] as const)('%s starts a pending table in the layout its own columns need', (name, change) => {
+  const pending = pendingTableProject('Rent');
+  const wide = importDelimited(
+    'State,County,Households,Renters,Median rent\nIllinois,Cook,2086940,891234,1200.5',
+  );
+  const layoutAfter = (data: typeof imported) =>
+    tableOf(applyOk(pending, name, { ...change, imported: data }).project.spec)?.mobileLayout;
+  expect([tableOf(pending.spec)?.mobileLayout, layoutAfter(imported), layoutAfter(wide)]).toEqual([
+    'priority',
+    'scroll',
+    'priority',
+  ]);
+});
+
+it.each(['scroll', 'cards'] as const)(
+  'keeps the %s layout an author chose before the data came',
+  (layout) => {
+    const chosen = applyOk(pendingTableProject('Rent'), 'table.setPhoneLayout', {
+      layout,
+    }).project;
+    const wide = importDelimited(
+      'State,County,Households,Renters,Median rent\nIllinois,Cook,2086940,891234,1200.5',
+    );
+    for (const data of [imported, wide]) {
+      const filled = applyOk(chosen, 'data.importOpenData', { ...input, imported: data }).project;
+      expect(tableOf(filled.spec)?.mobileLayout).toBe(layout);
+    }
+  },
+);
+
+it('keeps the settings of a table that already has columns when its data is replaced', () => {
+  const before = applyOk(tableProject(imported), 'table.setPhoneLayout', {
+    layout: 'priority',
+  }).project;
+  const next = applyOk(before, 'data.importOpenData', {
+    ...input,
+    imported: importDelimited('State,Rent\nOhio,900.25\nUtah,1100.5'),
+  }).project;
+  expect(tableOf(next.spec)).toMatchObject({
+    mobileLayout: 'priority',
+    columns: tableOf(before.spec)?.columns,
+  });
+});
+
 it('keeps authored content, publishing and layout when filling a pending table', () => {
   const pending = pendingTableProject('An authored title');
   const spec = tableOf(pending.spec);
@@ -306,7 +353,9 @@ it('renames a mapped heading and keeps an extra privately in the same edit as th
     { _rowId: 'rent-2', State: 'Iowa', Rent: 900 },
   ]);
   expect(next.columns).toEqual({ State: before.columns?.Place, Rent: imported.columns?.Rent });
-  expect(next.sourceColumns).toEqual([{ key: 'State', label: 'State', sortable: true }]);
+  expect(next.sourceColumns).toEqual([
+    { key: 'State', label: 'State', sortable: true, priority: 1 },
+  ]);
   expect(tableOf(next.spec)?.columns).toEqual(next.sourceColumns);
   expect(next.spec.chrome).toEqual({ ...before.spec.chrome, source: credit });
   expect(next.dataOrigin).toEqual(origin);

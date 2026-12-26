@@ -19,7 +19,6 @@ import {
   resolveChartId,
 } from './chart-target';
 import { renderRefusal } from './map-weight';
-import { operationsIn, unknownAreaMessage } from './operation-areas';
 import { atFolderWidth, pictureFrame } from './picture-size';
 import { measuredReport, pngResult } from './render';
 import { operationFailure, reportParts, textResult } from './results';
@@ -94,29 +93,6 @@ export async function computeChartRows(
     if (!(error instanceof OperationInputError)) throw error;
     return operationFailure({ ok: false, reason: 'input', message: error.message }, context.logger);
   }
-}
-
-/** The exposed operations with their schemas, all of them or one area's. */
-export async function listOperations(
-  input: unknown,
-  context: ToolContext,
-): Promise<CallToolResult> {
-  const area = readOptional(input, 'area', readString);
-  const listed = operationsIn(area);
-  if (!listed.length)
-    return operationFailure(
-      { ok: false, reason: 'input', message: unknownAreaMessage(area) },
-      context.logger,
-    );
-  return textResult(
-    JSON.stringify(
-      listed.map(({ operation, description, input: inputSchema }) => ({
-        name: operation,
-        description,
-        inputSchema,
-      })),
-    ),
-  );
 }
 
 /**

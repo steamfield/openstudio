@@ -359,12 +359,12 @@ describe('replacement choices', () => {
     const result = applyOk(before, 'data.replaceData', { ...input, renameMapped: ['2024'] });
     expect(result.label).toBe('Replace data');
     expect(tableOf(result.project.spec)?.columns).toEqual([
-      { key: 'State', label: 'State', sortable: true },
+      { key: 'State', label: 'State', sortable: true, priority: 1 },
     ]);
     const shown = applyOk(result.project, 'table.showColumn', { field: '2025' });
     expect(tableOf(shown.project.spec)?.columns).toEqual([
-      { key: 'State', label: 'State', sortable: true },
-      { key: '2025', label: '2025', sortable: true },
+      { key: 'State', label: 'State', sortable: true, priority: 1 },
+      { key: '2025', label: '2025', sortable: true, priority: 1 },
     ]);
   });
 

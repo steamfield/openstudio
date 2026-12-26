@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { buildAssistantContext } from '@openstudio/core/assistant/context';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { MAX_PROJECT_BYTES, parseProject } from '@openstudio/core/project';
-import { createChart } from '../../src/mcp/chart-tools';
+import { createChart } from '../../src/mcp/create-chart';
 import { textResult, writeResult } from '../../src/mcp/results';
 import { KEYED_ROWS_MESSAGE } from '../../src/mcp/rows-csv';
 import { mcpClient } from '../helpers/mcp-client';

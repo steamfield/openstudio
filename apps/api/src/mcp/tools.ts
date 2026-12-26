@@ -13,7 +13,7 @@ import { isPlainObject, isPlainObjectList } from '@openstudio/core/project-forma
 import { CHART_ID_PATTERN } from '@openstudio/library/chart-id';
 import { changeChart } from './change-tools';
 import { CHART_ID_DESCRIPTION, INVALID_CHART_ID } from './chart-target';
-import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
+import { listCharts, listChartTypes, readChart } from './chart-tools';
 import {
   columnarProblem,
   DATA_SOURCE_MESSAGE,
@@ -22,15 +22,16 @@ import {
   suppliesOneSource,
   suppliesReplacement,
 } from './columnar';
+import { createChart } from './create-chart';
 import { duplicateChart } from './duplicate-chart';
 import {
   checkChart,
   computeChartRows,
-  listOperations,
   operations,
   renderChart,
   renderInput,
 } from './inspect-tools';
+import { listOperations } from './list-operations';
 import { operationAreas, unknownAreaMessage } from './operation-areas';
 import { PROJECT_NAME_DESCRIPTION } from './project-filing';
 import {
@@ -209,7 +210,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   },
   {
     name: 'create_chart',
-    description: `Create a chart from csv, rows, an OpenData columnar result or an OpenChart spec, keeping the spec’s type or suggesting one for data unless you name a type. Returns the id, editor link, revision and report, plus the file path and page markup when available. A choropleth map (colors regions by a value) and a symbol map (sized points placed by latitude and longitude columns or by place) both need geography, the boundary set they match places to or draw on: ${BUNDLED_GEOGRAPHY_IDS.join(', ')}.`,
+    description: `Create a chart from csv, rows, an OpenData columnar result or an OpenChart spec, keeping the spec’s type or suggesting one for data unless you name a type. Pass value to choose the number column it plots, and operations to set its text and style before it is saved, so one call makes a finished chart. Returns the id, editor link, revision and report, plus the file path and page markup when available. A choropleth map (colors regions by a value) and a symbol map (sized points placed by latitude and longitude columns or by place) both need geography, the boundary set they match places to or draw on: ${BUNDLED_GEOGRAPHY_IDS.join(', ')}.`,
     inputSchema: z
       .strictObject({
         ...dataSources(DATA_SOURCE_MESSAGE),
@@ -224,6 +225,12 @@ export const MCP_TOOLS: readonly McpTool[] = [
           .optional()
           .describe(`An OpenChart spec with inline data. ${DATA_SOURCE_MESSAGE}`),
         type: z.enum(CHART_TYPE_METADATA.map(({ id }) => id)).optional(),
+        value: z
+          .string()
+          .optional()
+          .describe(
+            'The number column to plot, exactly as the data names it. Omit it only when there is one.',
+          ),
         geography: z
           .enum(BUNDLED_GEOGRAPHY_IDS)
           .optional()
@@ -232,6 +239,11 @@ export const MCP_TOOLS: readonly McpTool[] = [
           ),
         origin,
         title: z.string().optional(),
+        operations: operations
+          .optional()
+          .describe(
+            'Calls applied in order to the new chart after its type, value and title, as for change_chart. A refused call saves nothing. To plot several columns, send chartType.choose with an assignment.',
+          ),
         project: z.string().optional().describe(PROJECT_NAME_DESCRIPTION),
         image: z.boolean().optional(),
         open: z
@@ -245,7 +257,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'change_chart',
     description:
-      'Apply operation calls in order as one all-or-nothing chart change. A change to a part a person set is refused until accept names it. Sequence changes require id and revision from read_chart. Use list_operations for allowed calls and check_chart to preview the change before saving.',
+      'Apply operation calls in order as one all-or-nothing chart change. A change to a part a person set is refused until accept names it. Sequence changes require id and revision from read_chart. Use list_operations for the allowed calls, with names for the inputs of the ones you need, and check_chart to preview the change before saving.',
     inputSchema: z.strictObject({
       ...write,
       operations,
@@ -310,13 +322,18 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'list_operations',
     description:
-      'List the operations an agent may apply, with descriptions and input schemas, optionally filtered by area. Use these operation names and schemas to build change_chart calls.',
+      'List the operations an agent may apply. With no arguments it is a short index of names by area. Pass names, or an area, for full descriptions and input schemas. Use these to build the operations of create_chart, change_chart, duplicate_chart and check_chart.',
     inputSchema: z.strictObject({
       area: z
         .enum(operationAreas(), { error: (issue) => unknownAreaMessage(issue.input) })
         .optional()
         .describe(
-          'One area, such as text for the title, subtitle, source credit, byline or notes, or axis for axes. Omit to list every operation.',
+          'One area, such as text for the title, subtitle, source credit, byline or notes, or axis for axes. Do not send it with names.',
+        ),
+      names: names
+        .optional()
+        .describe(
+          'Operation names from the index, such as ["text.set", "colors.setHighlight"], for just those entries. Do not send it with area.',
         ),
     }),
     handler: listOperations,

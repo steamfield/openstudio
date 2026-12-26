@@ -42,9 +42,15 @@ function reopen(project: StudioProject) {
   return saved;
 }
 
-const routeColumn = { key: 'Route', label: 'Route', sortable: true, total: false };
-const neighborhood = { key: 'Neighborhood', label: 'Neighborhood', sortable: true, total: false };
-const tripColumn = { key: 'Trips', label: 'Trips', sortable: true, total: true };
+const routeColumn = { key: 'Route', label: 'Route', sortable: true, priority: 1, total: false };
+const neighborhood = {
+  key: 'Neighborhood',
+  label: 'Neighborhood',
+  sortable: true,
+  priority: 1,
+  total: false,
+};
+const tripColumn = { key: 'Trips', label: 'Trips', sortable: true, priority: 2, total: true };
 const chosen = [routeColumn, neighborhood, tripColumn];
 
 it('turns off the last hidden total and restores its settings under a changed name', () => {
@@ -52,6 +58,7 @@ it('turns off the last hidden total and restores its settings under a changed na
   expect(hidden.columns?.Trips.tableColumn).toEqual({
     label: 'Trips',
     sortable: true,
+    priority: 2,
     total: true,
   });
   expect(tableOf(hidden.spec)?.totalRow).toBeUndefined();
@@ -88,7 +95,12 @@ it('replaces a hidden choice when the author chooses a different sum', () => {
     'Hide the Trips column',
   );
   const next = select(hidden, route);
-  expect(next.columns?.Trips.tableColumn).toEqual({ label: 'Trips', sortable: true, total: false });
+  expect(next.columns?.Trips.tableColumn).toEqual({
+    label: 'Trips',
+    sortable: true,
+    priority: 2,
+    total: false,
+  });
   const shown = edit(next, 'table.showColumn', { field: 'Trips' }, 'Show the Trips column');
   expect(tableOf(reopen(shown).spec)?.columns).toEqual([
     { ...routeColumn, total: true },
@@ -191,7 +203,7 @@ it('keeps the implicit default for legacy totals when creating a recipe output',
     'Summarize: count of rows by Route',
   );
   expect(tableOf(reopen(summary).spec)?.columns).toEqual([
-    { key: 'Route', label: 'Route', sortable: true },
+    { key: 'Route', label: 'Route', sortable: true, priority: 1 },
     { key: 'Row count', label: 'Row count', sortable: true },
   ]);
   expect(tableOf(summary.spec)?.totalRow).toBe(true);
@@ -275,13 +287,8 @@ it('recovers the chosen field after reopening another chart type and returning t
     { type: 'table' },
     'Change chart type to Table',
   );
-  const expected = [
-    { ...routeColumn, priority: 1 },
-    { ...neighborhood, priority: 1 },
-    { ...tripColumn, priority: 2 },
-  ];
-  expect(table.sourceColumns).toEqual(expected);
-  expect(tableOf(table.spec)?.columns).toEqual(expected);
+  expect(table.sourceColumns).toEqual(chosen);
+  expect(tableOf(table.spec)?.columns).toEqual(chosen);
   const again = edit(table, 'table.setTotalRow', { show: true }, 'Show a totals row');
   expect(tableOf(reopen(again).spec)?.totalRow).toBe(true);
 });
@@ -331,14 +338,10 @@ it('keeps a selected recipe field on a trip through Bar without adding it to sou
   expect(bar.columns?.['Row count']?.tableColumn).toEqual({ total: true });
   expect(table.columns).toEqual(selected.columns);
   expect(tableOf(reopen(table).spec)?.columns).toEqual([
-    { ...neighborhood, priority: 1 },
+    neighborhood,
     { key: 'Row count', label: 'Row count', sortable: true, priority: 1, total: true },
   ]);
-  expect(table.sourceColumns).toEqual([
-    { ...neighborhood, priority: 1 },
-    routeColumn,
-    { ...tripColumn, total: false },
-  ]);
+  expect(table.sourceColumns).toEqual([neighborhood, routeColumn, { ...tripColumn, total: false }]);
 });
 
 it('does not revive an old hidden sum when an extra reuses a dropped heading', () => {
@@ -407,7 +410,7 @@ it('keeps a stack that reuses its input heading separate from the chosen source 
   expect(tableOf(reopen(stacked).spec)?.columns).toEqual([
     neighborhood,
     { key: 'Measure', label: 'Measure', sortable: true, total: false },
-    { ...tripColumn, total: false },
+    { key: 'Trips', label: 'Trips', sortable: true, total: false },
   ]);
   const selected = select(stacked);
   const restored = edit(

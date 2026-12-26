@@ -202,7 +202,7 @@ test('a table reflows in a late face while keeping its reader search and column 
       .getByRole('row')
       .elements()
       .map((row) => row.textContent);
-  const before = ['StateLife expectancyDetails', 'Texas2MoreLife expectancy2'];
+  const before = ['StateLife expectancy', 'Texas2'];
   await expect.poll(rows).toEqual(before);
   const selected = () =>
     page

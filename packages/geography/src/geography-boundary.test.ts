@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
  * `@openstudio/geography` holds data and loaders with no browser: its source imports only its own
  * files, core's modules, OpenChart core, the atlas files and topojson-client, and nothing of
  * `apps/`. Tests and `test/` scripts may also import Vitest, Node built-ins, OpenChart's engine and
- * its static renderer. No other package imports it; only apps do.
+ * its static renderer. Apps import it, and so does the reader, which draws maps in a site's build.
+ * No other package does.
  */
 
 const SOURCE = import.meta.dirname;
@@ -89,7 +90,7 @@ describe('geography boundary', () => {
     ).toEqual([]);
   });
 
-  it('is imported by no other package, only by apps', () => {
+  it('is imported by apps and the reader, and by no other package', () => {
     const packages = path.resolve(PACKAGE, '..');
     const others = readdirSync(packages)
       .map((name) => path.join(packages, name))
@@ -109,7 +110,10 @@ describe('geography boundary', () => {
         specifier.startsWith(SELF),
       ),
     );
-    expect(importers.map((file) => path.relative(packages, file))).toEqual([]);
+    const outside = importers
+      .map((file) => path.relative(packages, file))
+      .filter((file) => !file.startsWith(`reader${path.sep}`));
+    expect(outside).toEqual([]);
   });
 
   it('catches forbidden imports and browser globals without flagging allowed imports', () => {

@@ -37,7 +37,7 @@ describe('Tables and maps', () => {
       watermark: spec.watermark,
       animation: spec.animation,
       rowKey: 'id',
-      mobileLayout: 'priority',
+      mobileLayout: 'scroll',
       search: true,
       pagination: { pageSize: 10 },
       columns: [

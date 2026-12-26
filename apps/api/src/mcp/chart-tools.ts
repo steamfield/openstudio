@@ -1,47 +1,25 @@
-/** Lists and reads charts, and applies the requested type and title to a new chart. */
+/** Lists chart types and saved charts, and reads one chart or a step of its sequence. */
 
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { checkAnnual, lineSpacing } from '@openstudio/core/annual-continuity';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
 import { withheldColumns } from '@openstudio/core/assistant/withheld';
-import { measureSummary } from '@openstudio/core/chart-types/measure';
 import { CHART_TYPE_METADATA, GALLERY_GROUPS } from '@openstudio/core/chart-types/metadata';
 import { BUNDLED_GEOGRAPHY_IDS } from '@openstudio/core/geography/types';
 import { orList } from '@openstudio/core/geography/wording';
-import { applyOperation } from '@openstudio/core/operations/apply';
-import { geographyNeededBy } from '@openstudio/core/operations/geography-needs';
-import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { requireCurrentRows } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { NewerProjectError } from '@openstudio/core/project-format/version';
 import { sequenceWithheld } from '@openstudio/core/sequence';
-import { folderStartingTheme } from '@openstudio/core/theme/chart-theme';
-import type { StartingTheme } from '@openstudio/core/theme/types';
 import { type LibraryProject, ProjectError } from '@openstudio/library/projects';
-import { createInput } from './chart-source';
-import {
-  availableChartId,
-  NO_VISIBLE_EDITOR,
-  readLiveChart,
-  readPersonParts,
-  resolveChartId,
-  saveNewChart,
-} from './chart-target';
+import { readLiveChart, readPersonParts, resolveChartId } from './chart-target';
 import { geographySummary } from './geography-summary';
 import { personPartsLine } from './part-approval';
-import { fileSavedChart, filingLabel, requestedDestination } from './project-filing';
+import { filingLabel } from './project-filing';
 import { publicationSummary } from './publication-summary';
-import { queryNotes, readQuery, withQuery } from './query-input';
-import {
-  agentInput,
-  chartLinkLine,
-  operationFailure,
-  textResult,
-  thrownFailure,
-  writeResult,
-} from './results';
-import { operationContext, type ToolContext } from './run';
+import { agentInput, chartLinkLine, textResult, thrownFailure } from './results';
+import type { ToolContext } from './run';
 import { tableSummary } from './table-summary';
 import { themeSummary } from './theme-summary';
 
@@ -231,105 +209,4 @@ function stepDetail(
       isError: true,
     };
   return textResult(detail);
-}
-
-/**
- * The first type chosen for a new chart: the named one, with its geography for a map once that
- * set has loaded, or else the first suggestion. Undefined for a JSON document with no type named.
- * @throws {GeographyLoadError} When the map's set fails to load.
- */
-async function chooseInitialType(
-  project: StudioProject,
-  input: Record<string, unknown>,
-  fromJson: boolean,
-  context: ToolContext,
-): Promise<OperationResult | undefined> {
-  const { type, geography } = input;
-  if (fromJson && type === undefined) return;
-  const call: OperationCall =
-    type === undefined
-      ? { name: 'chartType.applyFirstSuggestion', input: {} }
-      : {
-          name: 'chartType.choose',
-          input: geography === undefined ? { type } : { type, geography },
-        };
-  const needed = geographyNeededBy(project, call);
-  if (needed !== undefined) await context.boundaries.ensure(needed);
-  return applyOperation(project, call, operationContext(context));
-}
-
-/** The theme and dark mode the served folder starts charts in, when it names a theme. */
-function folderTheme({ folder }: ToolContext): StartingTheme | undefined {
-  const theme = folder?.settings().theme;
-  return theme ? folderStartingTheme(theme) : undefined;
-}
-
-/** The notes a new chart's result carries about how it was made, before the editor note. */
-function createdNotes(
-  input: Record<string, unknown>,
-  project: StudioProject,
-  noSuggestion: boolean,
-  problem?: string | null,
-): string[] {
-  const notes = [themeSummary(project)];
-  if (problem) notes.push(problem);
-  if (!input.fromJson && input.type === undefined && project.chartType === 'table') {
-    const reason = noSuggestion
-      ? 'No chart type fits these columns, so it stays a table.'
-      : 'Studio suggested a table.';
-    notes.push(`${reason} Name a type from list_chart_types to try it.`);
-  }
-  if (input.type === undefined && input.geography !== undefined)
-    notes.push('geography was ignored: set type to choropleth or symbolMap to make a map.');
-  const measure = measureSummary(project, withheldColumns(project).rows);
-  if (measure) notes.push(`Showing ${measure}`);
-  return notes;
-}
-
-/** Starts a chart from data in the folder's theme or opens an existing JSON document. */
-export async function createChart(raw: unknown, context: ToolContext): Promise<CallToolResult> {
-  try {
-    const id = await availableChartId(context, isPlainObject(raw) ? raw.id : undefined);
-    const folder = context.folder?.settings();
-    const input = createInput(raw, folderTheme(context), folder?.settings.height);
-    const { fromJson } = input;
-    // `input.project` is the imported StudioProject, so the destination name is read from `raw`.
-    const destination = await requestedDestination(context, raw);
-    let { project } = input;
-    const chosen = await chooseInitialType(project, input, fromJson, context);
-    const noSuggestion =
-      chosen?.ok === false &&
-      input.type === undefined &&
-      chosen.reason === 'refused' &&
-      chosen.message === 'Choose a chart type.';
-    if (chosen?.ok === false && !noSuggestion) return operationFailure(chosen, context.logger);
-    if (chosen?.ok) project = chosen.project;
-    if (input.title !== undefined) {
-      const renamed = applyOperation(
-        project,
-        { name: 'document.rename', input: { title: input.title } },
-        operationContext(context),
-      );
-      if (!renamed.ok) return operationFailure(renamed, context.logger);
-      project = renamed.project;
-    }
-    const query = readQuery(input, context.now());
-    project = withQuery(project, query);
-    const notes = createdNotes(input, project, noSuggestion, folder?.problem);
-    notes.push(...queryNotes(query));
-    const meta = await saveNewChart(context, id, project);
-    if (destination) notes.push(await fileSavedChart(context, id, destination));
-    if (input.open !== false && !context.requestOpen(id)) notes.push(NO_VISIBLE_EDITOR);
-    return await writeResult(context, {
-      id,
-      revision: meta.revision,
-      created: true,
-      labels: [`Created ${meta.typeLabel} "${meta.title}"`],
-      notes,
-      project,
-      image: typeof input.image === 'boolean' ? input.image : undefined,
-    });
-  } catch (error) {
-    return thrownFailure(error, context.logger);
-  }
 }

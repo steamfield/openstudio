@@ -94,7 +94,9 @@ test.each(['unknown.operation', 'document.replaceSpec'])(
         arguments: { id: 'chart-1', operations: [{ name, input }] },
       });
       expect(clean(result)).toEqual({
-        ...textResult(`“${name}” is not an operation agents can use. list_operations lists them.`),
+        ...textResult(
+          `Call 1 (${name}): “${name}” is not an operation agents can use. list_operations lists them.`,
+        ),
         isError: true,
       });
       expect(await store.get('chart-1')).toEqual(before);

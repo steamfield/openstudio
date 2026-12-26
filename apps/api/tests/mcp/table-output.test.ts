@@ -19,6 +19,7 @@ const routes = tableSpec(
     totalRow: true,
     pagination: { pageSize: 1 },
     search: true,
+    mobileLayout: 'priority',
   },
 );
 const operation = {
@@ -76,13 +77,18 @@ test('an oversized table refuses a partial proof and keeps the successful save r
   expect(saved.error).toBeUndefined();
   expect(saved.images).toEqual([]);
   expect(saved.text).toContain('Chart: large-routes\n\nRevision: 2');
+  const hidden =
+    'Check warning table.hidden-columns: At 320 px wide, readers must open row details to see "Trips", "Rate". Use table.setPhoneLayout with scroll or tableColumn.setPriority with priority 1.; path /mobileLayout';
   expect(saved.text.split('\n\n').slice(6, 8)).toEqual(
-    ['chart (768 x 480 px check viewport)', 'phone (320 x 400 px check viewport)'].map(
-      (size) =>
+    [
+      ['chart (768 x 480 px check viewport)', 'Checks: none'],
+      ['phone (320 x 400 px check viewport)', hidden],
+    ].map(
+      ([size, checks]) =>
         `${size}. Image unavailable. ${reason}
 Legend: none
 Table: 1 of 500 rows; columns "Stop", "Trips", "Rate"; phone overflow: no
-Checks: none`,
+${checks}`,
     ),
   );
   expect(saved.text).toEndWith(

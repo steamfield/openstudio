@@ -154,7 +154,7 @@ One extra call when the author did ask, and no silent loss when they didn't. The
 
 ```ts
 import { readChart } from '@opendata-ai/openstudio-reader';
-const { spec, alt } = readChart(await readFile(`site/charts/charts/${id}.studio.json`, 'utf8'));
+const { spec, alt } = await readChart(await readFile(`site/charts/charts/${id}.studio.json`, 'utf8'));
 ```
 
 `readChart` returns only the rows and columns the author publishes, with the alt text, and refuses what an embed would refuse. The site draws `spec` with OpenChart. A site that isn't JavaScript runs `openstudio read budget--by-year` in its build and gets the same result as JSON.
@@ -216,7 +216,7 @@ M1 is a gate. If ten real Labs charts can't be made to match, stop and rethink, 
 
 ### Won't have
 
-- [ ] Layered charts, and bundled map boundaries in the reader. Decide after two articles, from a count of the charts that had to be made the old way.
+- [ ] Layered charts. Decide after two articles, from a count of the charts that had to be made the old way.
 - [ ] Charts in subfolders. Ids carry the grouping.
 - [ ] What a person set, across clones and worktrees. It is kept beside the chart in `.openstudio/`, which git ignores. A fresh checkout starts without it.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import { LOADED_SETS } from '../../test/fixtures/map-geographies';
-import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { applyOk, expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates } from '../../test/fixtures/phase-3-projects';
 import { pastedProject } from '../../test/generate/projects';
 import { dataTable } from '../../test/generate/tables-custom';
@@ -9,12 +9,53 @@ import { readAssignment } from '../chart-types/assign';
 import { chartTypeDef } from '../chart-types/registry';
 import { CompositionError } from '../composition';
 import { REGION_KEY_FIELD } from '../geography/types';
+import { newChartFromText } from '../new-chart';
 import { newProject, prepareProject, type StudioProject, updateSpec } from '../project';
-import { mapOf } from '../spec-kind';
+import { mapOf, tableOf } from '../spec-kind';
 import { applyOperation } from './apply';
 import type { OperationName } from './types';
 
 const repeats = '6 categories repeat. Sum them, average them, or show a table.';
+
+describe('Switching a chart to a table', () => {
+  /** The bar chart of Rate by State an author makes from a table before going back. */
+  const barFrom = (table: StudioProject) =>
+    applyOk(table, 'chartType.choose', {
+      type: 'bar',
+      assignment: { labels: ['State'], values: ['Rate'] },
+    }).project;
+  const toTable = (project: StudioProject) =>
+    applyOk(project, 'chartType.choose', { type: 'table' }).project;
+
+  it.each([
+    ['fits a phone', 'State,Rate\nOhio,4.5\nUtah,3.125', 'scroll'],
+    [
+      'is wider than a phone',
+      'State,Rate,Households,Renters,Median rent\nOhio,4.5,4717226,1583940,988.5',
+      'priority',
+    ],
+  ])('starts data that %s as a new table of it starts', (_kind, csv, layout) => {
+    const started = newChartFromText(csv);
+    const rebuilt = tableOf(toTable(barFrom(started)).spec);
+    expect(rebuilt?.mobileLayout).toBe(layout);
+    expect(rebuilt).toMatchObject({
+      mobileLayout: tableOf(started.spec)?.mobileLayout,
+      columns: tableOf(started.spec)?.columns,
+    });
+  });
+
+  it('chooses the layout again and keeps the format an author gave a column', () => {
+    const started = newChartFromText('State,Rate\nOhio,4.5\nUtah,3.125');
+    const formatted = applyOk(started, 'tableColumn.setFormat', {
+      ref: 'column:Rate',
+      format: '.3f',
+    }).project;
+    const authored = applyOk(formatted, 'table.setPhoneLayout', { layout: 'cards' }).project;
+    const rebuilt = tableOf(toTable(barFrom(authored)).spec);
+    expect(rebuilt?.mobileLayout).toBe('scroll');
+    expect(rebuilt?.columns.map((column) => column.format)).toEqual([undefined, '.3f']);
+  });
+});
 
 describe('Chart type operations', () => {
   it('chooses Lines from the gallery with the current roles and records the type', () => {

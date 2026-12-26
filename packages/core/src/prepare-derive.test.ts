@@ -104,7 +104,11 @@ it('walks summary then derive with the final fields, columns and group identity'
     data: rows,
     fields: expectedFields,
     rowKey: '_studioGroup',
-    columns: ['Region', 'Revenue', 'Doubled'].map((key) => ({ key, label: key, sortable: true })),
+    columns: [
+      { key: 'Region', label: 'Region', sortable: true, priority: 1 },
+      { key: 'Revenue', label: 'Revenue', sortable: true, priority: 1 },
+      { key: 'Doubled', label: 'Doubled', sortable: true },
+    ],
   });
   expect(recipeShape(source, [summary, double], fields, '_rowId')).toEqual({
     shapes: [

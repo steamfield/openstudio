@@ -42,10 +42,14 @@ async function stage(folder: string) {
     '--minify',
     '--define',
     `__OPENCHART_VERSION__=${JSON.stringify(OPENCHART_VERSION)}`,
-    '--outfile',
-    join(folder, 'index.js'),
+    '--splitting',
+    '--chunk-naming=[name].[ext]',
+    '--outdir',
+    folder,
   ]);
   await copyFile(join(root, 'LICENSE'), join(folder, 'LICENSE'));
+  // Holds the map atlases' copyright and permission notice.
+  await copyFile(join(root, 'NOTICE'), join(folder, 'NOTICE'));
   await copyFile(join(reader, 'README.md'), join(folder, 'README.md'));
   await copyFile(join(reader, 'public.d.ts'), join(folder, 'index.d.ts'));
   await writeFile(join(folder, 'package.json'), `${JSON.stringify(packageManifest(), null, 2)}\n`);

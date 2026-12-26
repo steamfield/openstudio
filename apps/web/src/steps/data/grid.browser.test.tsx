@@ -21,6 +21,11 @@ import { cell, editCell, expectCell } from '../../test/grid';
 import { holdChartWrites } from '../../test/storage';
 import { renderStudio } from '../../test/studio';
 import { pressSample } from '../../test/visualize-step';
+import {
+  openPickerFor,
+  region,
+  useButton,
+} from '../visualize/chart-type/geography-picker.test-support';
 import { openPlaces } from './data.test-support';
 
 const OBSERVATIONS = 'country,value,code\nJapan,84.7,001\nBrazil,75.8,002';
@@ -79,13 +84,24 @@ test('Data swaps the plotted and available years when the author changes Values'
   await expect.element(figure).toMatchTextContent(/^2024 by State\. 2023 is available\.$/);
 });
 
+test('Data names a map by its color column and place column, as it names a chart', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await openPickerFor(studio, 'State,2023,2024\nMaryland,98461,101652\nUtah,91750,93421');
+  await useButton(studio, 'US states').click();
+  await expect.element(region(studio, 'Utah: 91,750')).toBeVisible();
+  await studio.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect
+    .element(studio.getByRole('figure', { name: 'Current chart' }))
+    .toMatchTextContent(/^2023 by State\. 2024 is available\.$/);
+});
+
 test('editing a source cell updates the chart preview', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importTable(studio, OBSERVATIONS);
   await editCell(studio, 'value', 1, '90.5');
   await goToStep(studio, 'Visualize');
   await expect
-    .element(preview(studio).getByRole('gridcell', { name: '90.50', exact: true }))
+    .element(preview(studio).getByRole('gridcell', { name: '90.5', exact: true }))
     .toBeVisible();
 });
 
@@ -516,13 +532,13 @@ describe('edits made on the Data step while the canvas is hidden', () => {
     const studio = await renderStudio({ hash: '#/data', project });
     await editCell(studio, 'value', 1, '90.5');
     await goToStep(studio, 'Visualize');
-    await expect.element(previewCell(studio, '90.50')).toBeVisible();
+    await expect.element(previewCell(studio, '90.5')).toBeVisible();
 
     await goToStep(studio, 'Data');
     await editCell(studio, 'value', 1, '91.5');
     await goToStep(studio, 'Visualize');
-    await expect.element(previewCell(studio, '91.50')).toBeVisible();
-    await expect.element(previewCell(studio, '90.50')).not.toBeInTheDocument();
+    await expect.element(previewCell(studio, '91.5')).toBeVisible();
+    await expect.element(previewCell(studio, '90.5')).not.toBeInTheDocument();
   });
 });
 

@@ -398,7 +398,7 @@ it('compiles a table using the table compiler', async () => {
       sourceKey: undefined,
       spec: {
         type: 'table',
-        mobileLayout: 'priority',
+        mobileLayout: 'scroll',
         pagination: { pageSize: 10 },
         search: true,
         chrome: { title: 'Library visits' },

@@ -8,7 +8,7 @@ import { deriveMeta } from '@openstudio/library/derive-meta';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createFileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
-import { createChart } from '../../src/mcp/chart-tools';
+import { createChart } from '../../src/mcp/create-chart';
 import { textResult, writeResult } from '../../src/mcp/results';
 import { mcpClient, mcpTestApp } from '../helpers/mcp-client';
 import { textOf } from '../helpers/mcp-results';
@@ -521,7 +521,7 @@ test('the creation receipt distinguishes the plotted year from the other availab
       textOf(receipt)
         .split('\n\n')
         .filter((line) => line.startsWith('Showing ')),
-    ).toEqual(['Showing 2023 by State. 2024 is available.']);
+    ).toEqual(['Showing 2023 by State. 2024 is available. Pass value to plot another.']);
   } finally {
     await client.close();
   }

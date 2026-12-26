@@ -9,7 +9,8 @@ import { KIND_NAMES } from './recipe/labels';
 import { renderReport } from './render-report/report';
 import { reportSizes } from './render-report/sizes';
 import { codePart, reviewFields } from './replacement-fields';
-import { inspectPlayback, pointNoteReminder, sequenceProblem, sequenceWithheld } from './sequence';
+import { inspectPlayback, pointNoteReminder, sequenceWithheld } from './sequence';
+import { sequenceProblem } from './sequence-problem';
 import { mapOf } from './spec-kind';
 import { totalSelectionNotice } from './table/total-selection';
 

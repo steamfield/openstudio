@@ -1,6 +1,6 @@
 /** Reviews the rendered geometry against the authored document. */
 import type { ChartLayout, DesignDiagnostic } from '@opendata-ai/openchart-core';
-import { diagnoseChart } from '@opendata-ai/openchart-engine';
+import { chartDiagnostics } from '@openstudio/core/render-report/chart-diagnostics';
 import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 
 /** The drawn layout consumed by the editor's geometry review. */
@@ -11,10 +11,11 @@ export type PreviewRenderer =
 export function designReview(
   spec: SupportedSpec,
   renderer: PreviewRenderer,
-  container: HTMLElement,
+  container: Pick<HTMLElement, 'clientWidth' | 'clientHeight'>,
 ): DesignDiagnostic[] {
   const chart = chartOf(spec);
-  if (chart) return renderer.kind === 'chart' ? diagnoseChart(chart, renderer.instance.layout) : [];
+  if (chart)
+    return renderer.kind === 'chart' ? chartDiagnostics(chart, renderer.instance.layout) : [];
   if (!('type' in spec) || renderer.kind !== spec.type) return [];
   return [
     {

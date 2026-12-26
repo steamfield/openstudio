@@ -86,32 +86,26 @@ test('compute_rows refuses an invalid field', async () => {
   }
 });
 
-test.each(['modern', 'legacy'] as const)(
-  '%s lists the complete exposed operation set and filters by area',
-  async (era) => {
-    const { assistantTools } = await import('@openstudio/core/assistant/tools');
-    const { client } = await mcpClient({ era });
-    try {
-      for (const area of [undefined, 'axis']) {
-        const expected = assistantTools()
-          .filter((item) => area === undefined || item.operation.startsWith(`${area}.`))
-          .map(({ operation, description, input }) => ({
-            name: operation,
-            description,
-            inputSchema: input,
-          }));
-        const result = await client.callTool({
-          name: 'list_operations',
-          arguments: area ? { area } : {},
-        });
-        expect(result.isError).not.toBe(true);
-        expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }]);
-      }
-    } finally {
-      await client.close();
-    }
-  },
-);
+test.each(['modern', 'legacy'] as const)('%s lists the full entries of one area', async (era) => {
+  const { client } = await mcpClient({ era });
+  try {
+    const expected = assistantTools()
+      .filter((item) => item.operation.startsWith('axis.'))
+      .map(({ operation, description, input }) => ({
+        name: operation,
+        description,
+        inputSchema: input,
+      }));
+    const result = await client.callTool({
+      name: 'list_operations',
+      arguments: { area: 'axis' },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }]);
+  } finally {
+    await client.close();
+  }
+});
 
 test('compute_rows names the invalid transform operand', async () => {
   const { parseComputeInput } = await import('@openstudio/core/assistant/compute');
@@ -434,7 +428,7 @@ test('sequence discovery names the required fields and the entrance alternative'
     });
     const operations = JSON.parse(textOf(response)) as { name: string; description: string }[];
     expect(operations.find(({ name }) => name === 'sequence.set')?.description).toBe(
-      'A timed sequence needs a single-panel line chart without layers, with dates on x, numbers on y and a series field for color. For an entrance effect use layout.setMotion. Use absolute nonoverlapping milliseconds, repeat every desired override per step, use spec {} to restore the base and replace only with explicit approval.',
+      'Set or replace the timed sequence a chart plays. A timed sequence needs a single-panel line chart without layers, with dates on x, numbers on y and a series field for color. For an entrance effect use layout.setMotion. Use absolute nonoverlapping milliseconds, repeat every desired override per step, use spec {} to restore the base and replace only with explicit approval.',
     );
   } finally {
     await client.close();

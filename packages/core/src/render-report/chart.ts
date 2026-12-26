@@ -1,3 +1,4 @@
+/** Summarizes the drawn chart and its geometry at a requested viewport. */
 import {
   type ChartLayout,
   type ChartSpec,
@@ -9,10 +10,13 @@ import {
   type ResolvedChrome,
   wrapText,
 } from '@opendata-ai/openchart-core';
-import { compileChart, diagnoseChart } from '@opendata-ai/openchart-engine';
+import { compileChart } from '@opendata-ai/openchart-engine';
 import { annotationsForLayout, unplacedAnnotationIds } from '../annotation-placement';
+import { chartDiagnostics } from './chart-diagnostics';
+import { labelWarnings } from './labels-overlap';
 import type { MeasureText, ReportSize, SizeReport } from './report';
 
+/** Counts wrapped lines and detects truncation in the chart text. */
 export function chromeReport(chrome: ResolvedChrome, measure?: MeasureText): SizeReport['chrome'] {
   return (['eyebrow', 'title', 'subtitle', 'source', 'byline', 'footer'] as const).flatMap(
     (part) => {
@@ -42,6 +46,7 @@ export function chromeReport(chrome: ResolvedChrome, measure?: MeasureText): Siz
   );
 }
 
+/** Collects the entries in all visible legends. */
 export function legendReport(legends: readonly (LegendLayout | null)[]): SizeReport['legend'] {
   const entries = legends.flatMap((legend): string[] => {
     if (!legend) return [];
@@ -195,7 +200,10 @@ function axesReport(layout: ChartLayout): SizeReport['axes'] {
   );
 }
 
-/** One chart compile and geometry diagnosis for this viewport. */
+/**
+ * Compiles a chart and checks its geometry at this viewport.
+ * @throws {Error} When OpenChart cannot compile or diagnose the chart.
+ */
 export function chartReport(chart: ChartSpec, size: ReportSize, measure?: MeasureText) {
   const spec = structuredClone(chart);
   spec.width = size.width;
@@ -214,7 +222,7 @@ export function chartReport(chart: ChartSpec, size: ReportSize, measure?: Measur
       legendReport(layout.legends) ??
       (layout.endpointLabels?.entries.length ? { entries: [], directLabels: true } : null),
     annotations: annotationReport(chart, layout),
-    checks: diagnoseChart(chart, layout).map(({ code, severity, message, path, fix }) => ({
+    checks: chartDiagnostics(chart, layout).map(({ code, severity, message, path, fix }) => ({
       code,
       severity,
       message,
@@ -232,5 +240,6 @@ export function chartReport(chart: ChartSpec, size: ReportSize, measure?: Measur
         : {}),
     })),
   };
+  report.checks.push(...labelWarnings(chart, layout));
   return { report, altText: layout.a11y.altText };
 }

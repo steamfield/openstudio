@@ -20,7 +20,7 @@ export interface TableField {
 /** One column of a table spec. */
 type TableColumn = TableSpec['columns'][number];
 
-/** The priority the Table build (`chart-types/table.ts`) gives every column after the first two. */
+/** The priority a new table (`starting-layout.ts`) gives every column after the first two. */
 const APPENDED_PRIORITY = 2;
 
 /** A hidden field's heading: the label kept from its column, else its field label, else the field. */

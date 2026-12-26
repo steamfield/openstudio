@@ -17,7 +17,7 @@ A call is a name and an input object:
 { "name": "text.set", "input": { "key": "title", "text": "Rent rose fastest in Austin" } }
 ```
 
-Agents connected to local mode's MCP endpoint send calls through the `change_chart` tool, which applies a list of calls as one change and refuses the whole list if any call fails. The `list_operations` tool returns the operations agents may call, each with its name, description and input schema. This page shows the same information under each operation.
+Agents connected to local mode's MCP endpoint send calls through the `change_chart` tool, which applies a list of calls as one change and refuses the whole list if any call fails. `create_chart` takes the same list and applies it before the new chart is saved. The `list_operations` tool returns a short index of the operations agents may call. Sent `names` or an `area`, it returns the full description and input schema of those operations, which this page shows under each one.
 
 An input that doesn't parse is refused with a message naming the field, such as `“axis” must be one of x, y.` An operation can also refuse an input that parses, with a sentence saying why.
 

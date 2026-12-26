@@ -283,6 +283,7 @@
       "dependencies": {
         "@opendata-ai/openchart-core": "catalog:",
         "@openstudio/core": "workspace:*",
+        "@openstudio/geography": "workspace:*",
       },
       "devDependencies": {
         "@types/node": "catalog:",

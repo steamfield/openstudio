@@ -75,7 +75,7 @@ flowchart LR
 
 | Module | Holds | May import |
 | --- | --- | --- |
-| `packages/reader` (new, published as `@opendata-ai/openstudio-reader`) | `readChart`, and `OPENCHART_VERSION` | `core` |
+| `packages/reader` (new, published as `@opendata-ai/openstudio-reader`) | `readChart`, and `OPENCHART_VERSION` | `core`, `geography` |
 | `packages/core/src/changed-parts.ts` (new) | `changedParts(before, after)`, pure | `core` |
 | `packages/library/src/folder-settings.ts` (new) | The type, parser and defaults of `openstudio.json` | `core` |
 | `apps/api/src/folder-settings/` (new) | Reads and watches the file, resolves the theme | `library`, `core` |
@@ -88,7 +88,7 @@ flowchart LR
 ### M1: the reader and the look
 
 ```ts
-export function readChart(text: string): ReadChart;
+export function readChart(text: string): Promise<ReadChart>;
 export interface ReadChart {
   spec: SupportedSpec;            // published rows and columns only
   alt: string;
@@ -101,9 +101,9 @@ export interface ReadChart {
 export const OPENCHART_VERSION: string;
 ```
 
-`readChart` is `parseProject`, then `embedDocument` with the saved width, minus the fields only an embed page needs. It throws the existing typed errors: `ProjectFormatError`, `NewerProjectError` and `EmbedRefusedError`. A map on a bundled set is refused with a sentence written for a site, because `UNATTACHED_EXPORT_REFUSAL` tells the reader to press a button. `origin` includes the SQL, which embeds never carry, and the README says that printing it makes it public.
+`readChart` is `parseProject`, then `embedDocument` with the saved width, minus the fields only an embed page needs. It throws the existing typed errors: `ProjectFormatError`, `NewerProjectError`, `EmbedRefusedError` and `GeographyLoadError`. A map on a bundled set gets its boundaries from the package. `origin` includes the SQL, which embeds never carry, and the README says that printing it makes it public.
 
-It is one ESM file with type declarations and no DOM access. A trial bundle was 0.95 MB, ran in Node and took 1 to 6 ms a chart. It is for builds. The release workflow publishes it with the same version as everything else.
+It is one ESM file, and one more per map atlas, with type declarations and no DOM access. A trial bundle was 0.95 MB, ran in Node and took 1 to 6 ms a chart. It is for builds. The release workflow publishes it with the same version as everything else.
 
 `openstudio.json` is parsed by a strict type with every field optional. Unknown keys are ignored so an older build can open a newer folder, with one exception: a folder that has `server` is refused with "This folder's charts live on a server. Update OpenStudio." Phase 2 adds that key, and a phase 1 build that ignored it would start a second set of charts beside the real ones. A `version` above 1 is reported and defaults apply. Paths must stay inside the folder after resolving links.
 
