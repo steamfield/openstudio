@@ -294,12 +294,69 @@ Test cases:
 Demo: a fresh agent given only the docs' Markdown sets up a team server; the manifest runs on a local k3s; `cfn-lint` passes on the AWS template.
 Depends on: phase 3
 
+Rules:
+
+- `deploy/compose.yaml` stops listing every setting. The service reads `.env` through `env_file`, so a new setting never needs a Compose change. The four settings Compose itself uses (`OPENSTUDIO_VERSION`, `OPENSTUDIO_PORT`, `OPENSTUDIO_UID`, `OPENSTUDIO_GID`) are blanked under `environment`, or the server would warn about them.
+- One replica everywhere: `Recreate` in Kubernetes, stop-then-start elsewhere. The data volume is block storage or a local disk, never NFS or EFS, because of SQLite and the folder lock.
+- Docs state what was tried and what comes from a vendor's documentation. Entra ID, Okta and a live AWS account weren't tried.
+- Nothing in `deploy/` contains a usable secret. A placeholder is a value the server refuses.
+
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | deploy/compose.yaml, deploy/.env.example, deploy/kubernetes/, deploy/aws/, deploy/publishing/README.md, apps/api/tests/deploy/ | | | opus | pending | | |
-| b | M | apps/site/src/content/docs/, apps/site/src/lib/docs.ts, apps/site/src/lib/docs.test.ts, docs/hosting-for-customers.md, README.md | | | opus | pending | | |
+| a | M | deploy/kubernetes/, deploy/aws/, deploy/publishing/README.md, deploy/publishing/verify.ts, apps/api/tests/deploy/kubernetes-manifest.test.ts, apps/api/tests/deploy/aws-template.test.ts | | | opus | pending | | |
+| b | M | apps/site/src/content/docs/self-hosting/set-up-for-a-team.mdx, apps/site/src/content/docs/self-hosting/organization-sign-in.mdx, apps/site/src/content/docs/self-hosting/docker.mdx, apps/site/src/content/docs/self-hosting/back-up-and-upgrade.mdx, apps/site/src/content/docs/configuration/, apps/site/src/lib/docs.ts, apps/site/src/lib/docs.test.ts | | | opus | pending | | |
+| c | M | apps/site/src/content/docs/self-hosting/kubernetes.mdx, apps/site/src/content/docs/self-hosting/aws.mdx, apps/site/src/content/docs/self-hosting/publish-to-your-cdn.mdx, apps/site/src/content/docs/choose-how-to-run/compare.mdx, apps/site/src/content/docs/share/embed-on-your-site.mdx, docs/hosting-for-customers.md, README.md | | | opus | pending | | |
 
-Inline: version 0.2.0 in every workspace, CHANGELOG, docs/releasing.md, docs/test-map.md, plans/README.md, and a test that the compose default tag is the package's minor version.
+Contracts, implemented in the scaffold:
+
+- `deploy/compose.yaml` with `env_file`, `deploy/.env.example` (every group of settings, commented out except the ones a team server needs), and the copy of the compose file in docker.mdx, since a test compares the two byte for byte.
+- `apps/api/tests/deploy/publish-config.test.ts`: the compose default tag is the package's minor version; every name in `.env.example` is a setting the server or Compose reads.
+- The six self-hosting pages exist with frontmatter, title and order, so links between lanes b and c resolve: static-build 1, set-up-for-a-team 2, docker 3, organization-sign-in 4, publish-to-your-cdn 5, kubernetes 6, aws 7, back-up-and-upgrade 8.
+- File names lane c's pages link to: `deploy/kubernetes/openstudio.yaml`, `deploy/aws/publishing.yaml`.
+
+Test cases:
+
+- The manifest parses; every `OPENSTUDIO_` name in it is one the server reads; it has one replica, `Recreate`, `enableServiceLinks: false`, a non-root user that owns the volume, a read-only root, and probes on the health path. Its settings, with the placeholders filled in, pass the server's own argument parser; with the placeholders left in, the server refuses to start.
+- The CloudFront function in the template, run as code: `/c/<id>/` and `/c/<id>/v/3/` get `index.html`, `/runtime/x.js` and an unknown path are unchanged. The template's policy equals the one in `rules/response-headers.json` with the hostname replaced. The role policy grants get, put and delete on the prefix only.
+- `llms.txt` lists set-up-for-a-team first for whoever runs a server, and every internal link resolves (the site's existing check).
+
+Inline: version 0.2.0 in every workspace, CHANGELOG, docs/releasing.md, docs/test-map.md, plans/README.md.
+
+#### Lane a brief
+
+- Goal: an IT team applies one file for Kubernetes and one for S3 with CloudFront, and both are right the first time.
+- Interface: `deploy/kubernetes/openstudio.yaml` (ConfigMap, Secret with refused placeholders, PersistentVolumeClaim, Deployment, Service, Ingress) and `deploy/aws/publishing.yaml` (CloudFormation: private bucket, origin access control, bucket policy, cache policy, viewer-request function, response headers policy, distribution, and a managed policy for the server's role).
+- Behavior: secrets reach the pod as mounted files through the `_FILE` settings. `/tmp` is an `emptyDir`. Template parameters are the reader hostname and certificate (both optional), the key prefix, and whether search engines may index. The distribution ignores query strings, honors the objects' `Cache-Control`, and answers 404 for a missing object. Outputs are the exact `OPENSTUDIO_` lines to paste into `.env`.
+- Entry points: `deploy/publishing/README.md` gets an AWS section and says what each file needs; `verify.ts` must accept a base URL with a path if it doesn't already.
+- Invalid inputs: a certificate without a hostname, or the reverse, is refused by the template's rules.
+- Mutations: a second replica; `RollingUpdate`; the role policy on the whole bucket; the function rewriting `/runtime/`; granting the reader a bucket listing without a default root object.
+- Decisions already made: CloudFormation, not Terraform. No Helm. No load balancer or instance in the template; the AWS page describes those.
+- Out of scope: running against a live account, CloudFront purge, Ingress controllers' own annotations beyond a comment.
+- Done when: `bun test apps/api/tests/deploy` passes and `uvx cfn-lint deploy/aws/publishing.yaml` is clean.
+
+#### Lane b brief
+
+- Goal: someone who has never seen OpenStudio, or an agent, goes from an empty Linux server to staff signing in, reading one page and following links only for their provider.
+- Interface: set-up-for-a-team is the path: what you need (server size, DNS, ports, outbound hosts), files to download with `curl`, `.env`, start, check with a command and its expected output, first admin by setup code or by settings, invite or organization sign-in, backups, then where to publish. organization-sign-in covers Entra ID, Okta and Google, each with the callback URL, the values to copy and the settings that provider needs, then joining, organization-only and what removing a member does.
+- Behavior: every step has a command and a way to see it worked. docker.mdx keeps the image, the compose file, proxies and variables, and stops being the team guide. The reference page stays the one full list of settings; other pages link to it instead of repeating it.
+- Entry points: `START_PAGES` in docs.ts, the troubleshooting page (421, held folder, unread setting, disk full, sign-in refusals with the exact sentences), back-up-and-upgrade (scheduled snapshots, stop the old server before upgrading, copies off the machine).
+- Invalid inputs: quote error sentences from the source, never from memory.
+- Mutations: not applicable to prose. Run every command shown against the built image and report which ones ran.
+- Decisions already made: Entra ID needs `OPENSTUDIO_OIDC_TRUST_EMAIL=1`, with the reason. Token mode takes no live backup. Tests that read docker.mdx (`public-config-startup.test.ts`, `publish-config.test.ts`) stay passing.
+- Out of scope: Kubernetes, AWS and CDN pages, screenshots.
+- Done when: `bun run check:site` and `bun test apps/api/tests/deploy apps/api/tests/docs apps/api/tests/public-mode` pass.
+
+#### Lane c brief
+
+- Goal: a team on Kubernetes or AWS finds its page, a team with any CDN knows what that CDN must do, and the project's own operator can run one instance per customer.
+- Interface: three pages and `docs/hosting-for-customers.md` (what to create per customer, unattended settings, isolation, upgrade order, backup and restore, moving a customer out, what the project doesn't have yet).
+- Behavior: publish-to-your-cdn starts with the built-in `/p/` address, then a bucket with any CDN as a list of requirements, then AWS and Cloudflare, then the plain folder download for a CMS. aws.mdx covers one EC2 instance with an EBS volume behind an ALB, or ECS on EC2 with the same volume; it says Fargate with EFS isn't supported and why. compare.mdx and embed-on-your-site.mdx stop saying hosted publishing isn't available.
+- Entry points: README "Deployment" and its self-hosting link; the ALB health check path; IMDSv2 hop limit 2 for role credentials from a container.
+- Invalid inputs: not applicable.
+- Mutations: not applicable to prose. Check each vendor claim against the vendor's current page and link it.
+- Decisions already made: one instance per customer. State the limits plainly: one replica, a short stop during an upgrade, no SAML or SCIM, no metrics endpoint.
+- Out of scope: pricing, contracts, a control plane.
+- Done when: `bun run check:site` passes.
 
 ## Log
 
