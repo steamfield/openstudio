@@ -135,4 +135,3 @@ Test cases: listed as Behavior in each brief. Each lane writes the tests for its
 
 - OpenChart: a percent map's legend prints a second line holding only "%"; a table's "Showing 1–10 of 51" sits against the left edge; a symbol map's size key slightly overlaps the map at phone width.
 - `create_chart` with `type: grouped-bar` on wide data still needs a `chartType.choose` call in `operations`.
-- `labels.overlap` warns once per panel of small multiples.

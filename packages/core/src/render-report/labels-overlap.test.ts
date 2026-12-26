@@ -59,6 +59,19 @@ it('checks each panel separately and allows height for every row of panels', () 
   expect(chartReport(spec, { ...size, height: 760 }).report.checks).toEqual([]);
 });
 
+it('warns once for several crowded panels, with a height that clears the most crowded', () => {
+  const spec: ChartSpec = ranking(45);
+  spec.encoding.row = { field: 'region', type: 'nominal' };
+  const [warning, ...rest] = chartReport(spec, size).report.checks;
+  expect(rest).toEqual([]);
+  expect(warning.message).toMatch(
+    /^2 panels, starting with "North", have category labels that overlap at 500 px high\. Use layout\.setHeight with \d+ px /,
+  );
+  const height = Number(warning.message.match(/with (\d+) px/)?.[1]);
+  expect(chartReport(spec, { ...size, height }).report.checks).toEqual([]);
+  expect(chartReport(spec, { ...size, height: height - 10 }).report.checks).toHaveLength(1);
+});
+
 it.each([1, 15])('leaves a ranking with %i categories alone', (count) => {
   expect(chartReport(ranking(count), size).report.checks).toEqual([]);
 });

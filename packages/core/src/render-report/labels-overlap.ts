@@ -45,30 +45,38 @@ function advice(required: number): string {
     : `Use layout.setHeight with ${height} px or keep fewer rows with recipe.setFilter.`;
 }
 
-/** Reports overlapping labels for each visible band axis at this chart height. */
+/** Names what overlaps: the chart's labels, one panel's, or how many panels' beside the first. */
+function subjectOf(crowded: readonly { count: number; panel?: string }[]): string {
+  const [{ count, panel }] = crowded;
+  if (panel === undefined) return `${count} category labels`;
+  const name = JSON.stringify(panel);
+  return crowded.length === 1
+    ? `Panel ${name} has ${count} category labels that`
+    : `${crowded.length} panels, starting with ${name}, have category labels that`;
+}
+
+/** Reports overlapping labels on the visible band axes once, with a height that clears them all. */
 export function labelWarnings(chart: ChartSpec, layout: ChartLayout): SizeReport['checks'] {
   if (!verticalBands(chart)) return [];
   const { facet, dimensions } = layout;
   const rows = facet ? Math.ceil(facet.panels.length / facet.columns) : 1;
   const plots = facet?.panels ?? [layout];
-  return plots.flatMap((plot) => {
+  const crowded = plots.flatMap((plot) => {
     const axis = plot.axes.y;
-    if (!axis) return [];
-    const extra = extraHeight(axis, plot.area.height);
-    if (!extra) return [];
-    const required = Math.max(minimumHeight(chart), dimensions.height + rows * extra);
-    const count = axis.ticks.length;
-    const subject =
-      'header' in plot
-        ? `Panel ${JSON.stringify(plot.header.text)} has ${count} category labels that`
-        : `${count} category labels`;
-    return [
-      {
-        code: 'labels.overlap',
-        severity: 'warning',
-        path: '/encoding/y',
-        message: `${subject} overlap at ${dimensions.height} px high. ${advice(required)}`,
-      },
-    ];
+    const extra = axis ? extraHeight(axis, plot.area.height) : 0;
+    if (!axis || !extra) return [];
+    const panel = 'header' in plot ? plot.header.text : undefined;
+    return [{ count: axis.ticks.length, extra, panel }];
   });
+  if (!crowded.length) return [];
+  const extra = Math.max(...crowded.map((plot) => plot.extra));
+  const required = Math.max(minimumHeight(chart), dimensions.height + rows * extra);
+  return [
+    {
+      code: 'labels.overlap',
+      severity: 'warning',
+      path: '/encoding/y',
+      message: `${subjectOf(crowded)} overlap at ${dimensions.height} px high. ${advice(required)}`,
+    },
+  ];
 }
