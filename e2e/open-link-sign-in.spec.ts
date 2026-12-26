@@ -16,6 +16,7 @@ const LINK_AFTER_SIGN_IN = 'openstudio:link-after-sign-in';
 const TITLE = 'Life expectancy';
 const SHORT_PAYLOAD = chartLinks[0].payloads.node;
 const SHORT_LINK = `#/open?openchart=10&spec=${SHORT_PAYLOAD}`;
+const LINK_MESSAGE = 'Sign in to open the chart from your link.';
 const EMPTY_LINK =
   'This link has no chart in it. Go back to where you found it and open it again.';
 
@@ -96,6 +97,14 @@ async function submitToken(page: Page, token: string) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
+async function expectLinkMessage(page: Page, payload: string) {
+  const message = page.getByText(LINK_MESSAGE, { exact: true });
+  await expect(message).toBeVisible();
+  await expect(message).toHaveAttribute('aria-live', 'polite');
+  const html = await page.content();
+  for (const part of [payload.slice(0, 40), payload.slice(-40)]) expect(html).not.toContain(part);
+}
+
 async function expectLinkedChart(page: Page, address: string) {
   await expect(page.getByRole('heading', { name: TITLE, level: 1, exact: true })).toBeVisible();
   expect(page.url() === address).toBe(true);
@@ -150,8 +159,10 @@ test('the longest link survives a wrong password then a right one, and opens an 
   const traffic = recordTraffic(context);
   await page.goto(address);
   await expect(page).toHaveURL(`${accounts.origin}/sign-in`);
+  await expectLinkMessage(page, payload);
   await submitPassword(page, accounts.accounts, 'wrong password');
   await expect(page.getByRole('alert')).toContainText('Wrong email or password');
+  await expectLinkMessage(page, payload);
   await submitPassword(page, accounts.accounts);
   await expectLinkedChart(page, address);
   expect(traffic.sent.filter(({ method }) => method === 'POST').map(({ url }) => url)).toEqual([
@@ -178,7 +189,9 @@ test('a held link is dropped when the person signs in to another chart', async (
   await page.goto(`${accounts.origin}/${SHORT_LINK}`);
   await expect(page).toHaveURL(`${accounts.origin}/sign-in`);
   expect(await heldLink(page)).toBe(SHORT_LINK);
+  await expectLinkMessage(page, SHORT_PAYLOAD);
   await page.goto(chart);
+  await expect(page.getByText(LINK_MESSAGE, { exact: true })).toBeHidden();
   await submitPassword(page, accounts.accounts);
   await expectChartTitle(page, SAMPLE_TITLE);
   expect(page.url()).toBe(chart);
@@ -285,8 +298,10 @@ localTest('the longest link survives a wrong access token then the right one', a
   const { hash, payload } = longestLink(local.origin);
   const traffic = recordTraffic(context);
   await page.goto(`${local.origin}/${hash}`);
+  await expectLinkMessage(page, payload);
   await submitToken(page, 'wrong-token');
   await expect(page.getByRole('alert')).toHaveText("That token doesn't match.");
+  await expectLinkMessage(page, payload);
   await submitToken(page, local.token);
   await expectLinkedChart(page, `${local.origin}/${hash}`);
   expect(await heldLink(page)).toBeNull();

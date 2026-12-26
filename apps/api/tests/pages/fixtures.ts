@@ -14,14 +14,26 @@ const SETUP_SCRIPT = `<script>document.querySelector('form').addEventListener('f
 });</script>`;
 
 /** Keeps a chart link in the tab, reporting whether the browser let it. */
-export const HOLD_LINK = `function holdLink(link) {
+export const HOLD_LINK = `const linkKey = 'openstudio:link-after-sign-in';
+function holdLink(link) {
   try {
-    sessionStorage.removeItem('openstudio:link-after-sign-in');
-    sessionStorage.setItem('openstudio:link-after-sign-in', link);
+    sessionStorage.removeItem(linkKey);
+    sessionStorage.setItem(linkKey, link);
     return true;
   } catch {
     return false;
   }
+}
+function hasHeldLink() {
+  try {
+    return sessionStorage.getItem(linkKey)?.startsWith('#/open?');
+  } catch {
+    return false;
+  }
+}
+function showLinkMessage(canResume) {
+  document.getElementById('link-status').textContent =
+    canResume && hasHeldLink() ? 'Sign in to open the chart from your link.' : '';
 }`;
 
 /** Enables sign-in when the server's bounded wait expires. */
@@ -58,6 +70,8 @@ const isLink = location.hash.startsWith('#/open?');
 if (isLink && holdLink(location.hash)) location.replace("/");
 else {
   if (location.hash) carryHash(isLink ? '#/open' : location.hash);
+  const next = document.getElementById('next');
+  if (next) showLinkMessage(next.value === '' || next.value === '#/');
   startCountdown();
 }</script>`;
 
@@ -97,6 +111,9 @@ export async function pages(options: { setup?: boolean; secure?: boolean } = {})
 /** The session-storage key the editor reads a held link from. */
 export const HELD = 'openstudio:link-after-sign-in';
 
+/** What both sign-in pages announce when the editor will open a held link. */
+export const LINK_MESSAGE = 'Sign in to open the chart from your link.';
+
 /** A tab's session storage. A refusal throws when reached, or only when written, as a full one does. */
 export function tabStorage(refuses?: 'access' | 'write') {
   const items = new Map<string, string>();
@@ -105,6 +122,10 @@ export function tabStorage(refuses?: 'access' | 'write') {
   };
   return {
     items,
+    getItem(key: string) {
+      refuse('access');
+      return items.get(key) ?? null;
+    },
     setItem(key: string, value: string) {
       refuse('write');
       items.set(key, value);
@@ -129,12 +150,13 @@ export function runPageScripts(
   for (const [, id, value] of html.matchAll(/<input id="([\w-]*next)"[^>]* value="([^"]*)">/g))
     if (id) fields[id] = { value: value ?? '' };
   const form = { action: html.match(/<form method="post" action="([^"]*)">/)?.[1] };
+  const linkStatus = { textContent: '' };
   const opened: string[] = [];
   const location = { hash, replace: (url: string) => opened.push(url) };
   const hashListeners: (() => void)[] = [];
   runInNewContext(script, {
     document: {
-      getElementById: (id: string) => fields[id] ?? null,
+      getElementById: (id: string) => (id === 'link-status' ? linkStatus : (fields[id] ?? null)),
       querySelector: () => form,
     },
     location,
@@ -145,6 +167,7 @@ export function runPageScripts(
     next: Object.fromEntries(Object.entries(fields).map(([id, field]) => [id, field.value])),
     held: Object.fromEntries(sessionStorage.items),
     opened,
+    linkStatus,
     form,
     changeHash(next: string) {
       location.hash = next;
@@ -257,7 +280,7 @@ export function signInHtml(state: ExpectedState = {}) {
   const values = state.values ?? {};
   return html(
     `Sign in to ${state.workspace ?? 'Metro Desk'}`,
-    `<p class="lede">OpenStudio on ${state.host ?? 'studio.example.org'}</p>${alert(state)}<form method="post" action="/sign-in">${input('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, state)}${input('password', 'Password', { type: 'password', autocomplete: 'current-password' }, state)}<input id="next" name="next" type="hidden" value="${values.next ?? ''}"><div class="actions"><button type="submit">Sign in</button>${state.retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${state.retryAfterSeconds}" role="status"></span>` : ''}</div></form><p class="help footer">Forgot your password? Ask an admin for a reset link.</p>${SIGN_IN_SCRIPT}`,
+    `<div class="lede"><p>OpenStudio on ${state.host ?? 'studio.example.org'}</p><p id="link-status" aria-live="polite"></p></div>${alert(state)}<form method="post" action="/sign-in">${input('email', 'Email', { type: 'email', autocomplete: 'email', value: values.email }, state)}${input('password', 'Password', { type: 'password', autocomplete: 'current-password' }, state)}<input id="next" name="next" type="hidden" value="${values.next ?? ''}"><div class="actions"><button type="submit">Sign in</button>${state.retryAfterSeconds !== undefined ? `<span class="action-status" id="countdown" data-retry-after="${state.retryAfterSeconds}" role="status"></span>` : ''}</div></form><p class="help footer">Forgot your password? Ask an admin for a reset link.</p>${SIGN_IN_SCRIPT}`,
   );
 }
 
