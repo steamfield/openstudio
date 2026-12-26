@@ -50,7 +50,7 @@ Scaffold: d3356285c470d8c86c342bf790773a8a7c8343cf
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/reader/, apps/api/tests/release/, docs/architecture.md, docs/test-map.md | contracts, packages/core/src/embed-document.ts, apps/api/scripts/bundle.ts | | gpt-6.3-astra | running | deliver/charts-in-a-repo | the packed reader runs in plain Node outside the checkout |
+| a | M | packages/reader/, apps/api/tests/release/, docs/architecture.md, docs/test-map.md | contracts, packages/core/src/embed-document.ts, apps/api/scripts/bundle.ts | | gpt-6.3-astra | merged | deliver/charts-in-a-repo | the packed reader runs in plain Node outside the checkout |
 | b | M | apps/api/src/, apps/api/tests/folder-settings/, apps/api/tests/mcp/, apps/api/tests/routes/, apps/api/tests/cli/, apps/api/tests/helpers/, apps/api/biome-plugins/boundaries.grit, apps/api/tests/boundaries/, docs/local-mode.md, docs/agents.md | contracts, apps/api/src/file-store/watch.ts, apps/api/src/mcp/chart-tools.ts | | gpt-6.3-astra | running | deliver/charts-in-a-repo | a chart made over MCP starts in the folder's theme, width and height |
 | c | M | apps/web/src/ | contracts, apps/web/src/themes/theme-library.ts, apps/web/src/store/open-store.ts | | opus | running | deliver/charts-in-a-repo | a chart made in the editor starts in the folder's theme, width and height |
 
@@ -240,5 +240,6 @@ Depends on: phase 2
 - 26 December. The M1 go/no-go check ran before the scaffold, on a throwaway script: 648 of 648 layouts of 324 Labs charts matched. The plan goes ahead. Findings are in the RFC under "M1: the reader and the look".
 - 26 December. `docs/architecture.md` and `docs/test-map.md` belong to lane 1a. Lanes 1b and 1c report the rows they need, and the orchestrator adds them at landing.
 - 26 December. The lanes share the landing checkout instead of a worktree each. The orchestrator runs from the opendata repository, and its delegate tool only makes worktrees of that one. The lanes' files don't overlap, so the orchestrator commits each lane by path.
+- 1a. The brief asked that no withheld value appear in the query's own fields. The lane did it by refusing such a file. Dropped: filtering by a state and then hiding the state column is ordinary, and the SQL names the value anyway. The README says what printing the query publishes.
 
 ## Follow-ups

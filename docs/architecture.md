@@ -18,6 +18,7 @@ loaded by `apps/web/index.html`. The root scripts build, check and test the work
 | `packages/mount` (`@openstudio/mount`) | React-free chart, table and map mounting, reader lifecycle and image export | `@openstudio/core` and OpenChart; nothing of `apps/` |
 | `packages/core` (`@openstudio/core`) | Pure domain in `src/` (`src/assistant/` holds what the model sees and may do, pure; `src/chart-link/` reads a chart out of a `#/open` link), sample charts in `samples/`, shared core test fixtures in `test/` | Nothing of ours outside this package; OpenChart core and engine, d3-dsv; samples also world-atlas |
 | `packages/embed` (`@openstudio/embed`) | Standalone embed runtime, classic iframe loader and separate build script | `@openstudio/mount`, `@openstudio/core` and OpenChart; nothing of `apps/` |
+| `packages/reader` (`@opendata-ai/openstudio-reader`) | Reads a saved chart for a site build and exports the OpenChart version it uses | `@openstudio/core` and OpenChart, with Node built-ins for the installed version and packaging |
 | Repo root | Workspace manifest and catalog, shared TypeScript options, Vitest projects, Playwright, `e2e/` and QA scripts | Workspaces needed by tooling |
 
 No app imports another app, and packages import no app. Nothing imports from `apps/`, except that the root `e2e/` suite may import the editor's test helpers in `apps/web/src/test/`. App code reaches core, samples and shared fixtures through
@@ -25,6 +26,11 @@ No app imports another app, and packages import no app. Nothing imports from `ap
 source and needs no build step. `APP_VERSION` reads `packages/core/package.json`.
 Every workspace carries the root's version. `packages/core/src/assistant/` holds what the model sees and may do; it stays pure. Core tests may also import Vitest,
 Ajv, Node built-ins and OpenChart's static renderer.
+
+The reader uses `parseProject` and `embedDocument` from core. It imports no app,
+mount, embed runtime or geography loader. `bun run pack:reader` bundles the
+runtime dependencies into one Node ESM file. A site's declarations depend
+only on the exact version of `@opendata-ai/openchart-core` used by the bundle.
 
 ## Folder map
 

@@ -29,6 +29,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | Library, projects, saving and storage | `packages/library/src`, `packages/library/test`, `apps/web/src/store`, `packages/core/src/project-format` | `apps/web/src/library`, `apps/web/src/charts` | `apps/api/tests/file-store`, `apps/api/tests/http-store`, `apps/api/tests/backup` | `e2e/library.spec.ts`, `e2e/local-mode.spec.ts`, `e2e/backup.spec.ts` |
 | Autosave, live sync and outside changes | `apps/web/src/editor/state` | `apps/web/src/editor` (`autosave-*`, `live-*`, `outside-change-*`), `apps/web/src/charts` (`chart-session-*`, `events-stream`) | `apps/api/tests/events` | `e2e/two-tabs.spec.ts`, `e2e/local-mode.spec.ts` |
 | Social sizes and saved placements | `packages/core/src/social-*`, `packages/core/src/operations/social-*`, `packages/core/src/project-format/social-*`, `apps/web/src/editor/state/social-*` | `apps/web/src/editor/Social*`, `apps/web/src/editor/commands/social-render*` | `apps/api/tests/http/chart-size-layouts.test.ts`, `apps/api/tests/mcp/social-layouts.test.ts`, `packages/library/test/describe-chart-store.ts` | `e2e/social-sizes.spec.ts` |
+| Saved charts in site builds | `packages/reader/src` | | `apps/api/tests/release/reader-package.test.ts` | |
 | Publish: image, embed and data | `packages/embed/src`, `packages/embed/test`, `packages/core/src` (`embed-*`, `export-options*`, `shipped-data`, `publication`), `packages/core/src/render-report` | `apps/web/src/steps/publish`, `apps/web/src/editor/commands` (`image-export-*`, `embed-maps`) | `apps/api/tests/mcp` (`chart-tools-read`) | `e2e/local-mode.spec.ts` (MCP and actual downloads), `e2e/embed.spec.ts`, `e2e/embed-themes.spec.ts`, `e2e/table-export.spec.ts` |
 | Themes and fonts | `packages/core/src/theme`, `apps/web/src/store` (`theme-contract`) | `apps/web/src/theme-editor`, `apps/web/src/themes` | `apps/api/tests/theme-store`, `apps/api/tests/theme-routes`, `apps/api/tests/http-theme-store` | `e2e/themes.spec.ts`, `e2e/theme-files.spec.ts` |
 | The assistant | `packages/assistant/src`, `packages/assistant/src/adapters`, `packages/assistant/eval`, `packages/core/src/assistant` | `apps/web/src/assistant`, `apps/web/src/admin/assistant` | `apps/api/tests/assistant-proxy` | `e2e/assistant-*.spec.ts` |
@@ -82,6 +83,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `packages/mount/src` | Browser: `mountVisualization` for charts, tables and maps: drawing and export, dark mode, mark click handling, selection focus, map kinds, region focus and names, size key, upload fit. |
 | `packages/embed/src` | Browser: the embed runtime (charts and tables, maps, display options, height) and the loader. |
 | `packages/embed/test` | The built embed folder: manifest, hashes and gzip budgets. |
+| `packages/reader/src` | Node tests for saved chart projection, query origin, alt text, theme, sequences, maps and typed refusals. |
 
 ### apps/web (browser unless the file is `*.test.ts`)
 
@@ -146,6 +148,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/docs` | Docs that name CLI flags match the CLI. |
 | `apps/api/tests/events` | The events stream: writes, the stream, the folder watcher and lifecycle. |
 | `apps/api/tests/file-store` | The file chart store: the folder lock, large uploads, origins, transient agent edit summaries, review and assistant files. |
+| `apps/api/tests/folder-settings` | Folder defaults, theme paths, replacement saves and recovery after invalid settings. |
 | `apps/api/tests/helpers` | Process and polling helpers, declared upstream requests and refusals. |
 | `apps/api/tests/http` | The public HTTP contract through `app.request()` and the real server on a socket. |
 | `apps/api/tests/http-store` | The HTTP chart store contract over the file store, and keepalive. |
@@ -156,7 +159,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/api/tests/pages` | The server-rendered pages: password and organization sign-in with a local identity provider, setup, invite, reset, demo access requests, fonts and styles. |
 | `apps/api/tests/presence` | Who has a chart open: the route, member scope and the presence list. |
 | `apps/api/tests/public-mode` | Public mode: config, startup, sign-in and rate limits. |
-| `apps/api/tests/release` | The packed npm package and binaries (outside the gate, `bun run test:release`). |
+| `apps/api/tests/release` | The packed server and binaries, and the reader tarball in an isolated Node and TypeScript project (outside the gate, `bun run test:release`). |
 | `apps/api/tests/routes` | Chart and assistant routes and the admin requirement. |
 | `apps/api/tests/routes/accounts` | Account routes: members, invites, profile, tokens and their contract. |
 | `apps/api/tests/system` | The system routes: status, storage and the guard. |
