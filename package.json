@@ -69,7 +69,7 @@
     "@aws-sdk/credential-providers": "3.1193.0",
     "openid-client": "6.9.1",
     "better-auth": "1.7.30",
-    "kysely": "0.29.9",
+    "kysely": "0.29.10",
     "@modelcontextprotocol/server": "2.4.0",
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/inspector": "2.20.0",
