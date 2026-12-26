@@ -141,11 +141,13 @@ test('a public container answers a probe on any host and logs its requests to st
     return output.stdout.includes('"requestId":"collected"');
   });
   // The probes log at debug, so the image's default level leaves only the charts request.
+  // A nearly full test host adds its own disk warning.
   expect(
     output.stdout
       .split('\n')
       .filter((line) => line.startsWith('{'))
-      .map((line) => JSON.parse(line)),
+      .map((line) => JSON.parse(line))
+      .filter((record) => record.msg !== 'disk almost full'),
   ).toEqual([
     {
       level: 'info',
