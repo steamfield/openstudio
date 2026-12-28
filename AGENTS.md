@@ -21,6 +21,7 @@ Work whose goal is how something looks or feels (landing demos, docs walkthrough
 | `bun run typecheck` | `tsc --noEmit`, then `tsc -p apps/api --noEmit` |
 | `bun run test` | Every Vitest project |
 | `bun run test -- <path>` | One test file; `--project web-browser` (or core, geography, mount, embed, library, web-node) for one project |
+| `rr test <path>` | The same on a test machine. Also `rr test-server <path>` (any `bun test` file outside `.claude/hooks`), `rr e2e <path>`, `rr site-e2e`, `rr site-build` and `rr site-routes`; `rr tasks` lists them. Options go after `--`: `rr test <path> -- -t '<name>'` |
 | `rr vitest-ci` | CI’s twelve Vitest shards, two at a time with one worker each on Linux. `scripts/vitest-ci-shards.sh` runs the same split locally |
 | `bun run test:server` | `bun test` over `apps/api` (never Vitest), without the release and Docker suites |
 | `bun run test:embed-build` | `bun test` over `packages/embed/test`: builds the embed folder and checks its manifest, hashes and gzip budgets; in the gate |
@@ -36,7 +37,7 @@ Work whose goal is how something looks or feels (landing demos, docs walkthrough
 | `bun test scripts/assemble-deploy.test.ts` | The deploy assembly and the editor's `/app/*` headers; in the gate |
 | `bunx playwright test -c apps/site/playwright.routes.config.ts` | The assembled deploy's routes, headers, redirects and CSPs under `wrangler dev`, after `build:deploy` with the key; in the gate |
 
-The full gate is `bun run gate`, or `rr gate` across the configured hosts. It covers lint, typechecking, the site check, all Vitest projects, server tests, root and site Playwright suites, and deploy assembly and routes. `test:release` and `test:mcp-conformance` run separately in CI, outside the gate. Where rr is set up, `.claude/hooks/prefer-rr.mjs` refuses a full suite on this machine and names the rr task; a run that names a test file or a small project is allowed, and `OPENSTUDIO_LOCAL=1` in front allows any.
+The full gate is `bun run gate`, or `rr gate` across the configured hosts. It covers lint, typechecking, the site check, all Vitest projects, server tests, root and site Playwright suites, and deploy assembly and routes. `test:release` and `test:mcp-conformance` run separately in CI, outside the gate. Where rr is set up, tests run on its hosts, single files included: `rr hook` refuses a local test command and prints the rr one, from the `replaces:` lists in `.rr.yaml`. `RR_LOCAL=1` in front runs it on this machine, for example when the test needs a variable set, which rr doesn't pass on.
 
 ## Invariants
 

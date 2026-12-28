@@ -16,7 +16,7 @@
           },
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/prefer-rr.mjs\"",
+            "command": "if command -v rr >/dev/null; then rr hook; fi",
             "timeout": 10
           }
         ]

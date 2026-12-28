@@ -3,92 +3,139 @@ version: 1
 hosts: [m4-mini, mbp, prod, m1-mini]
 require: [bun]
 
+# Runs before every command below, so a filtered test works on a host that has never seen
+# this worktree. It takes about half a second once everything is installed.
+defaults:
+  setup:
+    - bun install --frozen-lockfile
+    # WebKit runs the built editor's CSP and blob-preview inheritance checks. WebKit and Firefox
+    # open the longest supported chart link.
+    - bunx playwright install chromium firefox webkit
+    # rr syncs without .git, and the site build reads git history for "Last updated"
+    # (apps/site/src/lib/last-updated.ts), so a host gets a one-commit snapshot repo.
+    - test -e .git || (git init -q && git add -A && git -c user.name=rr -c user.email=rr@localhost commit -qm 'rr snapshot for the site build')
+
+# `replaces:` lists the local commands a task stands in for. `rr hook` (.claude/settings.json,
+# .codex/hooks.json) stops an agent that types one and prints the rr command.
 tasks:
   # The full gate, split across hosts: `rr gate`. Same checks as running
   # lint, typecheck, Vitest, server, root Playwright, site and deploy checks locally.
   #
   # prod (Linux x86, 18 threads, its own rr user and slice limits) measured 2026-12-03:
   # a vitest half took 305s against m4-mini's 186s, since headless Chromium renders in
-  # software there, and a Playwright quarter 49s against 34s. So it takes Playwright,
-  # server and check work as a free host but is left off the pinned vitest shards.
+  # software there, and a Playwright quarter 49s against 34s. So it takes the site, server
+  # and check work and is left off the pinned vitest shards.
   #
   # Balanced by measured host speed (gate logs, 2026-11-30). Vitest's browser
   # tests are CPU and memory bound: a third of them took 17s on mbp, 27s on
   # m4-mini and 60s on m1-mini (8 cores, 8 GB). Playwright runs one worker and
-  # is far less sensitive (33s, 41s, 48s a third). So vitest is pinned to mbp
+  # is far less sensitive (33s, 41s, 48s a third). So the gate's vitest is pinned to mbp
   # and m4-mini, and Playwright is cut into quarters that an eligible free host pulls,
   # which lets m1-mini take Playwright work while the fast hosts finish vitest.
-  #
-  # Order matters. The vitest halves go first so the fast hosts start on them
-  # while m1-mini takes a Playwright quarter. rr sends a pinned task that the
-  # wrong host reads to the back of the queue, so when m1-mini happens to read
-  # a vitest half first, that half runs last. Four runs of this order took 72,
-  # 82, 90 and 76s for the whole gate (mean 80), against 84s every time for an
-  # order that avoids the bounce by putting Playwright first, and 95 to 120s
-  # for the old three equal shards. Check goes last because it takes a few
-  # seconds.
   gate:
     description: Lint, typecheck, Vitest, server, embed build, Playwright, site and deploy checks across hosts
-    # WebKit runs the built editor's CSP and blob-preview inheritance checks. WebKit and Firefox
-    # open the longest supported chart link.
-    # rr syncs without .git, and the site build reads git history for "Last updated"
-    # (apps/site/src/lib/last-updated.ts), so a host gets a one-commit snapshot repo.
-    setup: bun install --frozen-lockfile && bunx playwright install chromium firefox webkit && (test -e .git || (git init -q && git add -A && git -c user.name=rr -c user.email=rr@localhost commit -qm 'rr snapshot for the site build'))
-    parallel: [vitest-1, vitest-2, e2e-2, e2e-3, e2e-1, e2e-4, e2e-firefox, e2e-csp-nested, site, test-server, check]
+    parallel: [vitest, e2e, e2e-firefox, e2e-csp-nested, site, test-server, test-embed, check]
     fail_fast: false
+    replaces: [bun run gate, bun gate]
+
+  check:
+    description: Lint and typecheck
+    run: bun run lint && bun run typecheck
+
+  # The gate's Vitest, on the two fast hosts. A filtered run goes through `test`, so it
+  # doesn't have to wait for one of these two.
+  vitest:
+    description: The gate's Vitest run, in halves on the two fast hosts
+    run: bunx vitest run
+    shards: 2
+    hosts: [mbp, m4-mini]
+
+  test:
+    description: Vitest while you work, one file or filter on any free host (`rr test <path>`)
+    run: bunx vitest run {args}
+    shards: 6
+    replaces: [vitest run, bun run test]
 
   # CI has a host per shard. Here two slots share a 14 GiB reclaim threshold.
   # Each slot starts a fresh Vitest process for the editor browser tests in its shard.
   vitest-ci:
     description: CI's twelve Vitest shards on prod, two at a time with one worker each
-    run: bun install --frozen-lockfile && bash scripts/vitest-ci-shards.sh
+    run: bash scripts/vitest-ci-shards.sh
     hosts: [prod]
+    replaces: [bash scripts/vitest-ci-shards.sh, vitest-ci-shards.sh]
 
-  # Site and deploy builds write apps/site/dist, as do root Playwright builds.
-  # The analytics spec builds into the temp dir, and prod's /tmp is another filesystem,
-  # where Astro's rename fails with EXDEV; keep the temp dir beside the checkout.
-  site:
-    run: mkdir -p ../.rr-tmp && export TMPDIR="$(cd ../.rr-tmp && pwd)" && bun run check:site && bun run test:site
-    hosts: [prod]
-
+  # The two ignored folders build the release and need Docker. A path replaces the whole
+  # default, so other `bun test` files run here too. Not .claude/hooks: rr doesn't sync
+  # .claude, so run those with RR_LOCAL=1 in front.
   test-server:
-    run: bun run test:server
+    description: Server tests, or any `bun test` file by path (`rr test-server <path>`)
+    run: bun test {args:-apps/api --path-ignore-patterns '**/tests/release/**' --path-ignore-patterns '**/tests/docker/**'}
+    replaces: [bun test, bun run test:server, { command: bun run test, in: apps/api }]
 
-  check:
-    run: bun run lint && bun run typecheck && bun run test:embed-build
+  test-embed:
+    description: Builds the embed folder and checks it
+    run: bun run test:embed-build
+    replaces: [bun run test:embed-build]
 
-  vitest-1:
-    run: bunx vitest run --shard=1/2
-    hosts: [mbp, m4-mini]
-  vitest-2:
-    run: bunx vitest run --shard=2/2
-    hosts: [mbp, m4-mini]
+  test-release:
+    description: Builds the npm package and binaries and runs them; outside the gate
+    run: bun run test:release
+    replaces: [bun run test:release]
 
-  # Each Playwright shard serves the built app on its own port, so shards that
-  # meet on one host never collide.
-  e2e-1:
-    run: bunx playwright test --project=studio-desktop --project=studio-webkit --project=local-desktop --shard=1/4
-    env: { STUDIO_TEST_PORT: "6101" }
+  # Each shard has its own port, which also names its report folder, so a later shard on
+  # the same host doesn't delete the traces of one that failed.
+  e2e:
+    description: Root Playwright in Chromium and WebKit; one spec with `rr e2e <path>`
+    run: STUDIO_TEST_PORT=610{shard} bunx playwright test {args:---project=studio-desktop --project=studio-webkit --project=local-desktop} --shard={shard}/{shards}
+    shards: 4
     hosts: [m4-mini, mbp, m1-mini]
-  e2e-2:
-    run: bunx playwright test --project=studio-desktop --project=studio-webkit --project=local-desktop --shard=2/4
-    env: { STUDIO_TEST_PORT: "6102" }
-    hosts: [m4-mini, mbp, m1-mini]
-  e2e-3:
-    run: bunx playwright test --project=studio-desktop --project=studio-webkit --project=local-desktop --shard=3/4
-    env: { STUDIO_TEST_PORT: "6103" }
-    hosts: [m4-mini, mbp, m1-mini]
-  e2e-4:
-    run: bunx playwright test --project=studio-desktop --project=studio-webkit --project=local-desktop --shard=4/4
-    env: { STUDIO_TEST_PORT: "6104" }
-    hosts: [m4-mini, mbp, m1-mini]
+    replaces: [playwright test, bun run test:e2e]
   # Firefox can't launch on mbp: macOS there refuses to let it create its folder in
   # ~/Library/Application Support, and Playwright reports "Could not find profile folder".
+  # `rr e2e e2e/open-link.spec.ts` runs it in every browser, so add a --project there.
   e2e-firefox:
-    run: bunx playwright test --project=studio-firefox
+    description: Root Playwright in Firefox
+    run: bunx playwright test --project=studio-firefox {args}
     env: { STUDIO_TEST_PORT: "6106" }
     hosts: [m4-mini, m1-mini]
+    replaces: [playwright test --project=studio-firefox, playwright test --project studio-firefox]
   e2e-csp-nested:
+    description: The CSP spec under a nested base path
     run: bunx playwright test e2e/assistant-csp.spec.ts
     env: { STUDIO_TEST_PORT: "6105", STUDIO_TEST_BASE_PATH: "/openstudio/" }
     hosts: [m4-mini, mbp, m1-mini]
+
+  # Site and deploy builds write apps/site/dist, as do root Playwright builds.
+  # The analytics spec builds into the temp dir, and prod's /tmp is another filesystem,
+  # where Astro's rename fails with EXDEV. So the temp dir is beside the checkout, and it's
+  # removed when the run ends.
+  site:
+    description: The site's check, the deploy build, and the Playwright suites over it
+    run: export TMPDIR="$(mktemp -d "$(cd .. && pwd)/.rr-tmp.XXXXXX")" && trap 'rm -rf "$TMPDIR"' EXIT && bun run check:site && bun run test:site
+    hosts: [prod]
+    replaces: [bun run test:site]
+
+  # The site's suites while you work on it. Each builds first, since a host's dist/ is from
+  # whichever run came last. They stay off prod because of its /tmp (see `site`).
+  site-e2e:
+    description: The site's Playwright suite over a fresh build (`rr site-e2e e2e/<spec>`)
+    run: cd apps/site && bunx astro build && bunx playwright test {args}
+    hosts: [m4-mini, mbp, m1-mini]
+    replaces:
+      - { command: playwright test, in: apps/site }
+      - { command: bun run e2e, in: apps/site }
+      - bun run --cwd apps/site e2e
+  site-build:
+    description: The site's build acceptance tests over a fresh build (`rr site-build tests/<file>`)
+    run: cd apps/site && bunx astro build && bunx vitest run --config vitest.build.config.ts {args}
+    hosts: [m4-mini, mbp, m1-mini]
+    replaces:
+      - { command: vitest run --config vitest.build.config.ts, in: apps/site }
+      - { command: vitest run -c vitest.build.config.ts, in: apps/site }
+  site-routes:
+    description: The deploy's routes, headers and redirects under wrangler, after building the deploy
+    run: WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy && cd apps/site && bunx playwright test -c playwright.routes.config.ts {args}
+    hosts: [m4-mini, mbp, m1-mini]
+    replaces:
+      - playwright test -c apps/site/playwright.routes.config.ts
+      - { command: playwright test -c playwright.routes.config.ts, in: apps/site }
