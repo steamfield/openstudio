@@ -1,6 +1,6 @@
 version: 1
-# Fastest first: rr hands subtasks to free hosts in this order.
-hosts: [m4-mini, mbp, prod, m1-mini]
+# rr takes the first free host in this order. mbp is the dev machine itself.
+hosts: [prod, m4-mini, mbp, m1-mini]
 require: [bun]
 
 # Runs before every command below, so a filtered test works on a host that has never seen
@@ -48,7 +48,7 @@ tasks:
     description: The gate's Vitest run, in halves on the two fast hosts
     run: bunx vitest run
     shards: 2
-    hosts: [mbp, m4-mini]
+    hosts: [m4-mini, mbp]
 
   test:
     description: Vitest while you work, one file or filter on any free host (`rr test <path>`)
