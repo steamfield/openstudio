@@ -3,14 +3,14 @@ title: What is sent where
 description: See what your model receives, choose whether to share rows, and check where your key stays.
 section: assistant
 order: 2
-updated: 2026-12-19
+updated: 2026-12-29
 ---
 
 See what leaves your browser before you ask the assistant. If you connect your own key or endpoint, your browser sends requests directly to that provider, as shown below. If you use a model provided by your workspace, its server forwards requests to the provider.
 
 <svg role="img" aria-labelledby="assistant-flow-title assistant-flow-desc" viewBox="0 0 660 250" xmlns="http://www.w3.org/2000/svg" style={{width: '100%', height: 'auto', color: 'var(--color-ink)'}}>
   <title id="assistant-flow-title">Your browser sends requests directly to your model provider</title>
-  <desc id="assistant-flow-desc">Your browser keeps your key and chart. It sends your words, chart settings, column summaries and tools directly to your connected model provider. Chart rows are off by default and sent only when you turn on Send rows for this chart. Replies return directly to your browser. OpenStudio's server receives neither your key nor model requests.</desc>
+  <desc id="assistant-flow-desc">Your browser keeps your key and chart. It sends your words, chart settings, column summaries and tools directly to your connected model provider. Chart rows and images start off. You can share rows once, for one chart or by default for new public OpenData charts. Replies return directly to your browser. OpenStudio's server receives neither your key nor model requests.</desc>
   <g fill="none" stroke="currentColor" stroke-width="1.5">
     <rect x="8" y="24" width="230" height="192" />
     <rect x="422" y="24" width="230" height="192" />
@@ -33,53 +33,68 @@ See what leaves your browser before you ask the assistant. If you connect your o
 
 ## What the model receives by default
 
-Row sharing starts off for each chart. Your request still includes column names, ranges and category values, so check these too before sending sensitive information.
+Open **What is sent** beside **Request**, then **See exactly what is sent**. Choose the action you want to check. When a request is ready, **Request body** shows the first request without authentication headers. Later tool results depend on the reply.
 
-| Part | What is sent |
+Even with **Rows off**, a chart request can include sensitive names and figures.
+
+| Part | What the model can see |
 | --- | --- |
-| Your words | The conversation so far and the request you are writing |
-| The chart | Its settings without row data: type, text, colors, axes, labels, notes and the rest |
-| Data steps | Each filter, summary, sort and stack step, by its label |
-| Selection | The chart part you have selected, if any |
+| Conversation | Your request and earlier messages, including values quoted in replies |
+| Chart | Settings, text, notes, the selected chart part or table column, and the names of data steps |
 | Checks | The Publish checks included when you press **Fix with assistant** |
-| Columns | Names, types and assigned roles, with number ranges, date ranges and up to 50 distinct category values per column. Hidden columns keep their names and types but omit values |
-| Tools | Descriptions of the edits and data checks the model can request |
-| Rows | Omitted until you turn on **Send rows for this chart** |
-| Chart images | Omitted until you turn on **Share images for this chart** and the model requests a rendering |
+| Columns | Names, types, roles, ranges and up to 50 category values per column. Hidden columns omit values |
+| Source | OpenData source name, datasets, retrieval time and known periods |
+| Tools | Available edits and calculations. Totals and averages can go back to the model when each group combines at least two rows |
 
-With rows off, the model can still ask the editor to compute totals and averages. Each returned group must combine at least two rows. The computed results go back to the model, so switching rows off does not hide every figure in your data.
+**Compare values** calculates in the browser without calling the model. With rows off, the result stays local. After reopening the chart, use **Compare values** again to recalculate it.
 
 ## Choose whether to send rows
 
-Open **What is sent** beside the request box. Turn on **Send rows for this chart** to include the chart's prepared rows, after its filters and summaries. Up to 5,000 rows are sent in full; above 5,000, the first 200 are sent. Hidden columns and internal row identities are excluded.
+Check the status beside **Send**. Suggestions use the same row setting.
 
-Turn the switch off to leave rows out of the chart information sent with your next request. Rows or computed results already included in the conversation can remain in its history. Start a **New conversation** if you need to clear that context before another request.
+| Status | What it means |
+| --- | --- |
+| **Rows off** | The request leaves out individual chart rows. Use **Send rows for this chart** under **What is sent** to include them |
+| **Rows on for this chart** | You approved sharing with this provider for this chart and source |
+| **Rows on for public data** | The chart started with your personal public data setting |
+| **Rows blocked by workspace** | The editor disables sharing chart rows and images under your workspace's rule. Values you type into a message can still reach the model |
 
-Press **See exactly what is sent** to open the next request in full, as the provider will receive it, without the key. Check both the summary and the request body.
+Sharing includes prepared rows after filters and summaries, excluding hidden columns and internal row IDs. The model gets all rows up to 5,000, otherwise the first 200.
 
-Finding public data uses a separate path: your question, dataset names and the assistant's queries go to OpenData. Your question, dataset columns and up to 50 preview rows go to the connected model. The chart's row-sharing switch does not control those query previews. Accepting a data plan saves its query and parameters in the editable project, including copies and backups. When you ask the assistant to revise that data, the previous query, dataset names and parameters go to the connected model. See [Find public data](/docs/add-data/find-public-data/).
+If a calculation needs individual rows, check the provider shown and choose **Share once and retry** or **Keep rows off**. Sharing once covers that reply and its tool calls. It leaves the chart setting unchanged. Turning sharing off can't recall earlier requests. Later messages and chart text can still contain values. **New conversation** clears the conversation.
+
+## Set a default for public data
+
+Under **What is sent**, turn on **Share rows for public OpenData charts**. Check the destination and press **Confirm sharing**. This starts off and applies only to new charts you create from public OpenData in this library on this device. Existing charts, copies, pasted data and uploads get no new permission. Images have a separate switch.
+
+A revision using the same verified public datasets can keep your choice. Check the status again after editing source cells, mixing in private data or changing providers. You may need to confirm sharing again.
+
+In local mode, people using the same browser profile share the setting. Private browsing keeps it for the private session. If storage is unavailable, it lasts until the page closes.
+
+## Find or revise public data
+
+OpenData receives searches and queries. Your model receives your question and dataset details, including column names and types. It can then see up to five samples per column and up to 50 public preview rows, even with **Rows off**. Follow-ups can include earlier turns of the review.
+
+[Accepting a plan](/docs/add-data/find-public-data/) saves the query and parameters in the project. Anyone with a copy or backup can read them. Revising the data sends them to the model. Leave secrets out of queries.
 
 ## Let the assistant see the chart
 
-Open **What is sent** and turn on **Share images for this chart**. The model can ask for a PNG, SVG markup or both. Images and SVG can reveal labels, individual values and table cells even when **Send rows for this chart** is off. If your workspace blocks row sharing, it also blocks chart images.
+Open **What is sent** and turn on **Share images for this chart**. The model can ask for a PNG, SVG markup or both. Images and SVG can reveal labels, individual values and table cells even when **Send rows for this chart** is off.
 
-OpenStudio remembers your choice for this chart until you turn it off. Turning it off stops the current reply. Each rendering goes to the next model request only. The conversation can still contain details the model described.
+Replacing the source resets image sharing. Turning it off stops the current reply. Each rendering goes to the next model request only. The conversation can still contain details the model described.
 
 To check exports, open **Publish**, choose **Social sizes**, check the sizes you need and select **Review sizes with assistant**. Edit the draft before sending. With image sharing on, the assistant can inspect the selected sizes and adjust chart notes and legends separately for each one. You can undo those edits together.
 
 ## Where your key stays
 
-With **Remember on this device** off, the key lives in this tab's memory and disappears when the tab closes. With it on, the browser stores an encrypted copy in separate key storage, alongside the key used to encrypt it. This keeps it out of plain-text storage; code running on the same site can still use it.
+With **Remember on this device** off, the key lives in this tab's memory and disappears when the tab closes. With it on, the browser stores an encrypted copy in separate key storage, alongside the key used to encrypt it. This keeps it out of plain-text storage. Code running on the same site can still use it.
 
 **Forget key**, under **Provider, key and cost**, removes the tab's key and its remembered copy. Remembering keys is disabled on shared `github.io` addresses. Your own key travels directly to the provider for authentication.
-
-The [assistant RFC's data rules](https://github.com/steamfield/openstudio/blob/main/plans/archive/technical/19-ai-assistant.md#what-is-sent) and [key rules](https://github.com/steamfield/openstudio/blob/main/plans/archive/technical/19-ai-assistant.md#keys) describe the design behind these choices.
 
 ## If sharing doesn't work as expected
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| “Rows are not sent for this chart, so each group must combine at least two rows. Group by fewer columns.” | A requested calculation would expose a single row | Ask for larger groups, or explicitly choose to send rows |
 | “This browser can’t remember keys here. Keep the key for this tab only.” | Browser key storage is unavailable | Leave **Remember on this device** off and reconnect when you open another tab |
 | “This address is shared with other sites, so keys can’t be remembered here.” | The site is on a shared GitHub Pages address | Keep the key for this tab only |
 

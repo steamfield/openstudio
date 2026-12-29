@@ -1,0 +1,9 @@
+{
+  "name": "Income period on a copy without verified provenance",
+  "project": "../../../../assistant/eval/fixtures/income-copy.studio.json",
+  "request": "What year are these figures for? Look at the saved OpenData query. Don’t change the chart.",
+  "tags": ["compute"],
+  "expect": {
+    "unchanged": true
+  }
+}

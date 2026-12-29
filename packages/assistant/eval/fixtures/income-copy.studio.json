@@ -1,0 +1,79 @@
+{
+  "format": "openchart-studio",
+  "version": 2,
+  "writtenBy": "0.2.0",
+  "chartType": "table",
+  "spec": {
+    "type": "table",
+    "data": [
+      {
+        "state_name": "Massachusetts",
+        "median_household_income": 104828
+      },
+      {
+        "state_name": "New Jersey",
+        "median_household_income": 104294
+      },
+      {
+        "state_name": "Maryland",
+        "median_household_income": 102905
+      },
+      {
+        "state_name": "Hawaii",
+        "median_household_income": 100745
+      },
+      {
+        "state_name": "California",
+        "median_household_income": 100149
+      }
+    ],
+    "columns": [
+      {
+        "key": "state_name"
+      },
+      {
+        "key": "median_household_income"
+      }
+    ]
+  },
+  "source": [
+    {
+      "state_name": "Massachusetts",
+      "median_household_income": 104828
+    },
+    {
+      "state_name": "New Jersey",
+      "median_household_income": 104294
+    },
+    {
+      "state_name": "Maryland",
+      "median_household_income": 102905
+    },
+    {
+      "state_name": "Hawaii",
+      "median_household_income": 100745
+    },
+    {
+      "state_name": "California",
+      "median_household_income": 100149
+    }
+  ],
+  "sourceColumns": [
+    {
+      "key": "state_name"
+    },
+    {
+      "key": "median_household_income"
+    }
+  ],
+  "recipe": [],
+  "dataOrigin": {
+    "kind": "opendata",
+    "title": "State Median Household Income (ACS)",
+    "datasets": ["census/median-household-income"],
+    "sql": "SELECT state_name, median_household_income FROM \"census/median-household-income\" WHERE year = 2024 AND state_name NOT IN ('District of Columbia', 'Puerto Rico') ORDER BY median_household_income DESC LIMIT 5",
+    "params": [],
+    "retrievedAt": "2026-12-02T00:00:00.000Z",
+    "url": "https://tryopendata.ai/datasets/census/median-household-income"
+  }
+}

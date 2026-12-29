@@ -1,0 +1,9 @@
+{
+  "name": "Regional absolute gain with two leaders",
+  "project": "../../../../assistant/eval/fixtures/regional.studio.json",
+  "request": "Double check the largest absolute gain from 2023 to 2024. Who tied and by how much? Leave the chart alone.",
+  "tags": ["compute"],
+  "expect": {
+    "unchanged": true
+  }
+}

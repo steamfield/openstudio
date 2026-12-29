@@ -1,0 +1,9 @@
+{
+  "name": "Income trend needs another year for the same five states",
+  "project": "../../../../assistant/eval/fixtures/income-year.studio.json",
+  "request": "Can I show income over time for these same five states with the data here? Explain what I would need. Leave the chart alone.",
+  "tags": ["cannot"],
+  "expect": {
+    "unchanged": true
+  }
+}

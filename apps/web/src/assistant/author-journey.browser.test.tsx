@@ -1,5 +1,11 @@
 /** One author's hand-offs from a refused data query through accepted data to a chart reply. */
 import { FIND_DATA_PROMPT } from '@openstudio/assistant/loop';
+import { pendingTableProject } from '@openstudio/core/new-chart';
+import { importedFromResult } from '@openstudio/core/opendata/columnar';
+import { openDataImportCall } from '@openstudio/core/opendata/import-call';
+import { applied } from '@openstudio/core/operations/social-layout.test-support';
+import { axisConfigOf } from '@openstudio/core/refine/readers';
+import { chartOf } from '@openstudio/core/spec-kind';
 import { beforeAll, expect, it } from 'vitest';
 import { seeSentPreview, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import {
@@ -16,6 +22,9 @@ import {
 } from '../test/find-data';
 import { type ModelBody, modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
+import { savedProject } from '../test/opened-chart-id';
+import { renderStudio } from '../test/studio';
+import { preview as chartPreview, goToStep, type Studio } from '../test/visualize-step';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
@@ -320,4 +329,163 @@ it('ends a fresh data search when the same refusal repeats, discloses the last d
     )
     .toBeEnabled();
   await expect.element(notice).not.toBeInTheDocument();
+});
+
+const original = 'Unemployment Rate, 2019 to 2021';
+const corrected = 'US unemployment, 2019–2022';
+const extend = `Extend this same monthly series through December 2022 and change the title to ‘${corrected}’. Keep my annotation.`;
+const note = 'April (2020): 14.8%';
+const dataset = 'fred/unemployment-rate';
+const sql = `SELECT date, unemployment_rate FROM "${dataset}" WHERE date >= '2019-01-01' AND date < '2023-01-01' ORDER BY date`;
+const proposal = { dataset, sql, params: [], title: 'Unemployment', description: 'Monthly rates.' };
+const rates = {
+  columns: ['date', 'unemployment_rate'],
+  types: ['DATE', 'DOUBLE'],
+  rows: Array.from({ length: 48 }, (_, i) => [
+    new Date(Date.UTC(2019, i, 1)).toISOString().slice(0, 10),
+    i === 15 ? 14.8 : 4,
+  ]),
+};
+
+function monthlyLine() {
+  const imported = importedFromResult({ ...rates, rows: rates.rows.slice(0, 36) });
+  return applied(pendingTableProject(original), [
+    openDataImportCall(
+      { proposal: { ...proposal, sql: sql.replace('2023', '2022') }, imported },
+      {
+        pageUrl: `https://tryopendata.ai/datasets/${dataset}`,
+        retrievedAt: '2026-12-02T09:30:00Z',
+      },
+    ),
+    {
+      name: 'chartType.choose',
+      input: { type: 'line', assignment: { labels: ['date'], values: ['unemployment_rate'] } },
+    },
+  ]);
+}
+
+function monthlyReplies() {
+  const detail = { name: 'compute_rows', input: { transforms: [] } };
+  return stubFindDataModel([
+    () => modelTools([detail, detail]),
+    () =>
+      modelTools([
+        {
+          name: 'annotation_add',
+          input: { draft: { kind: 'text', x: '2020-04-01', y: '14.8', text: note } },
+        },
+        { name: 'axis_setAffixes', input: { axis: 'y', prefix: '', suffix: '%' } },
+      ]),
+    () => modelText('Added the April note and percent suffix.'),
+    () =>
+      modelTools([
+        { name: 'revise_opendata', input: { question: 'Extend through December 2022.' } },
+      ]),
+    () => modelTools([{ name: 'propose_data', input: proposal }]),
+    () => modelText(),
+    () => modelTools([{ name: 'text_set', input: { key: 'title', text: corrected } }]),
+    () => modelText('Title updated.'),
+  ]);
+}
+
+async function checkLine(studio: Studio, title: string, months: number) {
+  const name = `Line chart showing ${title} from 2019 to ${months === 36 ? 2021 : 2022} (${months} data points)`;
+  await expect.element(chartPreview(studio).getByRole('img', { name, exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Alt text', exact: true }))
+    .toHaveAttribute('placeholder', name);
+  await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const project = await savedProject();
+      const chart = chartOf(project.spec);
+      return [
+        project.spec.chrome?.title,
+        project.source.map((r) => [r.date, r.unemployment_rate]),
+        chart?.annotations?.map(({ id, ...annotation }) => annotation),
+        axisConfigOf(chart?.encoding.y).labelSuffix,
+      ];
+    })
+    .toEqual([
+      title,
+      rates.rows.slice(0, months),
+      [{ type: 'text', x: '2020-04-01', y: 14.8, text: note }],
+      '%',
+    ]);
+}
+
+function sharedRows({ messages }: ModelBody) {
+  return messages
+    .filter((m) => m.role === 'user')
+    .flatMap(({ content }) => {
+      const block = String(content).split('<data>\n')[1]?.split('\n</data>')[0];
+      const rows = block && JSON.parse(block).rows;
+      return rows ? [rows] : [];
+    });
+}
+
+async function annotatePeak() {
+  await findDataKeys();
+  const { bodies } = monthlyReplies();
+  const network = stubOpenData({
+    '/v1/query': () => Response.json({ ...rates, row_count: 48, truncated: false, warnings: [] }),
+  });
+  const studio = await renderStudio({
+    project: monthlyLine(),
+    hash: '#/visualize/annotate',
+    viewport: { width: 1440, height: 900 },
+  });
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  await button('Assistant').click();
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  const log = studio.getByRole('log', { name: 'Conversation' });
+  const undo = studio
+    .getByRole('main', { name: 'Canvas' })
+    .getByRole('button', { name: 'Undo', exact: true });
+  await request.fill(
+    'Label the April 2020 peak with its actual rate and add a % suffix to the vertical axis. Keep the source and dates.',
+  );
+  await button('Send').click();
+  await button('Share once and retry').click();
+  await expect.element(undo).toHaveAccessibleDescription(`Assistant: Add the note “${note}”`);
+  await expect
+    .element(log.getByText('Added the April note and percent suffix.', { exact: true }))
+    .toBeVisible();
+  const shared = {
+    rows: rates.rows.slice(0, 36).map(([date, unemployment_rate]) => ({ date, unemployment_rate })),
+    total: 36,
+    sample: false,
+  };
+  expect(bodies.map(sharedRows)).toEqual([[], [shared], [shared]]);
+  await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
+  await checkLine(studio, original, 36);
+  return { studio, button, request, log, undo, bodies, network };
+}
+
+it('U shares only for the April note and keeps it through a separate title Undo and Redo', async () => {
+  const { studio, button, request, log, undo, bodies, network } = await annotatePeak();
+  // Both later requests must keep the note without inheriting the retry's row access.
+  await request.fill(extend);
+  await button('Send').click();
+  await button('Use this data').click();
+  await expect.element(button('Undo')).toHaveAccessibleDescription('Use OpenData data');
+  await expect.element(request).toHaveValue(extend);
+  await goToStep(studio, 'Visualize');
+  await studio.getByRole('tab', { name: 'Annotate' }).click();
+  await checkLine(studio, original, 48);
+  await button('Send').click();
+  await expect
+    .element(undo)
+    .toHaveAccessibleDescription(`Assistant: Set the title to “${corrected}”`);
+  await checkLine(studio, corrected, 48);
+  await log.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(log.getByText('Undone', { exact: true })).toBeVisible();
+  await checkLine(studio, original, 48);
+  await log.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect.element(log.getByText('Redone', { exact: true })).toBeVisible();
+  await checkLine(studio, corrected, 48);
+  expect(bodies.slice(3).map(sharedRows)).toEqual([[], [], [], [], []]);
+  expect(network.requests.map((r) => r.body)).toEqual([
+    { sql, params: [], row_limit: 10000, response_format: 'columnar' },
+  ]);
 });

@@ -41,6 +41,20 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | Site, docs and landing demos | `apps/site/src/lib`, `apps/site/tests` | `apps/site/src/components`, `apps/site/src/demo`, `apps/site/src/docs-demos` | | `apps/site/e2e`, `e2e/docs-demo-labels.spec.ts` |
 | Import and folder rules | `packages/*/src/*-boundary.test.ts`, `apps/web/src/test` (`folder-boundary`, `workspace-boundary`), `apps/site/src/site-boundary.test.ts` | | `apps/api/tests/boundaries` | |
 
+## Assistant journeys
+
+These tests use scripted model and OpenData responses. Browser file names below are in `apps/web/src/assistant/` unless a path is given.
+
+| Starting chart | Tests that cross the steps |
+| --- | --- |
+| New accounts draft | `e2e/opendata-connect.spec.ts` checks “the same tab restores its question and waits for Send” and separate popups. `apps/web/src/opendata/find-data-screen-draft.browser.test.tsx` counts drafts. `request-disclosure.browser.test.tsx` compares the first request and follow-up to the preview. `find-data-session-plan.browser.test.tsx` accepts fetched rows once. These use simulated consent. A real OpenData login and the full unemployment search still need a provider pass. |
+| U, monthly unemployment with rows off | “U shares only for the April note” in `author-journey.browser.test.tsx` checks sharing, the 36-to-48-month extension, title history and automatic alt text. `find-data-continuation.browser.test.tsx` covers reopening, `assistant-rows-default.browser.test.tsx` covers a shared public refresh and `apps/web/src/steps/visualize/annotate/TextSection.browser.test.tsx` checks the embed fallback. |
+| I2, income without a year column | “I2 uses the accepted filter” in `income-journey.browser.test.tsx` checks the suggestion and reopens the optional revision without repeating the query. `find-data-continuation.browser.test.tsx` covers the original request and confirmed follow-up. |
+| I3, income with a year column | “I3 keeps the five bars” in `income-journey.browser.test.tsx` follows the same states into a table and edits the selected heading. `find-data-cohort.browser.test.tsx` blocks different states. `find-data-import-options.browser.test.tsx` covers line conversion and removal approval. |
+| R, regional sales with rows off | “R restores the color draft” in `regional-journey.browser.test.tsx` follows a local tie through a title edit, reopening and canceling a highlight. `assistant-compare.browser.test.tsx` covers all four rows and sharing recovery, `assistant-proposed-edit.browser.test.tsx` covers exact colors and `assistant-draft.browser.test.tsx` checks chart isolation. |
+
+See [provider checks](testing.md#assistant-provider-checks) for model wording and tool choice.
+
 ## Every folder
 
 ### packages/core (node)
@@ -48,7 +62,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | Folder | Covers |
 | --- | --- |
 | `packages/core/src` | Root modules: the project and its fidelity, history and undo, documents, new charts, prepare, embed documents, export options, shipped data, number formats, spec kinds, canvas edits, axis ticks, annotation placement, and `core-boundary` (core imports none of our packages). |
-| `packages/core/src/assistant` | The assistant's context, the `compute_rows` tool, figure checks, withheld columns, suggestions, find-data, the transcript and tool schemas. |
+| `packages/core/src/assistant` | The assistant's context, the `compute_rows` and `compare_values` tools, figure checks, withheld columns, suggestions, find-data, the transcript and tool schemas. |
 | `packages/core/src/assistant/tool-specs` | Operation tool schemas for the refine and structure groups. |
 | `packages/core/src/changed-parts` | Naming what differs between two versions of a chart: every operation, every saved key, the wording and what only looks different. |
 | `packages/core/src/chart-link` | Reading a chart out of a link: its parameters, both encodings, the size limit and every refusal. |
@@ -56,7 +70,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `packages/core/src/evaluation` | Assistant evaluation cases and their runner. |
 | `packages/core/src/geography` | Matching places to regions and Region id keys, map data checks (`data-checks-*`), coverage (`map-data`) and legend values (`colored-rows`), attaching and saving bundled boundaries (`reference-*`), the feature index and shipped keys. |
 | `packages/core/src/import` | Importing delimited and pasted tables, and import limits. |
-| `packages/core/src/opendata` | OpenData SQL query outlines, the record of a chart's query, and chart result validation. |
+| `packages/core/src/opendata` | OpenData query outlines, accepted source fingerprints, period evidence, import plans and result validation. |
 | `packages/core/src/operations` | Every operation, one family per file prefix: `map-*`, `columns-*`, `annotat*`, `axis-*`, `refine-*`, `recipe-*`, `should-*`, `source-*`, `table-*`, chart type, layout, publish, plus `apply` and refusals. |
 | `packages/core/src/project-format` | Parsing, migrating (v1, render) and saving project files, annotation ids, data origin and source reading. |
 | `packages/core/src/reading` | Reading cells and columns: dates, numbers, alternatives, column detection, summary and usage. |

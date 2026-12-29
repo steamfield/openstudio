@@ -1,0 +1,82 @@
+{
+  "format": "openchart-studio",
+  "version": 2,
+  "writtenBy": "0.2.0",
+  "chartType": "bar",
+  "spec": {
+    "data": [
+      {
+        "2023": 80,
+        "2024": 100,
+        "Region": "North"
+      },
+      {
+        "2023": 100,
+        "2024": 90,
+        "Region": "South"
+      },
+      {
+        "2023": 40,
+        "2024": 60,
+        "Region": "East"
+      },
+      {
+        "2023": 0,
+        "2024": 12,
+        "Region": "West"
+      }
+    ],
+    "chrome": {
+      "title": "QA | Regional sales"
+    },
+    "responsive": {
+      "preserveEnd": true,
+      "labelSummary": true
+    },
+    "mark": "bar",
+    "encoding": {
+      "x": {
+        "field": "2024",
+        "type": "quantitative"
+      },
+      "y": {
+        "field": "Region",
+        "type": "nominal"
+      }
+    }
+  },
+  "source": [
+    {
+      "2023": 80,
+      "2024": 100,
+      "Region": "North"
+    },
+    {
+      "2023": 100,
+      "2024": 90,
+      "Region": "South"
+    },
+    {
+      "2023": 40,
+      "2024": 60,
+      "Region": "East"
+    },
+    {
+      "2023": 0,
+      "2024": 12,
+      "Region": "West"
+    }
+  ],
+  "sourceColumns": [
+    {
+      "key": "2023"
+    },
+    {
+      "key": "2024"
+    },
+    {
+      "key": "Region"
+    }
+  ],
+  "recipe": []
+}

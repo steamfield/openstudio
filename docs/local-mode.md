@@ -147,6 +147,17 @@ omitted from tool logs unless `--log-mcp-args` is set. The generated
 `.openstudio/.gitignore` excludes this working state from Git; a Git commit of
 `charts/` alone is not a backup of the whole folder. Keep the token private.
 
+The assistant record keeps the conversation, row and image permissions,
+the fingerprint of the public data you accepted and any submitted request
+still to finish after import. Accounts mode stores a separate record for each
+member. Copies and downloaded projects leave the record behind. The saved
+OpenData query and its parameters travel with the project.
+
+Unsent drafts stay in the tab. Signing out clears them. The default for new
+public OpenData charts stays in this browser profile for this library.
+An unaccepted result lives only in the open chart session. Leaving the chart
+or reloading discards it.
+
 You can edit chart files with other tools; the editor notices outside changes.
 A chart file is indented for reading, and at most 20 MB measured without the
 indentation. Charts with saved social placements use version 5. The frame and its
