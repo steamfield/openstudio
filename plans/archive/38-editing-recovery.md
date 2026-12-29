@@ -1,6 +1,6 @@
 # 38 · Editing recovery and large charts
 
-Independently reviewed 29 December 2026. [Technical RFC and reproduction steps](technical/38-editing-recovery.md) · [Original QA repairs](archive/qa-repairs.md)
+[Delivery and verification](safer-reloads.md) · 29 December 2026. [Technical RFC and reproduction steps](technical/38-editing-recovery.md) · [Original QA repairs](qa-repairs.md)
 
 ## Two independent changes
 

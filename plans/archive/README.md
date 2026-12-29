@@ -27,6 +27,7 @@ These records describe what shipped and how it was checked. Earlier proposals, e
 | [32 · Library and projects](32-library-and-projects/proposal.md) | [Boards and renders](32-library-and-projects/mocks/README.md) | [Three phases and acceptance checks](32-library-and-projects/delivery.md) |
 | [33 · Chart links](33-chart-links.md) | In the product plan | [Two phases, reviews and checks](33-chart-links.md#log) and [links that open well](deliver-link-friction.md) |
 | [34 · Hosting for an organization](34-enterprise-hosting.md) | In the product plan | [Four phases, reviews and checks](34-enterprise-hosting.md#log) |
+| [38 · Editing recovery and large charts](38-editing-recovery.md) | [RFC 38](technical/38-editing-recovery.md) | [Reload safeguards and rendering checks](safer-reloads.md) |
 
 ## Completed parts of active plans
 

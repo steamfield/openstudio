@@ -1,7 +1,6 @@
 # Plan: Keep work safe and large charts usable on reload
 
-Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
-plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
+Completed 29 December 2026. The user approved merging, pushing and deploying after review and checks.
 Started: 2026-12-29. Timebox: none. Landing branch: deliver/safer-reloads.
 Gate: `timeout 4800 rr gate`. Filtered tests: `timeout 1000 rr test <path>`. Typecheck: `timeout 1200 rr check`.
 Runner: rr. Run the full gate once after integration per AGENTS.md.
@@ -20,6 +19,7 @@ No new public interfaces. Reuse the existing native beforeunload cancellation co
 ### Phase 1: Reopen a chart safely and reorder the bars
 
 Scaffold: da064526735d3c89aea30e8429f4c851fbf780c8
+Tag: safer-reloads-phase-1
 
 Demo: Keep rejected Bus text in the library, cancel reload, dismiss and reload. Load the saved 1,200-row income chart, reach Refine and move District 2 ahead of District 1 with the keyboard, then Undo.
 Test cases: kept text in editor, viewer after lock loss, library and two successive drafts, removal on last dismissal, save handoff, failure download and dismissal, correct owner and pending lifecycle. Keyboard test depends on a confirmed product failure.
@@ -66,6 +66,8 @@ Keeping the same steps and changing only how focus entered the list, Tab to Dist
 The final review found that an open error could replace a failed save, and that a history message without its file could suppress the next failed save. It also found that Back could hide Download and Delete could clear a file without dismissal. All four reproduced in the browser suite. The file now lives independently from the history message. Undo and a concurrent failure can share the notice. The latest failed project replaces an earlier file. Only dismissal releases it. Each of the four regression cases passed in isolation.
 
 The fix review confirmed all four changes and found two lost warnings. A second failed save without a file now keeps its warning next to the earlier download. A library deletion while the final write is pending now explains the failure too. Only Delete in the editor records that it already warned about unsaved edits. Both new cases failed before the fix and passed alone afterward.
+
+Verification at safer-reloads-phase-1 (7daf424b). All 12 jobs of the full gate passed on the normal four hosts. The separate Linux run passed all 14,694 tests across 12 shards. The four native Chromium reload checks passed again after the review fixes.
 
 ## Follow-ups
 
