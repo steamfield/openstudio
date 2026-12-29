@@ -11,6 +11,8 @@ import { errorFor } from './wire';
 
 /** One credential shared by requests and the events stream. */
 export interface StoreToken {
+  /** Whether the latest refresh confirmed the opening library and member. Absent before refresh. */
+  readonly refreshVerified?: boolean;
   currentToken(): string;
   refreshToken(rejected: string, signal?: AbortSignal): Promise<string | null>;
 }

@@ -364,8 +364,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       finding.modelDisconnected();
     },
     memberLeft() {
-      if (!receipt) return;
       state.activeAbort?.abort();
+      candidatesController.reset();
       state.activeReplyId = null;
       clearConversation();
       state.sendRows = false;
@@ -382,7 +382,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function view(): AssistantView {
     const editorState = deps.commands.getState();
-    const readOnly = editorState.access === 'viewer';
+    const readOnly = editorState.access === 'viewer' || !finding.memberCurrent();
     const { progress, suggestions, continueReplyId, undoReplyId, comparisons } =
       reply.read(editorState);
     const { restoring, connectError } = connectionController.read();
@@ -461,7 +461,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function persistRecord(): void {
-    if (!state.disposed)
+    if (!state.disposed && finding.memberCurrent())
       deps.saveRecord({
         sendRows: state.sendRows,
         ...(state.sendImages ? { sendImages: true } : {}),
@@ -563,7 +563,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function newConversation(): void {
-    if (state.disposed || state.running || deps.commands.getState().access === 'viewer') return;
+    if (state.disposed || state.running || view().readOnly) return;
     finding.cancelRevision();
     clearConversation();
     persistRecord();
@@ -632,6 +632,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const search = finding.read();
     if (
       editor.access === 'viewer' ||
+      !finding.memberCurrent() ||
       ((search?.request.revision || search?.proposal) && search.visibility !== 'hidden') ||
       search?.running ||
       search?.replacement
@@ -641,7 +642,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function setSendRows(on: boolean): void {
-    if (state.disposed || (on && rowRestriction()) || state.sendRows === on) return;
+    if (state.disposed || view().readOnly || (on && rowRestriction()) || state.sendRows === on)
+      return;
     state.sendRows = on;
     persistRecord();
     notify();
@@ -649,7 +651,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function setSendImages(on: boolean): void {
     if (state.disposed || state.sendImages === on) return;
-    if (deps.commands.getState().access === 'viewer') return;
+    if (view().readOnly) return;
     if (on && imageRestriction()) return;
     state.sendImages = on;
     persistRecord();
@@ -708,7 +710,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function clearContinuation() {
-    if (state.disposed || state.running || deps.commands.getState().access === 'viewer') return;
+    if (state.disposed || state.running || view().readOnly) return;
     setReceipt(undefined);
     persistRecord();
     notify();

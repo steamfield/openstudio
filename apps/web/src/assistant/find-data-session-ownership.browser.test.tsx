@@ -2,11 +2,13 @@
 
 import { FIND_DATA_PROMPT, SYSTEM_PROMPT } from '@openstudio/assistant/loop';
 import { pendingTableProject } from '@openstudio/core/new-chart';
+import { StoreFolderChangedError } from '@openstudio/library/errors';
 import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { editorOver } from '../charts/geography-editor.test-support';
 import { OPENDATA_EXPIRED_COPY } from '../opendata/copy';
 import { openSessionOwner } from '../opendata/pending-owner';
 import { openStore } from '../store/open-store';
+import { createServedToken } from '../store/served-token';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import {
@@ -293,10 +295,10 @@ it('a second tab cannot send or clear an accepted request and a changed member l
   queryNetwork();
   const studio = await renderFindDataSession();
   const { session } = studio.read();
-  let value = 'member';
+  const token = createServedToken('member', async () => ({ status: 'changed' }));
   const owner = await openSessionOwner({
     location: { kind: 'server', host: 'studio.example' },
-    token: { currentToken: () => value, refreshToken: async () => value },
+    token,
   });
   if (!owner) throw new Error('Expected a member');
   session.reviewContextChanged(owner);
@@ -311,7 +313,7 @@ it('a second tab cannot send or clear an accepted request and a changed member l
   session.clearContinuation();
   expect(session.view().receipt?.request.brief).toEqual([QUESTION]);
   expect(model.bodies).toEqual(before);
-  value = 'someone else';
+  await expect(token.refreshToken('member')).rejects.toBeInstanceOf(StoreFolderChangedError);
   session.editorChanged();
   expect(session.view().receipt).toBeUndefined();
   expect(session.view().transcript.entries).toEqual([]);
@@ -357,4 +359,105 @@ it('revoking workspace access blocks sending but keeps the accepted request', as
   expect(session.view().transcript).toEqual(before);
   expect(session.view().receipt?.request.brief).toEqual([QUESTION]);
   expect(session.view().receipt?.sent).toBe(false);
+});
+
+async function memberReview(status: 'ready' | 'changed' | 'unavailable') {
+  await findDataKeys();
+  const model = stubFindDataModel([...proposalAnswers(), () => modelText('Ready.')]);
+  queryNetwork();
+  const studio = await renderFindDataSession();
+  const { session, editor } = studio.read();
+  const token = createServedToken('initial', async () =>
+    status === 'ready' ? { status, token: 'replacement' } : { status },
+  );
+  const owner = await openSessionOwner({
+    location: { kind: 'server', host: 'studio.example' },
+    token,
+  });
+  if (!owner) throw Error('Expected a member');
+  session.reviewContextChanged(owner);
+  await sendSessionFindData(studio);
+  await planReady(studio);
+  expect(await session.useProposal()).toBe(true);
+  session.setSendRows(true);
+  session.setSendImages(true);
+  const flush = () => editor.commandDeps.chart?.flush();
+  await flush();
+  const saved = () => studio.store.getAssistant(studio.id);
+  const before = await saved();
+  if (!before?.continuation) throw Error('Missing receipt');
+  return { session, editor, model, token, before, flush, saved };
+}
+
+it('a verified token rotation preserves the member record through the next Send', async () => {
+  const { session, token, before, flush, saved } = await memberReview('ready');
+  await token.refreshToken('initial');
+  session.editorChanged();
+  session.send('Are we ready?');
+  await expect.poll(() => session.view().running).toBe(false);
+  await flush();
+  expect(await saved()).toEqual({
+    ...before,
+    transcript: {
+      entries: [
+        ...before.transcript.entries,
+        { id: expect.any(String), role: 'you', text: 'Are we ready?' },
+        { id: expect.any(String), role: 'assistant', text: 'Ready.', status: 'done', changes: [] },
+      ],
+    },
+  });
+});
+
+it.each(['signed out', 'unverified', 'using another session'])(
+  'a member who is %s cannot send or overwrite the saved record',
+  async (reason) => {
+    const { session, editor, model, token, before, flush, saved } =
+      await memberReview('unavailable');
+    const sent = structuredClone(model.bodies);
+    if (reason === 'signed out')
+      editor.commandDeps.dispatch({ type: 'saveStopped', signedOut: true });
+    else if (reason === 'using another session')
+      session.reviewContextChanged(
+        await openSessionOwner({
+          location: { kind: 'server', host: 'studio.example' },
+          token: createServedToken('other', async () => ({ status: 'unavailable' })),
+        }),
+      );
+    else await token.refreshToken('initial');
+    session.editorChanged();
+    session.send('Are we ready?');
+    expect(session.view().running).toBe(false);
+    session.clearContinuation();
+    session.setSendRows(false);
+    await expect.poll(() => session.view().running).toBe(false);
+    await flush();
+    expect(model.bodies).toEqual(sent);
+    expect(editor.commandDeps.getState().assistant).toEqual(before);
+    expect(await saved()).toEqual(before);
+    expect(session.view().receipt?.request).toEqual(before.continuation);
+  },
+);
+
+it('a confirmed member change clears chat without a receipt and never saves that clear', async () => {
+  const { session, token, flush, saved } = await memberReview('changed');
+  session.clearContinuation();
+  await flush();
+  const before = await saved();
+  expect(session.view().transcript.entries).toHaveLength(1);
+  await expect(token.refreshToken('initial')).rejects.toBeInstanceOf(StoreFolderChangedError);
+  session.editorChanged();
+  expect(session.view().transcript.entries).toEqual([]);
+  session.newConversation();
+  await flush();
+  expect(await saved()).toEqual(before);
+});
+
+it('an injected accounts refresh refuses a different member on the same host', async () => {
+  const server = await accountsServer();
+  const { token } = await openStore();
+  if (!token) throw Error('Expected a served library.');
+  await server.signIn(server.accounts.member.email);
+  await expect(token.refreshToken(token.currentToken()).then(Boolean)).rejects.toBeInstanceOf(
+    StoreFolderChangedError,
+  );
 });

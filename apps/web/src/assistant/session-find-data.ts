@@ -40,7 +40,8 @@ export function createSessionFindData(host: FindDataHost) {
   let findDataView: FindDataView | undefined;
   let findDataRun: ReturnType<typeof createFindDataRun> | undefined;
   let findDataWaitingForOwner = false;
-  let owner: SessionOwner | null = null;
+  let owner: SessionOwner | undefined;
+  let membership: ReturnType<SessionOwner['access']> = 'current';
   let base: StudioProject | undefined;
   let reviewMessage: ReviewMessage | undefined;
   let replacementMessage: ReviewMessage | undefined;
@@ -145,17 +146,33 @@ export function createSessionFindData(host: FindDataHost) {
   }
 
   function reviewContextChanged(next: SessionOwner | null) {
-    if (owner && (next?.library !== owner.library || next.owner !== owner.owner)) {
-      endReview();
-      host.memberLeft();
+    if (owner && next && next.library !== owner.library) memberChanged();
+    if (membership !== 'changed') {
+      // Only the opening credential can confirm that a replacement belongs to this member.
+      if (next && !owner) owner = next;
+      membership = next && next.owner === owner?.owner ? 'current' : 'unverified';
     }
-    owner = next;
     host.notify();
   }
 
+  function memberChanged() {
+    if (membership === 'changed') return;
+    membership = 'changed';
+    host.memberLeft();
+  }
+
+  function memberCurrent() {
+    return (
+      membership === 'current' &&
+      !deps.commands.getState().signedOut &&
+      (!owner || owner.access() === 'current')
+    );
+  }
+
   function sync() {
-    if (deps.commands.getState().signedOut || (owner && !owner.current())) {
-      host.memberLeft();
+    if (owner?.access() === 'changed') memberChanged();
+    if (!memberCurrent()) {
+      state.activeAbort?.abort();
       if (findDataView) endReview();
       return;
     }
@@ -374,12 +391,7 @@ export function createSessionFindData(host: FindDataHost) {
   ) {
     const controller = new AbortController();
     const live = () =>
-      current() &&
-      !controller.signal.aborted &&
-      (!owner || owner.current()) &&
-      !deps.commands.getState().signedOut &&
-      !viewer() &&
-      unchanged();
+      current() && !controller.signal.aborted && memberCurrent() && !viewer() && unchanged();
     const run = beginSearch(controller, live);
     if (!run) return;
     if (revision) updateFindData({ pendingFollowUp: revision });
@@ -679,6 +691,7 @@ export function createSessionFindData(host: FindDataHost) {
     preview,
     cancelRevision,
     reviewContextChanged,
+    memberCurrent,
     hideReview,
     openReview: () => updateFindData({ visibility: 'open' }),
     confirmBrief(brief: string[]) {
