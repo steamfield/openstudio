@@ -1,21 +1,30 @@
 /** Leaving a chart for the library saves what is still unsaved, or says on the library that it could not. */
 
 import { chartProject } from '@openstudio/core/test/generate/charts';
-import { expect, test } from 'vitest';
+import { afterEach, expect, onTestFinished, test } from 'vitest';
+import { writeAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { holdAutosave, runPendingAutosave, saveStatus } from '../test/autosave';
 import { storedTitle } from '../test/chart-lock';
 import {
   captureProjectDownload,
+  documentMenu,
   documentTrigger,
   renameDocument,
   SAMPLE_TITLE,
 } from '../test/document-menu';
+import { network } from '../test/network/browser';
+import { holdStudioRequest } from '../test/network/studio-server';
+import { openedChartId } from '../test/opened-chart-id';
 import { failChartWrites, holdChartWrites, restoreChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
+
+// A failed save's file is held for the life of the page, so one left on the library screen would
+// still protect refresh in the next test.
+afterEach(() => writeAppNotice(null));
 
 /** Opens the seeded chart, then renames it while the browser refuses chart writes. */
 async function renameWithFailedSave(
@@ -31,6 +40,28 @@ async function renameWithFailedSave(
   await renameDocument(studio, title);
   await expect.element(status).toMatchTextContent(/^Not saved$/);
   return { studio, id: route.id };
+}
+
+/** The stored id of the chart titled `title`. */
+async function chartIdOf(title: string): Promise<string> {
+  const { store } = await openStore();
+  const chart = (await store.list()).find((entry) => entry.title === title);
+  if (!chart) throw new Error(`Expected ${title} in the library.`);
+  return chart.id;
+}
+
+/** Holds the open local chart's writes before they reach the server; returns their release. */
+function holdOpenChartWrites(): () => void {
+  const released = Promise.withResolvers<void>();
+  onTestFinished(() => released.resolve());
+  network.use(holdStudioRequest(`/charts/${openedChartId()}`, released.promise, { method: 'PUT' }));
+  return released.resolve;
+}
+
+async function dismissNotice(studio: Studio): Promise<void> {
+  const dismiss = studio.getByRole('button', { name: 'Dismiss notification', exact: true });
+  await dismiss.click();
+  await expect.element(dismiss).not.toBeInTheDocument();
 }
 
 async function backToAllCharts(studio: Studio): Promise<void> {
@@ -135,4 +166,114 @@ test('leaving for another chart with a failed last write tells the next library 
   await expect
     .element(studio.getByRole('button', { name: 'Download project', exact: true }))
     .toBeVisible();
+});
+
+test('refresh while the next chart opens protects the last write of the one left behind', async () => {
+  const studio = await renderStudio({ charts: [chartProject('column', { title: 'Other chart' })] });
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+  const other = await chartIdOf('Other chart');
+  const release = await holdChartWrites();
+  await renameDocument(studio, 'Still saving');
+  location.hash = `#/chart/${other}/visualize/refine`;
+  await expect
+    .element(studio.getByRole('button', { name: 'Still saving, document menu' }))
+    .not.toBeInTheDocument();
+  expect(canLeave()).toBe(false);
+  await release();
+  await expect
+    .element(studio.getByRole('button', { name: 'Other chart, document menu' }))
+    .toBeVisible();
+  await expect.poll(canLeave).toBe(true);
+});
+
+test('refresh stays protected until every chart left behind has finished saving', async () => {
+  const studio = await renderStudio({
+    store: 'local',
+    project: chartProject('column', { title: 'First chart' }),
+    charts: [chartProject('column', { title: 'Second chart' })],
+  });
+  await expect.element(documentMenu(studio, 'First chart')).toBeVisible();
+  const second = await chartIdOf('Second chart');
+  const releaseFirst = holdOpenChartWrites();
+  await renameDocument(studio, 'First renamed');
+  location.hash = `#/chart/${second}/visualize/refine`;
+  await expect.element(documentMenu(studio, 'Second chart')).toBeVisible();
+  const releaseSecond = holdOpenChartWrites();
+  await renameDocument(studio, 'Second renamed');
+  await backToAllCharts(studio);
+  expect(canLeave()).toBe(false);
+
+  releaseFirst();
+  await expect
+    .element(studio.getByRole('link', { name: 'First renamed', exact: true }))
+    .toBeVisible();
+  expect(canLeave()).toBe(false);
+
+  releaseSecond();
+  await expect
+    .element(studio.getByRole('link', { name: 'Second renamed', exact: true }))
+    .toBeVisible();
+  await expect.poll(canLeave).toBe(true);
+});
+
+test('a file held for the library protects refresh on every screen until it is dismissed', async () => {
+  const { studio } = await renameWithFailedSave('Lost on the way across', {
+    charts: [chartProject('column', { title: 'Other chart' })],
+  });
+  location.hash = `#/chart/${await chartIdOf('Other chart')}/visualize/refine`;
+  await expect.element(documentMenu(studio, 'Other chart')).toBeVisible();
+  expect(canLeave()).toBe(false);
+
+  await backToAllCharts(studio);
+  const download = studio.getByRole('button', { name: 'Download project', exact: true });
+  await expect.element(download).toBeVisible();
+  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
+  await expect
+    .element(studio.getByRole('heading', { name: 'New chart', exact: true }))
+    .toBeVisible();
+  expect(canLeave()).toBe(false);
+
+  history.back();
+  await expect.element(download).toBeVisible();
+  await dismissNotice(studio);
+  expect(canLeave()).toBe(true);
+});
+
+test('Back to an older notice with the same words offers no dismissed file and leaves refresh alone', async () => {
+  const { studio } = await renameWithFailedSave('Lost twice');
+  const lost = studio.getByText('Your latest edits to Lost twice were not saved.', { exact: true });
+  const download = studio.getByRole('button', { name: 'Download project', exact: true });
+  await backToAllCharts(studio);
+  await expect.element(download).toBeVisible();
+
+  await studio.getByRole('link', { name: SAMPLE_TITLE, exact: true }).click();
+  await expect.element(documentMenu(studio, SAMPLE_TITLE)).toBeVisible();
+  await renameDocument(studio, 'Lost twice');
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
+  await backToAllCharts(studio);
+  await expect.element(download).toBeVisible();
+  await dismissNotice(studio);
+  expect(canLeave()).toBe(true);
+
+  history.back();
+  await expect.element(documentMenu(studio, SAMPLE_TITLE)).toBeVisible();
+  history.back();
+  await expect.element(lost).toBeVisible();
+  await expect.element(download).not.toBeInTheDocument();
+  expect(canLeave()).toBe(true);
+});
+
+test('a deletion that replaces the unsaved file stops asking before refresh', async () => {
+  const { studio } = await renameWithFailedSave('Lost before a deletion');
+  await backToAllCharts(studio);
+  const download = studio.getByRole('button', { name: 'Download project', exact: true });
+  await expect.element(download).toBeVisible();
+  expect(canLeave()).toBe(false);
+  restoreChartWrites();
+
+  await studio.getByRole('button', { name: `Actions for ${SAMPLE_TITLE}`, exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
+  await expect.element(studio.getByText(`Deleted ${SAMPLE_TITLE}.`, { exact: true })).toBeVisible();
+  await expect.element(download).not.toBeInTheDocument();
+  expect(canLeave()).toBe(true);
 });

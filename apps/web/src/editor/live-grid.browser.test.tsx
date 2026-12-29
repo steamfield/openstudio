@@ -3,16 +3,21 @@ import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { pendingTableProject } from '@openstudio/core/new-chart';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { pastedProject } from '@openstudio/core/test/generate/projects';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { csvParse } from 'd3-dsv';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { parseAppRoute } from '../app/routes';
+import { openStore } from '../store/open-store';
 import { holdAutosave, runPendingAutosave } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
 import { goToStep } from '../test/data-step';
 import { renameDocument, retitled } from '../test/document-menu';
 import { cell, editCell, expectCell } from '../test/grid';
+import { network } from '../test/network/browser';
+import { localRoute, STUDIO_V1 } from '../test/network/studio-server';
+import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio } from '../test/studio';
 import { outsideWrite, type Studio } from './live-changes.test-support';
 
@@ -282,7 +287,10 @@ test('losing the lock keeps a typed value without writing it to the read-only ch
     .toBeVisible();
   await expectCell(studio, 'Bus', 1, '1200');
   expect(canLeave()).toBe(false);
-  await studio.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
+  // The refused edit has its own notice beside this one.
+  await recoveryNotice(studio)
+    .getByRole('button', { name: 'Dismiss notification', exact: true })
+    .click();
   expect(canLeave()).toBe(true);
 });
 
@@ -392,4 +400,59 @@ test('dismissing unsaved cell text keeps it out of the next library visit', asyn
     .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
     .toBeVisible();
   await expect.element(draft).not.toBeInTheDocument();
+});
+
+test('kept text protects refresh while the chart reopens, and in the library when it cannot', async () => {
+  const studio = await typing();
+  await outsideWrite(studio, transit(MAY_FIRST));
+  await expectKept(studio);
+  holdAutosave();
+  await renameDocument(studio, 'Mine');
+  await outsideWrite(studio, retitled(transit(MAY_FIRST), 'Theirs'));
+  await runPendingAutosave(studio);
+  const load = windowNotice(studio).getByRole('button', { name: 'Load the newer version' });
+  await expect.element(load).toBeVisible();
+  const asked = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<void>();
+  onTestFinished(() => answer.resolve());
+  const chartPath = `${STUDIO_V1}/charts/${openedChartId()}`;
+  network.use(
+    localRoute(
+      'GET',
+      (path) => path === chartPath,
+      async () => {
+        asked.resolve();
+        await answer.promise;
+        return new Response(null, { status: 500 });
+      },
+    ),
+  );
+  await load.click();
+  await asked.promise;
+  await expect.element(load).not.toBeInTheDocument();
+  expect(canLeave()).toBe(false);
+  answer.resolve();
+  const kept = studio.getByText("“1799” in Bus wasn't saved.", { exact: true });
+  await expect.element(kept).toBeVisible();
+  expect(canLeave()).toBe(false);
+});
+
+test('refresh protects rejected cell text after switching to another chart', async () => {
+  const studio = await renderStudio({
+    hash: '#/data',
+    project: transit(JAN_FIRST),
+    charts: [chartProject('column', { title: 'Other chart' })],
+  });
+  const { store } = await openStore();
+  const other = (await store.list()).find(({ title }) => title === 'Other chart');
+  if (!other) throw new Error('Expected the other chart in the library.');
+  await cell(studio, 'Bus', 1).dblClick();
+  await busEditor(studio).fill('17x');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(busEditor(studio)).toHaveValue('17x');
+  location.hash = `#/chart/${other.id}/data`;
+  await expect
+    .element(studio.getByRole('button', { name: 'Other chart, document menu' }))
+    .toBeVisible();
+  expect(canLeave()).toBe(false);
 });

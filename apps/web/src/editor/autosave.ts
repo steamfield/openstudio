@@ -25,6 +25,7 @@ import { useCellDrafts } from '../app/CellDrafts';
 import { installLeaveGuard } from '../app/leave-guard';
 import { type AppDownload, type AppNotice, readAppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
+import { guardUnload } from '../app/unload';
 import type { ChartSession, SaveResult } from '../charts/chart-session';
 import {
   attachOpened,
@@ -337,8 +338,30 @@ function useChartSave(
 }
 
 /**
+ * Warns before a reload loses the cell text kept in the editor's notice, for a viewer too, and
+ * hands that text to the library when the editor closes. It doesn't depend on the session: the
+ * text outlives a reload of the chart from the store, including one that fails.
+ */
+function useKeptCellText(latestState: RefObject<EditorState>): void {
+  const { setDrafts } = useCellDrafts();
+  useEffect(() => guardUnload(() => latestState.current.cellDraftNotice !== null), [latestState]);
+  useEffect(
+    () => () => {
+      // The grid's layout cleanup has already handed unfinished text to the editor.
+      const { cellDraftNotice, history } = latestState.current;
+      if (!cellDraftNotice) return;
+      const title = chartTitle(history.present.spec);
+      const id = crypto.randomUUID();
+      setDrafts((all) => [...all, { id, title, message: cellDraftNotice.message }]);
+    },
+    [latestState, setDrafts],
+  );
+}
+
+/**
  * Writes any unsaved edit when the editor leaves the chart, even one whose
  * save already failed, and reports a failed final write on the library.
+ * A reload asks first until that write settles.
  * Its cleanup runs before useChartLock's, so the lock waits for this write.
  */
 function useLeaveSave(
@@ -347,17 +370,11 @@ function useLeaveSave(
   write: () => Promise<boolean>,
   hasUnsavedEdits: () => boolean,
 ): void {
-  const { setDrafts } = useCellDrafts();
-  // A reload can tear down the page before the pagehide write finishes.
-  useLayoutEffect(() => {
+  // A reload can tear down the page before the pagehide write finishes. A passive effect, so on
+  // unmount this guard lasts until the cleanup below starts guarding the final write.
+  useEffect(() => {
     if (!session) return;
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (latestState.current.access !== 'owner' || !hasUnsavedEdits()) return;
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warnBeforeUnload);
-    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+    return guardUnload(() => latestState.current.access === 'owner' && hasUnsavedEdits());
   }, [session, latestState, hasUnsavedEdits]);
   useEffect(() => {
     if (!session) return;
@@ -375,21 +392,18 @@ function useLeaveSave(
     return () => {
       const next = parseAppRoute(location.hash);
       if (next.name === 'chart' && next.id === session.id) return;
-      // The grid's layout cleanup has already handed unfinished text to the editor.
-      const { cellDraftNotice, history } = latestState.current;
-      if (cellDraftNotice) {
-        const title = chartTitle(history.present.spec);
-        const id = crypto.randomUUID();
-        setDrafts((all) => [...all, { id, title, message: cellDraftNotice.message }]);
-      }
       // A viewer's dropped edits were reported when the lock was lost.
       if (latestState.current.access !== 'owner' || !hasUnsavedEdits()) return;
       const project = latestState.current.history.present;
-      void write().then((saved) => {
-        if (!saved) reportUnsavedLeave(project);
-      });
+      const stopGuarding = guardUnload(() => true);
+      // A failed write's notice guards its own file before this guard stops.
+      void write()
+        .then((saved) => {
+          if (!saved) reportUnsavedLeave(project);
+        })
+        .finally(stopGuarding);
     };
-  }, [session, latestState, write, hasUnsavedEdits, setDrafts]);
+  }, [session, latestState, write, hasUnsavedEdits]);
 }
 
 /** What {@link useAutosave} returns. */
@@ -414,6 +428,7 @@ export function useAutosave(
   access: ChartAccess,
 ): AutosaveHandle {
   const { write, hasUnsavedEdits, pendingWrite } = useChartSave(session, latestState, dispatch);
+  useKeptCellText(latestState);
   useLeaveSave(session, latestState, write, hasUnsavedEdits);
   const waiting = useRef<ChartSession | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);

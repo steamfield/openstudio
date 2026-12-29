@@ -2,8 +2,11 @@
  * The app's one notice channel. A notice rides on the current history entry so
  * the library reads it when it mounts, and an event tells a library that is
  * already on screen to read it now. A notice that carries a file to download
- * keeps that file in memory, since a history entry cannot hold a large one.
+ * keeps that file in memory, since a history entry cannot hold a large one, and
+ * a reload asks first while the file is held.
  */
+
+import { guardUnload } from './unload';
 
 /** A file the notice offers to download. */
 export interface AppDownload {
@@ -25,6 +28,14 @@ export const APP_NOTICE_EVENT = 'openstudio:app-notice';
 const channel = new EventTarget();
 /** The latest notice posted, with whether a library has shown it yet. Kept so its file survives Back. */
 let held: { notice: AppNotice; claimed: boolean } | null = null;
+let stopGuardingFile: (() => void) | null = null;
+
+/** Replaces the held notice. A reload asks first only when the new one has a file to lose. */
+function hold(notice: AppNotice | null): void {
+  stopGuardingFile?.();
+  stopGuardingFile = notice?.download ? guardUnload(() => true) : null;
+  held = notice && { notice, claimed: false };
+}
 
 function noticeInHistory(): AppNotice | null {
   const state: unknown = history.state;
@@ -57,15 +68,21 @@ export function claimAppNotice(): AppNotice | null {
   return readAppNotice();
 }
 
-/** Saves `notice` on the current history entry, without its file, or clears it with null. */
+/**
+ * Saves `notice` on the current history entry, without its file, or clears it with null.
+ * Dismissing or replacing the held notice drops its file too, so Back cannot offer it again.
+ */
 export function writeAppNotice(notice: AppNotice | null): void {
+  const shown = noticeInHistory();
+  if (shown && shown.message === held?.notice.message && notice?.message !== shown.message)
+    hold(null);
   history.replaceState(notice && { message: notice.message, undoChartId: notice.undoChartId }, '');
 }
 
 /** Saves `notice` and tells a mounted library to show it; the next library to open shows it otherwise, whether or not it has a file. */
 export function showAppNotice(notice: AppNotice): void {
   writeAppNotice(notice);
-  held = { notice, claimed: false };
+  hold(notice);
   channel.dispatchEvent(new Event(APP_NOTICE_EVENT));
 }
 
