@@ -135,7 +135,7 @@ it('I2 keeps the edited first question and follow-up until an explicit edit-only
     )
     .toEqual([
       `${income}\n\n${extra}`,
-      'Updated the title.Change chart type to BarShow all data labelsSet label prefix to “$”Set the title to “State incomes”Undo',
+      'Updated the title.Change chart type to BarShow all data labelsSet label prefix to “$”Set the title to “State incomes”AppliedUndo',
     ]);
   await button('Close the assistant').click();
   await expect

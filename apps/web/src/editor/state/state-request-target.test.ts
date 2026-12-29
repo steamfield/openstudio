@@ -1,11 +1,46 @@
 /** Checks request targeting independently of the open inspector and document history. */
 import { newProject } from '@openstudio/core/project';
+import { applyOk } from '@openstudio/core/test/fixtures/operation-assertions';
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { describe, expect, it } from 'vitest';
 import { editorState, titled } from '../../test/fixtures/editor-state-fixtures';
 import { editorReducer } from './state';
 
 describe('the request target', () => {
+  it('keeps a bar whose own color changed and drops it when Undo removes that color', () => {
+    const bars = refineProject('bar');
+    const part = { kind: 'series', name: 'Acme' } as const;
+    const recolored = applyOk(bars, 'colors.setSeriesColor', {
+      ref: part,
+      color: '#ff8800',
+      preserveOthers: true,
+    }).project;
+    const applied = editorReducer(editorState(bars), {
+      type: 'operationApplied',
+      project: recolored,
+      label: 'Set the Acme bar color to #ff8800',
+    });
+    const selected = editorReducer(applied, { type: 'partSelected', part });
+    const retitled = editorReducer(selected, {
+      type: 'operationApplied',
+      project: applyOk(recolored, 'text.set', { key: 'title', text: 'Income' }).project,
+      label: 'Set the title to “Income”',
+    });
+    const back = editorReducer(retitled, { type: 'undone' });
+    const removed = editorReducer(back, { type: 'undone' });
+    expect(
+      [retitled, back, removed].map(({ selectedPart, requestTarget }) => [
+        selectedPart,
+        requestTarget,
+      ]),
+    ).toEqual([
+      [part, part],
+      [part, part],
+      [null, { kind: 'missing', ref: part }],
+    ]);
+  });
+
   const table = newProject(
     tableSpec([{ Year: '2024', Rate: 10 }], { chrome: { title: 'Income' } }),
   );

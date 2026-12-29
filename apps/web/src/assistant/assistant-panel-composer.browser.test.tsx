@@ -15,7 +15,7 @@ import { holdChartLock } from '../test/chart-lock';
 import { delta, held, panel, replay } from './assistant-panel.test-support';
 import { forgetKey } from './keys/vault';
 
-const STOPPED = 'StoppedChanges so far are one undo step.';
+const STOPPED = 'Stopped. Nothing changed.';
 
 afterEach(async () => {
   await forgetKey('custom');
@@ -101,7 +101,9 @@ it('deltas append in order without changing earlier turns, and Stop returns focu
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log)
-    .toHaveTextContent('Set a titleUpdated the title.Set the title to “Assistant title”Undo');
+    .toHaveTextContent(
+      'Set a titleUpdated the title.Set the title to “Assistant title”AppliedUndo',
+    );
   await studio.request.fill('Explain');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
@@ -111,32 +113,32 @@ it('deltas append in order without changing earlier turns, and Stop returns focu
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst.Writing a reply',
+      'Set a titleUpdated the title.Set the title to “Assistant title”AppliedExplainFirst.Writing a reply',
     );
   live.push(delta(' Second.'));
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst. Second.Writing a reply',
+      'Set a titleUpdated the title.Set the title to “Assistant title”AppliedExplainFirst. Second.Writing a reply',
     );
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect.element(studio.request).toHaveFocus();
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      `Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst. Second.${STOPPED}`,
+      `Set a titleUpdated the title.Set the title to “Assistant title”AppliedUndoExplainFirst. Second.${STOPPED}`,
     );
   await studio.request.fill('Again');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      `Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst. Second.${STOPPED}AgainThinking`,
+      `Set a titleUpdated the title.Set the title to “Assistant title”AppliedExplainFirst. Second.${STOPPED}AgainThinking`,
     );
   next.end();
 });
 
-it('only the latest settled reply with changes offers Undo, and undo restores its whole step', async () => {
+it('only the reply whose step is current offers Undo, and undoing it hands Undo to the reply before', async () => {
   const second = title.exchanges.map(
     (exchange) => () =>
       sseResponse(
@@ -165,21 +167,23 @@ it('only the latest settled reply with changes offers Undo, and undo restores it
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'FirstUpdated the title.Set the title to “Assistant title”SecondUpdated again.Set the title to “Second title”Undo',
+      'FirstUpdated the title.Set the title to “Assistant title”SupersededSecondUpdated again.Set the title to “Second title”AppliedUndo',
     );
   await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect
     .element(studio.getByRole('button', { name: 'Assistant title, document menu', exact: true }))
     .toBeVisible();
   await expect
-    .element(studio.log.getByRole('button', { name: 'Undo', exact: true }))
-    .not.toBeInTheDocument();
+    .element(studio.log)
+    .toHaveTextContent(
+      'FirstUpdated the title.Set the title to “Assistant title”AppliedUndoSecondUpdated again.Set the title to “Second title”UndoneRedo',
+    );
   await studio.request.fill('No edits');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'FirstUpdated the title.Set the title to “Assistant title”SecondUpdated again.Set the title to “Second title”No editsNo changes.',
+      'FirstUpdated the title.Set the title to “Assistant title”AppliedUndoSecondUpdated again.Set the title to “Second title”UndoneRedoNo editsNo changes.',
     );
 });
 

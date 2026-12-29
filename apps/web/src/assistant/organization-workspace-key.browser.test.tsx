@@ -76,7 +76,7 @@ it('edits through the proxy and shows the whole weekly usage menu', async () => 
   await send(studio, 'Retitle it');
   await expect
     .element(studio.getByRole('log'))
-    .toHaveTextContent('Retitle itUpdated the title.Set the title to “Assistant title”Undo');
+    .toHaveTextContent('Retitle itUpdated the title.Set the title to “Assistant title”AppliedUndo');
   await expect
     .element(studio.getByRole('button', { name: 'Assistant title, document menu', exact: true }))
     .toBeVisible();
@@ -232,7 +232,7 @@ it('stops a workspace reply and hangs up the provider request', async () => {
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect
     .element(studio.getByRole('log'))
-    .toHaveTextContent('WaitStill thinking.StoppedChanges so far are one undo step.');
+    .toHaveTextContent('WaitStill thinking.Stopped. Nothing changed.');
   expect(
     requests
       .filter(({ path }) => path.endsWith('/assistant/turn'))

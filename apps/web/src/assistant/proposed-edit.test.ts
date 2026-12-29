@@ -33,6 +33,15 @@ it('a direct Highlight action only authorizes the name the author picked', () =>
   ).toEqual([undefined, 'This will mute the other bars.']);
 });
 
+it.each([
+  ['Highlight Acme and dim the other bars.', undefined],
+  ['Please highlight Acme, and fade the rest', undefined],
+  ['Highlight Acme and mute Beta', 'This will mute the other bars.'],
+  ['Highlight Acme and mute the others in the legend', 'This will mute the other bars.'],
+])('%s', (request, effect) => {
+  expect(colorEffect(request, call, bar, highlighted)).toBe(effect);
+});
+
 it('a color-only spec replacement cannot bypass review', () => {
   const replace = { name: 'document.replaceSpec', input: { spec: highlighted.spec } } as const;
   const after = applyOk(bar, replace.name, replace.input).project;

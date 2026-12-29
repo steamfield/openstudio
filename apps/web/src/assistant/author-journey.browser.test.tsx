@@ -234,7 +234,7 @@ it('an example request on accepted OpenData sends its previewed body, recovers f
   const reply = log.getByRole('article', { name: 'Assistant reply' });
   await expect
     .poll(() => reply.element().textContent)
-    .toBe(`The bar chart is ready.${CHANGES.join('')}Undo`);
+    .toBe(`The bar chart is ready.${CHANGES.join('')}AppliedUndo`);
   await expect.element(log).toHaveAttribute('aria-busy', 'false');
   expect(model.bodies[3]).toEqual(chartRequest);
   expect(toolResults(model.bodies[4])).toEqual([

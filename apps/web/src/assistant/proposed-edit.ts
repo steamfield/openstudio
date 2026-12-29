@@ -36,6 +36,11 @@ interface PendingColor {
   connection: Connection;
 }
 
+/** The only words after the name that also agree to muting everything else. */
+const MUTES_THE_REST =
+  /^,? and (mute|dim|fade|gr[ae]y out) (the (others|rest)|(all )?the other (bars|columns|lines|areas|points|dots|slices|series|marks))$/;
+
+/** Whether the author asked for this one highlight, with nothing left to interpret. */
 function explicitHighlight(author: string, names: readonly string[]) {
   if (names.length !== 1 || !names[0].trim()) return false;
   const words = author
@@ -43,8 +48,9 @@ function explicitHighlight(author: string, names: readonly string[]) {
     .toLowerCase()
     .replace(/[.!]$/, '')
     .replace(/^please\s+/, '');
-  const target = names[0].toLowerCase();
-  return words === `highlight ${target}` || words === `highlight ${target} and mute the others`;
+  const target = `highlight ${names[0].toLowerCase()}`;
+  if (!words.startsWith(target)) return false;
+  return !words.slice(target.length) || MUTES_THE_REST.test(words.slice(target.length));
 }
 
 /** Returns the additional effect of a validated operation, if it needs the author's approval. */

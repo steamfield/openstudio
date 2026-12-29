@@ -29,7 +29,7 @@ it('shows tokens between rounds and starts the meter over with a new conversatio
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleSet the title to “Assistant title”StoppedChanges so far are one undo step.Undo',
+      'Set a titleChanged 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied.Undo',
     );
   await expect.element(studio.request).toHaveValue('Draft for later');
   await expect.element(studio.request).toHaveFocus();
@@ -65,9 +65,7 @@ it('shows elapsed time for a silent request and lets Escape stop it outside IME 
   await vi.advanceTimersByTimeAsync(65000);
   await expect.element(studio.log.getByText('1m 05s', { exact: true })).toBeVisible();
   await studio.userEvent.keyboard('{Escape}');
-  await expect
-    .element(studio.log)
-    .toHaveTextContent('ExplainStoppedChanges so far are one undo step.');
+  await expect.element(studio.log).toHaveTextContent('ExplainStopped. Nothing changed.');
 });
 
 it('shows reported public data usage in the panel header', async () => {
