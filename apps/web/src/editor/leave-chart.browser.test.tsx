@@ -12,7 +12,7 @@ import {
   renameDocument,
   SAMPLE_TITLE,
 } from '../test/document-menu';
-import { failChartWrites, restoreChartWrites } from '../test/storage';
+import { failChartWrites, holdChartWrites, restoreChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -41,9 +41,12 @@ async function backToAllCharts(studio: Studio): Promise<void> {
     .toBeVisible();
 }
 
+function canLeave() {
+  return window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+}
+
 test('refresh asks before losing an edit during the autosave delay and stops asking once saved', async () => {
   const studio = await renderStudio();
-  const canLeave = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
   expect(canLeave()).toBe(true);
   holdAutosave();
   await renameDocument(studio, 'Saving before refresh');
@@ -51,6 +54,17 @@ test('refresh asks before losing an edit during the autosave delay and stops ask
   await runPendingAutosave(studio);
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
   expect(canLeave()).toBe(true);
+});
+
+test('refresh in the library protects an edit until the final write succeeds', async () => {
+  const studio = await renderStudio();
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+  const release = await holdChartWrites();
+  await renameDocument(studio, 'Still saving');
+  await backToAllCharts(studio);
+  expect(canLeave()).toBe(false);
+  await release();
+  await expect.poll(canLeave).toBe(true);
 });
 
 test('going back to the library saves an edit whose autosave failed', async () => {
@@ -89,6 +103,12 @@ test('the library offers the unsaved project for download when the last write fa
 
   await expect.poll(() => files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
   expect(JSON.parse(await files[0].text).spec.chrome.title).toBe('Lost on the way back');
+  expect(canLeave()).toBe(false);
+  await studio.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Download project' }))
+    .not.toBeInTheDocument();
+  expect(canLeave()).toBe(true);
 });
 
 test('leaving for another chart with a failed last write tells the next library screen', async () => {

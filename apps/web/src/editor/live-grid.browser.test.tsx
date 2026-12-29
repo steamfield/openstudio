@@ -46,6 +46,10 @@ function busEditor(studio: Studio) {
   return studio.getByRole('textbox', { name: 'Bus, row 1', exact: true });
 }
 
+function canLeave() {
+  return window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+}
+
 /** The recovery warning stays visible alongside any other editor notices. */
 function recoveryNotice(studio: Studio) {
   return windowNotice(studio).getByRole('status').filter({ hasText: "wasn't saved." });
@@ -171,6 +175,18 @@ test('a rejected draft closes when its row changes outside and is not tried agai
   await expectCell(studio, 'Bus', 1, '1250');
 });
 
+test('refresh protects interrupted cell text until the warning is dismissed', async () => {
+  const studio = await typing();
+  await outsideWrite(studio, transit(MAY_FIRST));
+  await expectKept(studio);
+  expect(canLeave()).toBe(false);
+  await recoveryNotice(studio)
+    .getByRole('button', { name: 'Dismiss notification', exact: true })
+    .click();
+  await expect.element(recoveryNotice(studio)).not.toBeInTheDocument();
+  expect(canLeave()).toBe(true);
+});
+
 test('kept text stays through another cell edit until the author dismisses it', async () => {
   const studio = await typing();
   await outsideWrite(studio, transit(MAY_FIRST));
@@ -265,7 +281,9 @@ test('losing the lock keeps a typed value without writing it to the read-only ch
     .element(studio.getByText("“1799” in Bus wasn't saved.", { exact: true }))
     .toBeVisible();
   await expectCell(studio, 'Bus', 1, '1200');
-  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  expect(canLeave()).toBe(false);
+  await studio.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
+  expect(canLeave()).toBe(true);
 });
 
 test('two interrupted edits keep both values without a long draft pushing the grid off screen', async () => {
@@ -344,6 +362,16 @@ test('an agent opening another chart keeps both rejected drafts with their own c
       "Unsaved cell edits in City trips“17x” in Bus wasn't saved.",
       "Unsaved cell edits in County trips“83x” in Bus wasn't saved.",
     ]);
+  expect(canLeave()).toBe(false);
+  const dismiss = studio.getByRole('button', { name: 'Dismiss notification', exact: true });
+  await dismiss.first().click();
+  await expect
+    .element(studio.getByText("“83x” in Bus wasn't saved.", { exact: true }))
+    .toBeVisible();
+  expect(canLeave()).toBe(false);
+  await dismiss.click();
+  await expect.element(dismiss).not.toBeInTheDocument();
+  expect(canLeave()).toBe(true);
 });
 
 test('dismissing unsaved cell text keeps it out of the next library visit', async () => {
