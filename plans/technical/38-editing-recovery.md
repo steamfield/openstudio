@@ -80,6 +80,28 @@ In a throwaway build, change only `AUTOSAVE_DELAY_MS` in [autosave.ts](../../app
 
 This is evidence that the delay matters for this small chart on a fast connection. It does not establish the safety or cost of a global change. Keep the existing delay for continuous input. If there is demand, try initiating a save at an explicit cell commit through the existing owner and revision checks. Measure write counts and responsiveness during rapid edits, and repeat with a slow server and a large chart. Keep the warning for outstanding writes. A change that increases churn without materially reducing the real exposure should be dropped.
 
+### What does changing save timing cost?
+
+Compare four builds on the same Chromium runner and five-row dataset. Retain the normal 350 ms delay in each. Use a clean disposable store for each build and storage mode. These are temporary diagnostics. No product change has landed.
+
+1. Run the shipped code unchanged.
+2. In [the unload guard](../../apps/web/src/editor/autosave.ts#L354), also start the existing write when showing the prompt.
+3. Instead add `if (result.ok) void commandDeps.chart?.flush();` immediately after [the grid applies an edit](../../apps/web/src/steps/data/grid/useCellEditing.ts#L139). Both Enter and blur reach this path.
+4. Limit that flush to the first successful cell commit after at least 350 ms without a successful commit. In the experiment a grid-local ref starts at negative infinity. Compare with `performance.now()` and advance the timestamp on each success. Subsequent edits still get ordinary autosave. No database schema change is needed.
+
+Double-click and commit the five Bus cells followed by the five Rail cells with Enter, using 3101 through 3110. Wait for Saved, compare [stored revisions](../../e2e/support/tabs.ts#L79) before and after, sum chart PUT body sizes, reload and verify all ten values. Then repeat the three single-edit early reloads, accepting any prompt. The rapid sequence is a stress case. It took 595–746 ms between first and last commits.
+
+| Build | Single edits retained after early reload | Browser revisions for ten quick edits | Server PUTs and total body bytes for ten quick edits |
+| --- | --- | --- | --- |
+| Shipped | 0/6, all prompted | 1 | 1, 2,725 bytes |
+| Start a write on the unload warning | 0/6, all prompted | 1 | 1, 2,725 bytes |
+| Flush each successful commit | 6/6, all saved before reload | 10 | 10, 27,212 bytes |
+| Flush the first commit, batch the rest | 6/6, all saved before reload | 2 | 2, 5,444 bytes |
+
+All ten rapid edits survived in every build when the author waited for Saved. One run per build and store. The early reloads followed isolated edits. The test did not reload midway through a burst. Revisions and bytes are measured write costs, not estimates of ordinary use. Large charts, slower connections and competing writes could change the result.
+
+**Preferred experiment if we proceed.** Save the first explicit edit promptly through the existing writer and leave continuous input batched. A single change can benefit without adding a second copy. The tradeoff is an extra full-chart write per rapid burst while later edits still depend on the warning. Do not apply it to every keystroke. Before landing, check cost on a large chart, repeat on a delayed connection, reload after the second edit, and verify rejection, lock loss and a newer agent revision. Keep timing policy with autosave rather than duplicating the interval in the grid. Retain the shipped behavior if the common path becomes slower or conflicts become more frequent.
+
 ### Separate tests for failures and forced termination
 
 1. In a disposable folder, rename City trips to **Control**, press Enter, wait for Saved and reload. Confirm the name in the editor and the file. A mismatch here is a release blocker.
@@ -89,6 +111,14 @@ This is evidence that the delay matters for this small chart on a fast connectio
 5. Repeat an ordinary fast rename and reload without network faults. A failure confined to forced termination or choosing to leave after a warning has a different priority. Verify that canceling a prompt never loses an edit.
 
 [Autosave](../../apps/web/src/editor/autosave.ts#L42) waits 350 ms for ordinary edits. The [owner guard](../../apps/web/src/editor/autosave.ts#L351) warns on unsaved changes, and [pagehide and hidden tabs](../../apps/web/src/editor/autosave.ts#L450) attempt an asynchronous save. A dismissed dialog or a successful local recovery write cannot confer **Saved** status.
+
+### What can we reuse?
+
+Apply a proportional test. For a small change with no new state, reproduce the failure, demonstrate the improvement, and check the cost on common paths. The annual cost calculation below applies to a new recovery feature. It is unnecessary for a wording fix or a small correction to existing logic.
+
+- **Commit an accepted edit sooner.** [The grid](../../apps/web/src/steps/data/grid/useCellEditing.ts#L139) already gets the operation result, and [the editor supplies a flush command](../../apps/web/src/editor/EditorProvider.tsx#L354). It can reuse the same [owner check](../../apps/web/src/editor/autosave.ts#L242), [revision-aware writer and pending queue](../../apps/web/src/charts/chart-session.ts#L312). No second store or restore UI is involved. Each completed write still serializes the chart and advances the revision. The queue combines pending work only while an earlier save is in flight.
+- **Recover uncommitted text.** The ordinary chart writer cannot save a rejected value. If the issue is losing an existing notice after a reload, start with an explicit lifetime warning or copy action. If a reload must preserve it, compare tab-scoped text recovery with persistent storage, including the cost of retaining sensitive text.
+- **Recover an unsaved chart.** [The current IndexedDB write](../../apps/web/src/store/indexeddb-store.ts#L146) replaces the authoritative chart and updates its revision. A separate draft would need its own identity, lifetime and resolution rules. Reusing the database library saves connection and transaction work. It does not settle which version to restore.
 
 ### When would a second copy pay for itself?
 
