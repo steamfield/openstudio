@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phase 1: all four lanes merged and reviewed; the review's fixes are running, then the full gate again.
+Progress: phase 1: lanes and review fixes merged; the full gate is running before the tag.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -201,6 +201,7 @@ Depends on: phase 4
 - 1/c: accepted reporting repeat counts without the operation's “Sum them” advice, no line option when the chart is already that line, and gap notices only at observed dates.
 - Phase 1 gate: one failure, an arrow in the period guidance (`design-rules.test.ts`), reworded. Everything else passed.
 - Phase 1 review: four blockers (a numeric Time column can't support a figure; a supported figure is refused after “in” or a comma; imports don't list a lost table sort, total row or small multiples; an individual color can't be reset once its bar leaves the data) and two follow-ups (changing Labels drops individual colors without a notice; the social-size retry in `import-plan.ts` has no stop). All six accepted. An unaccepted year goes through the ordinary column check, so a measure that happens to hold 2023 supports “in 2023”, as it did before this work.
+- Phase 1 fixes merged. `import-plan.ts` stops a repeated size reset, with no test because no real input reaches it. A bar that left the data keeps its name and Reset in Refine, and `columns.set` reports only lost individual colors, as before for notes, highlights and sorts.
 - 1/d broke `hand-editable-refine.browser.test.tsx`, outside its filtered run: `hand-editable.ts` sends each tool's first accepted example, and 1/d had put `preserveOthers` first. The plain example is first again, and the exact and reset forms are both listed.
 - 1/a lane review: two blockers (a finished consent restarts a revision the author left, and pasting a key drops a finished plan) and three follow-ups (a damaged return empties the search box, `session.connectOpenData` has no production caller, the hook is one 205-line function). All five accepted and sent back on `deliver/assistant-tray-1a-fix`, with the lane's ownership widened to the files they touch.
 - 1/b: accepted rejecting any SQL the reader can't settle, and observed coverage as distinct years. The orchestrator replaced its hand-written SHA-256 with `@noble/hashes` (already in the lockfile), passed the turn's remaining calls and `acceptedPublicSource` through `loop.ts`, and moved the candidate case onto `runReply`. The accepted source reaches `assistant-preview.ts`, `session-reply.ts` and `session-candidates.ts` in the phase 2 scaffold. Observed years go to the model with rows off, so 3/c's disclosure has to name the period.
