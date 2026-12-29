@@ -53,7 +53,7 @@ it('shows coverage, limitations and columns before using the selected dataset', 
   await expect
     .element(detail)
     .toHaveTextContent(
-      'EnergyEIARows23,232Period1900–2025EveryannualGeographynationalEnergy by country.LimitationsSome countries have gaps.ColumnsNameTypeSample valuescountryTextWorld, US, UKyearNumber2015otherunknownnullThis saves a draft. The assistant needs OpenData and a model provider. Nothing goes to the model until you press Send. You can also paste a table without connecting.Use this dataset',
+      'EnergyEIARows23,232Period1900–2025EveryannualGeographynationalEnergy by country.LimitationsSome countries have gaps.ColumnsNameTypeSample valuescountryTextWorld, US, UKyearNumber2015otherunknownnullThis creates an empty draft. To get rows, connect OpenData and a model provider in the assistant, press Send, then choose Use this data. Nothing goes to the model until you press Send. You can also paste a table into the draft without connecting.Use this dataset',
     );
   await detail.getByRole('button', { name: 'Use this dataset', exact: true }).click();
   await expect.element(view.getByRole('status', { name: 'Used' })).toHaveTextContent('Energy');

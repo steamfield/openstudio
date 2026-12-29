@@ -125,8 +125,9 @@ export function DatasetDetail({ dataset, onUse }: DatasetDetailProps) {
       ) : null}
       <footer className="border-line-strong grid gap-2 border-t pt-4">
         <p className="demo-hint">
-          This saves a draft. The assistant needs OpenData and a model provider. Nothing goes to the
-          model until you press Send. You can also paste a table without connecting.
+          This creates an empty draft. To get rows, connect OpenData and a model provider in the
+          assistant, press Send, then choose Use this data. Nothing goes to the model until you
+          press Send. You can also paste a table into the draft without connecting.
         </p>
         <button type="button" className="demo-option justify-self-start" onClick={onUse}>
           Use this dataset

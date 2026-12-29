@@ -1,9 +1,12 @@
-/** Exercises Back up all and Import projects for charts: downloads, project filing, imported counts, the Just imported links and filter, unreadable files, full stores and refused selections. */
+/** Exercises Back up all and Import projects for charts: downloads, project filing, the question before a ZIP adds copies, imported counts, the Just imported links and filter, unreadable files, full stores and refused selections. */
 
 import { serializeProject } from '@openstudio/core/project';
 import { chartProject } from '@openstudio/core/test/generate/charts';
-import { strFromU8, unzipSync } from 'fflate';
-import { expect, onTestFinished, test } from 'vitest';
+import { recordFor } from '@openstudio/library/chart-record';
+import { EXAMPLES_ID } from '@openstudio/library/projects';
+import type { ChartStore } from '@openstudio/library/types';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { announceLibraryChange } from '../charts/library-events';
 import { openStore } from '../store/open-store';
 import { SAMPLE_TITLE } from '../test/document-menu';
@@ -11,6 +14,7 @@ import { failChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import {
   captureBinaryDownloads,
+  importCopies,
   jsonFile,
   sampleBackupName,
   uploadProjects,
@@ -57,6 +61,40 @@ async function importTitles(studio: Studio, titles: string[]) {
 
 function importedFile(title: string) {
   return jsonFile(`${title}.studio.json`, serializeProject(chartProject('line', { title })));
+}
+
+function zipFile(name: string, title: string) {
+  const bytes = zipSync({
+    'chart.studio.json': strToU8(serializeProject(chartProject('line', { title }))),
+  });
+  return new File([bytes], name, { type: 'application/zip' });
+}
+
+const COPIES_TITLE = 'Add copies from this ZIP?';
+const COPIES_TEXT = `${COPIES_TITLE}Charts and projects in a ZIP are added as copies, even if you have imported it before. Nothing already in your library is replaced.Themes identical to ones you already have are skipped.`;
+
+function copiesDialog(studio: Studio) {
+  return studio.getByRole('dialog', { name: COPIES_TITLE, exact: true });
+}
+
+/** Opens a library with no charts listed, after `arrange` puts anything it hides in the store. */
+async function emptyLibrary(arrange?: (store: ChartStore) => Promise<unknown>) {
+  const studio = await renderStudio({
+    hash: '#/',
+    empty: true,
+    beforeMount: async () => {
+      await arrange?.((await openStore()).store);
+    },
+  });
+  // The first-run intake shows only once the library has loaded.
+  await expect
+    .element(studio.getByRole('heading', { name: 'Make your first chart', exact: true }))
+    .toBeVisible();
+  return studio;
+}
+
+async function storedTitles() {
+  return (await storedCharts()).map(({ title }) => title).sort();
 }
 
 test('Back up all and Import projects are enabled on the library', async () => {
@@ -355,6 +393,125 @@ test('Back up all carries project filing, and importing the backup files the cop
   ]);
 });
 
+test('importing the same ZIP again asks again before adding another copy', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const backup = [zipFile('backup.zip', 'From the ZIP')];
+  await uploadProjects(studio, backup);
+  const dialog = copiesDialog(studio);
+  await expect.element(dialog).toHaveTextContent(`${COPIES_TEXT}CancelImport copies`);
+  await dialog.getByRole('button', { name: 'Import copies', exact: true }).click();
+  await expect.element(justImported(studio)).toBeVisible();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(await storedTitles()).toEqual(['From the ZIP', SAMPLE_TITLE].sort());
+
+  await importCopies(studio, backup);
+  await expect.poll(storedTitles).toEqual(['From the ZIP', 'From the ZIP', SAMPLE_TITLE].sort());
+});
+
+test('a selection of ZIPs and project files asks once, and Cancel imports none of it', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const mixed = [
+    importedFile('Loose file'),
+    zipFile('part-1.zip', 'First part'),
+    zipFile('part-2.ZIP', 'Second part'),
+  ];
+  await uploadProjects(studio, mixed);
+  const dialog = copiesDialog(studio);
+  await expect
+    .element(dialog)
+    .toHaveTextContent(
+      `${COPIES_TEXT}Your choice applies to all 3 selected files.CancelImport copies`,
+    );
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(await storedTitles()).toEqual([SAMPLE_TITLE]);
+
+  await importCopies(studio, mixed);
+  await expect
+    .element(justImported(studio).getByText('Just imported 3 charts', { exact: true }))
+    .toBeVisible();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(await storedTitles()).toEqual(
+    ['First part', 'Loose file', 'Second part', SAMPLE_TITLE].sort(),
+  );
+});
+
+test('a ZIP imports into an empty library without asking', async () => {
+  const studio = await emptyLibrary();
+  await uploadProjects(studio, [zipFile('backup.zip', 'From the ZIP')]);
+  await expect
+    .element(justImported(studio).getByText('Just imported 1 chart', { exact: true }))
+    .toBeVisible();
+  await expect.element(copiesDialog(studio)).not.toBeInTheDocument();
+  expect(await storedTitles()).toEqual(['From the ZIP']);
+});
+
+/** Stores one chart for a case to put somewhere the All charts list leaves out. */
+async function storeChart(store: ChartStore): Promise<string> {
+  const project = chartProject('line', { title: 'Out of sight' });
+  const record = recordFor(project, null, Date.now());
+  await store.put({ meta: record, body: serializeProject(project) });
+  return record.id;
+}
+
+test.each<[string, (store: ChartStore) => Promise<unknown>]>([
+  ['a chart in Trash', async (store) => store.delete(await storeChart(store), Date.now())],
+  [
+    'a chart in Examples',
+    async (store) => store.projects.move(await storeChart(store), EXAMPLES_ID),
+  ],
+  [
+    'an archived project',
+    async (store) => {
+      const { id } = await store.projects.create({ name: 'Last year' });
+      await store.projects.update(id, { archived: true });
+    },
+  ],
+])('a ZIP asks before importing when the library holds only %s', async (_, arrange) => {
+  const studio = await emptyLibrary(arrange);
+  await uploadProjects(studio, [zipFile('backup.zip', 'From the ZIP')]);
+  await expect.element(copiesDialog(studio)).toBeVisible();
+  expect(await storedTitles()).not.toContain('From the ZIP');
+});
+
+function failChartList() {
+  return vi.spyOn(IDBObjectStore.prototype, 'getAll').mockImplementation(() => {
+    throw new DOMException('Could not read the library', 'UnknownError');
+  });
+}
+
+/** Fails the project list alone: a chart list reads the catalogue beside the chart metadata. */
+function failProjectList() {
+  const get = IDBObjectStore.prototype.get;
+  return vi.spyOn(IDBObjectStore.prototype, 'get').mockImplementation(function (
+    this: IDBObjectStore,
+    key,
+  ) {
+    if (this.name === 'catalogue' && !this.transaction.objectStoreNames.contains('meta'))
+      throw new DOMException('Could not read the projects', 'UnknownError');
+    return get.call(this, key);
+  });
+}
+
+test.each([
+  ['charts', failChartList],
+  ['projects', failProjectList],
+])('a ZIP asks before importing when the %s could not be read', async (what, fail) => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  const studio = await emptyLibrary();
+  const reads = fail();
+  onTestFinished(() => reads.mockRestore());
+  announceLibraryChange('any-chart');
+  await expect
+    .element(studio.getByRole('alert').filter({ hasText: `Could not load your ${what}` }))
+    .toBeVisible();
+  await uploadProjects(studio, [zipFile('backup.zip', 'From the ZIP')]);
+  await expect.element(copiesDialog(studio)).toBeVisible();
+  reads.mockRestore();
+  expect(await storedTitles()).toEqual([]);
+});
+
 test('library refreshes title and edited time when another tab announces a library change', async () => {
   const studio = await renderStudio({ hash: '#/' });
   const sampleLink = studio.getByRole('link', { name: SAMPLE_TITLE, exact: true });
@@ -442,6 +599,22 @@ test('selecting more than 500 files refuses the whole selection with one notice'
     )
     .toBeVisible();
   await expect.element(studio.getByText('1 chart', { exact: true })).toBeVisible();
+});
+
+test('selecting more than 500 ZIPs refuses them without asking about copies', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  await uploadProjects(
+    studio,
+    Array.from({ length: 501 }, (_, index) => new File([], `part-${index + 1}.zip`)),
+  );
+  await expect
+    .element(
+      studio.getByText('Import accepts at most 500 files at once; 501 were selected.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(copiesDialog(studio)).not.toBeInTheDocument();
 });
 
 test('thirty-seven refused files show the count as the title and list ten with the rest counted', async () => {

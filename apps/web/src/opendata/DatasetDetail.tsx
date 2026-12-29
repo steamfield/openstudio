@@ -141,8 +141,9 @@ export function DatasetDetail({ dataset, pending, disabled, failure, onUse }: Da
       </div>
       <footer className="grid shrink-0 gap-2 border-t border-line-strong bg-canvas px-6 py-4">
         <p id={setupId} className="type-caption text-muted">
-          This saves a draft. The assistant needs OpenData and a model provider. Nothing goes to the
-          model until you press Send. You can also paste a table without connecting.
+          This creates an empty draft. To get rows, connect OpenData and a model provider in the
+          assistant, press Send, then choose Use this data. Nothing goes to the model until you
+          press Send. You can also paste a table into the draft without connecting.
         </p>
         {failure && (
           <Notice tone="danger" title="Could not create the chart">

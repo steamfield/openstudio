@@ -12,6 +12,8 @@ export interface BackupStripProps {
   onBackupAll: () => void;
   /** Receives selected project files and backup zip archives to import. */
   onImportFiles: (files: File[]) => void;
+  /** Asks before a zip adds copies; true when the library holds something or could not be read. */
+  confirmsCopies: boolean;
   /** Disables Back up all while a backup archive is being built. */
   isBackingUp?: boolean;
   /** Disables Import projects while an import is running. */
@@ -22,6 +24,7 @@ export interface BackupStripProps {
 export function BackupStrip({
   onBackupAll,
   onImportFiles,
+  confirmsCopies,
   isBackingUp,
   isImporting,
 }: BackupStripProps): JSX.Element {
@@ -32,7 +35,11 @@ export function BackupStrip({
       <Button isDisabled={isBackingUp} onPress={onBackupAll}>
         Back up all
       </Button>
-      <ImportProjects isDisabled={isImporting} onFiles={onImportFiles} />
+      <ImportProjects
+        isDisabled={isImporting}
+        confirmsCopies={confirmsCopies}
+        onFiles={onImportFiles}
+      />
     </div>
   );
 }
