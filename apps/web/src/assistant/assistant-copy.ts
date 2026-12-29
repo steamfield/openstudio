@@ -188,11 +188,26 @@ export const FIND_DATA_REQUEST_COPY = 'Data request';
 
 /** A new public preview is separate from sharing the chart's current rows. */
 export const REVISION_PRIVACY_COPY =
-  'For data changes, the model can review the saved query and up to 50 public preview rows. OpenData receives searches and queries.';
+  'A data change can send saved SQL and parameters to the model. OpenData may receive searches and SQL. The model may see up to 50 public preview rows.';
 
-/** Names the services that receive a find-data request and what each receives. */
-export function findDataPrivacyCopy(provider: string): string {
-  return `Your question, the dataset names and the queries the assistant writes go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to ${provider}.`;
+/** Separates the initial data question from optional public searches and previews. */
+export function findDataPrivacyCopy(
+  provider: string,
+  {
+    workspace,
+    revision,
+    followUp,
+  }: { workspace?: boolean; revision?: boolean; followUp?: boolean } = {},
+): string {
+  const destination = workspace
+    ? `to ${provider} through this workspace’s server`
+    : `directly to ${provider}`;
+  const first = followUp
+    ? 'Send passes your follow-up and any retained review history'
+    : revision
+      ? 'Reviewing a data change sends your question, saved SQL and parameters'
+      : 'Find data sends your question, dataset facts, column names and types';
+  return `${first} ${destination}. OpenData may receive searches and SQL. The model may then see metadata, up to 5 samples per column and up to 50 public preview rows.`;
 }
 
 /** Find-data endings describe the search and never imply chart edits or row sharing. */
