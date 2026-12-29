@@ -46,19 +46,27 @@ function pointRows(project: StudioProject) {
   return 'points' in project.spec ? project.spec.points?.data : undefined;
 }
 
-/** Whether the next round still belongs to the granted context. */
-export function sameRowContext(grant: RowGrant, current: RowGrant): boolean {
-  const before = grant.connection;
-  const now = current.connection;
+/**
+ * Reopening the panel can recreate the same provider connection.
+ * Neither a new endpoint nor a different model inherits a pending decision.
+ */
+export function sameConnection(before: Connection, now: Connection): boolean {
   return (
-    grant.session === current.session &&
-    grant.conversation === current.conversation &&
     before.state === 'connected' &&
     now.state === 'connected' &&
     before.key.provider === now.key.provider &&
     before.key.baseUrl === now.key.baseUrl &&
     before.organization === now.organization &&
-    before.model === now.model &&
+    before.model === now.model
+  );
+}
+
+/** Whether the next round still belongs to the granted context. */
+export function sameRowContext(grant: RowGrant, current: RowGrant): boolean {
+  return (
+    grant.session === current.session &&
+    grant.conversation === current.conversation &&
+    sameConnection(grant.connection, current.connection) &&
     grant.project.source === current.project.source &&
     grant.project.dataOrigin === current.project.dataOrigin &&
     pointRows(grant.project) === pointRows(current.project)

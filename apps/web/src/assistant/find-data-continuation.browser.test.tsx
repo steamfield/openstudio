@@ -508,8 +508,10 @@ it.each(['Retry', 'Redo'])(
     editor.undo();
     editor.undo();
     await expect.poll(() => session.view().receipt?.status).toBe('withdrawn');
+    expect(session.failedRequest()).toBeUndefined();
     editor.redo();
     await expect.poll(() => session.view().receipt).toBeUndefined();
+    expect(session.failedRequest()).toBeUndefined();
   },
 );
 
@@ -650,4 +652,24 @@ it('Retry after reopening a failed receipt stays edit-only and resolves it', asy
   await expect.poll(() => reopened.view().running).toBe(false);
   expect(model.bodies[4]).toEqual(model.bodies[3]);
   expect(reopened.view().receipt).toBeUndefined();
+});
+
+it('editing a failed continuation keeps the accepted rows and the edit-only tools', async () => {
+  const { request, button, model, panel, ask } = await rentReview(
+    () => Response.json({ error: { message: 'Invalid request' } }, { status: 400 }),
+    () => modelText('Finished.'),
+  );
+  await button('Use this data').click();
+  await expect.element(request).toHaveValue(QUESTION);
+  await ask('Title the chart');
+  await button('Edit request').click();
+  await expect.element(request).toHaveValue('Title the chart');
+  await expect.element(button('Change data')).toBeVisible();
+  await ask('Title it Rent');
+  await expect.element(panel.getByText('Finished.', { exact: true })).toBeVisible();
+  expect(model.bodies[4].tools).toEqual(model.bodies[3].tools);
+  expect(model.bodies[4].tools.map((tool) => tool.function.name)).not.toContain('revise_opendata');
+  expect(model.bodies[4].messages.at(-1)?.content).toContain(
+    'The data change is complete: 9 rows and 2 columns are in the chart. Edit the chart with them.\n\nAuthor request:\nTitle it Rent',
+  );
 });

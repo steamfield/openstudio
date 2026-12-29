@@ -163,6 +163,7 @@ function SessionProbe({ ready }: { ready(value: SessionScreen): void }) {
         onModel={session.chooseModel}
         value={draft}
         onChange={setDraft}
+        onDiscard={() => setDraft('')}
         context={waiting ? `Dataset: ${waiting.summary.name}` : undefined}
         disabled={view.readOnly || !waiting}
         running={view.running}

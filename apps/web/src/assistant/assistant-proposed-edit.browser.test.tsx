@@ -2,10 +2,14 @@
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it } from 'vitest';
+import { accountsServer } from '../test/local-server';
 import { modelText, modelTools, stubCustomModel } from '../test/network/models';
+import { enableAssistant } from '../test/organization-assistant';
+import { renderStudio } from '../test/studio';
 import { connectedSession, liveEditorDeps, sentBody } from './assistant-session.test-support';
 import { connected } from './conversation.test-support';
 import { forgetKey } from './keys/vault';
+import { CHAT, close, open, send } from './organization.test-support';
 
 afterEach(async () => {
   await forgetKey('custom');
@@ -234,4 +238,27 @@ it('canceling review after Undo keeps the earlier change undone in the next requ
     content:
       '[This reply ended before it finished: Color change canceled. These changes were applied, then the author undid them: Set the title to “Regional sales”.]',
   });
+});
+
+it('reopening a served library panel keeps the same model’s waiting color edit undoable', async () => {
+  const server = await accountsServer({ as: 'member', provider: true });
+  await enableAssistant(server);
+  const studio = await renderStudio({ project: sales });
+  const frames = await modelTools([highlight('South')]).text();
+  await server.provider.queue(CHAT, { frames: [frames] });
+  const log = (await open(studio)).getByRole('log');
+  await send(studio, request);
+  const apply = log.getByRole('button', { name: 'Apply', exact: true });
+  await expect.element(apply).toBeEnabled();
+  const undo = studio.getByRole('main', { name: 'Canvas' }).getByRole('button', { name: 'Undo' });
+  await expect.element(undo).toBeDisabled();
+  await close(studio);
+  await open(studio);
+  await apply.click();
+  await expect
+    .element(log)
+    .toHaveTextContent(`${request}Changed 1 setting.Highlight SouthAppliedUndo`);
+  await expect.element(undo).toHaveAccessibleDescription('Assistant: Highlight South');
+  await undo.click();
+  await expect.element(undo).toBeDisabled();
 });

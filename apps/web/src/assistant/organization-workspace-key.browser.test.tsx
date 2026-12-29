@@ -324,11 +324,21 @@ it('rechecks workspace policy before sharing from an already open panel', async 
 });
 
 it.each([
-  [1, 'Couldn’t check this chart’s sharing choice, so nothing was sent. Try again.'],
-  [2, 'Couldn’t check this chart’s sharing choice, so the reply stopped. Try again.'],
+  [1, 'chart', 'Couldn’t check this chart’s sharing choice, so nothing was sent. Try again.'],
+  [2, 'chart', 'Couldn’t check this chart’s sharing choice, so the reply stopped. Try again.'],
+  [
+    1,
+    'workspace',
+    'Couldn’t check this workspace’s sharing settings, so nothing was sent. Try again.',
+  ],
+  [
+    2,
+    'workspace',
+    'Couldn’t check this workspace’s sharing settings, so the reply stopped. Try again.',
+  ],
 ] as const)(
-  'reports a failed sharing read before round %i and sends nothing on that round',
-  async (round, message) => {
+  'reports a failed sharing read before round %i for the %s and sends nothing on that round',
+  async (round, scope, message) => {
     const { server, studio } = await setup();
     await server.provider.queue(CHAT, {
       frames: title.exchanges[0].events.map(({ frame }) => frame),
@@ -342,7 +352,10 @@ it.each([
     network.use(
       refuseRequests(
         'GET',
-        (path) => path.startsWith('/_studio/v1/charts/') && path.endsWith('/assistant'),
+        (path) =>
+          scope === 'workspace'
+            ? path === '/_studio/v1/assistant'
+            : path.startsWith('/_studio/v1/charts/') && path.endsWith('/assistant'),
         { status: 503 },
         () => ++reads === round,
       ),
@@ -371,3 +384,28 @@ it.each([
     ).toEqual(round === 1 ? [] : [expect.objectContaining({ model: DEEPSEEK, stream: true })]);
   },
 );
+
+it('reports unavailable workspace sharing settings before suggesting charts and pauses rows', async () => {
+  const { server, studio } = await setup();
+  await studio.getByRole('link', { name: 'Data', exact: true }).click();
+  const panel = await open(studio);
+  const options = await openSentOptions(studio);
+  await options.getByText('Send rows for this chart', { exact: true }).click();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(panel.getByText('Rows on for this chart', { exact: true })).toBeVisible();
+  network.use(refuseRequests('GET', (path) => path === '/_studio/v1/assistant', { status: 503 }));
+  await panel.getByRole('textbox', { name: 'Request', exact: true }).fill('Show the trend');
+  await panel.getByRole('button', { name: 'Suggest from this request', exact: true }).click();
+  await expect
+    .element(
+      panel.getByText(
+        'Couldn’t check this workspace’s sharing settings, so nothing was sent. Try again.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(panel.getByRole('button', { name: 'What is sent: no rows', exact: true }))
+    .toBeVisible();
+  expect((await server.provider.requests()).filter(({ path }) => path === CHAT)).toEqual([]);
+});

@@ -334,3 +334,24 @@ it('keeps the host answer through a completed shared edit and discards later mod
     { role: 'assistant', content: `Region from 2023 to 2024. ${answer}` },
   ]);
 });
+
+it('a failed local comparison offers no model request to edit', async () => {
+  const { bodies } = stubCustomModel([]);
+  const project = newProject(tableSpec([...rows, rows[0]]));
+  const studio = await renderStudio({ project });
+  await connectEndpoint(studio);
+  await studio.getByRole('button', { name: 'Compare values', exact: true }).click();
+  await studio.getByRole('button', { name: 'Calculate', exact: true }).click();
+  const log = studio.getByRole('log');
+  await expect
+    .element(
+      log.getByText('More than one row has the same label and period. Choose a unique label.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Edit request', exact: true }))
+    .not.toBeInTheDocument();
+  expect(bodies).toEqual([]);
+});

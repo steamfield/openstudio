@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phases 1 to 3 done and tagged `assistant-tray-phase-3` (gate: 18,479 passed). Phase 4: scaffold committed, all lanes merged, gate and review running. Lane 5/a is finished and waits for the phase 4 tag.
+Progress: phases 1 to 3 done and tagged `assistant-tray-phase-3` (gate: 18,479 passed). Phase 4: scaffold committed, all lanes merged, gate passed (18,560 tests), review fixes merged, second gate running. Lane 5/a is finished and waits for the phase 4 tag.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -361,6 +361,7 @@ Lane a shares no file with lane 4/a, so it starts before the phase 4 gate. Lane 
 - 4/a fixes: a reply's own type change or rename keeps the chart's sharing choice, and Undo returns to the approved source with the choice intact. A failed read of the choice ends the reply with its own message. A row or image choice saved before this work has no destination, so rows ask once and images start off. The orchestrator stopped a failed workspace connection from showing the same message twice.
 - The orchestrator looked at the panel rendered: Discard draft is now a small button inside the request field, because its own row moved the panel on the first keystroke. A new chart's first plan shows the request once and leaves out row and edit changes, which puts Use this data on screen. The comparison table's columns no longer touch.
 - 5/a: the alt text problem (A6) did not reproduce for assistant or manual edits, Undo, Redo or reopening, so it adds regression tests only.
+- Phase 4 review: three blockers and one follow-up, all fixed on `deliver/assistant-tray-4fix`. Edit request now restores a failed request's size, data, state, check and selection limits, and a failed local comparison no longer offers it. A failed read of the workspace's sharing settings ends the reply as failed with Try again instead of as stopped. A color review survives closing and reopening the panel. Sign-out clears drafts held only in memory. The orchestrator undid three of the fixes and five of the new tests failed.
 
 ## Follow-ups
 
