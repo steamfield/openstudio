@@ -5,7 +5,7 @@ import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, onTestFinished, test } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
-import { choose } from '../../../test/data-step';
+import { choose, filterRows, goToTab } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
 import type { Studio } from '../../../test/visualize-step';
 import { chooseSample, preview, readDocument, sectionHead } from '../../../test/visualize-step';
@@ -198,6 +198,37 @@ test('Refine shows an individual color, refuses Highlight and resets only that b
   await expect.element(undo).toHaveAccessibleDescription('Reset the Acme bar color');
   await undo.click();
   await expect.element(field).toHaveValue('#ff8800');
+});
+
+test('Refine keeps only Reset for a filtered-out individual color', async () => {
+  const project = authored('bar', (chart) => {
+    chart.encoding.color = {
+      condition: [{ test: { field: 'company', equal: 'Acme' }, value: '#ff8800' }],
+    };
+  });
+  const studio = await renderStudio({ project });
+  const row = studio.getByRole('group', { name: 'Acme', exact: true });
+  const field = row.getByRole('textbox', { name: 'Acme color', exact: true });
+  await field.fill('#123456');
+  await studio.userEvent.keyboard('{Enter}');
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Set the Acme bar color to #123456');
+
+  // Only the saved color still names Acme after the filter.
+  await filterRows(studio, [{ column: 'company', op: 'equals', value: 'Beta' }]);
+  await expect.element(undo).toHaveAccessibleDescription('Filter rows: company = Beta');
+  await goToTab(studio, 'Refine');
+  await expect.element(sectionHead(studio, 'Colors Individual colors')).toBeVisible();
+  await expect.element(row.getByText('Acme', { exact: true })).toBeVisible();
+  await expect.element(field).not.toBeInTheDocument();
+  await expect.element(row.getByRole('button')).toHaveAccessibleName('Reset Acme color');
+  await row.getByRole('button', { name: 'Reset Acme color' }).click();
+  await expect.element(undo).toHaveAccessibleDescription('Reset the Acme bar color');
+  await expect.element(sectionHead(studio, 'Colors One color')).toBeVisible();
+  await expect.element(row).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Bar color', exact: true }))
+    .toHaveValue('#005f9a');
 });
 
 test('repainting the first individual swatch leaves the base color alone', async () => {

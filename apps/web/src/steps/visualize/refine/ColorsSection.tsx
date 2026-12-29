@@ -32,10 +32,13 @@ export interface ColorsSectionProps {
 
 function useSeriesColors(chart: ChartSpec, readSingle: boolean) {
   const palette = useMemo(() => {
+    let colors: Map<string, string> | undefined;
     try {
-      return { colors: seriesColors(chart), single: readSingle ? singleColorOf(chart) : undefined };
+      colors = seriesColors(chart);
+      return { colors, single: readSingle ? singleColorOf(chart) : undefined };
     } catch (cause) {
-      return { cause };
+      // Saved colors can still be reset when no mark supplies the base color.
+      return { colors, cause };
     }
   }, [chart, readSingle]);
   useEffect(() => {
@@ -160,7 +163,8 @@ type ControlsProps = ColorsSectionProps & {
 };
 
 function ColorRows({ chart, operations, names, colors, single, bar, mode, change }: ControlsProps) {
-  const rows = mode === 'exact' ? names.filter((name) => colors?.has(name)) : names;
+  const rows = mode === 'exact' && colors ? [...colors.keys()] : names;
+  const available = mode === 'exact' ? new Set(names) : null;
   const swatches = paletteSwatches(chart, null);
   const hasSeries = Boolean(seriesField(chart)) || markOf(chart) === 'arc';
   return (
@@ -201,6 +205,7 @@ function ColorRows({ chart, operations, names, colors, single, bar, mode, change
               color={color}
               chart={chart}
               exact={mode === 'exact'}
+              resetOnly={available !== null && !available.has(name)}
               change={change}
             />
           ) : null;

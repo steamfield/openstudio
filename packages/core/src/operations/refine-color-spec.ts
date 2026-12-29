@@ -157,21 +157,23 @@ export function withExactColor(chart: ChartSpec, name: string, value: string | n
   const conditions = exactColors(chart);
   if (color && 'condition' in color && !conditions)
     throw new OperationRefusedError('This chart uses custom color rules. Choose one color first.');
-  const equal = uniqueCategory(chart, field, name, noun);
   const next = conditions ?? [];
   const index = next.findIndex(({ test }) => String(test.equal ?? '') === name);
-  if (value === null && index < 0)
-    throw new OperationRefusedError(`The ${target} ${noun} has no individual color to reset.`);
-  const replacement = value === null ? [] : [{ test: { field, equal }, value }];
-  if (index < 0) next.push(...replacement);
-  else next.splice(index, 1, ...replacement);
+  if (value === null) {
+    if (index < 0)
+      throw new OperationRefusedError(`The ${target} ${noun} has no individual color to reset.`);
+    next.splice(index, 1);
+  } else {
+    const equal = uniqueCategory(chart, field, name, noun);
+    next[index < 0 ? next.length : index] = { test: { field, equal }, value };
+  }
   const encoding = { ...chart.encoding };
   const fallback = color?.value === undefined ? {} : { value: color.value };
   if (next.length) encoding.color = { ...fallback, condition: next };
   else if (color?.value !== undefined) encoding.color = { value: color.value };
   else delete encoding.color;
   const edited = checkedEncoding(chart, encoding);
-  if (otherMarksChange(chart, edited, [name], value ?? undefined))
+  if (value !== null && otherMarksChange(chart, edited, [name], value))
     throw new OperationRefusedError(
       `The ${target} ${noun} cannot be recolored on its own in both themes.`,
     );

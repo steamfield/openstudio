@@ -173,6 +173,28 @@ const roleCases = families.flatMap(([type, assignment, roles]) =>
 );
 
 describe('Columns operations', () => {
+  it('reports lost individual colors only when a column change removes them', () => {
+    const colored = applyOk(choose('bar', base), 'colors.setSeriesColor', {
+      ref: 'series:Region 0',
+      color: '#f80',
+      preserveOthers: true,
+    }).project;
+    const kept = choose('bar', { ...base, values: ['Revenue'] });
+    encoding(kept).color = {
+      condition: [{ test: { field: 'Region', equal: 'Region 0' }, value: '#ff8800' }],
+    };
+    const changed = applyOk(colored, 'columns.set', { role: 'values', columns: ['Revenue'] });
+    expect(changed).toEqual({ ok: true, label: 'Show Revenue as values', project: kept });
+
+    // The color carried through the value change belongs to the old labels.
+    expect(run(changed.project, 'columns.set', { role: 'labels', columns: ['Company'] })).toEqual({
+      ok: true,
+      label: 'Use Company as labels',
+      project: choose('bar', { labels: ['Company'], values: ['Revenue'] }),
+      notice: 'Removes the individual color on Region 0.',
+    });
+  });
+
   it.each(roleCases)(
     '$type replaces $role and keeps the other roles',
     ({ type, assignment, role, column }) => {
