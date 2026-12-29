@@ -290,12 +290,38 @@ A stub's types are a starting point; its lane may change them when only its own 
 ### Phase 5: evidence in view and crossed journeys
 
 Demo: the five acceptance journeys in the product README, on the Docker build.
+Scaffold: cfe2021b1c3920663077655c6c109618174d651a
 Depends on: phase 4
+Lane a shares no file with lane 4/a, so it starts before the phase 4 gate. Lane b waits for that gate, because it documents 4/a's copy.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/steps/data/DataStep.tsx, apps/web/src/assistant/DataPlanCard.tsx, apps/web/src/steps/visualize/annotate/TextSection.tsx | RFC 39.5 E1 display, 39.6 A6 | | astra | pending | | |
-| b | S | packages/assistant/eval/, docs/, apps/web/src/assistant/author-journey.browser.test.tsx | product README journeys | | astra | pending | | |
+| a | M | apps/web/src/steps/data/DataStep.tsx, apps/web/src/steps/data/DataOrigin.tsx, apps/web/src/steps/data/DataOrigin.browser.test.tsx, apps/web/src/opendata/SourceFacts.tsx, apps/web/src/opendata/source-facts-copy.ts, apps/web/src/opendata/source-facts-copy.test.ts, apps/web/src/assistant/DataPlanCard.tsx, apps/web/src/assistant/ReviewResult.tsx, apps/web/src/assistant/find-data-panel-plan.browser.test.tsx, apps/web/src/steps/DraftTextField.tsx, apps/web/src/steps/visualize/annotate/TextSection.tsx, apps/web/src/steps/visualize/annotate/TextSection.browser.test.tsx | RFC 39.5 E1 display, 39.6 A6 | | astra | running | deliver/assistant-tray-5a | |
+| b | S | packages/assistant/eval/, docs/, apps/site/src/content/docs/assistant/, apps/web/src/assistant/author-journey.browser.test.tsx, apps/web/src/assistant/income-journey.browser.test.tsx, apps/web/src/assistant/regional-journey.browser.test.tsx, apps/web/src/assistant/journey.test-support.tsx | product README journeys | | astra | pending | | |
+
+#### Lane a brief
+
+- Goal: E1's display and A6. An author can read which period, measure and source stand behind public data before accepting it and afterwards, and the alt text preview always matches the chart.
+- Interface: `SourceFacts` in `opendata/SourceFacts.tsx` renders the `SourceFacts` core already derives (`packages/core/src/opendata/source-facts.ts`). The sentences are pure functions in `source-facts-copy.ts`. The plan card and Data source both use it. Don't change core.
+- Behavior: RFC 39.5 "E1" from “A query alone is evidence” to the end of the section. Above the query disclosure show Period, Retrieved, Source and Measure. A verified equality reads “Year: 2024”, a verified range “Filtered to 2019–2021”, an unlinked filter is labelled unverified, and a missing fact reads “Not available from this query”. A conflict shows both facts. Measure is the current chart's value field label with its unit where the project states one. Keep the rows both surfaces show today, without repeating a fact twice on the same card. For A6 follow RFC 39.6 "A6" in order: reproduce first, record what you measured, and fix only the demonstrated cause.
+- Entry points: plan card for a first request, a revision and a reopened review; Data source for an accepted chart, a copied or imported project, a chart with the filter in SQL but no year column (I2), a chart with one (I3); after a chart filter, source edit (origin removed), Undo and Redo. Alt text: assistant title edit, manual title edit, Undo, Redo, reload, authored alt text, data edit, chart type change, with the field focused and blurred.
+- Invalid inputs: an unparseable retrieval time, an ambiguous or conflicting filter, a project with an origin and no dates, an `IN` list with a gap (never shown as a range).
+- Mutations: an unverified filter is shown as verified; an `IN` list is shown as a range; the plan card reads the open chart's facts instead of the proposal's; the alt placeholder reads the previous spec.
+- Decisions already made: use the project the import plan would produce for the plan card's facts. If A6 no longer reproduces with this code, don't invent a fix: add the regression test for the sequence and say so in the report. Never show raw SQL outside the existing disclosure.
+- Out of scope: what is sent to the model, figure checks, the comparison tool.
+- Done when: I2 shows “Year: 2024” on the plan card and in Data source although no column holds a year, and the A6 sequence passes for assistant and manual edits.
+
+#### Lane b brief
+
+- Goal: the crossed journeys stay covered and the docs describe what ships.
+- Interface: browser journeys through the real app with scripted model and OpenData replies, one file per dataset. Eval cases for behavior a scripted reply can't establish.
+- Behavior: "Acceptance journeys across plans" in `plans/39-assistant-tray/README.md`. Cover the steps no existing test crosses: search `docs/test-map.md` first and list what is covered where. Update `what-is-sent-where.mdx` and `ask-the-assistant.mdx` for the row sharing states and the default for public data, sharing once, drafts kept in the tab, reply statuses, reviewing a data request, compare values and source facts. Update `docs/` where it describes the assistant record or these flows.
+- Entry points: U with sharing off, I2 without a year column, I3, R with rows off.
+- Invalid inputs: none beyond the journeys.
+- Mutations: for each journey, break the boundary it crosses and see it fail.
+- Decisions already made: never describe the workspace row rule as a server guarantee. The default is personal, on one device, for new charts from public OpenData only.
+- Out of scope: product code. Report a product bug instead of fixing it.
+- Done when: each journey row in the README is covered by a named test or listed as needing a real provider.
 
 ## Log
 
