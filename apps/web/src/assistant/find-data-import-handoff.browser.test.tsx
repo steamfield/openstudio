@@ -40,7 +40,7 @@ async function readyPlan() {
   return studio;
 }
 
-it('a regular data import retires the earlier public-data plan', async () => {
+it('a regular data import leaves the earlier plan read-only until the chart closes', async () => {
   await findDataKeys();
   const model = stubFindDataModel(proposalAnswers());
   stubOpenData({ '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }) });
@@ -56,7 +56,13 @@ it('a regular data import retires the earlier public-data plan', async () => {
     .getByRole('dialog', { name: 'Start with your data' })
     .getByRole('button', { name: 'Replace data', exact: true })
     .click();
-  await expect.poll(() => studio.read().view.findData).toBeUndefined();
+  await expect
+    .poll(() => studio.read().view.findData?.review?.reason)
+    .toBe('The source changed. Start a new data request.');
+  expect(studio.read().view.findData?.visibility).toBe('hidden');
+  studio.read().session.openReview();
+  await studio.read().session.checkReview();
+  expect(studio.read().view.findData?.review?.status).toBe('stale');
   const history = studio.read().editor.commandDeps.getState().history;
   expect(history).toEqual({
     past: [{ project: studio.project, label: 'Replace data' }],
@@ -436,7 +442,10 @@ it('an OpenData follow-up waits for Send after reconnect and cannot replace an e
     .toEqual(proposedData().proposal);
   await expect.poll(() => studio.read().view.running).toBe(false);
   editor.dispatch({ type: 'undone' });
-  await expect.poll(() => studio.read().view.findData).toBeUndefined();
+  await expect
+    .poll(() => session.view().findData?.review?.reason)
+    .toBe('The source changed. Start a new data request.');
+  await session.checkReview();
   expect(await session.useProposal()).toBe(false);
   expect(editor.commandDeps.getState().history.present).toEqual(studio.project);
 });
@@ -476,7 +485,11 @@ it('a revision missing a mapped column explains the refusal and keeps the origin
   await expect.poll(() => studio.read().view.findData?.proposal?.proposal).toEqual(proposal);
   await expect.poll(() => studio.read().view.running).toBe(false);
   expect(await session.useProposal()).toBe(false);
-  expect(session.view().findData?.error).toBe('Map the replacement fields: Rent.');
+  expect(session.view().findData?.review).toEqual({
+    status: 'refused',
+    reason: 'Map the replacement fields: Rent.',
+    options: [],
+  });
   expect(editor.commandDeps.getState().history).toEqual(before);
 });
 
@@ -503,7 +516,7 @@ it('a mixed data and chart request explains that other edits were deferred and k
   session.cancelDataRevision();
   expect(session.view().transcript.entries.at(-1)).toMatchObject({
     role: 'assistant',
-    text: 'I’ll check OpenData first. I haven’t applied the other chart edits.',
+    text: 'The OpenData result was discarded. I haven’t applied the other chart edits.',
   });
   expect(editor.commandDeps.getState().history).toEqual(before);
 });

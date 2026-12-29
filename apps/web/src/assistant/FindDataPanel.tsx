@@ -10,6 +10,7 @@ import { ConnectionModelPicker } from './ConnectionModelPicker';
 import { DataPlanCard } from './DataPlanCard';
 import { DescribeData } from './DescribeData';
 import { FindDataSteps } from './FindDataSteps';
+import { ImportOptions } from './ImportOptions';
 import { OpenDataKeyForm, OpenDataWait } from './keys/OpenDataKeyForm';
 import { ReplyText } from './ReplyText';
 import { SetupCard } from './SetupCard';
@@ -28,6 +29,7 @@ export function FindDataPanel({
   onDisconnect,
   onModelChosen,
   onRequest,
+  focusReview,
 }: {
   openData: ReturnType<typeof useConnectOpenData>;
   view: AssistantView;
@@ -40,8 +42,12 @@ export function FindDataPanel({
   onDisconnect(): void;
   onModelChosen(): void;
   onRequest(text?: string): void;
+  focusReview: boolean;
 }) {
-  const [importing, setImporting] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusReview) heading.current?.focus();
+  }, [focusReview]);
   const [pasting, setPasting] = useState(false);
   const stepsRef = useRef<HTMLElement>(null);
   const focusAfterConnect = useRef(false);
@@ -85,15 +91,27 @@ export function FindDataPanel({
     !openData.waiting;
   return (
     <div className="min-h-0 flex-1 overflow-auto border-b border-line">
-      {data.request.revision && (
+      {(data.request.revision || data.running || data.proposal || data.visibility) && (
         <div className="flex flex-col items-start gap-2 border-b border-line p-3">
-          <Button variant="text" onPress={session.cancelDataRevision}>
-            Back to chat
-          </Button>
-          <p className="type-body-strong text-ink">{data.request.question}</p>
-          <p className="type-caption text-muted">
-            Review the new rows before replacing your chart’s data. You can undo the replacement.
-          </p>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="text" onPress={session.hideReview}>
+              Back to chat
+            </Button>
+            {data.proposal && (
+              <Button variant="text" onPress={session.cancelDataRevision}>
+                Discard
+              </Button>
+            )}
+          </div>
+          {data.request.revision && (
+            <>
+              <p className="type-body-strong text-ink">{data.request.question}</p>
+              <p className="type-caption text-muted">
+                Review the new rows before replacing your chart’s data. You can undo the
+                replacement.
+              </p>
+            </>
+          )}
         </div>
       )}
       {ready ? (
@@ -270,7 +288,7 @@ export function FindDataPanel({
           </Button>
         </div>
       )}
-      {data.error && data.needs !== 'opendata' && (
+      {data.error && !(view.readOnly && data.review) && data.needs !== 'opendata' && (
         <div className="px-3">
           <Notice
             tone="danger"
@@ -287,17 +305,22 @@ export function FindDataPanel({
           </Notice>
         </div>
       )}
-      {data.proposal && (
+      {data.proposal && data.review && (
         <DataPlanCard
+          heading={heading}
           proposed={data.proposal}
           outline={outline}
-          busy={importing || data.running || view.readOnly || setup}
-          primary={!setup}
-          onUse={() => {
-            setImporting(true);
-            void session.useProposal().finally(() => setImporting(false));
-          }}
-        />
+          busy={data.running || !!data.checking}
+        >
+          <ImportOptions
+            review={data.review}
+            session={session}
+            busy={view.running || data.running || view.readOnly || setup || !!data.checking}
+            draft={data.draft}
+            primary={!setup && !data.draft?.trim()}
+            onEdit={() => onRequest(data.draft || undefined)}
+          />
+        </DataPlanCard>
       )}
     </div>
   );

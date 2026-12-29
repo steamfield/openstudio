@@ -172,6 +172,7 @@ export interface FindDataHost
     | 'disposed'
     | 'findingEpoch'
     | 'openingRequest'
+    | 'organization'
     | 'running'
   >;
   deps: Pick<SessionDeps, 'commands' | 'hostname'>;

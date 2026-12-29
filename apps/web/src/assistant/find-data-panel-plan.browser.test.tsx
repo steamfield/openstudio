@@ -4,7 +4,12 @@ import { beforeAll, expect, it } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { SHOW_QUERY_COPY, VIEW_OPENDATA_COPY } from '../opendata/copy';
 import { openStore } from '../store/open-store';
-import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import {
+  closePanel,
+  openSentOptions,
+  WARM_ASSISTANT_TIMEOUT,
+  warmAssistantPanel,
+} from '../test/assistant';
 import {
   buildFindDataChart,
   DATASET,
@@ -55,7 +60,7 @@ it('shows progress and the complete plan with an outline and eight rows', async 
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const plan = panel.getByRole('region', { name: 'Data plan', exact: true });
   await expect.element(plan.getByRole('heading', { name: 'Rent by state' })).toBeVisible();
-  await expect.element(plan.getByText('Reported as complete', { exact: true })).toBeVisible();
+  await expect.element(plan.getByText('All query rows received', { exact: true })).toBeVisible();
   await expect.element(plan.getByText('9 rows · 2 columns', { exact: true })).toBeVisible();
   const table = plan.getByRole('grid', { name: 'First 8 rows' });
   await expect.element(table.getByRole('columnheader', { name: 'State' })).toBeVisible();
@@ -369,7 +374,8 @@ it('Back to chat leaves an OpenData replacement unapplied and ordinary edits wor
   await request.fill('Change the chart title to State rents');
   await panel.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.element(panel.getByText('Updated the title.', { exact: true })).toBeVisible();
-  const undo = studio.getByRole('button', { name: 'Undo', exact: true }).first();
+  await closePanel(studio);
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await undo.click();
   await expect.element(undo).toHaveAccessibleDescription('Use OpenData data');
   await undo.click();
@@ -400,7 +406,7 @@ it('a new conversation discards the pending OpenData plan and returns to the ori
   await expect.element(use).not.toBeInTheDocument();
   await expect.element(request).toHaveValue('');
   await expect
-    .element(studio.getByRole('button', { name: 'Undo', exact: true }).first())
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
     .toHaveAccessibleDescription('Use OpenData data');
 });
 

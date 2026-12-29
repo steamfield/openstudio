@@ -211,6 +211,23 @@ it('reports ordered tool steps with SQL attached only to query steps and a full 
       PROPOSAL_STEP,
     ],
     running: false,
+    visibility: 'open',
+    checking: false,
+    review: {
+      status: 'current',
+      options: [
+        {
+          route: 'direct',
+          calls: [{ name: 'data.importOpenData', input: expect.any(Object) }],
+          signature: expect.any(String),
+          preview: expect.any(String),
+          keeps: ['Keeps the title'],
+          changes: [],
+          notices: [],
+          removes: false,
+        },
+      ],
+    },
     proposal: {
       ...expected,
       retrievedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),

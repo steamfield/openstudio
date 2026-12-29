@@ -2,35 +2,26 @@
 
 import { datasetPageUrl } from '@openstudio/core/opendata/query-origin';
 import type { QueryOutline } from '@openstudio/core/opendata/query-outline';
+import type { ReactNode, Ref } from 'react';
 import { SHOW_QUERY_COPY, VIEW_OPENDATA_COPY } from '../opendata/copy';
 import { sandboxUrl } from '../opendata/sandbox-link';
 import type { ProposedData } from '../opendata/tools';
 import { updatedDate } from '../opendata/updated-date';
 import { Button, CodeBlock, DataTable, Disclosure } from '../ui';
-import {
-  DATA_LIMITATION_COPY,
-  DATA_SHAPING_COPY,
-  PLAN_PROVENANCE_COPY,
-  USE_DATA_COPY,
-} from './assistant-copy';
+import { DATA_LIMITATION_COPY, DATA_SHAPING_COPY, PLAN_PROVENANCE_COPY } from './assistant-copy';
+import { resultCounts } from './data-review-copy';
 
 /** The proposed data and its import action. */
 export interface DataPlanCardProps {
   proposed: ProposedData;
   outline: QueryOutline;
-  onUse(): void;
+  children: ReactNode;
+  heading?: Ref<HTMLHeadingElement>;
   busy: boolean;
-  primary?: boolean;
 }
 
 /** Shows the complete plan for review before importing its rows. */
-export function DataPlanCard({
-  proposed,
-  outline,
-  onUse,
-  busy,
-  primary = true,
-}: DataPlanCardProps) {
+export function DataPlanCard({ proposed, outline, children, heading, busy }: DataPlanCardProps) {
   const { proposal, result, dataset } = proposed;
   const { sql, params } = proposal;
   const shaped = [
@@ -45,15 +36,19 @@ export function DataPlanCard({
       aria-busy={busy}
       className="flex flex-col gap-3 border-t border-line-strong p-3"
     >
-      <h3 className="type-heading text-ink">{proposal.title}</h3>
+      <h3 ref={heading} tabIndex={-1} className="type-heading text-ink focus-visible:focus-ring">
+        {proposal.title}
+      </h3>
       <p className="type-body text-ink-2">{proposal.description}</p>
+      <p className="type-caption text-muted">{resultCounts(proposed)}</p>
       <p className="type-caption text-muted">
-        {result.rows.length.toLocaleString('en-US')} {result.rows.length === 1 ? 'row' : 'rows'} ·{' '}
-        {result.columns.length} {result.columns.length === 1 ? 'column' : 'columns'}
+        {result.truncated === false
+          ? 'All query rows received'
+          : result.truncated
+            ? 'Partial result'
+            : 'Completeness unknown'}
       </p>
-      <p className="type-caption text-muted">
-        {result.truncated === false ? 'Reported as complete' : 'Completeness unknown'}
-      </p>
+      {children}
       <DataTable
         aria-label="First 8 rows"
         columns={result.columns.map((label, index) => ({
@@ -126,11 +121,6 @@ export function DataPlanCard({
           </div>
         </Disclosure>
         <p className="type-caption text-muted">{PLAN_PROVENANCE_COPY}</p>
-      </div>
-      <div>
-        <Button variant={primary ? 'primary' : 'secondary'} onPress={onUse} isDisabled={busy}>
-          {USE_DATA_COPY}
-        </Button>
       </div>
     </section>
   );

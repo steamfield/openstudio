@@ -1,5 +1,5 @@
 /** Coordinates shared conversation state, controller resets and cached views for one chart. */
-import type { ModelInfo, ProviderId } from '@openstudio/assistant/model-client';
+import type { ModelInfo, NativeMessage, ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { QueryParam } from '@openstudio/core/assistant/find-data';
 import type { SuggestInput } from '@openstudio/core/assistant/suggest';
@@ -9,15 +9,16 @@ import {
   endReply,
   type Transcript,
 } from '@openstudio/core/assistant/transcript';
-import { matchesAcceptedSource } from '@openstudio/core/opendata/accepted-source';
+import { acceptedSource, matchesAcceptedSource } from '@openstudio/core/opendata/accepted-source';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import type { CommandDeps } from '../editor/commands/commands';
 import type { ImageRender } from '../editor/commands/image-export';
+import type { SessionOwner } from '../opendata/pending-owner';
 import type { FindDataRequest } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
-
 import { endingCopy } from './assistant-copy';
 import type { ChartCandidate } from './candidate-builder';
+import type { DataReview, ReviewedOption } from './data-review';
 import type { KeyLine } from './keys/vault';
 import type { MemberUsage, OrganizationTransport } from './organization';
 import { type Activity, observeReply } from './reply-activity';
@@ -57,6 +58,12 @@ export interface FindDataView {
   steps: FindDataStep[];
   running: boolean;
   proposal?: ProposedData;
+  /** Setup starts open. A hidden search and a hidden result share the same request. */
+  visibility?: 'open' | 'hidden';
+  review?: DataReview;
+  replacement?: FindDataRequest;
+  draft?: string;
+  checking?: boolean;
   reply?: string;
   /** A successful reply ended without a data plan, so the author can ask again. */
   completed?: boolean;
@@ -158,10 +165,19 @@ export interface AssistantSession {
   retryFindData(): void;
   /** Leaves a revision without applying any of its data. */
   cancelDataRevision(): void;
-  useProposal(): Promise<boolean>;
+  useProposal(option?: ReviewedOption, approved?: boolean): Promise<boolean>;
+  /** Rechecks the library owner and editor scope before a review can be applied. */
+  reviewContextChanged(owner: SessionOwner | null): void;
+  hideReview(): void;
+  openReview(): void;
+  editReview(text: string): void;
+  checkReview(): Promise<void>;
+  resolveReplacement(discard: boolean): void;
   reviseProposal(text: string): void;
   /** Rechecks setup for the current request without replacing its plan or sending it. */
   resumeFindData(): void;
+  /** Ends the current search and clears its private rows when access is revoked. */
+  openDataDisconnected(): void;
   view(): AssistantView;
   subscribe(listener: () => void): () => void;
   restore(): Promise<void>;
@@ -384,6 +400,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const rows = effectiveRows();
     if (rowsAllowed && !rows) reply.rowsRevoked();
     rowsAllowed = rows;
+    finding.sync();
     const previous = cachedView;
     const next = view();
     if (previous === next) return;
@@ -409,6 +426,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function stop(): void {
+    if (!state.running) finding.stopPending();
     state.activeAbort?.abort();
   }
 
@@ -433,6 +451,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       state.running = false;
       persistRecord();
     }
+    finding.reset();
     state.disposed = true;
     state.checkInterruption = null;
     state.connectEpoch += 1;
@@ -501,9 +520,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const requested = deps.commands.getState().findDataRequest;
     if (state.openingRequest && requested === null) {
       state.openingRequest = null;
-      stop();
-      state.findingEpoch += 1;
-      finding.reset();
+      if (finding.read()?.proposal) finding.hideReview();
+      else {
+        stop();
+        finding.reset();
+      }
     }
     if (requested && requested !== state.openingRequest) {
       if (state.running) stop();
@@ -549,7 +570,14 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     )
       return;
     const editor = deps.commands.getState();
-    if (editor.access === 'viewer' || finding.read()?.request.revision) return;
+    const search = finding.read();
+    if (
+      editor.access === 'viewer' ||
+      ((search?.request.revision || search?.proposal) && search.visibility !== 'hidden') ||
+      search?.running ||
+      search?.replacement
+    )
+      return;
     return { client: activeClient, model: connection.model, project: editor.history.present };
   }
 
@@ -588,11 +616,35 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       return;
     }
     persistRecord();
-    if (dataQuestion && !finding.read()) finding.reviseData(dataQuestion);
+    if (dataQuestion) {
+      const reply = { id: replyId, native: state.nativeMessages.at(-1) };
+      finding.reviseData(dataQuestion, undefined, (text) => reviewMessage(reply, text));
+    }
     notify();
   }
 
+  function reviewMessage(reply: { id: string; native?: NativeMessage }, text: string) {
+    if (state.disposed) return;
+    const entries = state.transcript.entries.map((entry) => {
+      if (entry.id !== reply.id || entry.role !== 'assistant') return entry;
+      const deferred = entry.text.endsWith('I haven’t applied the other chart edits.')
+        ? ' I haven’t applied the other chart edits.'
+        : '';
+      return { ...entry, text: text + deferred };
+    });
+    state.transcript = { entries };
+    if (state.activeClient && reply.native && state.nativeMessages.includes(reply.native)) {
+      const next = state.activeClient.assistantMessage(text);
+      state.nativeMessages = state.nativeMessages.map((message) =>
+        message === reply.native ? next : message,
+      );
+      reply.native = next;
+    }
+    persistRecord();
+  }
+
   function proposalImported(): void {
+    state.acceptedPublicSource = acceptedSource(deps.commands.getState().history.present);
     candidatesController.reset();
     finding.reset();
     state.openingRequest = null;
@@ -613,8 +665,15 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     retryFindData: finding.retryFindData,
     cancelDataRevision: finding.cancelRevision,
     useProposal: finding.useProposal,
+    reviewContextChanged: finding.reviewContextChanged,
+    hideReview: finding.hideReview,
+    openReview: finding.openReview,
+    editReview: finding.editReview,
+    resolveReplacement: finding.resolveReplacement,
+    checkReview: finding.checkReview,
     reviseProposal: finding.reviseProposal,
     resumeFindData: finding.resumeFindData,
+    openDataDisconnected: finding.openDataDisconnected,
     view,
     subscribe(listener) {
       listeners.add(listener);
