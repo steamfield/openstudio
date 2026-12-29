@@ -71,6 +71,10 @@ export function createSessionFindData(host: FindDataHost) {
       updateFindData({ replacement: undefined });
       return;
     }
+    if (next.revision && !revisionRequest(project(), next.question)) {
+      message?.(reviewCopy.noQuery);
+      return updateFindData({ replacement: undefined, error: reviewCopy.noQuery });
+    }
     reviewMessage?.(reviewCopy.discarded);
     reset();
     if (next.revision) reviseData(next.question, undefined, message);
@@ -81,13 +85,12 @@ export function createSessionFindData(host: FindDataHost) {
   function reviseData(question: string, resume?: FindDataRequest, message?: ReviewMessage) {
     const { history, access } = deps.commands.getState();
     const request = revisionRequest(history.present, question);
-    if (
-      state.disposed ||
-      state.running ||
-      !request ||
-      (resume && resume.dataset !== request.dataset)
-    )
-      return;
+    if (state.disposed || state.running) return;
+    if (!request) {
+      message?.(reviewCopy.noQuery);
+      return updateFindData({ error: reviewCopy.noQuery });
+    }
+    if (resume && resume.dataset !== request.dataset) return;
     if (!resume && access === 'viewer') return;
     if (replaceLater(request, message)) return;
     reset();
@@ -258,7 +261,10 @@ export function createSessionFindData(host: FindDataHost) {
       findDataView.checking
     )
       return;
-    if (base && !sameChart(base, project()) && !sameSource(base, project())) return;
+    if (base && !sameChart(base, project()) && !sameSource(base, project())) {
+      if (revision) reviseData(revision);
+      return;
+    }
     const started = project();
     const requestedTarget = target();
     const epoch = ++state.findingEpoch;
@@ -565,6 +571,8 @@ export function createSessionFindData(host: FindDataHost) {
       findDataView?.request.revision
     )
       return cancelRevision();
+    if (findDataView?.error === reviewCopy.noQuery && project().dataOrigin)
+      updateFindData({ error: undefined });
     if (!viewer() && findDataView?.error === reviewCopy.viewer)
       updateFindData({ error: undefined });
     if (findDataWaitingForOwner && deps.commands.getState().access !== 'viewer') resumeFindData();
