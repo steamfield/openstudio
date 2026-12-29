@@ -30,7 +30,6 @@ import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { StudioProject } from '@openstudio/core/project';
 import {
   type AssistantReply,
-  applyAssistantCall,
   applyWithNotice,
   loadBoundariesForAssistant,
 } from '../editor/commands/run-operation';
@@ -47,19 +46,12 @@ import type {
 } from './assistant-session';
 import { allowsSizeEdit, chartReplyTools } from './chart-render';
 import { replyMode } from './open-data-revision';
-import type { ProposedEdit } from './proposed-edit';
+import { ColorReviews, runReplyEdit } from './proposed-edit';
 import { previousRequest, ReplyHistory } from './reply-history';
-import type { ReplyStatus } from './reply-status';
+import { ReplySteps } from './reply-status';
 import { targetProblem, targetRefusal } from './request-target';
 import { type RowGrant, sameRowContext } from './row-grant';
 import type { ReplyHost } from './session-host';
-
-interface UndoTarget {
-  replyId: string;
-  present: StudioProject;
-  beforeProject: StudioProject;
-  pastLength: number;
-}
 
 /** The status after a tool call settles; the model is reading its result next. */
 function progressAfterTool(name: string, ok: boolean): ReplyProgress {
@@ -131,7 +123,6 @@ interface EarlyEndingRecord {
   reason: string;
   changes: readonly ReplyChange[];
   outcome: EarlyChangesOutcome;
-  step: UndoTarget | null;
 }
 type EarlyChangesOutcome = 'kept' | 'undone';
 /** The edit group a reply records its changes into. */
@@ -139,57 +130,14 @@ export function assistantGroup(replyId: string): string {
   return `assistant:${replyId}`;
 }
 
-function undoTargetForReply(
-  state: EditorState,
-  reply: AssistantReply,
-  beforeReplyProject: StudioProject,
-): UndoTarget | null {
-  const { history } = state;
-  if (
-    !reply.recorded ||
-    history.group !== assistantGroup(reply.id) ||
-    history.past.length === 0 ||
-    history.past.at(-1)?.project !== beforeReplyProject
-  ) {
-    return null;
-  }
-  return {
-    replyId: reply.id,
-    present: history.present,
-    beforeProject: beforeReplyProject,
-    pastLength: history.past.length,
-  };
-}
-
-function isUndoTargetCurrent(target: UndoTarget | null, state: EditorState): target is UndoTarget {
-  if (!target || state.access === 'viewer') return false;
-  const { history } = state;
-  return (
-    history.present === target.present &&
-    history.past.length > 0 &&
-    history.past.length === target.pastLength &&
-    history.past.at(-1)?.project === target.beforeProject
-  );
-}
-
-/** Whether the editor's history sits one Undo before `target`'s step, with that step next to redo. */
-function isUndoTargetUndone(target: UndoTarget, state: EditorState): boolean {
-  const { history } = state;
-  return (
-    history.present === target.beforeProject &&
-    history.past.length === target.pastLength - 1 &&
-    history.future[0]?.project === target.present
-  );
-}
 /** Creates the reply controller for a chart session. */
 export function createSessionReply(host: ReplyHost) {
   const { state, deps } = host;
   let progress: ReplyProgress = 'Thinking';
   let suggestions: AssistantView['suggestions'];
   let comparisons: AssistantView['comparisons'];
-  let undoTarget: UndoTarget | null = null;
-  let replyStatus: ReadonlyMap<string, ReplyStatus> | undefined;
-  let proposedEdit: ProposedEdit | undefined;
+  let steps = new ReplySteps();
+  const reviews = new ColorReviews();
   let earlyEnding: EarlyEndingRecord | null = null;
   let historyContext: RowGrant | undefined;
   let history = new ReplyHistory();
@@ -225,14 +173,11 @@ export function createSessionReply(host: ReplyHost) {
   /** Follows editor Undo and Redo without rewriting history after unrelated edits. */
   function followEarlyEndingStep(state: EditorState): void {
     if (outdatedShare(state.history.present)) clearHistory();
-    const step = earlyEnding?.step;
-    if (!step) return;
-    if (isUndoTargetUndone(step, state)) {
-      if (undoTarget?.replyId === step.replyId) undoTarget = null;
-      setEarlyEndingOutcome(step.replyId, 'undone');
-    } else if (isUndoTargetCurrent(step, state)) {
-      setEarlyEndingOutcome(step.replyId, 'kept');
-    }
+    const statuses = steps.read(host.state.transcript, state.history);
+    if (!earlyEnding) return;
+    const status = statuses.get(earlyEnding.replyId);
+    if (status?.kind === 'undone') setEarlyEndingOutcome(earlyEnding.replyId, 'undone');
+    if (status?.kind === 'redone') setEarlyEndingOutcome(earlyEnding.replyId, 'kept');
   }
 
   function showComparison(replyId: string, comparison: Comparison, local: boolean) {
@@ -252,7 +197,12 @@ export function createSessionReply(host: ReplyHost) {
     switch (event.type) {
       case 'text':
         progress = 'Writing a reply';
-        state.transcript = appendReplyText(state.transcript, replyId, event.delta);
+        state.transcript = appendReplyText(
+          state.transcript,
+          replyId,
+          event.delta,
+          event.newParagraph,
+        );
         break;
       case 'comparison':
         showComparison(replyId, event.comparison, event.local);
@@ -284,7 +234,6 @@ export function createSessionReply(host: ReplyHost) {
       reason,
       changes,
       outcome: 'kept',
-      step: undoTarget?.replyId === turn.reply.id ? undoTarget : null,
     };
     history.native = [...history.native, turn.client.userMessage(turn.request), message];
   }
@@ -312,7 +261,7 @@ export function createSessionReply(host: ReplyHost) {
       clearHistory();
       return;
     }
-    history.remember(turn.client, turn.author, answer, reviewId);
+    history.remember(turn.reply.id, turn.client, turn.author, answer, reviewId);
     if (turn.shareOnce || (turn.sendRows && !hasSharedRows)) {
       history.restoreText();
       hasSharedRows = false;
@@ -322,12 +271,18 @@ export function createSessionReply(host: ReplyHost) {
   async function settleReply(turn: ReplyTurn, result: ReplyResult, answer: string): Promise<void> {
     const { ending } = result;
     const provider = turn.client.provider;
-    // Every ending keeps the changes that applied, as one step the reply's Undo reverts.
-    undoTarget = undoTargetForReply(deps.commands.getState(), turn.reply, turn.beforeProject);
     if (state.conversation === turn.conversation) history.native = result.messages;
     // A finished reply's history carries no note of its own, so no older note follows the editor.
     if (ending.kind === 'done' && state.conversation === turn.conversation) earlyEnding = null;
     if (ending.kind !== 'done') recordEarlyEnding(turn, endingReason(ending), result.changes);
+    if (ending.kind === 'refused' && answer && !comparisons?.has(turn.reply.id)) {
+      state.transcript = {
+        entries: state.transcript.entries.map((entry) => {
+          if (entry.id !== turn.reply.id || entry.role !== 'assistant') return entry;
+          return { ...entry, text: entry.text.slice(0, -answer.length).replace(/\n\n$/, '') };
+        }),
+      };
+    }
     state.transcript = endReply(
       state.transcript,
       turn.reply.id,
@@ -335,7 +290,9 @@ export function createSessionReply(host: ReplyHost) {
       ending.kind === 'failed' && ending.code === 'rowsWithheld'
         ? (host.rowRestriction() ?? ROWS_NEEDED)
         : endingCopy(ending, provider),
-      endingDetail(ending),
+      ending.kind === 'refused'
+        ? { detail: ending.detail || answer || undefined }
+        : endingDetail(ending),
     );
     rememberText(
       turn,
@@ -348,7 +305,6 @@ export function createSessionReply(host: ReplyHost) {
   }
 
   function failReplyUnexpectedly(turn: ReplyTurn, cause: unknown): void {
-    undoTarget = undoTargetForReply(deps.commands.getState(), turn.reply, turn.beforeProject);
     console.error('Assistant reply failed unexpectedly.', {
       provider: turn.client.provider,
       model: turn.model,
@@ -369,6 +325,7 @@ export function createSessionReply(host: ReplyHost) {
   /** Answers a request that can't be sent, so the reason stays in the conversation. */
   function refuseRequest(request: string, problem: string, context?: SendContext): void {
     const replyId = crypto.randomUUID();
+    reviews.clear();
     sentContexts.set(replyId, context);
     state.transcript = endReply(
       startReply(
@@ -381,6 +338,12 @@ export function createSessionReply(host: ReplyHost) {
     );
     host.persistRecord();
     host.notify();
+  }
+
+  function withStatus(request: string) {
+    const { history: editor } = deps.commands.getState();
+    if (outdatedShare(editor.present)) return request;
+    return history.withStatus(request, steps.read(state.transcript, editor), earlyEnding?.replyId);
   }
 
   function start(
@@ -405,9 +368,11 @@ export function createSessionReply(host: ReplyHost) {
     const { text: userMessageText } = buildTurnMessage(
       beforeReplyProject,
       sendRows,
-      unfinished
-        ? `${trimmed}\n\nComplete only the unfinished work. Keep these applied changes: ${unfinished}.`
-        : trimmed,
+      withStatus(
+        unfinished
+          ? `${trimmed}\n\nComplete only the unfinished work. Keep these applied changes: ${unfinished}.`
+          : trimmed,
+      ),
       context,
       host.sourceAccepted(),
     );
@@ -463,7 +428,13 @@ export function createSessionReply(host: ReplyHost) {
       if (interrupted()) return { ok: false, message: 'Stopped.' };
       // Apply and record in one synchronous step: anything that checks for an interruption
       // while the edit renders must already see this reply's project as its own.
-      const outcome = applyAssistantCall(deps.commands, call, reply);
+      const outcome = runReplyEdit(
+        host,
+        steps,
+        reply,
+        call,
+        reviews.check(host, reply, turn.author, call),
+      );
       lastProducedProject = deps.commands.getState().history.present;
       scope = rowContext(lastProducedProject);
       historyContext = scope;
@@ -479,6 +450,7 @@ export function createSessionReply(host: ReplyHost) {
     context?: SendContext,
   ) {
     const replyId = turn.reply.id;
+    reviews.clear();
     sentContexts.set(replyId, context);
     state.checkInterruption = interrupted;
     state.activeAbort = controller;
@@ -504,7 +476,11 @@ export function createSessionReply(host: ReplyHost) {
       controller,
       (event) => {
         if (interrupted()) return;
-        if (event.type === 'text') answer += event.delta;
+        if (event.type === 'text') {
+          if (!event.delta) return;
+          if (!answer || event.newParagraph) event = { ...event, newParagraph: true };
+          answer = event.newParagraph ? event.delta : answer + event.delta;
+        }
         if (event.type === 'comparison')
           answer = event.local ? '' : comparisonAnswer(event.comparison);
         handleReplyEvent(replyId, event);
@@ -551,12 +527,14 @@ export function createSessionReply(host: ReplyHost) {
       .then(
         (result) => {
           if (!state.disposed && state.recordVersion === turn.recordVersion) {
+            steps.finish(turn.reply.id, deps.commands.getState().history);
             dataQuestion = result.dataQuestion;
             return settleReply(turn, result, answer());
           }
         },
         (cause) => {
           if (!state.disposed && state.recordVersion === turn.recordVersion) {
+            steps.finish(turn.reply.id, deps.commands.getState().history);
             failReplyUnexpectedly(turn, cause);
           }
         },
@@ -572,25 +550,48 @@ export function createSessionReply(host: ReplyHost) {
       });
   }
 
-  function undo(replyId: string): boolean {
-    const editorState = deps.commands.getState();
-    if (
-      state.disposed ||
-      state.running ||
-      !isUndoTargetCurrent(undoTarget, editorState) ||
-      undoTarget.replyId !== replyId
-    ) {
-      if (undoTarget !== null && !isUndoTargetCurrent(undoTarget, editorState)) {
-        undoTarget = null;
-        host.notify();
-      }
-      return false;
-    }
-    deps.commands.dispatch({ type: 'undone' });
-    undoTarget = null;
-    setEarlyEndingOutcome(replyId, 'undone');
+  function step(replyId: string, action: 'undo' | 'redo'): boolean {
+    const editor = deps.commands.getState();
+    if (state.disposed || state.running || editor.access === 'viewer') return false;
+    if (steps.read(state.transcript, editor.history).get(replyId)?.action !== action) return false;
+    deps.commands.dispatch({ type: action === 'undo' ? 'undone' : 'redone' });
+    followEarlyEndingStep(deps.commands.getState());
     host.notify();
     return true;
+  }
+  function undo(replyId: string) {
+    return step(replyId, 'undo');
+  }
+
+  function resolveProposedEdit(approve: boolean) {
+    const id = reviews.proposal?.replyId;
+    if (!id) return;
+    const decision = reviews.resolve(host, steps, approve, sentContexts.get(id));
+    if (!decision) return;
+    if (decision.change) {
+      state.transcript = endReply(
+        addReplyChange(state.transcript, id, decision.change),
+        id,
+        'done',
+      );
+    } else {
+      state.transcript = endReply(state.transcript, id, 'hostEnded', decision.message);
+    }
+    if (earlyEnding?.replyId === id) {
+      const { message, client, changes, outcome } = earlyEnding;
+      const note = decision.change ? 'The author approved the color change.' : decision.message;
+      const next = client.assistantMessage(
+        earlyEndingNote(
+          note.replace(/\.$/, ''),
+          decision.change ? [...changes, decision.change] : changes,
+          outcome,
+        ),
+      );
+      history.native = history.native.map((entry) => (entry === message ? next : entry));
+      earlyEnding = null;
+    }
+    host.persistRecord();
+    host.notify();
   }
 
   function rowOffer(replyId: string) {
@@ -664,7 +665,7 @@ export function createSessionReply(host: ReplyHost) {
       sourceAccepted: host.sourceAccepted(),
       connection: state.connection,
       nativeMessages: canSend && !outdatedShare(project) ? history.native : [],
-      request,
+      request: canSend ? withStatus(request) : request,
       context,
     });
   }
@@ -673,9 +674,7 @@ export function createSessionReply(host: ReplyHost) {
     earlyEnding = null;
     suggestions = undefined;
     comparisons = undefined;
-    undoTarget = null;
-    replyStatus = undefined;
-    proposedEdit = undefined;
+    reviews.clear();
   }
 
   /** Answers from the open chart in this tab, without a model. */
@@ -711,9 +710,11 @@ export function createSessionReply(host: ReplyHost) {
       !state.running && latestReply?.status === 'limit' && earlyEnding?.replyId === latestReply.id
         ? latestReply.id
         : undefined;
+    const replyStatus = steps.read(state.transcript, editorState.history);
+    const proposedEdit = state.running ? undefined : reviews.proposal;
     const undoReplyId =
-      !state.running && isUndoTargetCurrent(undoTarget, editorState)
-        ? undoTarget.replyId
+      !state.running && editorState.access !== 'viewer'
+        ? [...replyStatus].find(([, status]) => status.action === 'undo')?.[0]
         : undefined;
     return {
       progress,
@@ -728,8 +729,8 @@ export function createSessionReply(host: ReplyHost) {
   return {
     send: (request: string, context?: SendContext) => start(request, context),
     undo,
-    redo: (_replyId: string) => false,
-    resolveProposedEdit(_apply: boolean) {},
+    redo: (id: string) => step(id, 'redo'),
+    resolveProposedEdit,
     retry,
     keepRowsOff,
     rowsRevoked,
@@ -746,6 +747,9 @@ export function createSessionReply(host: ReplyHost) {
     read,
     previous: (id: string) =>
       previousRequest(state.transcript, sentContexts, id, state.continuation),
-    clearContexts: () => sentContexts.clear(),
+    clearContexts: () => {
+      sentContexts.clear();
+      steps = new ReplySteps();
+    },
   };
 }

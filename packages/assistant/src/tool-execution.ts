@@ -265,7 +265,7 @@ async function runOperationTool(
     if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
   }
   const outcome = await options.apply(call);
-  if (!outcome.ok) return { ok: false, message: outcome.message };
+  if (!outcome.ok) return outcome;
   const change: ReplyChange = {
     operation: call.name,
     label: outcome.label,

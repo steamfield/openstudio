@@ -3,6 +3,7 @@ import type { ModelClient, NativeMessage } from '@openstudio/assistant/model-cli
 import type { Transcript } from '@openstudio/core/assistant/transcript';
 import type { AssistantContinuation } from '@openstudio/library/assistant-record';
 import type { SendContext } from './assistant-session';
+import type { ReplyStatus } from './reply-status';
 
 /** A reopened chart keeps the selected part and the accepted brief, but no native history. */
 export function previousRequest(
@@ -32,7 +33,25 @@ export class ReplyHistory {
   private text: NativeMessage[] = [];
   private reviews = new Map<string, NativeMessage>();
 
-  remember(client: ModelClient, author: string, answer: string, reviewId?: string) {
+  private requests: string[] = [];
+
+  /** Identify earlier turns by position without repeating labels or old row values. */
+  withStatus(request: string, statuses: ReadonlyMap<string, ReplyStatus>, earlyId?: string) {
+    if (!request.trim()) return request;
+    const lines: string[] = [];
+    for (const [index, id] of this.requests.entries()) {
+      const status = statuses.get(id);
+      if (!status || status.kind === 'unverifiable') continue;
+      if (id === earlyId && status.kind !== 'superseded') continue;
+      lines.push(`${index + 1}. ${status.text}`);
+    }
+    return lines.length
+      ? `${request.trim()}\n\nCurrent edit status by earlier request:\n${lines.join('\n')}`
+      : request;
+  }
+
+  remember(id: string, client: ModelClient, author: string, answer: string, reviewId?: string) {
+    this.requests.push(id);
     this.text.push(client.userMessage(author));
     // The loop ends a handoff with a plain assistant note. Both histories can share it.
     const note = reviewId && this.native.at(-1);
@@ -64,7 +83,8 @@ export class ReplyHistory {
         this.text = this.text.map(replace);
         this.reviews.set(id, next);
       }
-      return { ...entry, text: final };
+      const start = entry.text.lastIndexOf('\n\n');
+      return { ...entry, text: start < 0 ? final : entry.text.slice(0, start + 2) + final };
     });
     return { entries };
   }

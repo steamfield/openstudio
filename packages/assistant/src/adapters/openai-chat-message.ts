@@ -202,3 +202,9 @@ export function completionEvents(
     { type: 'done', stop, native: { provider, message: assistant } },
   ];
 }
+
+/** Reads the separate refusal field Chat Completions can return without any text deltas. */
+export function refusalMessage(message: unknown): string | undefined {
+  const refusal = fields(message).refusal;
+  return typeof refusal === 'string' && refusal.trim() ? refusal : undefined;
+}

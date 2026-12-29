@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { connected, held } from './conversation.test-support';
 import { forgetKey } from './keys/vault';
 
-const STOPPED = 'StoppedChanges so far are one undo step.';
+const STOPPED = 'Stopped. Nothing changed.';
 
 afterEach(async () => {
   await forgetKey('custom');
@@ -33,7 +33,7 @@ it('shows Working on the chart after a change without text and Stop keeps the ch
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleSet the title to “Assistant title”StoppedChanges so far are one undo step.Undo',
+      'Set a titleChanged 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied.Undo',
     );
   await expect.element(studio.request).toHaveFocus();
   await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();

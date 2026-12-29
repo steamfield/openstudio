@@ -49,7 +49,7 @@ async function send(studio: Awaited<ReturnType<typeof connected>>) {
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
 }
 
-it('Stop is info with the undo note and keeps the reply changes undoable', async () => {
+it('Stop counts the applied changes and preserves the ending after Undo', async () => {
   const studio = await connected([
     edit,
     () => new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } }),
@@ -62,18 +62,22 @@ it('Stop is info with the undo note and keeps the reply changes undoable', async
     );
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
-  await expect.element(reply.getByText('Stopped', { exact: true })).toBeVisible();
   await expect
-    .element(reply.getByText('Changes so far are one undo step.', { exact: true }))
+    .element(reply.getByText('Stopped. 1 change was applied.', { exact: true }))
     .toBeVisible();
   await expect.element(reply.getByRole('alert')).not.toBeInTheDocument();
   await expect.element(reply.getByRole('status')).not.toBeInTheDocument();
   await expect
     .element(reply)
     .toHaveTextContent(
-      'Set the title to “Assistant title”StoppedChanges so far are one undo step.Undo',
+      'Changed 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied.Undo',
     );
   await reply.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect
+    .element(reply)
+    .toHaveTextContent(
+      'Changed 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied. · UndoneRedo',
+    );
   await expect
     .element(
       studio.getByRole('button', {
@@ -96,15 +100,11 @@ it('A reply limit is a short warning with Continue', async () => {
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
   await expect
     .element(reply)
-    .toHaveTextContent(
-      'Stopped at the answer length limitChanges so far are one undo step.Continue',
-    );
+    .toHaveTextContent('Stopped at the answer length limitNothing was changed.Continue');
   await expect
     .element(reply.getByText('Stopped at the answer length limit', { exact: true }))
     .toBeVisible();
-  await expect
-    .element(reply.getByText('Changes so far are one undo step.', { exact: true }))
-    .toBeVisible();
+  await expect.element(reply.getByText('Nothing was changed.', { exact: true })).toBeVisible();
   await expect.element(reply.getByRole('alert')).not.toBeInTheDocument();
   await expect.element(reply.getByRole('status')).not.toBeInTheDocument();
   await reply.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -121,16 +121,12 @@ it('An unexpected stop is danger, says what is kept and offers Try again', async
   await expect
     .element(reply)
     .toHaveTextContent(
-      'Set the title to “Assistant title”The assistant hit an errorThe changes above are kept as one step you can undo.Try againUndo and try againUndo',
+      'Changed 1 setting.Set the title to “Assistant title”The assistant hit an errorTry againUndo and try againPartially appliedUndo',
     );
   await expect
     .element(reply.getByText('The assistant hit an error', { exact: true }))
     .toBeVisible();
-  await expect
-    .element(
-      reply.getByText('The changes above are kept as one step you can undo.', { exact: true }),
-    )
-    .toBeVisible();
+  await expect.element(reply.getByText('Partially applied', { exact: true })).toBeVisible();
   await expect.element(reply.getByRole('alert')).not.toBeInTheDocument();
   await expect.element(reply.getByRole('status')).not.toBeInTheDocument();
   await expect.element(reply.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
