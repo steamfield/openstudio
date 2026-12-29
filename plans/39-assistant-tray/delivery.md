@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phases 1 and 2 done and tagged `assistant-tray-phase-2` (gate: 18,372 passed). Phase 3: scaffold committed, all four lanes merged, gate and review running.
+Progress: phases 1 and 2 done and tagged `assistant-tray-phase-2` (gate: 18,372 passed). Phase 3: scaffold committed, all four lanes and the review fixes merged, second gate running.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -280,6 +280,9 @@ Depends on: phase 4
 - 3/b: the tool takes `forEdit` for a request that also asks for a change, ties are listed alphabetically, and shared answers are saved as a Markdown table. The orchestrator made Compare values start from a time column when the table has one, instead of comparing the year with the measure.
 - 3/a: the accepted request stays in the composer until it is sent, cleared or its data changes. A reply that finishes with a change resolves it; a partial, stopped or unrelated reply leaves it. Asking for other data goes through Change data, because the kept request can only edit the chart, and Suggest charts and the examples appear once it is cleared. At the merge, the scope notes survive a refusal at acceptance, and emptying the draft drops the groups an example chose.
 - 3/c: one description of the pending request feeds the setup card, popover and dialog, and the dialog compares Send, Suggest charts and the Next step suggestion. With an empty draft it lists the content and shows no body, because no request would be sent. The orchestrator passed the panel's own state to the composer and the data card, so both name the workspace route.
+- Phase 3 gate on the merged lanes: 18,463 passed, 0 failed.
+- Phase 3 review: four blockers (comparison evidence sent without a row cap; a rotated session token wiped the same member's conversation; Continue and Retry after a reload dropped the edit-only limit; a chosen group list outlived its draft) and one follow-up (a resent follow-up entered the brief twice). All five accepted and fixed on `deliver/assistant-tray-3fix`. The accounts page tag now carries the member id, which lane 4/a uses to key the row-sharing default. An unverified member can't send or save, and only a confirmed change clears the conversation.
+- At the merge the orchestrator kept the assistant usable when the library's owner was never known (a server without a token, an insecure origin), and limited the Next step comparison to when its Suggest charts button is shown.
 
 ## Follow-ups
 

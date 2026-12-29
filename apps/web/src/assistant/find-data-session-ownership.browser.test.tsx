@@ -461,3 +461,12 @@ it('an injected accounts refresh refuses a different member on the same host', a
     StoreFolderChangedError,
   );
 });
+
+it('a library whose owner was never known can still be edited with the assistant', async () => {
+  await findDataKeys();
+  stubFindDataModel([]);
+  const studio = await renderFindDataSession();
+  const { session } = studio.read();
+  session.reviewContextChanged(null);
+  expect(session.view().readOnly).toBe(false);
+});

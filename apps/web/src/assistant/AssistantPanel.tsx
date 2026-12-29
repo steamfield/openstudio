@@ -3,6 +3,7 @@
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { ReplyChange, TranscriptEntry } from '@openstudio/core/assistant/transcript';
 import { parseRef } from '@openstudio/core/chart-ref';
+import { tableOf } from '@openstudio/core/spec-kind';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
@@ -660,7 +661,7 @@ export default function AssistantPanel({
           disclosure={disclose(operation)}
           suggestion={canSuggest && operation !== 'suggest' ? disclose('suggest') : undefined}
           nextStep={
-            showingNextStep && canSuggest && !chartRequest
+            showingNextStep && canSuggest && !chartRequest && tableOf(project.spec)
               ? disclose('suggest', NEXT_STEP_SUGGEST_REQUEST)
               : undefined
           }

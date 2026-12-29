@@ -139,6 +139,26 @@ it('What is sent previews the exact request behind the Next step’s Suggest cha
   await expect.poll(() => model.bodies).toEqual([preview]);
 });
 
+it('What is sent has no Next step request once the guidance only offers examples', async () => {
+  await findDataKeys();
+  stubFindDataModel([]);
+  const { studio, next } = await rentGuidance();
+  await next.getByRole('button', { name: 'Choose a chart type', exact: true }).click();
+  await studio
+    .getByRole('grid', { name: 'Bars', exact: true })
+    .getByRole('row', { name: 'Bar', exact: true })
+    .click();
+  await studio.getByRole('link', { name: 'Data', exact: true }).click();
+  await expect.element(next.getByRole('list', { name: 'Example requests' })).toBeVisible();
+  await expect
+    .element(next.getByRole('button', { name: 'Suggest charts' }))
+    .not.toBeInTheDocument();
+  await seeSentPreview(studio);
+  const actions = studio.getByRole('radiogroup', { name: 'Preview action' });
+  await expect.element(actions.getByText('Suggest charts', { exact: true })).toBeVisible();
+  await expect.element(actions.getByText('Next step', { exact: true })).not.toBeInTheDocument();
+});
+
 it('Choose a chart type opens the Chart type tab and drops Suggest charts from the guidance', async () => {
   await findDataKeys();
   const model = stubFindDataModel([]);

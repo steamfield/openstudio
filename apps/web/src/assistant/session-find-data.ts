@@ -150,7 +150,7 @@ export function createSessionFindData(host: FindDataHost) {
     if (membership !== 'changed') {
       // Only the opening credential can confirm that a replacement belongs to this member.
       if (next && !owner) owner = next;
-      membership = next && next.owner === owner?.owner ? 'current' : 'unverified';
+      membership = next?.owner === owner?.owner ? 'current' : 'unverified';
     }
     host.notify();
   }
