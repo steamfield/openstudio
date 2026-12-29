@@ -1,6 +1,8 @@
 /** Exercises the library against the real browser store. */
 
 import { pendingTableProject } from '@openstudio/core/new-chart';
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
@@ -278,6 +280,26 @@ test('a damaged row explains the problem and downloads the original text', async
   await studio.getByRole('button', { name: 'Download raw file', exact: true }).click();
   await expect.poll(() => downloads.length).toBe(1);
   expect(await downloads[0].text).toBe(raw);
+});
+
+test.each([
+  {
+    row: 'Q3: Revenue / Costs?',
+    chrome: { title: 'Q3: Revenue / Costs?' },
+    file: 'q3-revenue-costs.studio.json',
+  },
+  { row: 'Untitled chart', chrome: {}, file: 'untitled-chart.studio.json' },
+])('Download project on the $row row saves its stored text as $file', async (example) => {
+  const studio = await renderStudio({
+    hash: '#/',
+    project: newProject({ ...revenueSpec, chrome: example.chrome }),
+  });
+  const files = captureProjectDownload();
+  await rowAction(studio, example.row, 'Download project');
+  await expect.poll(() => files.map(({ name }) => name)).toEqual([example.file]);
+  const { store } = await openStore();
+  const [stored] = await store.list();
+  expect(await files[0].text).toBe((await store.get(stored.id))?.body);
 });
 
 test('an unknown chart id returns to the library with an explanation', async () => {

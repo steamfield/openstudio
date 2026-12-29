@@ -1,6 +1,7 @@
 /**
  * The chart's name and actions in the top bar. A popover lets the author move
- * focus between the Name field and the buttons. Escape discards the typed name.
+ * focus between the Name field and the buttons. Enter in the field commits the
+ * typed name, and Escape discards it.
  * On a server-backed chart it also opens the read-only "Last agent edit" dialog.
  */
 
@@ -39,15 +40,24 @@ function useDocumentName(title: string, rename: (name: string) => void) {
     isClosed.current = !next;
     setOpen(next);
   };
-  const markEscape = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') isDiscarding.current = true;
+  const finishNameOnKey = (event: KeyboardEvent) => {
+    const { isComposing, keyCode } = event.nativeEvent;
+    // While an input method composes, Escape cancels the composition and leaves the menu open.
+    if (event.key === 'Escape' && !isComposing) isDiscarding.current = true;
+    // Safari ends the composition before it reports the confirming Enter, which only 229 marks.
+    const isConfirming = isComposing || keyCode === 229;
+    if (event.key === 'Enter' && !isConfirming && event.target instanceof HTMLInputElement) {
+      // Focus returns to the trigger as the menu closes, and this key must not press it.
+      event.preventDefault();
+      changeOpen(false);
+    }
   };
   const closeThenRun = (run: () => void) => {
     // Actions read the document after the editor commits the typed name.
     actionOnClose.current = run;
     changeOpen(false);
   };
-  return { isOpen, name, setName, changeOpen, markEscape, closeThenRun };
+  return { isOpen, name, setName, changeOpen, finishNameOnKey, closeThenRun };
 }
 
 function DocumentMenuTrigger({ title }: { title: string }): JSX.Element {
@@ -129,7 +139,7 @@ function ChartActions({
 export function DocumentMenu({ origin }: { origin?: Origin }): JSX.Element {
   const { title, rename, state, chartId } = useEditor();
   const { token } = useChartStore();
-  const { isOpen, name, setName, changeOpen, markEscape, closeThenRun } = useDocumentName(
+  const { isOpen, name, setName, changeOpen, finishNameOnKey, closeThenRun } = useDocumentName(
     title,
     rename,
   );
@@ -142,7 +152,7 @@ export function DocumentMenu({ origin }: { origin?: Origin }): JSX.Element {
         isOpen={isOpen}
         onOpenChange={changeOpen}
       >
-        <div className="grid w-60 max-w-full gap-2" onKeyDownCapture={markEscape}>
+        <div className="grid w-60 max-w-full gap-2" onKeyDownCapture={finishNameOnKey}>
           <Field label="Name" layout="stack" help="Readers see this title">
             <TextField
               label="Name"

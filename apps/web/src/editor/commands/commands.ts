@@ -17,6 +17,7 @@ import type { Dispatch } from 'react';
 import type { EditorRoute } from '../../app/routes';
 import { deleteChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
+import { projectFileName } from '../../charts/project-filename';
 import type { EditorAction, EditorState, SocialLossChange } from '../state/state';
 import {
   downloadCurrentEmbed,
@@ -174,7 +175,7 @@ export interface EditorCommands {
   downloadEmbed(): Promise<ExportFailure | undefined>;
   /** Opens a local embed; returns a failure for the inline message. */
   openTestEmbed(): Promise<ExportFailure | undefined>;
-  /** Downloads the document as `openchart.studio.json`; a failure shows a danger notice instead. */
+  /** Downloads the document as a `.studio.json` file named for its title; a failure shows a danger notice instead. */
   downloadProject(): void;
   /** Downloads `contents` as a file called `name`, as JSON unless `type` says otherwise. */
   saveFile(contents: string, name: string, type?: string): void;
@@ -241,7 +242,8 @@ async function deleteOpenChart(deps: CommandDeps): Promise<void> {
 /** Downloads the present project, or explains in a danger notice why it cannot. */
 function downloadProject(deps: CommandDeps): void {
   try {
-    saveFile(serializeProject(present(deps)), 'openchart.studio.json');
+    const project = present(deps);
+    saveFile(serializeProject(project), projectFileName(chartTitle(project.spec)));
   } catch (error) {
     const refused = error instanceof ProjectFormatError || error instanceof ImportRefusedError;
     if (!refused) console.error('Project download failed.', error);

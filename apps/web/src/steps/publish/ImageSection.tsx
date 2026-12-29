@@ -52,6 +52,16 @@ function presetMeta(preset: SizePreset): string | undefined {
   return 'width' in preset ? `${preset.width} px` : undefined;
 }
 
+/**
+ * The exported size under Export image. An SVG keeps fractional units in its file, so its label is
+ * rounded to whole pixels. A raster drops the partial pixel, as its canvas does.
+ */
+function exportedSizeText({ width, height }: ImageMeasurement, options: ImageOptions): string {
+  const pixels = (length: number) =>
+    options.format === 'svg' ? Math.round(length) : Math.floor(length * options.scale);
+  return `${pixels(width)} by ${pixels(height)} px`;
+}
+
 /** Show the verified SVG in an image, isolated from the editor's document and styles. */
 function TableProof({ proof }: { proof: NonNullable<ImageMeasurement['table']> }) {
   const [open, setOpen] = useState(false);
@@ -188,7 +198,6 @@ function SingleImage({
     : measurement
       ? scaleLimitText(maximum)
       : undefined;
-  const scale = vector ? 1 : options.scale;
   return (
     <>
       {!hasData ? (
@@ -329,8 +338,7 @@ function SingleImage({
               ) : measurement ? (
                 <>
                   <span className="type-data text-ink-2">
-                    {vector ? measurement.width : Math.floor(measurement.width * scale)} by{' '}
-                    {vector ? measurement.height : Math.floor(measurement.height * scale)} px
+                    {exportedSizeText(measurement, options)}
                   </span>
                   {project.sequence && <span>Image uses the full base chart.</span>}
                   <span className="truncate" title={name}>
