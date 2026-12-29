@@ -174,3 +174,49 @@ test('theme swatches preview a draft and commit one edit on close', async () => 
     .toHaveValue(color ?? '');
   await expect.element(undo).toBeEnabled();
 });
+
+test('Refine shows an individual color, refuses Highlight and resets only that bar', async () => {
+  const project = authored('bar', (chart) => {
+    chart.encoding.color = {
+      condition: [{ test: { field: 'company', equal: 'Acme' }, value: '#ff8800' }],
+    };
+  });
+  const studio = await renderStudio({ project });
+  const field = studio.getByRole('textbox', { name: 'Acme color', exact: true });
+  await expect.element(field).toHaveValue('#ff8800');
+  await studio
+    .getByRole('radiogroup', { name: 'Color by' })
+    .getByText('Highlight', { exact: true })
+    .click();
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent('Highlight would replace individual colors. Reset them in Colors first.');
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toBeDisabled();
+  await studio.getByRole('button', { name: 'Reset Acme color' }).click();
+  await expect.element(sectionHead(studio, 'Colors One color')).toBeVisible();
+  await expect.element(undo).toHaveAccessibleDescription('Reset the Acme bar color');
+  await undo.click();
+  await expect.element(field).toHaveValue('#ff8800');
+});
+
+test('repainting the first individual swatch leaves the base color alone', async () => {
+  const project = authored('bar', (chart) => {
+    chart.encoding.color = {
+      condition: [{ test: { field: 'company', equal: 'Acme' }, value: '#ff8800' }],
+    };
+  });
+  const studio = await renderStudio({ project });
+  const field = studio.getByRole('textbox', { name: 'Acme color', exact: true });
+  const base = studio.getByRole('textbox', { name: 'Bar color', exact: true });
+  await expect.element(sectionHead(studio, 'Colors Individual colors')).toBeVisible();
+  await expect.element(base).toHaveValue('#005f9a');
+  await field.fill('#123456');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Set the Acme bar color to #123456');
+  await expect.element(field).toHaveValue('#123456');
+  await expect.element(base).toHaveValue('#005f9a');
+  await expect.element(sectionHead(studio, 'Colors Individual colors')).toBeVisible();
+});

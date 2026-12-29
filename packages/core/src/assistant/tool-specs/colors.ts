@@ -90,19 +90,33 @@ export const colorsToolSpecs: ToolSpecs = {
   },
   'colors.setSeriesColor': {
     description:
-      'Set one series or category color using a series reference and #RGB or #RRGGBB hex notation. The reference series: targets the blank category; an empty color is invalid.',
+      'Set one series or category color using a series reference and #RGB or #RRGGBB hex notation. Use preserveOthers=true on one-color bars or columns to keep other colors in both themes, with null to reset that category.',
     input: {
       type: 'object',
-      properties: { ref: seriesRef, color: hexColor },
+      properties: {
+        ref: seriesRef,
+        color: { ...hexColor, type: ['string', 'null'] },
+        preserveOthers: { type: 'boolean' },
+      },
+      anyOf: [
+        { properties: { color: hexColor } },
+        { properties: { preserveOthers: { const: true } }, required: ['preserveOthers'] },
+      ],
       required: ['ref', 'color'],
       additionalProperties: false,
     },
     examples: {
       accepted: [
-        { ref: 'series:Acme', color: '#abc' },
+        { ref: 'series:Acme', color: '#abc', preserveOthers: true },
         { ref: 'series:', color: '#123456' },
       ],
-      rejected: [{ ref: 4, color: '#abc' }, { color: '#abc' }, { ref: 'axis:x', color: '#abc' }],
+      rejected: [
+        { ref: 'series:Acme', color: '#abc', preserveOthers: 'true' },
+        { ref: 'series:Acme', color: null },
+        { ref: 4, color: '#abc' },
+        { color: '#abc' },
+        { ref: 'axis:x', color: '#abc' },
+      ],
       parseAccepts: [{ ref: { kind: 'series', name: '' }, color: '#123456' }],
     },
   },

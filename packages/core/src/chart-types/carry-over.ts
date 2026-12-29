@@ -9,6 +9,7 @@ import type {
 import { deriveChartType } from '../chart-type';
 import { encodingFields, encodingRows } from '../composition';
 import type { OperationName } from '../operations/types';
+import { categoryField, exactColors } from '../series-style';
 import { chartOf, type SupportedSpec } from '../spec-kind';
 import { barRotation } from './bar-rotation';
 import { groupsRows } from './build-base';
@@ -54,6 +55,8 @@ export function carryOver(previous: SupportedSpec, next: SupportedSpec): Support
   else delete carried.encoding.tooltip;
   if (!rotation)
     carried.encoding.color = carryColors(before?.encoding.color, chart.encoding.color, rows);
+  if (before && !carried.encoding.color)
+    carried.encoding.color = carryIndividualColors(before, carried, rows);
   return carryDocumentSettings(before, carried, rows);
 }
 
@@ -172,4 +175,16 @@ function carryColors(
   }
   if (!keptDomain.length) return next;
   return { ...next, scale: { domain: keptDomain, range: keptRange } };
+}
+
+/** A rotated bar still identifies the same observation by its category. */
+function carryIndividualColors(before: ChartSpec, after: ChartSpec, rows: readonly DataRow[]) {
+  const color = before.encoding.color;
+  if (!color || !('condition' in color) || !['bar', 'column'].includes(deriveChartType(after)))
+    return;
+  const field = categoryField(after);
+  if (!field || field !== categoryField(before)) return;
+  const available = new Set(rows.map((row) => row[field]));
+  const condition = exactColors(before)?.filter(({ test }) => available.has(test.equal));
+  if (condition?.length) return { ...color, condition };
 }

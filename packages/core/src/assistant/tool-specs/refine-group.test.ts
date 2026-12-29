@@ -1,3 +1,5 @@
+/** Checks the public Refine schemas against their operation parsers. */
+import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, it } from 'vitest';
 import { describeToolAgreement } from '../../../test/tool-agreement';
 import { REFINE_GROUP } from './index';
@@ -61,4 +63,16 @@ describe('refine tool specs', () => {
   });
 
   describeToolAgreement('refine group agreement', REFINE_GROUP);
+});
+
+it('the shared assistant and MCP color schema accepts reset only with preservation', () => {
+  const schema = REFINE_GROUP['colors.setSeriesColor']?.input;
+  if (!schema) throw new Error('Missing color schema.');
+  const validate = new Ajv2020({ strict: true }).compile(schema);
+  const input = { ref: 'series:South', color: null };
+  expect([
+    validate(input),
+    validate({ ...input, preserveOthers: false }),
+    validate({ ...input, preserveOthers: true }),
+  ]).toEqual([false, false, true]);
 });

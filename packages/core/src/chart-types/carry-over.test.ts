@@ -553,3 +553,19 @@ it('rotates reference lines and both range endpoints and keeps a manual branch o
     { type: 'range', y1: 3200, y2: 6700, id: 'band' },
   ]);
 });
+
+it('keeps a category condition across a bar rotation but drops it on a line', () => {
+  const bars = applyOk(refineProject('bar'), 'colors.setSeriesColor', {
+    ref: 'series:Acme',
+    color: '#f80',
+    preserveOthers: true,
+  }).project;
+  const columns = applyOk(bars, 'chartType.choose', { type: 'column' }).project;
+  expect(chart(columns).encoding.color).toEqual({
+    condition: [{ test: { field: 'company', equal: 'Acme' }, value: '#ff8800' }],
+  });
+  expect(chartOf(carryOver(bars.spec, refineProject('line').spec))?.encoding.color).toEqual({
+    field: 'company',
+    type: 'nominal',
+  });
+});

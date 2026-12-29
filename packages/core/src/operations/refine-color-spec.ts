@@ -1,10 +1,12 @@
 /** Builds color spec changes for Refine operations. */
 import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
+import { deriveChartType } from '../chart-type';
 import { seriesField } from '../chart-types/shape';
 import { encodingRows } from '../composition';
+import { otherMarksChange } from '../exact-color';
 import { highlightOf } from '../refine/color-controls';
 import { colorTargetNoun } from '../refine/orientation';
-import { categoryField, withSeriesColor } from '../series-style';
+import { categoryField, exactColors, withSeriesColor } from '../series-style';
 import { withoutMarkPaint } from '../theme/chart-theme';
 import { checkedEncoding } from './refine-chart-spec';
 import { OperationRefusedError } from './types';
@@ -22,6 +24,7 @@ export function withCategoryColor(chart: ChartSpec): ChartSpec {
 
 /** Sets a named palette or restores the theme palette. @throws OperationRefusedError When no color field exists or observations cannot be drawn. @throws Error When transforms fail. */
 export function withPalette(chart: ChartSpec, scheme: string | null): ChartSpec {
+  if (exactColors(chart)) chart = withCategoryColor(chart);
   const color = chart.encoding.color;
   if (!color || !('field' in color))
     throw new OperationRefusedError('This chart has one color. Color the bars by category first.');
@@ -119,6 +122,10 @@ export function withHighlight(chart: ChartSpec, values: string[]): ChartSpec {
     delete next.highlight;
     return checkedEncoding(chart, { ...chart.encoding, color: next });
   }
+  if (exactColors(chart))
+    throw new OperationRefusedError(
+      'Highlight would replace individual colors. Reset them in Colors first.',
+    );
   const color = highlightChannel(chart);
   const names = encodingRows(chart).map((row) => String(row[color.field] ?? ''));
   for (const value of values) {
@@ -129,4 +136,56 @@ export function withHighlight(chart: ChartSpec, values: string[]): ChartSpec {
   }
   const next = { ...color, highlight: values };
   return checkedEncoding(chart, { ...chart.encoding, color: next });
+}
+
+/**
+ * Edits one condition and restores the original fallback when the last one goes.
+ * @throws {OperationRefusedError} If the target is ambiguous or preservation cannot be verified.
+ * @throws {Error} When the chart's transforms fail.
+ */
+export function withExactColor(chart: ChartSpec, name: string, value: string | null): ChartSpec {
+  const field = categoryField(chart);
+  const noun = deriveChartType(chart);
+  if (!field || (noun !== 'bar' && noun !== 'column'))
+    throw new OperationRefusedError('Individual colors require a one-color bar or column chart.');
+  const color = chart.encoding.color;
+  const target = name || 'blank';
+  if (color && 'field' in color)
+    throw new OperationRefusedError(
+      `This palette can change other colors in dark mode. Highlight ${target} and mute other ${noun}s, or cancel.`,
+    );
+  const conditions = exactColors(chart);
+  if (color && 'condition' in color && !conditions)
+    throw new OperationRefusedError('This chart uses custom color rules. Choose one color first.');
+  const equal = uniqueCategory(chart, field, name, noun);
+  const next = conditions ?? [];
+  const index = next.findIndex(({ test }) => String(test.equal ?? '') === name);
+  if (value === null && index < 0)
+    throw new OperationRefusedError(`The ${target} ${noun} has no individual color to reset.`);
+  const replacement = value === null ? [] : [{ test: { field, equal }, value }];
+  if (index < 0) next.push(...replacement);
+  else next.splice(index, 1, ...replacement);
+  const encoding = { ...chart.encoding };
+  const fallback = color?.value === undefined ? {} : { value: color.value };
+  if (next.length) encoding.color = { ...fallback, condition: next };
+  else if (color?.value !== undefined) encoding.color = { value: color.value };
+  else delete encoding.color;
+  const edited = checkedEncoding(chart, encoding);
+  if (otherMarksChange(chart, edited, [name], value ?? undefined))
+    throw new OperationRefusedError(
+      `The ${target} ${noun} cannot be recolored on its own in both themes.`,
+    );
+  return edited;
+}
+
+function uniqueCategory(chart: ChartSpec, field: string, name: string, noun: string) {
+  const target = name || 'blank';
+  const matches = encodingRows(chart).filter((row) => String(row[field] ?? '') === name);
+  if (!matches.length)
+    throw new OperationRefusedError(`There is no ${target} ${noun} in this chart.`);
+  if (matches.length > 1)
+    throw new OperationRefusedError(
+      `More than one ${noun} is named ${target}. Choose a unique category.`,
+    );
+  return matches[0][field];
 }

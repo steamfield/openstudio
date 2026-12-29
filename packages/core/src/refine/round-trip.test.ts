@@ -121,3 +121,11 @@ test('line width round trips on a line without Group by', () => {
   delete chart.encoding.color;
   roundTrip(project, { name: 'lines.setWidth', input: { width: 3 } });
 });
+
+test('the exact swatch and its reset both round trip through Refine', () => {
+  const bars = refineProject('bar');
+  const input = { ref: 'series:Acme', color: '#ff8800', preserveOthers: true };
+  const name = 'colors.setSeriesColor';
+  const colored = roundTrip(bars, { name, input });
+  expect(roundTrip(colored, { name, input: { ...input, color: null } })).toEqual(bars);
+});

@@ -1,6 +1,7 @@
 /** Color operations shared by Refine and scripts. */
 import { SEQUENTIAL_PALETTES, SUPPORTED_SCHEME_NAMES } from '@opendata-ai/openchart-core';
 import { markOf } from '../chart-type';
+import type { StudioProject } from '../project';
 import { requireRefineOperation } from '../refine/controls';
 import { colorTargetNoun } from '../refine/orientation';
 import { paletteName } from '../refine/palettes';
@@ -10,8 +11,12 @@ import {
   callInput,
   defineOperation,
   type RefInput,
+  readBoolean,
   readNullable,
+  readObject,
   readOneOf,
+  readOptional,
+  readRef,
   readString,
   readStringList,
 } from './define';
@@ -21,13 +26,33 @@ import { hexColor, seriesColorInput } from './refine-color-input';
 import {
   withByValue,
   withCategoryColor,
+  withExactColor,
   withHighlight,
   withHighlightColor,
   withPalette,
   withSingleColor,
   withUnmutedColors,
 } from './refine-color-spec';
-import type { AnyOperationDef } from './types';
+import { type AnyOperationDef, OperationInputError } from './types';
+
+function seriesEdit(input: unknown) {
+  const preserveOthers = readOptional(input, 'preserveOthers', readBoolean);
+  if (preserveOthers && readObject(input, []).color === null) {
+    const ref = readRef(input, 'ref');
+    if (ref.kind !== 'series')
+      throw new OperationInputError('“ref” must name a series, such as “series:Acme”.');
+    return { ref, color: null, preserveOthers } as const;
+  }
+  const edit = seriesColorInput(input);
+  return { ...edit, ...(preserveOthers === undefined ? {} : { preserveOthers }) };
+}
+
+function reportReplacement(before: StudioProject, project: StudioProject) {
+  const color = chartOf(before.spec)?.encoding.color;
+  return color && 'condition' in color && project !== before
+    ? { project, notice: 'Individual colors were replaced.' }
+    : project;
+}
 
 /** Color operation definitions. @throws Through each operation's parse and run. */
 export const refineColorOperations = [
@@ -45,7 +70,10 @@ export const refineColorOperations = [
         : `Color the ${colorTargetNoun(chartOf(project.spec)) === 'column' ? 'columns' : 'bars'} by value with the ${paletteName(scheme)} palette`,
     run: (project, { scheme }) => {
       requireRefineOperation(project, 'colors.setByValue');
-      return chartEdit(project, (chart) => withByValue(chart, scheme));
+      return reportReplacement(
+        project,
+        chartEdit(project, (chart) => withByValue(chart, scheme)),
+      );
     },
   }),
   defineOperation({
@@ -64,24 +92,36 @@ export const refineColorOperations = [
     parse: (input) => readString(input, 'field'),
     label: (field) => (field ? `Color by ${field}` : 'Use one color'),
     run: (project, field) =>
-      chartEdit(project, (chart) =>
-        checkedEncoding(chart, withNominalField(chart, 'color', field)),
+      reportReplacement(
+        project,
+        chartEdit(project, (chart) =>
+          checkedEncoding(chart, withNominalField(chart, 'color', field)),
+        ),
       ),
   }),
   defineOperation({
     name: 'colors.setSeriesColor',
-    callInput: callInput<{ ref: RefInput; color: string }>(),
-    parse: seriesColorInput,
+    callInput: callInput<
+      | { ref: RefInput; color: string; preserveOthers?: boolean }
+      | { ref: RefInput; color: null; preserveOthers: true }
+    >(),
+    parse: seriesEdit,
     label: ({ ref, color }, project) => {
       const chart = chartOf(project.spec);
       const noun = colorTargetNoun(chart);
+      if (color === null) return `Reset the ${ref.name || 'blank'} ${noun} color`;
       return `Set the ${ref.name || 'blank'} ${noun} color to ${color}`;
     },
-    run: (project, { ref, color }) => {
+    run: (project, { ref, color, preserveOthers }) => {
       requireRefineOperation(project, 'colors.setSeriesColor');
-      return chartEdit(project, (chart) =>
-        withUnmutedColors(chart, (unhighlighted) =>
-          withSeriesColor(withCategoryColor(unhighlighted), ref.name, color),
+      if (preserveOthers)
+        return chartEdit(project, (chart) => withExactColor(chart, ref.name, color));
+      return reportReplacement(
+        project,
+        chartEdit(project, (chart) =>
+          withUnmutedColors(chart, (unhighlighted) =>
+            withSeriesColor(withCategoryColor(unhighlighted), ref.name, color),
+          ),
         ),
       );
     },
@@ -98,7 +138,10 @@ export const refineColorOperations = [
       scheme === null ? 'Use the theme palette' : `Use the ${paletteName(scheme)} palette`,
     run: (project, { scheme }) => {
       requireRefineOperation(project, 'colors.setPalette');
-      return chartEdit(project, (chart) => withPalette(chart, scheme));
+      return reportReplacement(
+        project,
+        chartEdit(project, (chart) => withPalette(chart, scheme)),
+      );
     },
   }),
   defineOperation({
