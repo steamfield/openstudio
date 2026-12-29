@@ -247,3 +247,13 @@ it('a reset without an individual color leaves history alone', () => {
     message: 'The Acme bar has no individual color to reset.',
   });
 });
+it('a chart type change names the individual colors it removes', () => {
+  const both = painted(bar, { condition: [acme, beta] });
+  const notice = (project: StudioProject, type: string) => {
+    const result = applyOk(project, 'chartType.choose', { type });
+    return 'notice' in result ? result.notice : undefined;
+  };
+  expect(notice(custom, 'column')).toBeUndefined();
+  expect(notice(custom, 'line')).toBe('Removes the individual color on Acme.');
+  expect(notice(both, 'table')).toBe('Removes the individual color on Acme and 1 more.');
+});
