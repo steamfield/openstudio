@@ -1,0 +1,14 @@
+# 38 · Editing recovery and large charts
+
+Draft for review, 29 December 2026. [Technical RFC and reproduction steps](technical/38-editing-recovery.md) · [Original QA repairs](archive/qa-repairs.md)
+
+An author should be able to recover an interrupted edit without replacing someone else's work. An author who deliberately chooses Bar for a large table should still be able to interact with the editor.
+
+Before building anything, measure how often the reported failure can be triggered, what the author stands to lose, and which workaround already works. Start with the smallest intervention that addresses a reproduced problem.
+
+- For rejected cell text, test whether a warning survives a reload and whether a warning before leaving would be enough.
+- For a committed change, distinguish losing an acknowledged save from leaving during an outage or a pending save. Only offer a recovery copy when we can identify its owner and destination safely.
+- For a slow chart, measure the real editor with numeric labels as well as the rendering engine. Preserve typography and keyboard ordering.
+- For the grid timing question and MCP results, establish whether any user operation actually fails. Scope changes to demonstrated failures.
+
+This proposal leaves the assistant, publishing, the saved chart format and the default chart suggestion alone. The original three-to-five-day estimate assumed local storage would work identically in every deployment. Re-estimate after the review, especially for shared computers and team servers.
