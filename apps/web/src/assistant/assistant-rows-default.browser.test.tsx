@@ -1,6 +1,12 @@
 /** Follows personal defaults and chart choices from acceptance through actual model requests. */
 import { importDelimited } from '@openstudio/core/document';
 import { pendingTableProject } from '@openstudio/core/new-chart';
+import {
+  mapIn,
+  pastedTable,
+  STATE_VISITS,
+  symbolMapOf,
+} from '@openstudio/core/test/fixtures/symbol-map-tables';
 import { pastedProject } from '@openstudio/core/test/generate/projects';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { beforeAll, expect, it, onTestFinished } from 'vitest';
@@ -540,3 +546,37 @@ it('keeps the inherited permission when a continuation renames an existing colum
     { role: 'tool', tool_call_id: 'call-0', content: 'Rename Rent to Monthly rent' },
   ]);
 });
+
+it.each(['author', 'assistant'])(
+  'keeps shared map rows when the %s filters the symbols',
+  async (who) => {
+    const project = symbolMapOf(pastedTable(STATE_VISITS));
+    const harness = liveEditorDeps(project);
+    const input = { column: 'State', value: 'Texas' };
+    const { bodies } = stubCustomModel([
+      () => modelTools([{ name: 'data_setFilter', input }]),
+      () => modelText('Filtered.'),
+    ]);
+    const session = await connectedSession(harness);
+    session.setSendRows(true);
+    expect(session.view().sendRows).toBe(true);
+    if (who === 'author') {
+      expect(harness.commands.apply({ name: 'data.setFilter', input })).toBe(true);
+      session.editorChanged();
+    } else {
+      session.send('Keep Texas');
+      await expect.poll(() => session.view().running).toBe(false);
+      expect(session.view().transcript.entries.at(-1)).toMatchObject({
+        status: 'done',
+        text: 'Filtered.',
+      });
+      expect(bodies).toHaveLength(2);
+    }
+    const { present, past } = harness.state().history;
+    expect(mapIn(present).points?.data.map((row) => row.State)).toEqual(['Texas']);
+    expect(past.map((step) => step.label)).toEqual([
+      who === 'author' ? 'Filter to State Texas' : 'Assistant: Filter to State Texas',
+    ]);
+    expect(session.view().sendRows).toBe(true);
+  },
+);

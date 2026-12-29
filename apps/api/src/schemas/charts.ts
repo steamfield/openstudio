@@ -70,6 +70,12 @@ export const AssistantRecordSchema = z
     acceptedPublicSource: z
       .object({ datasets: z.array(z.string()), retrievedAt: z.string(), fingerprint: z.string() })
       .optional(),
+    requestMode: z
+      .object({
+        replyId: z.string().min(1),
+        kind: z.enum(['continuation', 'sizeReview', 'edit']),
+      })
+      .optional(),
     continuation: z
       .object({
         brief: z.array(z.string()),

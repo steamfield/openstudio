@@ -15,6 +15,7 @@ import twoParallelCallsRecording from '@openstudio/assistant/test/recordings/ope
 import { deleteDB } from 'idb';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { assistantChart } from '../test/assistant-projects';
+import { modelText, stubCustomModel } from '../test/network/models';
 import { connectCopy, endingCopy, UNEXPECTED_STOP_COPY } from './assistant-copy';
 import { createAssistantSession } from './assistant-session';
 import {
@@ -411,4 +412,27 @@ describe('connection failures, interrupted replies and viewer restrictions', () 
     expect(harness.state()).toEqual(stateBeforeSuggestion);
     expect(session.view().suggestions).toEqual(suggestions);
   });
+});
+
+it('restores size review limits for Edit request and retry after reopening', async () => {
+  const { bodies } = stubCustomModel([
+    () => Response.json({ error: { message: 'Invalid request' } }, { status: 400 }),
+    () => modelText('Checked.'),
+  ]);
+  const harness = liveEditorDeps(assistantChart());
+  const session = await connectedSession(harness);
+  const text = 'Move the legend below';
+  session.send(text, { reviewSizes: true });
+  await expect.poll(() => session.view().running).toBe(false);
+  const saved = harness.savedRecords.at(-1);
+  if (!saved) throw Error('Expected a saved size review.');
+  session.replaceRecord(saved);
+  const answer = session.view().transcript.entries.at(-1);
+  if (answer?.role !== 'assistant' || answer.status !== 'providerError')
+    throw Error('Expected a failed size review.');
+  expect(session.failedRequest()).toEqual({ text, context: { reviewSizes: true } });
+  session.retry(answer.id);
+  await expect.poll(() => session.view().running).toBe(false);
+  expect(bodies[1].tools).toEqual(bodies[0].tools);
+  expect(bodies[1].tools.map((tool) => tool.function.name)).not.toContain('text_set');
 });

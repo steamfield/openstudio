@@ -1,6 +1,6 @@
 /** Follows one-reply sharing through the real editor, provider adapter and outgoing requests. */
 import { sseResponse } from '@openstudio/assistant/test/sse';
-import { AssistantRecordError, parseAssistantRecord } from '@openstudio/library/assistant-record';
+import { parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { expect, it, vi } from 'vitest';
 import { assistantChart } from '../test/assistant-projects';
 import { accountsServer } from '../test/local-server';
@@ -178,8 +178,9 @@ it.each([
 ] as const)('discards shared tool results on %s before the next request', async (status, end) => {
   const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
   try {
-    const { session, bodies, id, initial } = await refusal(
-      () => modelTools([compute]),
+    const edit = { name: 'text_set', input: { key: 'title', text: 'Revenue' } };
+    const { session, harness, bodies, id, initial } = await refusal(
+      () => modelTools(status === 'limit' ? [edit, compute] : [compute]),
       end,
       answer,
     );
@@ -193,7 +194,10 @@ it.each([
           { provider: 'custom', model: TEST_MODEL, errorClass: 'Error' },
         ],
       ]);
-    expect(bodies[2].messages.at(-1)).toEqual(rowsResult);
+    expect(bodies[2].messages.at(-1)).toEqual({
+      ...rowsResult,
+      tool_call_id: status === 'limit' ? 'call-1' : 'call-0',
+    });
     const next = status === 'limit' ? 'Continue' : prompt;
     if (status === 'providerError' && last) session.retry(last.id);
     else session.send(next);
@@ -205,7 +209,16 @@ it.each([
           initial.messages[0],
           user(prompt),
           user(prompt),
-          user(buildTurnMessage(assistantChart(), false, next).text),
+          ...(status === 'limit'
+            ? [
+                {
+                  role: 'assistant',
+                  content:
+                    '[This reply ended before it finished: it reached the maxTokens limit. These changes were applied and kept: Set the title to “Revenue”.]',
+                },
+              ]
+            : []),
+          user(buildTurnMessage(harness.state().history.present, false, next).text),
         ],
       },
     ]);
@@ -306,11 +319,15 @@ it('never infers a grant from legacy text or malformed needs', async () => {
   session.retry(reply.id, { shareRows: true });
   expect(session.view().running).toBe(false);
   expect(bodies).toEqual([initial]);
-  expect(() =>
-    parseAssistantRecord({ ...record, transcript: { entries: [{ ...reply, needs: true }] } }),
-  ).toThrow(
-    new AssistantRecordError('The assistant "transcript.entries.0.needs" field must be rows.'),
-  );
+  const malformed = parseAssistantRecord({
+    ...record,
+    transcript: { entries: [record.transcript.entries[0], { ...reply, needs: true }] },
+  });
+  expect(malformed).toEqual(record);
+  session.replaceRecord(malformed);
+  session.retry(reply.id, { shareRows: true });
+  expect(session.view().running).toBe(false);
+  expect(bodies).toEqual([initial]);
 });
 
 it('rechecks workspace permission before Share and during a shared reply', async () => {

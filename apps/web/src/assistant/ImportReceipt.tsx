@@ -13,7 +13,7 @@ export function useRemainingRequest(
   const { continuation: selected, setContinuation: setEdit } = drafts;
   const ordinary = drafts.ordinary.text;
   const previous = request?.brief.join('\n\n') ?? '';
-  const changeData = selected?.changeData === true;
+  const changeData = !!request && selected?.changeData === true;
   const active =
     request && !changeData && (selected || (!ordinary && !receipt?.sent)) ? request : undefined;
   const text = selected?.text ?? previous;

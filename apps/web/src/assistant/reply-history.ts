@@ -1,7 +1,7 @@
 /** Keeps OpenData handoffs current in both provider history and its text-only fallback. */
 import type { ModelClient, NativeMessage } from '@openstudio/assistant/model-client';
 import type { Transcript } from '@openstudio/core/assistant/transcript';
-import type { AssistantContinuation } from '@openstudio/library/assistant-record';
+import type { AssistantContinuation, AssistantRecord } from '@openstudio/library/assistant-record';
 import type { SendContext } from './assistant-session';
 import type { ReplyStatus } from './reply-status';
 
@@ -11,6 +11,7 @@ export function previousRequest(
   sent: ReadonlyMap<string, SendContext | undefined>,
   id: string,
   receipt?: AssistantContinuation,
+  mode?: AssistantRecord['requestMode'],
 ) {
   const index = entries.findIndex((entry) => entry.id === id);
   const request = entries[index - 1];
@@ -19,7 +20,11 @@ export function previousRequest(
   let context = sent.get(id);
   if (!sent.has(id)) {
     if (request.context !== undefined) context = { selected: request.context };
-    if (receipt && request.text === receipt.brief.join('\n\n').trim()) {
+    const kind = mode?.replyId === id ? mode.kind : undefined;
+    if (kind === 'sizeReview') context = { ...context, reviewSizes: true };
+    if (kind === 'continuation' && !receipt) return;
+    const legacy = !mode && request.text === receipt?.brief.join('\n\n').trim();
+    if (receipt && (kind === 'continuation' || legacy)) {
       const { rows, columns } = receipt;
       context = { ...context, continuation: { rows, columns } };
     }
@@ -50,7 +55,14 @@ export class ReplyHistory {
       : request;
   }
 
-  remember(id: string, client: ModelClient, author: string, answer: string, reviewId?: string) {
+  remember(
+    id: string,
+    client: ModelClient,
+    author: string,
+    answer: string,
+    reviewId?: string,
+    editNote?: NativeMessage,
+  ) {
     this.requests.push(id);
     this.text.push(client.userMessage(author));
     // The loop ends a handoff with a plain assistant note. Both histories can share it.
@@ -58,7 +70,14 @@ export class ReplyHistory {
     if (reviewId && note) {
       this.reviews.set(reviewId, note);
       this.text.push(note);
-    } else if (answer) this.text.push(client.assistantMessage(answer));
+    } else if (editNote) this.text.push(editNote);
+    else if (answer) this.text.push(client.assistantMessage(answer));
+  }
+
+  replace(previous: NativeMessage, next: NativeMessage) {
+    const replace = (message: NativeMessage) => (message === previous ? next : message);
+    this.native = this.native.map(replace);
+    this.text = this.text.map(replace);
   }
 
   restoreText() {
@@ -78,9 +97,7 @@ export class ReplyHistory {
       const previous = this.reviews.get(id);
       if (previous && client) {
         const next = client.assistantMessage(final);
-        const replace = (message: NativeMessage) => (message === previous ? next : message);
-        this.native = this.native.map(replace);
-        this.text = this.text.map(replace);
+        this.replace(previous, next);
         this.reviews.set(id, next);
       }
       const start = entry.text.lastIndexOf('\n\n');

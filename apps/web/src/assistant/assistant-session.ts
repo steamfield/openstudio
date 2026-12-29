@@ -151,9 +151,9 @@ export interface AssistantView {
   usage?: SessionUsage;
   activity?: Activity;
   readOnly: boolean;
-  /** The latest suggestion run's finished candidates, kept until picked, cleared or the chart's record is replaced. */
   /** Comparisons calculated in this tab, by reply. Local ones are never saved. */
   comparisons?: ReadonlyMap<string, Comparison>;
+  /** The latest suggestion run's finished candidates, kept until picked, cleared or the chart's record is replaced. */
   candidates?: {
     request: string;
     items: ChartCandidate[];
@@ -282,7 +282,7 @@ export interface AssistantSession {
    * Runs a candidates-mode reply against scratch copies of the present project; never touches
    * history. Ignored while running, read-only, not connected, or for an empty request.
    */
-  suggestCharts(request: string, withRows?: boolean): void;
+  suggestCharts(request: string): void;
   /**
    * Replays a finished candidate's calls on the present project with `runOperations` as one undo
    * step labelled `Assistant: <title>`, then clears the candidates. Returns false on a refusal,
@@ -338,7 +338,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   const grants = chartGrants(deps, initial);
   let grant: boolean | undefined;
   let receipt = restoreReceipt(project(), initial.continuation);
-  let continuationReply: string | null = null;
   const state: SessionHost['state'] = {
     organization: undefined,
     connection: NONE_CONNECTION,
@@ -347,6 +346,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       return grants.record.acceptedPublicSource;
     },
     continuation: receipt?.request,
+    requestMode: initial.requestMode,
     running: false,
     usage: undefined,
     activity: undefined,
@@ -422,6 +422,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       grants.replace({ sendRows: false });
     },
     proposalImported,
+    completeContinuation,
     replyFinished,
   };
   const connectionController = createSessionConnection(host);
@@ -536,6 +537,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (!state.disposed && finding.memberCurrent())
       deps.saveRecord({
         ...grants.savedFields(),
+        ...(state.requestMode && { requestMode: state.requestMode }),
         ...(state.continuation ? { continuation: state.continuation } : {}),
         transcript: state.transcript,
       });
@@ -618,6 +620,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     grants.replace(replacement, beforeImport);
     reply.clearContexts();
     setReceipt(restoreReceipt(project(), replacement.continuation));
+    state.requestMode = replacement.requestMode;
     state.transcript = replacement.transcript;
     notify();
   }
@@ -854,18 +857,19 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       });
       sharingFailure = undefined;
     }
-    if (continuationReply === replyId) {
-      const answer = state.transcript.entries.find((entry) => entry.id === replyId);
-      if (completedEdit(answer)) setReceipt(undefined);
-    }
+    completeContinuation(replyId);
     persistRecord();
     if (revision) finding.startRevision(revision, (text) => reply.reviewMessage(replyId, text));
     notify();
   }
 
+  function completeContinuation(replyId: string) {
+    if (state.requestMode?.kind !== 'continuation' || state.requestMode.replyId !== replyId) return;
+    const answer = state.transcript.entries.find((entry) => entry.id === replyId);
+    if (completedEdit(answer)) setReceipt(undefined);
+  }
+
   function setReceipt(next?: Receipt) {
-    if (receipt?.request !== next?.request || next?.status === 'withdrawn')
-      continuationReply = null;
     receipt = next;
     state.continuation = next?.status === 'withdrawn' ? undefined : next?.request;
   }
@@ -910,8 +914,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     grant = options?.shareRows || undefined;
     reply.retry(previous, options);
     if (!state.running) grant = undefined;
-    if (previous.context?.continuation && state.activeReplyId)
-      continuationReply = state.activeReplyId;
   }
 
   function sendContext(request: string, context?: SendContext) {
@@ -925,7 +927,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (context?.continuation && !canContinue()) return;
     reply.send(request, context);
     if (context?.continuation && receipt && state.activeReplyId) {
-      continuationReply = state.activeReplyId;
       setReceipt({ ...receipt, sent: true });
       notify();
     }
@@ -1028,12 +1029,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       return finding.preview(request);
     },
     compare: reply.compare,
-    suggestCharts(request, withRows) {
-      if (state.running) return;
-      grant = withRows;
-      candidatesController.suggestCharts(request, withRows);
-      if (!state.running) grant = undefined;
-    },
+    suggestCharts: candidatesController.suggestCharts,
     pickCandidate: candidatesController.pickCandidate,
     dismissCandidateError: candidatesController.dismissCandidateError,
     clearCandidates: candidatesController.clearCandidates,

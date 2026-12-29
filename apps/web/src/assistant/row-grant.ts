@@ -8,6 +8,7 @@ import { ROWS_BLOCKED } from './assistant-copy';
 import type { Connection, OrganizationView, SessionDeps } from './assistant-session';
 import {
   acceptedRows,
+  pointRows,
   replySources,
   resolveRows,
   type SharingRecord,
@@ -39,11 +40,6 @@ export function rowsPermitted(workspace: boolean, policy: OrganizationView | und
   return (
     !workspace || (!!policy && policy.status !== 'unavailable' && !policy.error && policy.rows)
   );
-}
-
-/** Chart edits retain the immutable source. Independent map points are also row data. */
-function pointRows(project: StudioProject) {
-  return 'points' in project.spec ? project.spec.points?.data : undefined;
 }
 
 /**

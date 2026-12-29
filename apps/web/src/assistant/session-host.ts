@@ -3,7 +3,7 @@ import type { ModelClient, ProviderId } from '@openstudio/assistant/model-client
 import type { Transcript } from '@openstudio/core/assistant/transcript';
 import type { AcceptedPublicSource } from '@openstudio/core/opendata/accepted-source';
 import type { StudioProject } from '@openstudio/core/project';
-import type { AssistantContinuation } from '@openstudio/library/assistant-record';
+import type { AssistantContinuation, AssistantRecord } from '@openstudio/library/assistant-record';
 import type { FindDataRequest, FixedCohort } from '../opendata/request';
 import type { Connection, OrganizationView, SessionDeps } from './assistant-session';
 import type { Activity, observeReply } from './reply-activity';
@@ -26,6 +26,7 @@ export interface SessionHost {
     /** The OpenData source this member accepted for the chart. */
     acceptedPublicSource: AcceptedPublicSource | undefined;
     continuation: AssistantContinuation | undefined;
+    requestMode: AssistantRecord['requestMode'];
     running: boolean;
     usage: SessionUsage | undefined;
     activity: Activity | undefined;
@@ -71,6 +72,7 @@ export interface SessionHost {
   startRequestedFindData(): void;
   memberLeft(): void;
   proposalImported(before: StudioProject, brief: string[], columns: number): void;
+  completeContinuation(replyId: string): void;
   replyFinished(replyId: string, recordVersion: number, revision?: DataRevision): void;
 }
 
@@ -113,6 +115,7 @@ export interface ReplyHost
     | 'effectiveImages'
     | 'replyTarget'
     | 'discardRejectedKey'
+    | 'completeContinuation'
     | 'replyFinished'
   > {
   state: Pick<
@@ -122,6 +125,7 @@ export interface ReplyHost
     | 'activeReplyId'
     | 'checkInterruption'
     | 'continuation'
+    | 'requestMode'
     | 'connection'
     | 'conversation'
     | 'disposed'

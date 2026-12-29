@@ -45,3 +45,54 @@ it('drops invalid row choices without reviving a legacy grant or losing the tran
     sendRows: true,
   });
 });
+
+it('keeps the conversation without accepting an unreadable public source', () => {
+  const record = {
+    sendRows: false,
+    transcript: { entries: [{ role: 'you', id: '1', text: 'Rent by state' }] },
+  };
+  const source = { datasets: ['hud/rent'], retrievedAt: '2026-01-01', fingerprint: 'a'.repeat(64) };
+  for (const acceptedPublicSource of [
+    [],
+    null,
+    { ...source, datasets: [1] },
+    { ...source, retrievedAt: false },
+    { ...source, fingerprint: null },
+  ]) {
+    expect(parseAssistantRecord({ ...record, acceptedPublicSource })).toEqual(record);
+  }
+});
+
+it('keeps a reply without an unreadable local comparison marker', () => {
+  const reply = { role: 'assistant', id: '1', status: 'done', text: '', changes: [] };
+  expect(
+    parseAssistantRecord({
+      sendRows: false,
+      transcript: { entries: [{ ...reply, comparison: true }] },
+    }),
+  ).toEqual({ sendRows: false, transcript: { entries: [reply] } });
+});
+
+it('saves only the reply id and tool limit of the last request', () => {
+  const record = {
+    sendRows: false,
+    transcript: {
+      entries: [
+        { role: 'you', id: '1', text: 'Title it Rent' },
+        { role: 'assistant', id: '2', text: '', status: 'providerError', changes: [] },
+      ],
+    },
+  };
+  const requestMode = { replyId: '2', kind: 'continuation' };
+  expect(
+    parseAssistantRecord({ ...record, requestMode: { ...requestMode, rows: ['private'] } }),
+  ).toEqual({ ...record, requestMode });
+  for (const mode of [
+    null,
+    {},
+    { ...requestMode, replyId: '' },
+    { ...requestMode, kind: 'other' },
+  ]) {
+    expect(parseAssistantRecord({ ...record, requestMode: mode })).toEqual(record);
+  }
+});

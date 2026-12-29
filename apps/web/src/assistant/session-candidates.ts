@@ -146,7 +146,7 @@ export function createSessionCandidates(host: CandidatesHost) {
     });
   }
 
-  function suggestCharts(request: string, withRows?: boolean): void {
+  function suggestCharts(request: string): void {
     const trimmed = request.trim();
     if (!trimmed) return;
     const target = host.replyTarget();
@@ -166,7 +166,7 @@ export function createSessionCandidates(host: CandidatesHost) {
       },
       controller.signal,
     );
-    const sendRows = host.effectiveRows(withRows);
+    const sendRows = host.effectiveRows();
     state.checkInterruption = () => {
       if (deps.commands.getState().access === 'viewer' || (sendRows && host.rowRestriction()))
         controller.abort();
@@ -304,7 +304,7 @@ export function createSessionCandidates(host: CandidatesHost) {
   }
 
   /** The first request a suggestion run would send for `request`. */
-  function preview(request: string, withRows?: boolean): SentPreview {
+  function preview(request: string): SentPreview {
     const { mode, tools } = candidateTools(request.trim());
     const editor = deps.commands.getState();
     return buildSentPreview({
@@ -315,7 +315,7 @@ export function createSessionCandidates(host: CandidatesHost) {
       connection: state.connection,
       project: editor.history.present,
       sourceAccepted: host.sourceAccepted(),
-      sendRows: editor.access !== 'viewer' && host.effectiveRows(withRows),
+      sendRows: editor.access !== 'viewer' && host.effectiveRows(),
     });
   }
 
