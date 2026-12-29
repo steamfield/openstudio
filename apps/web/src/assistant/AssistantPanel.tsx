@@ -501,7 +501,7 @@ export default function AssistantPanel({
           onContinue={
             !connecting && connected?.model && !view.readOnly && !view.running
               ? () => {
-                  session.send('Continue', { selected: context.selected });
+                  session.continueReply();
                   void bottom.scrollToBottom({ animation: 'instant' });
                 }
               : undefined

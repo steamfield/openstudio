@@ -222,6 +222,7 @@ export interface AssistantSession {
    */
   setSendImages(on: boolean): void;
   send(request: string, context?: SendContext): void;
+  continueReply(): void;
   stop(): void;
   /** Checks committed editor changes for an external edit or lost chart lock. */
   editorChanged(): void;
@@ -720,14 +721,22 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function retry(replyId: string, options?: RetryOptions) {
-    const continuing = continuationReply === replyId;
-    if (state.disposed || state.running || (continuing && !canContinue())) return;
-    reply.retry(replyId, options);
-    if (continuing && state.activeReplyId) continuationReply = state.activeReplyId;
+    if (state.disposed || state.running) return;
+    const previous = reply.previous(replyId);
+    if (!previous || (previous.context?.continuation && !canContinue())) return;
+    reply.retry(previous, options);
+    if (previous.context?.continuation && state.activeReplyId)
+      continuationReply = state.activeReplyId;
   }
 
-  function send(request: string, context?: SendContext) {
+  function sendContext(request: string, context?: SendContext) {
+    const id = request.trim() === 'Continue' && view().continueReplyId;
+    return id ? reply.previous(id)?.context : context;
+  }
+
+  function send(request: string, supplied?: SendContext) {
     if (state.disposed || state.running) return;
+    const context = sendContext(request, supplied);
     if (context?.continuation && !canContinue()) return;
     reply.send(request, context);
     if (context?.continuation && receipt && state.activeReplyId) {
@@ -795,6 +804,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     setSendRows,
     setSendImages,
     send,
+    continueReply() {
+      if (view().continueReplyId) send('Continue');
+    },
     stop,
     editorChanged,
     replaceRecord,
@@ -803,7 +815,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     keepRowsOff: reply.keepRowsOff,
     applySuggestion: reply.applySuggestion,
     preview(request, context, operation = 'edit') {
-      if (operation === 'edit') return reply.preview(request, context);
+      if (operation === 'edit') return reply.preview(request, sendContext(request, context));
       if (operation === 'suggest') return candidatesController.preview(request);
       return finding.preview(request);
     },

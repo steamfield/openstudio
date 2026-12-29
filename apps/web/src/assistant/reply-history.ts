@@ -1,6 +1,30 @@
 /** Keeps OpenData handoffs current in both provider history and its text-only fallback. */
 import type { ModelClient, NativeMessage } from '@openstudio/assistant/model-client';
 import type { Transcript } from '@openstudio/core/assistant/transcript';
+import type { AssistantContinuation } from '@openstudio/library/assistant-record';
+import type { SendContext } from './assistant-session';
+
+/** A reopened chart keeps the selected part and the accepted brief, but no native history. */
+export function previousRequest(
+  { entries }: Transcript,
+  sent: ReadonlyMap<string, SendContext | undefined>,
+  id: string,
+  receipt?: AssistantContinuation,
+) {
+  const index = entries.findIndex((entry) => entry.id === id);
+  const request = entries[index - 1];
+  const entry = entries[index];
+  if (request?.role !== 'you' || entry?.role !== 'assistant') return;
+  let context = sent.get(id);
+  if (!sent.has(id)) {
+    if (request.context !== undefined) context = { selected: request.context };
+    if (receipt && request.text === receipt.brief.join('\n\n').trim()) {
+      const { rows, columns } = receipt;
+      context = { ...context, continuation: { rows, columns } };
+    }
+  }
+  return { request, entry, context };
+}
 
 /** One conversation with one provider. */
 export class ReplyHistory {
