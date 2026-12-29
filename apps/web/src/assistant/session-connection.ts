@@ -132,7 +132,7 @@ export function createSessionConnection(host: ConnectionHost) {
   }
 
   /** Recheck policy for every turn that could disclose rows or an image. */
-  async function sharingAllowed(signal: AbortSignal) {
+  async function sharingAllowed(signal: AbortSignal): Promise<boolean | 'unavailable'> {
     const target = deps.organization;
     if (!target) return true;
     const epoch = state.connectEpoch;
@@ -141,8 +141,8 @@ export function createSessionConnection(host: ConnectionHost) {
       return false;
     if (latest.kind === 'failed') {
       state.organization = { ...state.organization, error: latest.message };
-      host.notify();
-      return false;
+      // The reply or suggestion reports the failure before notifying observers of paused rows.
+      return 'unavailable';
     }
     const { config } = latest;
     const connection = state.connection;

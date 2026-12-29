@@ -161,3 +161,31 @@ it('opens a scoped review over an unfinished shared request and restores that dr
   expect(bodies[0].tools.map((t) => t.function.name)).not.toContain('text_set');
   await expect.element(field).toHaveValue('Rewrite my chart title');
 });
+
+it('editing a failed size review sends only the selected size tools again', async () => {
+  const { bodies } = stubCustomModel([
+    () => Response.json({ error: { message: 'Invalid request' } }, { status: 400 }),
+    () => modelText('Checked again.'),
+  ]);
+  const studio = await renderStudio({ hash: '#/publish' });
+  await studio.getByRole('radiogroup', { name: 'Image output' }).getByText('Social sizes').click();
+  await connectEndpoint(studio);
+  await enable(studio);
+  await studio.getByRole('button', { name: 'Review sizes with assistant' }).click();
+  const scope = studio.getByText('Reviewing selected sizes', { exact: true });
+  await expect.element(scope).toBeVisible();
+  await send(studio, 'Move the legend below');
+  await studio.getByRole('button', { name: 'Edit request', exact: true }).click();
+  await expect.element(scope).toBeVisible();
+  await send(studio, 'Move the legend above');
+  await expect.element(studio.getByText('Checked again.', { exact: true })).toBeVisible();
+  expect(bodies[1].tools.map((tool) => tool.function.name).sort()).toEqual([
+    'compare_values',
+    'compute_rows',
+    'render_chart',
+    'social_reset',
+    'social_setLegendPosition',
+    'social_setNoteOffset',
+    'suggest_text',
+  ]);
+});

@@ -180,3 +180,31 @@ it('hiding the draft column stops Send before the provider sees the request', as
     .toBeVisible();
   expect(bodies).toEqual([]);
 });
+
+it('editing a failed request restores its original column and rechecks it before sending', async () => {
+  const { bodies } = stubCustomModel([
+    () => Response.json({ error: { message: 'Invalid request' } }, { status: 400 }),
+  ]);
+  const { studio, request, composer, header } = await openTable();
+  await header.click();
+  await request.fill('Rename this column.');
+  await studio.userEvent.keyboard('{Enter}');
+  const edit = studio.getByRole('button', { name: 'Edit request', exact: true });
+  await expect.element(edit).toBeEnabled();
+  await composer.getByRole('button', { name: 'Remove Year from request' }).click();
+  await edit.click();
+  await expect.element(request).toHaveAccessibleDescription('Selected: Year');
+  const show = studio.getByRole('checkbox', { name: 'Show Year', exact: true });
+  (await show.findElement()).focus();
+  await studio.userEvent.keyboard(' ');
+  await expect
+    .element(composer.getByText('Selected: Year (unavailable)', { exact: true }))
+    .toBeVisible();
+  await composer.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(
+      studio.getByText('That column is no longer in the table. Select it again.', { exact: true }),
+    )
+    .toBeVisible();
+  expect(bodies).toHaveLength(1);
+});

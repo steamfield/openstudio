@@ -17,6 +17,7 @@ import type { EditorState } from '../editor/state/state';
 import type { Connection, SendContext } from './assistant-session';
 import type { ReplySteps } from './reply-status';
 import { targetProblem, targetRefusal } from './request-target';
+import { sameConnection } from './row-grant';
 import type { ReplyHost } from './session-host';
 
 /** The paused edit as the conversation shows it. Nothing is applied until the author agrees. */
@@ -89,7 +90,7 @@ export function colorEffect(
 
 /** Why this review can no longer authorize a write to the open chart. */
 function staleProposal(pending: PendingColor, editor: EditorState, connection: Connection) {
-  if (pending.connection !== connection)
+  if (!sameConnection(pending.connection, connection))
     return 'The connection changed. Ask for the color change again.';
   const reviewed = pending.project.deref();
   if (

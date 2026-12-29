@@ -269,6 +269,8 @@ export interface AssistantSession {
    * reply may read chart rows; the chart's saved choice doesn't change.
    */
   retry(replyId: string, options?: RetryOptions): void;
+  /** The latest failed model request with the same scope a retry would use. */
+  failedRequest(): { text: string; context?: SendContext } | undefined;
   /** Dismisses a reply's offer to share rows, without a request, an edit or a saved change. */
   keepRowsOff(replyId: string): void;
   applySuggestion(option: string): void;
@@ -759,12 +761,14 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     return guardedClient(activeClient, async (signal) => {
       const allowed = await connectionController.sharingAllowed(signal);
       if (signal.aborted) return false;
-      const choice = allowed && (await savedChoiceCurrent(rows && !once, images, signal));
+      const choice =
+        allowed === true ? await savedChoiceCurrent(rows && !once, images, signal) : allowed;
       if (signal.aborted) return false;
       if (choice === 'unavailable') {
-        const message = sent
-          ? 'Couldn’t check this chart’s sharing choice, so the reply stopped. Try again.'
-          : 'Couldn’t check this chart’s sharing choice, so nothing was sent. Try again.';
+        const setting =
+          allowed === 'unavailable' ? 'workspace’s sharing settings' : 'chart’s sharing choice';
+        const outcome = sent ? 'the reply stopped' : 'nothing was sent';
+        const message = `Couldn’t check this ${setting}, so ${outcome}. Try again.`;
         if (state.activeReplyId) sharingFailure = { replyId: state.activeReplyId, message };
         throw new ProviderError('organization', activeClient.provider, message);
       }
@@ -874,7 +878,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     // A reply that reinterprets a column retires the receipt without interrupting itself.
     if (next?.status === 'withdrawn' && (!state.activeReplyId || state.checkInterruption?.())) {
       resetConversation();
-      reply.clearContexts();
+      // The transcript remains. Keep its request limits so a withdrawn continuation
+      // cannot come back as ordinary chat through Retry or Edit request.
+      reply.forgetSteps();
     }
     setReceipt(next);
     // A new record from another tab is adopted by replaceRecord immediately after editorChanged.
@@ -1003,6 +1009,17 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     redo: reply.redo,
     resolveProposedEdit: reply.resolveProposedEdit,
     retry,
+    failedRequest() {
+      const answer = state.transcript.entries.at(-1);
+      if (
+        answer?.role !== 'assistant' ||
+        !['failed', 'providerError', 'refused'].includes(answer.status)
+      )
+        return;
+      const previous = reply.previous(answer.id);
+      if (!previous || (previous.context?.continuation && !state.continuation)) return;
+      return { text: previous.request.text, context: previous.context };
+    },
     keepRowsOff: reply.keepRowsOff,
     applySuggestion: reply.applySuggestion,
     preview(request, context, operation = 'edit') {

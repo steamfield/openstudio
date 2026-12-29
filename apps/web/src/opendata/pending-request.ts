@@ -141,6 +141,19 @@ export function forgetPendingSearches(): void {
 /** Removes everything the member typed that only this tab holds: searches and unsent requests. */
 export function forgetTabRequests(): void {
   forgetPendingSearches();
+  forgetAssistantDrafts();
+}
+
+let clearLiveDrafts: (() => void) | undefined;
+
+/** Registers the lazy assistant's in-memory cleanup for the lifetime of this page. */
+export function onForgetAssistantDrafts(clear: () => void): void {
+  clearLiveDrafts = clear;
+}
+
+/** Clears mounted and in-memory drafts even when tab storage is unavailable. */
+export function forgetAssistantDrafts(): void {
+  clearLiveDrafts?.();
   try {
     for (const key of keysUnder(DRAFT_PREFIX)) sessionStorage.removeItem(key);
   } catch (cause) {
