@@ -111,15 +111,19 @@ it('shares once across tool rounds and sends only author text and the final answ
   ]);
 });
 
-it('Keep rows off dismisses without sending, editing or writing a preference', async () => {
+it('Keep rows off dismisses for good without sending, editing or changing the preference', async () => {
   const { session, harness, bodies, id, initial } = await refusal();
   // The author may have switched the chart preference since the offer appeared.
   session.setSendRows(true);
-  const before = structuredClone({ history: harness.state().history, saves: harness.savedRecords });
+  const before = structuredClone(harness.state().history);
   session.keepRowsOff(id);
   expect(session.view().sendRows).toBe(true);
   session.retry(id, { shareRows: true });
-  expect({ history: harness.state().history, saves: harness.savedRecords }).toEqual(before);
+  expect(harness.state().history).toEqual(before);
+  // The dismissal is saved, so reopening the chart does not offer the share again.
+  const saved = harness.savedRecords.at(-1);
+  expect(saved?.sendRows).toBe(true);
+  expect(saved?.transcript.entries.at(-1)).not.toHaveProperty('needs');
   expect(bodies).toEqual([initial]);
   expect(session.view().running).toBe(false);
   expect(session.view().transcript.entries.at(-1)).not.toHaveProperty('needs');
@@ -435,5 +439,45 @@ it('drops a pending one-time reply when the provider changes', async () => {
       url: 'https://api.openai.com/v1/chat/completions',
       body: { ...expected, messages: (chats()[0].body as typeof expected).messages },
     },
+  ]);
+});
+
+it('keeps a shared reply and its rows through an edit the assistant makes to the data', async () => {
+  const rename = {
+    name: 'data_renameColumn',
+    input: { column: 'revenue', name: 'Revenue' },
+  };
+  const { session, harness, bodies, id } = await refusal(
+    () => modelTools([rename]),
+    () => modelTools([compute]),
+    answer,
+  );
+  session.retry(id, { shareRows: true });
+  expect(await settled(session)).toMatchObject({ status: 'done', text: 'Amazon and Apple.' });
+  expect(bodies[3].messages.at(-1)).toEqual(rowsResult);
+  expect(harness.state().history.past.map((step) => step.label)).toEqual([
+    'Assistant: Rename revenue to Revenue',
+  ]);
+});
+
+it('keeps the conversation when the author edits a cell and rows were never shared', async () => {
+  const harness = liveEditorDeps(assistantChart());
+  const { bodies } = stubCustomModel([answer, answer]);
+  const session = await connectedSession(harness);
+  session.send(prompt);
+  await settled(session);
+  expect(
+    harness.commands.apply({
+      name: 'data.setCells',
+      input: { start: { row: 0, column: 'revenue' }, cells: [['101']] },
+    }),
+  ).toBe(true);
+  session.editorChanged();
+  session.send(prompt);
+  await settled(session);
+  expect(bodies[1].messages).toEqual([
+    ...bodies[0].messages,
+    finalAnswer,
+    user(buildTurnMessage(harness.state().history.present, false, prompt).text),
   ]);
 });

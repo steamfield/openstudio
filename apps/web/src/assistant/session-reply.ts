@@ -185,6 +185,8 @@ export function createSessionReply(
   let historyContext: RowGrant | undefined;
   let textHistory: NativeMessage[] = [];
   let hasSharedRows = false;
+  /** A one-time answer may quote the rows it read, so it can't outlive the source it came from. */
+  let sharedOnce = false;
 
   function mayShare() {
     return rowsPermitted(Boolean(deps.organization), state.organization);
@@ -203,17 +205,22 @@ export function createSessionReply(
     return !historyContext || sameRowContext(historyContext, rowContext(project));
   }
 
+  function outdatedShare(project: StudioProject) {
+    return sharedOnce && !currentHistory(project);
+  }
+
   function clearHistory() {
     state.nativeMessages = [];
     textHistory = [];
     historyContext = undefined;
     hasSharedRows = false;
+    sharedOnce = false;
   }
 
   const sentContexts = new Map<string, SendContext | undefined>();
   /** Follows editor Undo and Redo without rewriting history after unrelated edits. */
   function followEarlyEndingStep(state: EditorState): void {
-    if (!currentHistory(state.history.present)) clearHistory();
+    if (outdatedShare(state.history.present)) clearHistory();
     const step = earlyEnding?.step;
     if (!step) return;
     if (isUndoTargetUndone(step, state)) {
@@ -288,7 +295,7 @@ export function createSessionReply(
       state.conversation !== turn.conversation
     )
       return;
-    if (!currentHistory(deps.commands.getState().history.present)) {
+    if (outdatedShare(deps.commands.getState().history.present)) {
       clearHistory();
       return;
     }
@@ -378,7 +385,7 @@ export function createSessionReply(
       return;
     }
     const sendRows = mayShare() && (shareOnce || host.effectiveRows());
-    if (!currentHistory(beforeReplyProject)) clearHistory();
+    if (outdatedShare(beforeReplyProject)) clearHistory();
     const { text: userMessageText } = buildTurnMessage(
       beforeReplyProject,
       sendRows,
@@ -405,12 +412,13 @@ export function createSessionReply(
     );
   }
 
-  /** An edit by anyone else interrupts the turn. Our own edits may not replace its shared source. */
+  /** An edit by anyone else interrupts the turn. The reply's own edits keep its permission. */
   function chartAccess(turn: ReplyTurn, controller: AbortController, context?: SendContext) {
     const { reply, sendRows, beforeProject } = turn;
-    const scope = rowContext(beforeProject);
+    let scope = rowContext(beforeProject);
     historyContext = scope;
     hasSharedRows = sendRows;
+    sharedOnce ||= turn.shareOnce;
     let lastProducedProject = beforeProject;
     const { tools, renderChart, targets } = chartReplyTools(host, context);
     const interrupted = (): boolean => {
@@ -439,6 +447,8 @@ export function createSessionReply(
       // while the edit renders must already see this reply's project as its own.
       const outcome = applyAssistantCall(deps.commands, call, reply);
       lastProducedProject = deps.commands.getState().history.present;
+      scope = rowContext(lastProducedProject);
+      historyContext = scope;
       return outcome;
     };
     return { tools, renderChart, apply, interrupted };
@@ -599,6 +609,7 @@ export function createSessionReply(
     state.transcript = endReply(state.transcript, replyId, 'failed', entry.error, {
       detail: entry.detail,
     });
+    host.persistRecord();
     host.notify();
   }
 
@@ -636,7 +647,7 @@ export function createSessionReply(
       sendRows: canSend && mayShare() && host.effectiveRows(),
       sourceAccepted: host.sourceAccepted(),
       connection: state.connection,
-      nativeMessages: canSend && currentHistory(project) ? state.nativeMessages : [],
+      nativeMessages: canSend && !outdatedShare(project) ? state.nativeMessages : [],
       request,
       context,
     });
