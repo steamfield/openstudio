@@ -5,8 +5,10 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   type AppNotice,
   claimAppNotice,
+  dismissAppNotice,
   readAppNotice,
   subscribeAppNotices,
+  withRecovery,
   writeAppNotice,
 } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
@@ -34,16 +36,16 @@ export function useLibraryNotice(
 ) {
   const [notice, setNotice] = useState(() => {
     const previous = claimAppNotice();
-    return previous?.undoChartId ? null : previous;
+    return withRecovery(previous?.undoChartId ? null : previous);
   });
   const replaceNotice = useCallback((next: AppNotice | null) => {
     writeAppNotice(next);
-    setNotice(next);
+    setNotice(withRecovery(next));
   }, []);
 
   useEffect(() => {
     const entry = readAppNotice();
-    if (!entry?.undoChartId) setNotice(entry);
+    if (!entry?.undoChartId) setNotice(withRecovery(entry));
     let validateHistory = true;
     function receiveDeletion() {
       const deletion = pendingDeletions.get(store);
@@ -58,7 +60,7 @@ export function useLibraryNotice(
     const unsubscribeNotices = subscribeAppNotices(() => {
       if (!isLibrary()) return;
       validateHistory = false;
-      setNotice(claimAppNotice());
+      setNotice(withRecovery(claimAppNotice()));
     });
 
     const previous = readAppNotice();
@@ -90,5 +92,10 @@ export function useLibraryNotice(
     if (readAppNotice()?.undoChartId === id) replaceNotice(null);
   }
 
-  return { notice, clearUndo, dismissNotice: () => replaceNotice(null) };
+  function dismissNotice() {
+    dismissAppNotice();
+    setNotice(null);
+  }
+
+  return { notice, clearUndo, dismissNotice };
 }

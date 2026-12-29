@@ -27,7 +27,7 @@ Test cases: kept text in editor, viewer after lock loss, library and two success
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/app/CellDrafts.tsx, apps/web/src/app/notices.ts, apps/web/src/app/unload.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/EditorNotice.tsx, apps/web/src/library/useLibraryNotice.ts, apps/web/src/editor/leave-chart.browser.test.tsx, apps/web/src/editor/live-grid.browser.test.tsx | contracts, apps/web/src/app/StoreProvider.tsx | existing guard cases | opus | merged | deliver/safer-reloads-1a | Unload protection follows unsaved work |
-| b | M | apps/web/src/ui/ReorderList.tsx, apps/web/src/steps/visualize/refine/SortingSection.tsx, apps/web/src/steps/visualize/refine/SortingSection.browser.test.tsx, plans/keyboard-reload.md | contracts, RFC 38 C | keyboard ordering | opus | running | deliver/safer-reloads-1b | Linux result isolated with evidence |
+| b | M | apps/web/src/ui/ReorderList.tsx, apps/web/src/steps/visualize/refine/SortingSection.tsx, apps/web/src/steps/visualize/refine/SortingSection.browser.test.tsx, plans/keyboard-reload.md | contracts, RFC 38 C | keyboard ordering | opus | merged | deliver/safer-reloads | Linux result isolated with evidence |
 
 #### Lane a brief
 
@@ -63,6 +63,8 @@ I also replayed the RFC reviewer's script with event tracing on the published pa
 
 Keeping the same steps and changing only how focus entered the list, Tab to District 1, press ArrowDown, ArrowRight, Enter, ArrowUp twice and Enter. On both fixtures the first insertion point was after District 2, District 2 moved above District 1, focus followed it and Undo restored every label. These were Chromium keyboard events in a Linux container. They do not cover assistive technology that moves focus straight to the button.
 
+The final review found that an open error could replace a failed save, and that a history message without its file could suppress the next failed save. It also found that Back could hide Download and Delete could clear a file without dismissal. All four reproduced in the browser suite. The file now lives independently from the history message. Undo and a concurrent failure can share the notice. The latest failed project replaces an earlier file. Only dismissal releases it. Each of the four regression cases passed in isolation.
+
 ## Follow-ups
 
-Finish the keyboard investigation and integrated review before the Studio merge.
+Check direct focus with a screen reader if an author reports this path. The keyboard investigation was completed inline in Linux Chromium because the dedicated runner was unavailable. No app change was justified by these runs.

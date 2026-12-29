@@ -1,8 +1,10 @@
 /** A lost-edit notice posted away from the library survives until a library shows it, and Back. */
 
-import { expect, test } from 'vitest';
-import { showAppNotice } from '../app/notices';
+import { afterEach, expect, test } from 'vitest';
+import { dismissAppNotice, showAppNotice } from '../app/notices';
 import { renderStudio } from '../test/studio';
+
+afterEach(dismissAppNotice);
 
 const MESSAGE = 'Your latest edits to Revenue were not saved.';
 

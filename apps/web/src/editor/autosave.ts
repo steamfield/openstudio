@@ -62,9 +62,9 @@ function reportSave(
 }
 
 /** The project as a download offer, or undefined when it cannot be serialized. */
-function heldDownload(project: StudioProject): AppDownload | undefined {
+function heldDownload(project: StudioProject, chartId: string): AppDownload | undefined {
   try {
-    return { name: 'openchart.studio.json', contents: serializeProject(project) };
+    return { chartId, name: 'openchart.studio.json', contents: serializeProject(project) };
   } catch (cause) {
     // A project over the size limit has no file to offer; the failed save already logged it.
     if (cause instanceof ImportRefusedError) return undefined;
@@ -73,31 +73,19 @@ function heldDownload(project: StudioProject): AppDownload | undefined {
   }
 }
 
-/**
- * Tells the author that the edits they left with were lost. On the library with
- * no notice yet, the library opens with it. On the library with a notice, such
- * as Delete's, that notice already says what was kept, so this one is added
- * only when it does not. Anywhere else, such as another chart, the notice waits
- * for the next library screen. The notice offers the project to download.
- */
-function reportUnsavedLeave(project: StudioProject): void {
+/** Offers the latest failed save, keeping a concurrent library error or deletion visible. */
+function reportUnsavedLeave(project: StudioProject, chartId: string): void {
   const notice: AppNotice = {
     message: `Your latest edits to ${chartTitle(project.spec)} were not saved.`,
-    download: heldDownload(project),
+    download: heldDownload(project, chartId),
   };
   const onLibrary = parseAppRoute(location.hash).name === 'library';
-  const existing = readAppNotice();
+  const existing = onLibrary && readAppNotice();
   if (onLibrary && !existing) openLibrary(notice, true);
-  else if (!onLibrary) showAppNotice(notice);
-  // A fresh library link can restore a previous failure. The single download
-  // should offer the latest project, even when its title hasn't changed.
-  else if (existing?.download && notice.download) showAppNotice(notice);
-  else if (existing && !existing.message.includes('not saved'))
-    showAppNotice({
-      ...existing,
-      message: `${existing.message} ${notice.message}`,
-      download: notice.download,
-    });
+  else if (!existing) showAppNotice(notice);
+  else if (notice.download) showAppNotice(notice, existing);
+  else if (!existing.message.includes('not saved'))
+    showAppNotice({ ...existing, message: `${existing.message} ${notice.message}` });
 }
 
 interface SaveAttempt {
@@ -402,7 +390,7 @@ function useLeaveSave(
       // A failed write's notice guards its own file before this guard stops.
       void write()
         .then((saved) => {
-          if (!saved) reportUnsavedLeave(project);
+          if (!saved) reportUnsavedLeave(project, session.id);
         })
         .finally(stopGuarding);
     };

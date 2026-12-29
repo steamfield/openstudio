@@ -2,7 +2,7 @@
 
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { afterEach, expect, onTestFinished, test } from 'vitest';
-import { writeAppNotice } from '../app/notices';
+import { dismissAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { holdAutosave, runPendingAutosave, saveStatus } from '../test/autosave';
@@ -24,7 +24,7 @@ type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
 // A failed save's file is held for the life of the page, so one left on the library screen would
 // still protect refresh in the next test.
-afterEach(() => writeAppNotice(null));
+afterEach(dismissAppNotice);
 
 /** Opens the seeded chart, then renames it while the browser refuses chart writes. */
 async function renameWithFailedSave(
@@ -263,7 +263,7 @@ test('Back to an older notice with the same words offers no dismissed file and l
   expect(canLeave()).toBe(true);
 });
 
-test('a deletion that replaces the unsaved file stops asking before refresh', async () => {
+test('deleting and restoring a chart keeps the unsaved file until dismissal', async () => {
   const { studio } = await renameWithFailedSave('Lost before a deletion');
   await backToAllCharts(studio);
   const download = studio.getByRole('button', { name: 'Download project', exact: true });
@@ -273,9 +273,88 @@ test('a deletion that replaces the unsaved file stops asking before refresh', as
 
   await studio.getByRole('button', { name: `Actions for ${SAMPLE_TITLE}`, exact: true }).click();
   await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
-  await expect.element(studio.getByText(`Deleted ${SAMPLE_TITLE}.`, { exact: true })).toBeVisible();
-  await expect.element(download).not.toBeInTheDocument();
+  const lost = 'Your latest edits to Lost before a deletion were not saved.';
+  await expect
+    .element(studio.getByText(`Deleted ${SAMPLE_TITLE}. ${lost}`, { exact: true }))
+    .toBeVisible();
+  await expect.element(download).toBeVisible();
+  expect(canLeave()).toBe(false);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(studio.getByText(lost, { exact: true })).toBeVisible();
+  await expectRecovery(studio, 'Lost before a deletion');
+});
+
+async function expectRecovery(studio: Studio, title: string) {
+  const files = captureProjectDownload();
+  await studio.getByRole('button', { name: 'Download project', exact: true }).click();
+  await expect.poll(() => files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(JSON.parse(await files[0].text).spec.chrome.title).toBe(title);
+  expect(canLeave()).toBe(false);
+  await dismissNotice(studio);
   expect(canLeave()).toBe(true);
+}
+
+test('a failed open keeps the file from the previous chart available', async () => {
+  const { studio } = await renameWithFailedSave('Last draft', {
+    charts: [chartProject('column', { title: 'Other chart' })],
+  });
+  location.hash = `#/chart/${await chartIdOf('Other chart')}/visualize/refine`;
+  await expect.element(documentMenu(studio, 'Other chart')).toBeVisible();
+  const lost = 'Your latest edits to Last draft were not saved.';
+  await expect.poll(() => history.state?.message).toBe(lost);
+  location.hash = '#/chart/missing/data';
+  await expect
+    .element(studio.getByText(`That chart is not in this browser. ${lost}`, { exact: true }))
+    .toBeVisible();
+  await expectRecovery(studio, 'Last draft');
+});
+
+test('Back to a stale failed save offers the new project after a reload lost the old file', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  history.replaceState({ message: 'Your latest edits to Previous were not saved.' }, '');
+  await studio.getByRole('link', { name: SAMPLE_TITLE, exact: true }).click();
+  await expect.element(documentMenu(studio, SAMPLE_TITLE)).toBeVisible();
+  failChartWrites();
+  await renameDocument(studio, 'New draft');
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
+  history.back();
+  await expect
+    .element(studio.getByText('Your latest edits to New draft were not saved.', { exact: true }))
+    .toBeVisible();
+  await expectRecovery(studio, 'New draft');
+});
+
+test('Back to a deletion still offers the guarded file and Undo', async () => {
+  const studio = await renderStudio({
+    hash: '#/',
+    charts: [chartProject('column', { title: 'Other chart' })],
+  });
+  await studio.getByRole('button', { name: 'Actions for Other chart', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
+  await expect.element(studio.getByText('Deleted Other chart.', { exact: true })).toBeVisible();
+  await studio.getByRole('link', { name: SAMPLE_TITLE, exact: true }).click();
+  await expect.element(documentMenu(studio, SAMPLE_TITLE)).toBeVisible();
+  failChartWrites();
+  await renameDocument(studio, 'Draft before Back');
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
+  await backToAllCharts(studio);
+  await expect
+    .element(studio.getByRole('button', { name: 'Download project', exact: true }))
+    .toBeVisible();
+  restoreChartWrites();
+  history.back();
+  await expect.element(documentMenu(studio, SAMPLE_TITLE)).toBeVisible();
+  history.back();
+  await expect
+    .element(
+      studio.getByText(
+        'Deleted Other chart. Your latest edits to Draft before Back were not saved.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  await expectRecovery(studio, 'Draft before Back');
 });
 
 test('a fresh link to the library offers the file that is still blocking reload', async () => {
