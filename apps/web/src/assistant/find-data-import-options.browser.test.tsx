@@ -15,18 +15,22 @@ import { onGeographyLoaded } from '../charts/geography';
 import { editorOver } from '../charts/geography-editor.test-support';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import {
+  buildFindDataChart,
   DATASET,
   findDataKeys,
   proposalAnswers,
   proposedData,
+  QUESTION,
   renderFindDataSession,
   SQL,
+  sendFindData,
   sendSessionFindData,
 } from '../test/find-data';
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { stubOpenData } from '../test/opendata';
 import { renderStudio } from '../test/studio';
 import { createAssistantSession } from './assistant-session';
+import { openDataNetwork } from './find-data-panel.test-support';
 import { planReady, queryNetwork } from './find-data-session.test-support';
 import { reviewProposal } from './open-data-revision';
 
@@ -113,6 +117,35 @@ async function reviewPanel(columns?: string[]) {
   await expect.element(studio.getByRole('heading', { name: 'Rent by state' })).toBeVisible();
   return { studio, request, button, sent };
 }
+
+function planHeadings(studio: Awaited<ReturnType<typeof renderStudio>>) {
+  return studio
+    .getByRole('region', { name: 'Data plan', exact: true })
+    .getByRole('heading')
+    .elements()
+    .map((heading) => heading.textContent);
+}
+
+it('a new chart’s first plan shows the request once and leaves out changes to rows and edits', async () => {
+  await findDataKeys();
+  stubFindDataModel(proposalAnswers());
+  openDataNetwork();
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  await expect
+    .element(studio.getByRole('button', { name: 'Use this data', exact: true }))
+    .toBeEnabled();
+  expect(planHeadings(studio)).toEqual([
+    'Rent by state',
+    'Chart fit',
+    'Still to do',
+    'How it was shaped',
+    'Known limitation',
+  ]);
+  const plan = studio.getByRole('region', { name: 'Data plan', exact: true });
+  await expect.element(plan.getByText('Ready to use.', { exact: true })).toBeVisible();
+  await expect.element(plan.getByText(QUESTION, { exact: true })).toHaveLength(1);
+});
 
 it('a refused import disables Use, offers Edit request and gives chat the remedy without rows', async () => {
   const { studio, request, button, sent } = await reviewPanel(['State', 'Year']);

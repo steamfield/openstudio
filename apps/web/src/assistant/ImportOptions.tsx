@@ -1,4 +1,5 @@
 /** Presents local import options and scopes removal approval to the option on screen. */
+import { isPendingData } from '@openstudio/core/pending-data';
 import { useRef, useState } from 'react';
 import { useEditor } from '../editor/EditorProvider';
 import type { FindDataRequest } from '../opendata/request';
@@ -121,6 +122,8 @@ export function ImportOptions({
   const heading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<ReviewedOption>();
   const [approval, setApproval] = useState<ReviewedOption>();
+  // A new chart has no rows, period or edits for the import to change.
+  const first = isPendingData(editor.state.history.present);
   const blocked = review.status === 'readOnly' || review.status === 'stale';
   const changed = Boolean(draft?.trim());
   const choice =
@@ -142,14 +145,24 @@ export function ImportOptions({
       <h4 tabIndex={-1} ref={heading} className="type-body-strong focus-visible:focus-ring">
         Chart fit
       </h4>
-      <p aria-live="polite">{review.reason ?? 'Fits the current chart.'}</p>
-      <h4 className="type-body-strong">Your request</h4>
-      <p className="whitespace-pre-wrap">{brief.join('\n\n')}</p>
-      <h4 className="type-body-strong">Rows</h4>
-      <p>
-        {rowCount(editor.state.history.present)} to {rows.toLocaleString('en-US')}{' '}
-        {rows === 1 ? 'row' : 'rows'}.
+      <p aria-live="polite">
+        {review.reason ?? (first ? 'Ready to use.' : 'Fits the current chart.')}
       </p>
+      {(blocked || !choice) && (
+        <>
+          <h4 className="type-body-strong">Your request</h4>
+          <p className="whitespace-pre-wrap">{brief.join('\n\n')}</p>
+        </>
+      )}
+      {!first && (
+        <>
+          <h4 className="type-body-strong">Rows</h4>
+          <p>
+            {rowCount(editor.state.history.present)} to {rows.toLocaleString('en-US')}{' '}
+            {rows === 1 ? 'row' : 'rows'}.
+          </p>
+        </>
+      )}
       {choice?.periods?.before && <p>Current period: {choice.periods.before}.</p>}
       {choice?.periods?.after && <p>New period: {choice.periods.after}.</p>}
       <ScopeReview review={review} onEdit={onEdit} />
@@ -166,8 +179,12 @@ export function ImportOptions({
       )}
       {!blocked && choice && (
         <>
-          <h4 className="type-body-strong">Chart edits</h4>
-          <Consequences option={choice} />
+          {!first && (
+            <>
+              <h4 className="type-body-strong">Chart edits</h4>
+              <Consequences option={choice} />
+            </>
+          )}
           {!!choice.periods?.warnings.length && (
             <>
               <h4 className="type-body-strong text-warning">Check these labels</h4>

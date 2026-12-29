@@ -172,14 +172,26 @@ export function Composer(props: ComposerProps) {
         onChange={props.onChange}
         onKeyDown={keyDown}
         isDisabled={props.disabled}
-        className="w-full min-w-0"
+        className="relative w-full min-w-0"
       >
         <TextArea
           aria-describedby={description}
           rows={2}
           placeholder={props.placeholder ?? 'Ask for a change, or ask about the data'}
-          className="type-body block min-h-12 max-h-[min(30vh,14rem)] w-full resize-y field-sizing-content bg-transparent px-1 py-1 text-ink outline-none placeholder:text-muted placeholder:opacity-100 disabled:text-muted"
+          className="type-body block min-h-12 max-h-[min(30vh,14rem)] w-full resize-y field-sizing-content bg-transparent py-1 pr-8 pl-1 text-ink outline-none placeholder:text-muted placeholder:opacity-100 disabled:text-muted"
         />
+        {props.value && !props.disabled && (
+          <span className="absolute top-0 right-0">
+            <AssistantAction
+              name="Discard draft"
+              icon="discard"
+              onPress={() => {
+                props.onChange('');
+                focusRequest();
+              }}
+            />
+          </span>
+        )}
       </AriaTextField>
       <div className="flex min-w-0 items-center gap-1">
         {props.connected && (
