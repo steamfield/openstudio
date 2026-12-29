@@ -120,7 +120,10 @@ export default function AssistantPanel({
   const previousSearch = useRef(search);
   const cancelOpenData = openData.cancel;
   const clearOpenDataStatus = openData.clearStatus;
-  const [ordinaryDraft, setDraft] = useState('');
+  const [ordinary, setDraft] = useState<{ text: string; cohort?: FixedCohort; checks?: string[] }>({
+    text: '',
+  });
+  const ordinaryDraft = ordinary.text;
   const lastDataRequest = useRef<string | undefined>(undefined);
   // A size review is a separate request. Keep any half-written chart request and its checks.
   const [reviewDraft, setReviewDraft] = useState<string>();
@@ -138,8 +141,6 @@ export default function AssistantPanel({
       : editingRequest
         ? remaining.text
         : ordinaryDraft;
-  const [checks, setChecks] = useState<string[]>();
-  const [cohort, setCohort] = useState<FixedCohort>();
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const appliedRequestKey = useRef<string | null>(null);
   const request = editor.state.assistantRequest;
@@ -153,12 +154,11 @@ export default function AssistantPanel({
       return;
     }
     setReviewDraft(undefined);
-    setChecks(request?.checks);
     if (request) {
       // Empty requests open and focus the panel. Leaving Find data clears its draft below.
       if (request.text === NEXT_STEP_SUGGEST_REQUEST)
-        setDraft((current) => current || request.text);
-      else if (request.text) setDraft(request.text);
+        setDraft((current) => (current.text ? current : { text: request.text }));
+      else if (request.text) setDraft({ text: request.text, checks: request.checks });
       setRequestFocusKey(request.key);
     }
   }, [request]);
@@ -172,7 +172,6 @@ export default function AssistantPanel({
     if (filledFindRequest.current === waiting) return;
     filledFindRequest.current = waiting;
     session.editReview(waiting.question);
-    setChecks(undefined);
     setReviewDraft(undefined);
     setRequestFocusKey(crypto.randomUUID());
   }, [waiting, session]);
@@ -259,8 +258,7 @@ export default function AssistantPanel({
     sourceColumns;
   function suggestCharts(text: string) {
     session.suggestCharts(text);
-    setDraft('');
-    setChecks(undefined);
+    setDraft({ text: '' });
     setReviewDraft(undefined);
     setRequestFocusKey(crypto.randomUUID());
   }
@@ -282,19 +280,17 @@ export default function AssistantPanel({
   const context = {
     reviewSizes: sizeReview,
     selected: target.selected,
-    checks: sizeReview ? undefined : checks,
+    checks: sizeReview || editingRequest ? undefined : ordinary.checks,
     continuation: continuation
       ? { rows: continuation.rows, columns: continuation.columns }
       : undefined,
-    cohort: sizeReview ? undefined : cohort,
+    cohort: sizeReview || editingRequest ? undefined : ordinary.cohort,
   };
   const operation = pendingOperation(view, chartRequest);
   const disclose = (kind: RequestOperation, text = draft.trim()) =>
     requestDisclosure({ operation: kind, view, preview: session.preview(text, context, kind) });
   function changeDraft(text: string) {
-    setDraft(text);
-    // A cohort belongs to the example that chose it, not to the next thing typed.
-    if (!text.trim()) setCohort(undefined);
+    setDraft((current) => (text.trim() ? { ...current, text } : { text }));
   }
   function send() {
     if (chartRequest) return suggestCharts(draft.trim());
@@ -307,9 +303,7 @@ export default function AssistantPanel({
       if (!sizeReview) {
         if (continuation) remaining.release();
         else if (remaining.changeData) remaining.change('');
-        else setDraft('');
-        setChecks(undefined);
-        setCohort(undefined);
+        else setDraft({ text: '' });
       }
       setReviewDraft(undefined);
     }
@@ -489,8 +483,7 @@ export default function AssistantPanel({
           running={view.running || !!view.findData?.running}
           onChoose={() => editor.navigate({ name: 'visualize', tab: 'chart-type' })}
           onRequest={(text, cohort) => {
-            setDraft(text);
-            setCohort(cohort);
+            setDraft({ text, cohort });
             setRequestFocusKey(crypto.randomUUID());
           }}
         />

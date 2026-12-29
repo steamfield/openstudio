@@ -11,6 +11,7 @@ import { findDataKeys, proposedData, renderFindDataSession } from '../test/find-
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { stubOpenData } from '../test/opendata';
 import { renderStudio } from '../test/studio';
+import { goToStep } from '../test/visualize-step';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
@@ -216,4 +217,47 @@ it('rechecks the exact names at acceptance and on Check again without another qu
   expect(await session.useProposal()).toBe(false);
   expect(editor.commandDeps.getState().history).toEqual(before);
   expect(requests()).toEqual(sent);
+});
+
+it('Suggest charts clears the chosen states with the submitted draft', async () => {
+  const { studio, button, request } = await panel(expanded.filter((row) => row[1] === 2024));
+  await button(trend).click();
+  await button('Fill request').click();
+  await expect.element(request).toHaveValue(fixed);
+  const suggestions = stubFindDataModel([() => modelText()]);
+  await studio
+    .getByRole('region', { name: 'Assistant request' })
+    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .click();
+  await expect.element(request).toHaveValue('');
+  await expect.poll(() => suggestions.bodies.length).toBe(1);
+  proposals(expanded);
+  await request.fill('Include Ohio too.');
+  await button('Send').click();
+  await expect.element(button('Use this data')).toBeEnabled();
+});
+
+it('a replacement from Publish drops the chosen states before a new request', async () => {
+  const { studio, button, request } = await panel(expanded.filter((row) => row[1] === 2024));
+  await button(trend).click();
+  await button('Fill request').click();
+  await expect.element(request).toHaveValue(fixed);
+  await button('Choose a chart type').click();
+  await studio
+    .getByRole('grid', { name: 'Bars' })
+    .getByRole('row', { name: 'Bar', exact: true })
+    .click();
+  await goToStep(studio, 'Publish');
+  await button('Go to Checks').click();
+  const message = 'Alt text is automatic. Write one in Annotate.';
+  await studio
+    .getByRole('region', { name: 'Checks' })
+    .getByRole('listitem')
+    .filter({ hasText: message })
+    .getByRole('button', { name: 'Fix with assistant' })
+    .click();
+  await expect.element(request).toHaveValue(message);
+  await request.fill('Include Ohio too.');
+  await button('Send').click();
+  await expect.element(button('Use this data')).toBeEnabled();
 });
