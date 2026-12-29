@@ -8,7 +8,7 @@ import { type PeriodFact, sourceFacts } from '@openstudio/core/opendata/source-f
 import { tokenize } from '@openstudio/core/opendata/sql-tokens';
 import { applyOperations } from '@openstudio/core/operations/apply';
 import type { StudioProject } from '@openstudio/core/project';
-import { type ReactElement, type Ref, useMemo } from 'react';
+import { type ReactNode, type Ref, useMemo } from 'react';
 import { OPERATION_CONTEXT } from '../editor/commands/run-operation';
 import { useEditor } from '../editor/EditorProvider';
 import { SHOW_QUERY_COPY, VIEW_OPENDATA_COPY } from '../opendata/copy';
@@ -26,8 +26,10 @@ import { resultCounts } from './data-review-copy';
 export interface DataPlanCardProps {
   proposed: ProposedData;
   outline: QueryOutline;
-  /** The import controls carry the exact reviewed calls for this proposal. */
-  children: ReactElement<{ review?: DataReview }>;
+  /** The compatibility review, whose first option gives the facts for the chart after import. */
+  review?: DataReview;
+  /** The import controls. */
+  children: ReactNode;
   heading?: Ref<HTMLHeadingElement>;
   busy: boolean;
 }
@@ -180,10 +182,18 @@ function QueryDetails({ proposal }: Pick<ProposedData, 'proposal'>) {
   );
 }
 
-/** Shows the complete plan for review before importing its rows.
+/**
+ * Shows the complete plan for review before importing its rows.
  * @throws Error when reviewing editor operations outside the editor.
  */
-export function DataPlanCard({ proposed, outline, children, heading, busy }: DataPlanCardProps) {
+export function DataPlanCard({
+  proposed,
+  outline,
+  review,
+  children,
+  heading,
+  busy,
+}: DataPlanCardProps) {
   const { proposal, result, dataset } = proposed;
   return (
     <section
@@ -205,7 +215,7 @@ export function DataPlanCard({ proposed, outline, children, heading, busy }: Dat
       </p>
       {children}
       <PreviewRows proposed={proposed} />
-      <PlanEvidence proposed={proposed} outline={outline} review={children.props.review} />
+      <PlanEvidence proposed={proposed} outline={outline} review={review} />
       {dataset?.limitations[0] && (
         <div className="flex flex-col gap-1">
           <h4 className="type-body-strong">{DATA_LIMITATION_COPY}</h4>
