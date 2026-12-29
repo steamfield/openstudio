@@ -1,12 +1,19 @@
 /** Scopes row sharing to one chart session, destination and immutable source. */
 import type { ModelClient } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
-import { matchesAcceptedSource } from '@openstudio/core/opendata/accepted-source';
+import { acceptedSource, matchesAcceptedSource } from '@openstudio/core/opendata/accepted-source';
 import type { StudioProject } from '@openstudio/core/project';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { ROWS_BLOCKED } from './assistant-copy';
 import type { Connection, OrganizationView, SessionDeps } from './assistant-session';
-import { acceptedRows, type SharingRecord, scopeFor, sharingSource } from './row-permission';
+import {
+  acceptedRows,
+  replySources,
+  resolveRows,
+  type SharingRecord,
+  scopeFor,
+  sharingSource,
+} from './row-permission';
 
 /** A failed policy read offers a way to try again. */
 export const ROWS_UNAVAILABLE =
@@ -103,6 +110,8 @@ export function chartGrants(deps: SessionDeps, initial: AssistantRecord) {
   let record: SharingRecord = initial;
   let imported: { project: StudioProject; fields: SharingRecord } | undefined;
   let ask = false;
+  const rows = replySources();
+  const images = replySources();
   let pendingRows = false;
   let pendingImages = false;
   let snapshot:
@@ -127,6 +136,8 @@ export function chartGrants(deps: SessionDeps, initial: AssistantRecord) {
     return {
       owner,
       chart,
+      project,
+      connection,
       record,
       policy,
       grant,
@@ -148,6 +159,8 @@ export function chartGrants(deps: SessionDeps, initial: AssistantRecord) {
     pending: boolean,
   ) {
     imported = undefined;
+    rows.clear();
+    images.clear();
     preference = deps.rowDefaults?.read();
     record = acceptedRows(
       { ...before, default: preference },
@@ -156,6 +169,7 @@ export function chartGrants(deps: SessionDeps, initial: AssistantRecord) {
       pending ? openingId : undefined,
     );
     ask =
+      !resolveRows(context(current, before.connection, before.policy)).send &&
       !!record.acceptedPublicSource &&
       record.rowChoice !== 'off' &&
       (!!record.rowScope || record.sendRows || !!preference?.destination);
@@ -169,13 +183,27 @@ export function chartGrants(deps: SessionDeps, initial: AssistantRecord) {
     if (on && !scope) return false;
     imported = undefined;
     if (kind === 'images') {
+      images.clear();
       record = { ...record, sendImages: on, imageScope: scope };
       pendingImages = true;
     } else {
+      rows.clear();
       record = { ...record, sendRows: false, rowChoice: on ? 'on' : 'off', rowScope: scope };
       pendingRows = true;
       ask = false;
     }
+    return true;
+  }
+
+  function followSource(current: ReturnType<typeof context>, before?: ReturnType<typeof context>) {
+    const rowScope = rows.follow(record.rowScope, current, before);
+    const imageScope = images.follow(record.imageScope, current, before);
+    if (record.rowScope === rowScope && record.imageScope === imageScope) return false;
+    const acceptedPublicSource =
+      record.rowScope !== rowScope && rowScope?.via === 'public'
+        ? acceptedSource(current.project)
+        : record.acceptedPublicSource;
+    record = { ...record, rowScope, imageScope, acceptedPublicSource };
     return true;
   }
 
@@ -195,6 +223,9 @@ export function chartGrants(deps: SessionDeps, initial: AssistantRecord) {
     accept,
     choose,
     savedFields,
+    savedRows: rows.saved,
+    savedImages: images.saved,
+    followSource,
     get record() {
       return record;
     },
@@ -231,6 +262,8 @@ export function chartGrants(deps: SessionDeps, initial: AssistantRecord) {
         beforeImport && (record.rowScope || record.imageScope)
           ? { project: beforeImport, fields: savedFields() }
           : undefined;
+      rows.clear();
+      images.clear();
       record = next;
       openingId = undefined;
       pendingRows = pendingImages = ask = false;

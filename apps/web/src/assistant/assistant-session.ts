@@ -1,5 +1,10 @@
 /** Coordinates shared conversation state, controller resets and cached views for one chart. */
-import type { ModelInfo, ProviderId } from '@openstudio/assistant/model-client';
+import {
+  type ModelClient,
+  type ModelInfo,
+  ProviderError,
+  type ProviderId,
+} from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { CompareInput, Comparison } from '@openstudio/core/assistant/compare';
 import type { QueryParam } from '@openstudio/core/assistant/find-data';
@@ -187,13 +192,9 @@ export interface SendContext {
   cohort?: FixedCohort;
 }
 
-/** How a finished reply's request is sent again. */
-export interface RetryOptions {
-  /** Reverts the reply's changes first. */
-  undo?: boolean;
-  /** Lets this one reply read chart rows. */
-  shareRows?: boolean;
-}
+/** A retry can undo the previous edits or share the current rows once. */
+export type RetryOptions =
+  { undo?: boolean; shareRows?: false } | { undo?: false; shareRows: true };
 
 /** The session's commands, used by the panel through `useAssistant`. */
 export interface AssistantSession {
@@ -359,6 +360,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     checkInterruption: null,
   };
   let cachedView: AssistantView | null = null;
+  let sharingFailure: { replyId: string; message: string } | undefined;
   let imagesGranted = false;
   let rowsAllowed = false;
   const listeners = new Set<() => void>();
@@ -370,7 +372,24 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     persistRecord,
     stop,
     nextConnectAttempt,
-    observe: (controller, deliver, settled) => observeReply(host, controller, deliver, settled),
+    observe(controller, deliver, settled) {
+      let before = project();
+      return observeReply(
+        host,
+        controller,
+        (event) => {
+          if (event.type === 'change' && state.activeReplyId && !state.checkInterruption?.()) {
+            // Only these tools reinterpret existing columns. Imports and enrichments need fresh consent.
+            const operation = event.change.operation;
+            if (operation === 'data.setColumnType' || operation === 'data.renameColumn')
+              grants.followSource(rowContext(), rowContext(before));
+            before = project();
+          }
+          deliver(event);
+        },
+        settled,
+      );
+    },
     resetConversationForSwitch,
     effectiveRows,
     rowRestriction,
@@ -486,6 +505,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function notify(): void {
     if (state.disposed) return;
+    if (!state.running && grants.followSource(rowContext())) persistRecord();
     // Stop the whole reply so an image already rendered cannot be sent after revocation.
     const images = effectiveImages();
     if (imagesGranted && !images) {
@@ -722,48 +742,71 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const source = rows ? rowContext().source : undefined;
     if (!rows && !images)
       return { client: activeClient, model: connection.model, project: current };
-    const client = guardedClient(activeClient, async (signal) => {
+    const client = sharingClient(activeClient, rows, images, once, source);
+    return { client, model: connection.model, project: current };
+  }
+
+  function sharingClient(
+    activeClient: ModelClient,
+    rows: boolean,
+    images: boolean,
+    once: boolean,
+    source?: string,
+  ) {
+    let sent = false;
+    return guardedClient(activeClient, async (signal) => {
       const allowed = await connectionController.sharingAllowed(signal);
       if (signal.aborted) return false;
-      if (!allowed || !(await savedChoiceCurrent(rows && !once, images, signal))) {
-        if (!signal.aborted) stop();
+      const choice = allowed && (await savedChoiceCurrent(rows && !once, images, signal));
+      if (signal.aborted) return false;
+      if (choice === 'unavailable') {
+        const message = sent
+          ? 'Couldn’t check this chart’s sharing choice, so the reply stopped. Try again.'
+          : 'Couldn’t check this chart’s sharing choice, so nothing was sent. Try again.';
+        if (state.activeReplyId) sharingFailure = { replyId: state.activeReplyId, message };
+        throw new ProviderError('organization', activeClient.provider, message);
+      }
+      if (!choice) {
+        stop();
         return false;
       }
-      // A one-time edit reply tracks its own operations in checkInterruption.
+      // An edit reply tracks its own operations in checkInterruption.
       // Suggestions always use the snapshot they started with.
-      const followsOwnEdits = once && state.activeReplyId !== null;
-      return (
-        !signal.aborted &&
+      const followsOwnEdits = state.activeReplyId !== null;
+      sent =
         !state.checkInterruption?.() &&
         finding.memberCurrent() &&
         (!rows || (effectiveRows(grant) && (followsOwnEdits || source === rowContext().source))) &&
-        (!images || effectiveImages())
-      );
+        (!images || effectiveImages());
+      return sent;
     });
-    return { client, model: connection.model, project: current };
   }
 
   async function savedChoiceCurrent(rows: boolean, images: boolean, signal: AbortSignal) {
     const open = deps.commands.chart;
     if (!open?.isOpen || (!rows && !images)) return true;
+    let latest: AssistantRecord | null;
     try {
-      const latest = await open.store.getAssistant(open.id);
-      if (signal.aborted) return false;
-      const context = rowContext();
-      const unsaved = deps.commands.getState().unsavedSince !== null;
-      const rowChanged =
-        rows && !(grants.pendingRows && unsaved) && !matchesScope(latest?.rowScope, context);
-      const imageChanged =
-        images && !(grants.pendingImages && unsaved) && !matchesScope(latest?.imageScope, context);
-      if (!rowChanged && !imageChanged) return true;
-      // A later autosave of this request must not restore a permission revoked in another tab.
-      if (rowChanged) setSendRows(false);
-      if (imageChanged) setSendImages(false);
+      latest = await open.store.getAssistant(open.id);
     } catch (cause) {
       console.warn('Could not check sharing permissions.', {
         errorClass: cause instanceof Error ? cause.name : typeof cause,
       });
+      return 'unavailable';
     }
+    if (signal.aborted) return false;
+    const context = rowContext();
+    const unsaved = deps.commands.getState().unsavedSince !== null;
+    const rowChanged =
+      rows && !(grants.pendingRows && unsaved) && !grants.savedRows(latest?.rowScope, context);
+    const imageChanged =
+      images &&
+      !(grants.pendingImages && unsaved) &&
+      !grants.savedImages(latest?.imageScope, context);
+    if (!rowChanged && !imageChanged) return true;
+    // A later autosave of this request must not restore a permission revoked in another tab.
+    if (rowChanged) setSendRows(false);
+    if (imageChanged) setSendImages(false);
     return false;
   }
 
@@ -799,6 +842,12 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       if (!state.disposed) notify();
       return;
     }
+    if (sharingFailure?.replyId === replyId) {
+      state.transcript = endReply(state.transcript, replyId, 'failed', sharingFailure.message, {
+        retryable: true,
+      });
+      sharingFailure = undefined;
+    }
     if (continuationReply === replyId) {
       const answer = state.transcript.entries.find((entry) => entry.id === replyId);
       if (completedEdit(answer)) setReceipt(undefined);
@@ -820,7 +869,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const next = afterChartChange(receipt, project());
     if (next === receipt) return;
     const previous = state.continuation;
-    if (next?.status === 'withdrawn') {
+    // A reply that reinterprets a column retires the receipt without interrupting itself.
+    if (next?.status === 'withdrawn' && (!state.activeReplyId || state.checkInterruption?.())) {
       resetConversation();
       reply.clearContexts();
     }

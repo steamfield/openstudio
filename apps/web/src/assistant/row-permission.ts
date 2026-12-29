@@ -140,3 +140,31 @@ export function acceptedRows(
   const rowScope = via && scopeFor({ ...before, source: sharingSource(current) }, via);
   return rowScope ? { ...next, sendRows: false, rowChoice: 'on', rowScope } : next;
 }
+
+/** Remembers only source versions reached under one uninterrupted chart permission. */
+export function replySources() {
+  const approved = new Set<string>();
+
+  function follow(scope: SharingScope | undefined, current: RowSources, before?: RowSources) {
+    if (!scope || (!before && !approved.size) || scope.source === current.source) return scope;
+    if (before) {
+      if (!matchesScope(scope, before)) return scope;
+      approved.add(scope.source);
+      approved.add(current.source);
+    } else if (!approved.has(current.source)) return scope;
+    return { ...scope, source: current.source };
+  }
+
+  function saved(scope: SharingScope | undefined, current: RowSources) {
+    if (matchesScope(scope, current)) return true;
+    // Autosave can still hold the pre-edit scope. A missing or unrelated scope is a revocation.
+    return (
+      !!scope &&
+      approved.has(scope.source) &&
+      approved.has(current.source) &&
+      matchesScope({ ...scope, source: current.source }, current)
+    );
+  }
+
+  return { follow, saved, clear: () => approved.clear() };
+}
