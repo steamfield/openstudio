@@ -37,6 +37,7 @@ export interface ComposerProps {
   /** Drops the selected target from this request. */
   onRemoveSelected?(): void;
   onChange(value: string): void;
+  onDiscard(): void;
   disabled: boolean;
   running: boolean;
   sendRows: boolean;
@@ -186,7 +187,7 @@ export function Composer(props: ComposerProps) {
               name="Discard draft"
               icon="discard"
               onPress={() => {
-                props.onChange('');
+                props.onDiscard();
                 focusRequest();
               }}
             />
@@ -278,6 +279,7 @@ export function RequestRecovery({
   failed,
   current,
   onEdit,
+  onEditFailed,
   onClear,
   disabled,
   focusAfterStop,
@@ -286,21 +288,25 @@ export function RequestRecovery({
   failed?: string;
   current: string;
   onEdit(text: string): void;
+  onEditFailed(): void;
   onClear?(): void;
   disabled: boolean;
   focusAfterStop: boolean;
 }) {
-  const [replace, setReplace] = useState<string>();
+  type Source = 'brief' | 'failed';
+  const [replace, setReplace] = useState<Source>();
   const edit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (focusAfterStop && !disabled) edit.current?.focus();
   }, [focusAfterStop, disabled]);
-  function restore(text: string) {
-    if (current && current !== text) setReplace(text);
+  function restore(source: Source, confirmed = false) {
+    const text = source === 'brief' ? brief : failed;
+    if (!text) return;
+    if (!confirmed && current && current !== text) setReplace(source);
+    else if (source === 'failed') onEditFailed();
     else onEdit(text);
   }
-  const text = brief ?? failed;
-  if (!text) return null;
+  if (!brief && !failed) return null;
   return (
     <section
       aria-label={brief ? 'Suggestion request' : 'Failed request'}
@@ -313,11 +319,16 @@ export function RequestRecovery({
         </>
       )}
       <div className="flex gap-2">
-        <Button ref={edit} variant="text" isDisabled={disabled} onPress={() => restore(text)}>
+        <Button
+          ref={edit}
+          variant="text"
+          isDisabled={disabled}
+          onPress={() => restore(brief && brief !== failed ? 'brief' : 'failed')}
+        >
           Edit request
         </Button>
         {brief && failed && failed !== brief && (
-          <Button variant="text" isDisabled={disabled} onPress={() => restore(failed)}>
+          <Button variant="text" isDisabled={disabled} onPress={() => restore('failed')}>
             Edit failed request
           </Button>
         )}
@@ -337,7 +348,7 @@ export function RequestRecovery({
               <Button onPress={() => setReplace(undefined)}>Cancel</Button>
               <Button
                 onPress={() => {
-                  onEdit(replace);
+                  restore(replace, true);
                   setReplace(undefined);
                 }}
               >

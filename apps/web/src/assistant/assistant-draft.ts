@@ -1,11 +1,16 @@
 /** Keeps unsent author text in this tab, isolated by chart and library session. */
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { CONTINUATION_CHARACTERS } from '@openstudio/library/assistant-record';
-import { useEffectEvent, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { guardUnload } from '../app/unload';
 import { onFolderChanged, onLibraryChange } from '../charts/library-events';
 import type { SessionOwner } from '../opendata/pending-owner';
-import { DRAFT_PREFIX, type PendingScope } from '../opendata/pending-request';
+import {
+  DRAFT_PREFIX,
+  forgetAssistantDrafts,
+  onForgetAssistantDrafts,
+  type PendingScope,
+} from '../opendata/pending-request';
 import type { FindDataRequest, FixedCohort } from '../opendata/request';
 import type { FindDataView } from './assistant-session';
 
@@ -16,7 +21,7 @@ const MAX_ENTRY = 256_000;
 export interface AssistantDraft {
   text: string;
   cohort?: FixedCohort;
-  checks?: string[];
+  checks?: readonly string[];
 }
 
 /** Emptying a request releases its scope before the next question. */
@@ -120,18 +125,6 @@ function remove(chartId: string) {
   }
 }
 
-/** Erases this tab's private drafts when the member signs out. */
-export function forgetAssistantDrafts() {
-  for (const clear of mounted) clear();
-  memory.clear();
-  try {
-    for (const key of Object.keys(sessionStorage))
-      if (key.startsWith(DRAFT_PREFIX)) sessionStorage.removeItem(key);
-  } catch (cause) {
-    if (!(cause instanceof DOMException)) throw cause;
-  }
-}
-
 function restore(scope: PendingScope, reviewId?: string): Drafts | undefined {
   for (const [id, draft] of memory)
     if (draft.owner !== scope.owner || draft.library !== scope.library) memory.delete(id);
@@ -178,6 +171,10 @@ let watching = false;
 function watchLibrary() {
   if (watching) return;
   watching = true;
+  onForgetAssistantDrafts(() => {
+    for (const clear of mounted) clear();
+    memory.clear();
+  });
   onLibraryChange((id, revision) => {
     if (revision !== null) return;
     for (const clear of mounted) clear(id);
@@ -193,10 +190,15 @@ function watchLibrary() {
     forgetAssistantDrafts();
 }
 
-function useDraftStorage(owner: SessionOwner | null, draft: Drafts, blocked: boolean) {
+function useDraftStorage(
+  owner: SessionOwner | null,
+  draft: Drafts,
+  { blocked, invalidated }: ReturnType<typeof useInvalidation>,
+) {
   const [warning, setWarning] = useState(false);
   const save = useEffectEvent((current = draft) => {
-    if (blocked) return;
+    // A sign-out redirect can fire before React commits the cleared field.
+    if (blocked || invalidated.current) return;
     if (owner?.access() === 'changed') return forgetAssistantDrafts();
     setWarning(!write(current));
   });
@@ -223,9 +225,12 @@ function useDraftStorage(owner: SessionOwner | null, draft: Drafts, blocked: boo
 
 function useInvalidation(chartId: string, expired: boolean) {
   const [removed, setRemoved] = useState(false);
+  const invalidated = useRef(false);
   useLayoutEffect(() => {
     const clear = (id?: string) => {
-      if (!id || id === chartId) setRemoved(true);
+      if (id && id !== chartId) return;
+      invalidated.current = true;
+      setRemoved(true);
     };
     mounted.add(clear);
     if (expired) forgetAssistantDrafts();
@@ -233,7 +238,7 @@ function useInvalidation(chartId: string, expired: boolean) {
       mounted.delete(clear);
     };
   }, [chartId, expired]);
-  return expired || removed;
+  return { blocked: expired || removed, invalidated };
 }
 
 function searchId(request?: FindDataRequest | null) {
@@ -249,7 +254,8 @@ export function useAssistantDraft(
   pending: FindDataRequest | null | undefined,
   source?: string,
 ) {
-  const blocked = useInvalidation(chartId, signedOut || owner?.access() === 'changed');
+  const invalidation = useInvalidation(chartId, signedOut || owner?.access() === 'changed');
+  const { blocked } = invalidation;
   const scope = useMemo(
     () => ({ chartId, owner: owner?.owner ?? '', library: owner?.library ?? '' }),
     [chartId, owner],
@@ -290,7 +296,7 @@ export function useAssistantDraft(
     }),
     [scope, ordinary.text, suggestion, sizeReview, review, edit],
   );
-  const warning = useDraftStorage(owner, draft, blocked);
+  const warning = useDraftStorage(owner, draft, invalidation);
   return {
     ordinary,
     setOrdinary,

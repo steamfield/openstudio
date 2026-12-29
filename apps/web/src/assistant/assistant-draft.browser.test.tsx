@@ -6,13 +6,14 @@ import { announceFolderChanged, announceLibraryChange } from '../charts/library-
 import { openSessionOwner, type SessionOwner } from '../opendata/pending-owner';
 import { claimPendingSearches, forgetTabRequests } from '../opendata/pending-request';
 import { createServedToken } from '../store/served-token';
+import { seeSentPreview } from '../test/assistant';
 import { findDataKeys } from '../test/find-data';
 import { modelText, stubFindDataModel } from '../test/network/models';
 import { candidates, findDataScenario } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
 import { goToStep, openSample, type Studio } from '../test/visualize-step';
 import { useAssistantDraft } from './assistant-draft';
-import { held, panel } from './assistant-panel.test-support';
+import { held, lastUserContent, panel } from './assistant-panel.test-support';
 import { forgetKey } from './keys/vault';
 
 afterEach(() => forgetKey('custom'));
@@ -101,7 +102,7 @@ it('offers Edit request after a failed Send without silently resubmitting it', a
   expect(studio.bodies).toEqual(sent);
 });
 
-it('keeps a draft in memory and warns about reload when tab storage refuses writes', async () => {
+async function memoryDraft() {
   const studio = await panel();
   const draftKey = key(scope().chartId);
   const write = Storage.prototype.setItem;
@@ -125,6 +126,20 @@ it('keeps a draft in memory and warns about reload when tab storage refuses writ
     )
     .toBeVisible();
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+  return { studio, denied };
+}
+
+it('signing out erases memory drafts and immediately releases the unload warning', async () => {
+  const { studio } = await memoryDraft();
+  forgetTabRequests();
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  await expect.element(studio.request).toHaveValue('');
+  await library(studio);
+  await expect.element(await reopen(studio)).toHaveValue('');
+});
+
+it('keeps a draft in memory and warns about reload when tab storage refuses writes', async () => {
+  const { studio, denied } = await memoryDraft();
   await library(studio);
   await expect.element(await reopen(studio)).toHaveValue('Keep my draft');
   denied.mockRestore();
@@ -355,4 +370,34 @@ it('opening the library drops other members’ drafts before the assistant loads
   expect(kept()).toEqual([own, null, null]);
   forgetTabRequests();
   expect(kept()).toEqual([null, null, null]);
+});
+
+it('editing a failed Publish request keeps its checks until Discard draft', async () => {
+  const studio = await panel([
+    () => Response.json({ error: { message: 'Invalid request' } }, { status: 400 }),
+    () => modelText('Finished.'),
+  ]);
+  await goToStep(studio, 'Publish');
+  await button(studio, 'Go to Checks').click();
+  const message = 'Alt text is automatic. Write one in Annotate.';
+  await studio
+    .getByRole('region', { name: 'Checks' })
+    .getByRole('listitem')
+    .filter({ hasText: message })
+    .getByRole('button', { name: 'Fix with assistant' })
+    .click();
+  await expect.element(studio.request).toHaveValue(message);
+  await button(studio, 'Send').click();
+  await button(studio, 'Edit request').click();
+  await studio.request.fill('Describe the trend');
+  await seeSentPreview(studio);
+  await expect
+    .element(studio.getByRole('dialog').getByText(message, { exact: true }))
+    .toBeVisible();
+  await button(studio, 'Close').click();
+  await button(studio, 'Discard draft').click();
+  await studio.request.fill('What about the title?');
+  await button(studio, 'Send').click();
+  await expect.element(studio.getByText('Finished.', { exact: true })).toBeVisible();
+  expect(lastUserContent(studio.bodies[1])).not.toContain('Checks:');
 });

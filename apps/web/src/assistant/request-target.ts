@@ -5,8 +5,9 @@ import { readColumnTarget, shownColumnIndexes } from '@openstudio/core/operation
 import { type OperationCall, OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { tableOf } from '@openstudio/core/spec-kind';
+import { useEffect, useState } from 'react';
 import { useEditor } from '../editor/EditorProvider';
-import { partAfterHistory } from '../editor/state/selection';
+import { partAfterHistory, targetAfterEdit } from '../editor/state/selection';
 import { optionalChartRef } from '../shared/optional-chart-ref';
 import type { SendContext } from './assistant-session';
 
@@ -27,12 +28,38 @@ const MISSING_COLUMN = 'That column is no longer in the table. Select it again.'
  * Resolves the draft against the latest project, including outside edits and history changes.
  * @throws {Error} Outside EditorProvider.
  */
-export function useRequestTarget(): RequestTarget {
+export function useRequestTarget() {
   const { state, dispatch } = useEditor();
-  const target = state.requestTarget;
-  if (!target) return {};
-  const part = target.kind === 'missing' ? target.ref : target;
+  const [restored, setRestored] = useState<string>();
+  const current = state.requestTarget;
+  useEffect(() => {
+    if (current) setRestored(undefined);
+  }, [current]);
   const project = state.history.present;
+  const target = current ?? targetAfterEdit(optionalChartRef(restored), project.spec);
+  const remove = () => {
+    setRestored(undefined);
+    dispatch({ type: 'requestTargetRemoved' });
+  };
+  return {
+    ...describeTarget(target, project, restored),
+    remove,
+    restore(selected?: string) {
+      dispatch({ type: 'requestTargetRemoved' });
+      setRestored(selected);
+    },
+    release: () => setRestored(undefined),
+  };
+}
+
+function describeTarget(
+  target: ReturnType<typeof targetAfterEdit>,
+  project: StudioProject,
+  restored?: string,
+): RequestTarget {
+  if (!target)
+    return restored === undefined ? {} : { selected: restored, label: 'Unavailable selection' };
+  const part = target.kind === 'missing' ? target.ref : target;
   const label =
     part.kind === 'column'
       ? tableOf(project.spec)?.columns.find((column) => column.key === part.field)?.label ||
@@ -41,7 +68,6 @@ export function useRequestTarget(): RequestTarget {
   return {
     selected: formatRef(part),
     label: target.kind === 'missing' ? `${label} (unavailable)` : label,
-    remove: () => dispatch({ type: 'requestTargetRemoved' }),
   };
 }
 

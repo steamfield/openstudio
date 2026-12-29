@@ -137,10 +137,8 @@ export default function AssistantPanel({
   const setReviewDraft = drafts.setSizeReview;
   const ordinaryDraft = ordinary.text;
   const lastDataRequest = useRef<string | undefined>(undefined);
-  const sizeReview =
-    reviewDraft !== undefined &&
-    editor.state.routeStep === 'publish' &&
-    editor.state.social.enabled;
+  const canReviewSizes = editor.state.routeStep === 'publish' && editor.state.social.enabled;
+  const sizeReview = reviewDraft !== undefined && canReviewSizes;
   const remaining = useRemainingRequest(view.receipt, drafts);
   const continuation = active || sizeReview ? undefined : remaining.active;
   const editingRequest = continuation || (!active && !sizeReview && remaining.changeData);
@@ -295,6 +293,7 @@ export default function AssistantPanel({
     setStopFocus(false);
     drafts.setSuggestion(text, !explore);
     if (!explore) {
+      target.release();
       if (editingRequest) remaining.change('');
       else setDraft({ text: '' });
       setOffer(undefined);
@@ -328,15 +327,27 @@ export default function AssistantPanel({
   const operation = pendingOperation(view);
   const disclose = (kind: RequestOperation, text = draft.trim()) =>
     requestDisclosure({ operation: kind, view, preview: session.preview(text, context, kind) });
-  const entries = view.transcript.entries;
-  const answer = entries.at(-1);
-  const author = entries.at(-2);
-  const failed =
-    answer?.role === 'assistant' &&
-    ['failed', 'providerError', 'refused'].includes(answer.status) &&
-    author?.role === 'you'
-      ? author.text
-      : undefined;
+  const failed = session.failedRequest();
+  function editFailedRequest() {
+    if (!failed) return;
+    const { text, context } = failed;
+    target.restore(context?.selected);
+    if (context?.reviewSizes) setReviewDraft(text);
+    else if (context?.continuation && view.receipt) {
+      drafts.setContinuation({ id: view.receipt.request.source, text });
+    } else {
+      remaining.release();
+      setDraft({ text, cohort: context?.cohort, checks: context?.checks });
+    }
+    setRequestFocusKey(crypto.randomUUID());
+  }
+  function discardDraft() {
+    if (active) return session.editReview('');
+    target.release();
+    if (sizeReview) setReviewDraft(undefined);
+    else if (editingRequest && view.receipt?.sent) remaining.release();
+    else changeText('');
+  }
   function changeText(text: string) {
     if (active) session.editReview(text);
     else if (sizeReview) setReviewDraft(text);
@@ -352,6 +363,7 @@ export default function AssistantPanel({
       setStopFocus(false);
       session.send(draft.trim(), context);
       if (session.view().transcript === view.transcript) return;
+      target.release();
       if (!view.candidates) drafts.setSuggestion(undefined);
       setOffer(undefined);
       if (!sizeReview) {
@@ -516,12 +528,14 @@ export default function AssistantPanel({
       {showingChat && !view.readOnly && !sizeReview && (
         <RequestRecovery
           brief={drafts.suggestion ?? view.candidates?.request}
-          failed={failed}
+          failed={failed?.context?.reviewSizes && !canReviewSizes ? undefined : failed?.text}
           current={draft}
           focusAfterStop={stopFocus}
           disabled={view.running}
           onClear={!view.candidates ? () => drafts.setSuggestion(undefined) : undefined}
+          onEditFailed={editFailedRequest}
           onEdit={(text) => {
+            target.release();
             if (editingRequest) remaining.change(text);
             else setDraft({ text });
             setRequestFocusKey(crypto.randomUUID());
@@ -630,6 +644,7 @@ export default function AssistantPanel({
               <Button
                 variant="text"
                 onPress={() => {
+                  target.release();
                   setReviewDraft(undefined);
                   setRequestFocusKey(crypto.randomUUID());
                 }}
@@ -722,6 +737,7 @@ export default function AssistantPanel({
           selected={target.label}
           onRemoveSelected={target.remove}
           onChange={changeText}
+          onDiscard={discardDraft}
           placeholder={
             active
               ? active.proposal

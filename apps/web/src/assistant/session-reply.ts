@@ -681,7 +681,8 @@ export function createSessionReply(host: ReplyHost) {
   function compare(input: CompareInput): void {
     const editor = deps.commands.getState();
     if (state.disposed || state.running || editor.access === 'viewer') return;
-    const id = crypto.randomUUID();
+    // Keep local actions distinct from an author who typed the same words, even after reload.
+    const id = `comparison:${crypto.randomUUID()}`;
     state.transcript = startReply(
       addRequest(state.transcript, crypto.randomUUID(), 'Compare values'),
       id,
@@ -726,6 +727,10 @@ export function createSessionReply(host: ReplyHost) {
       proposedEdit,
     };
   }
+  function forgetSteps() {
+    steps = new ReplySteps();
+  }
+
   return {
     send: (request: string, context?: SendContext) => start(request, context),
     undo,
@@ -746,10 +751,13 @@ export function createSessionReply(host: ReplyHost) {
     reset,
     read,
     previous: (id: string) =>
-      previousRequest(state.transcript, sentContexts, id, state.continuation),
+      id.startsWith('comparison:')
+        ? undefined
+        : previousRequest(state.transcript, sentContexts, id, state.continuation),
+    forgetSteps,
     clearContexts: () => {
       sentContexts.clear();
-      steps = new ReplySteps();
+      forgetSteps();
     },
   };
 }

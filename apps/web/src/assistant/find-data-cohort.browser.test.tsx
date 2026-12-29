@@ -261,3 +261,21 @@ it('a replacement from Publish drops the chosen states before a new request', as
   await button('Send').click();
   await expect.element(button('Use this data')).toBeEnabled();
 });
+
+it('editing a failed example keeps the chosen states when the model proposes more years', async () => {
+  const { studio, button, request } = await panel();
+  await button(trend).click();
+  await button('Fill request').click();
+  await expect.element(request).toHaveValue(fixed);
+  stubFindDataModel([
+    () => Response.json({ error: { message: 'Invalid request' } }, { status: 400 }),
+  ]);
+  await button('Send').click();
+  await button('Edit request').click();
+  await expect.element(request).toHaveValue(fixed);
+  proposals(expanded);
+  await request.fill(`${fixed} Include 2023.`);
+  await button('Send').click();
+  await expect.element(studio.getByText(drift, { exact: true })).toBeVisible();
+  await expect.element(button('Use this data')).toBeDisabled();
+});
