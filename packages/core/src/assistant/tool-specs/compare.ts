@@ -21,7 +21,12 @@ const properties = {
   time: text,
   value: text,
   measure: { type: 'string', enum: measures },
-  ranking: { type: 'string', enum: rankings },
+  ranking: {
+    type: 'string',
+    enum: rankings,
+    description:
+      'Use largestGain or largestDecline when the author asks which changed most, including ties. Use all only when they ask for every change.',
+  },
   forEdit: {
     type: 'boolean',
     description: 'True only if the author also requests an edit using the comparison.',

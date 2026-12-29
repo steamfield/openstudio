@@ -44,6 +44,10 @@ interface FigureColumn {
 }
 const FIGURE =
   /(?:(?<![\p{L}\p{N}])[+−-])?(?:\d{1,3}(?:,\d{3})+|\d+|\.\d+)(?:\.\d+)?(?:e[+-]?\d+)?%?/giu;
+/** Capitals joined to one or two digits name something (QA2, CO2, G20), except a quarter, half or fiscal year. */
+const NAMED_DIGITS =
+  /(?<![\p{L}\p{N}])(?!(?:[QHR]|FY|CY)\d)\p{Lu}{1,5}\d{1,2}(?![\p{L}\p{N}%]|[.,]\d)/gu;
+const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 const DOCUMENT_AREA = 'document';
 
 function numericValue(value: unknown): number {
@@ -149,9 +153,10 @@ function claims(
       )
         categories.push(row[field]);
   }
-  return [...boundedText(boundedText(text, names), categories).matchAll(FIGURE)].map(
-    ([figure]) => figure,
+  const unnamed = boundedText(boundedText(text, names), categories).replace(NAMED_DIGITS, (name) =>
+    CURRENCIES.has(name.replace(/\d+$/, '')) ? name : ' ',
   );
+  return [...unnamed.matchAll(FIGURE)].map(([figure]) => figure);
 }
 
 function rounded(value: number, decimals: number): number {

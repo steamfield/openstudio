@@ -1,7 +1,7 @@
 /** Defines reader-facing text suggestions without changing the project. */
 import { readOneOf, readStringList } from '../operations/define';
 import { OperationInputError } from '../operations/types';
-import type { JsonSchema } from './json-schema';
+import { type JsonSchema, NOT_BLANK } from './json-schema';
 
 /** Validated input to `suggest_text`, holding one to three candidate options. */
 export interface SuggestInput {
@@ -23,7 +23,7 @@ export const SUGGEST_TOOL: { name: 'suggest_text'; description: string; input: J
       field: { type: 'string', enum: FIELDS },
       options: {
         type: 'array',
-        items: { type: 'string', minLength: 1, pattern: '\\S' },
+        items: { type: 'string', minLength: 1, pattern: NOT_BLANK },
         minItems: 1,
         maxItems: MAX_OPTIONS,
       },

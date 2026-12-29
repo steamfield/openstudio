@@ -80,6 +80,22 @@ it('accepts a number that is part of a column name', () => {
   expect(checkFigures('The 2025 target was met', { project, computed: [] })).toEqual({ ok: true });
 });
 
+it('reads digits joined to capitals as part of a name, never a quantity', () => {
+  for (const text of ['QA2 | Regional sales', 'CO2 by state', 'G20 economies', 'QA2'])
+    expect(checkFigures(text, source), text).toEqual({ ok: true });
+  for (const [text, figure] of [
+    ['QA2 | Sales rose 73', '73'],
+    ['QA2 | Sales by region, 2031', '2031'],
+    ['Revenue was USD73', '73'],
+    ['Revenue rose in Q3', '3'],
+    ['Revenue in FY31', '31'],
+    ['Up A73%', '73%'],
+    ['Up A7.5', '7.5'],
+    ['Revenue reached A7300', '7300'],
+  ])
+    expectRefusal(checkFigures(text, source), figure);
+});
+
 it('lists the operations carrying reader-facing prose', () => {
   expect([...DRAFTING_OPERATIONS].sort()).toEqual([
     'annotation.add',

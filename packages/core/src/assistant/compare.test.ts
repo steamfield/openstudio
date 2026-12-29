@@ -133,7 +133,11 @@ it('distinguishes all declines from an unchanged leader and ranks losses', () =>
     { leaders: [], conclusion: 'There was no gain. All comparable values declined.' },
     { leaders: ['East'], conclusion: 'There was no gain. East was unchanged.' },
     { leaders: ['East'], conclusion: 'East had the largest percentage decline at −25%.' },
-    { leaders: [], conclusion: 'Percentage change by Region from 2023 to 2024.' },
+    {
+      leaders: [],
+      conclusion:
+        'East had the largest percentage gain at +50%. South had the largest percentage decline at −10%.',
+    },
   ]);
 });
 
