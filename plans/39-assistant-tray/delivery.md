@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phases 1 to 4 done and tagged `assistant-tray-phase-4`. Phase 5: both lanes and the final review's fixes merged, final gate running. After that, the build goes to staging for a manual QA pass by an Astra agent before the merge to main.
+Progress: phases 1 to 5 built and reviewed (gate: 18,622 passed). Build `8e68c4cd` is on staging, where an Astra agent is testing the flows by hand. The merge to main follows.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -367,6 +367,7 @@ Lane a shares no file with lane 4/a, so it starts before the phase 4 gate. Lane 
 - The user asked for a manual QA pass by an Astra agent on the staging server before the merge, without signing out of OpenData or OpenStudio.
 - Final review, four reviewers by area: 12 blockers and 15 follow-ups. No path sent rows or images without permission. Three Astra lanes fixed every blocker and most follow-ups. Compare values no longer shows rounding noise, finds ties between rows of any size and compares a single series. School years and fiscal years count as names. Filtering a symbol map keeps sharing on. Applying a paused color change completes the saved request. Retry and Edit request keep their limits after a reload. A renewed session can type and connect again. A damaged optional field no longer costs the conversation.
 - The phase 5 gate failed once on `e2e/social-sizes.spec.ts`. The page was still drawing the size's preview on a loaded `m1-mini`, so Download PNG was rightly disabled. That wait covers an image render and now uses `RENDERED_DOWNLOAD`.
+- Fix review: every fix confirmed, one regression found and fixed. While the server couldn't confirm a session, a draft lost its Publish checks.
 
 ## Follow-ups
 
