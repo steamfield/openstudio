@@ -45,6 +45,20 @@ The initial five cancellation checks all failed on the base version. The lock-lo
 
 Returning through a fresh link originally kept the file guard without a Download project button. Re-offer the held file on fresh library entries. If another final save fails, the one-file channel offers the latest failed project with its own title. Added a red then green case for each. The history message alone still does not trigger a warning.
 
+OpenChart `bd9243ae` shares one measuring SVG per synchronous pass in a closed shadow root. A microtask removes its host, even without a mount. A probe in the document exposed duplicate titles in five React and Svelte cases and could take a pinned guide from a chart mounted directly on the body. The isolated probe keeps both labels and SVG out of document queries. Chromium checks cover guide placement, one attachment in each of two passes, and removal after late font loading. Disabling cleanup left two hosts and failed the test.
+
+OpenStudio ran against the earlier temporary builds of core, engine and vanilla, with 154 mount, export, embed and sorting checks and four native dialog checks passing.
+
+The original 1,200-row District income project was opened in a fresh Chromium profile for each run on Linux. From a full reload until the Refine click completed, the installed 10.0.0 took 87.54 seconds and the longest task took 34.00 seconds. The three runs with the earlier build took 4.697, 4.653 and 4.650 seconds, with longest tasks of 684, 694 and 688 ms. Each made 21,193 measurements. The full mapping of font weight, size, family, numeric variant, letter spacing and text to measured width matched all 2,134 reference entries on each run. These observations describe this fixture and host. The regression test checks synchronous text visibility, widths, attachment and cleanup without a wall-clock threshold.
+
+The Linux runner stopped answering SSH during the follow-up, so the isolated probe build and 10.0.0 were compared on the same M4 Mini in Chromium. The 1,200-row reload to Refine took 36.754 seconds on 10.0.0 and 2.736, 3.007 and 2.383 seconds with the isolated probe. The longest task fell from 18,973 ms to 278, 304 and 274 ms. All 2,134 distinct widths matched the M4 control on each run.
+
+OpenChart [#260](https://github.com/tryopendata/openchart/pull/260) merged at `0fd997f8` after all checks cleared and all review threads were resolved. The final change lets Firefox collapse whitespace like the rendered label. The expanded test caught a 6.45 px error with the old style and passed in Firefox, Chromium and WebKit. The review also fixed an intermittent site layout shift when the payroll chart replaced its still. The approved release script pushed all six 10.0.2 tags at `c69ccf57`.
+
+The [release workflow](https://github.com/tryopendata/openchart/actions/runs/52510769432) published all six packages. All six npm downloads matched the published SHA-512 checksums and pointed at the release commit. Studio pins core, engine and vanilla at 10.0.2. The frozen install, 154 mount, embed, export and sorting cases, five embed build tests, lint and typechecking passed. On the published packages, all four Chromium checks for real reload dialogs passed in browser and folder modes. They covered canceling reload with rejected text in the chart and library, a pending write that succeeds, and a failed write with a verified project download. Dismissal or success allowed a clean reload.
+
+Using the same Linux ARM64 Chromium 159.0.8154.6 container for both builds, the original 1,200-row income chart took 47.189 seconds from a hard reload until Refine responded on 10.0.0. Its longest task was 16.060 seconds. With the published 10.0.2 packages the three runs took 3.277, 3.321 and 3.209 seconds. Their longest tasks took 402, 430 and 408 ms. All 2,134 widths matched the reference by key every time. Each run moved District 2 above District 1 using ArrowRight, Enter, Home and Enter from row 2, checked focus and the Undo description, and restored the complete order. A separate run on each build entered the list from Refine using Tab, then used ArrowDown to reach District 2. Both passed.
+
 ## Follow-ups
 
-Publishing OpenChart and changing the Studio catalog require a released version.
+Finish the keyboard investigation and integrated review before the Studio merge.
