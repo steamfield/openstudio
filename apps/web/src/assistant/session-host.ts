@@ -15,6 +15,7 @@ export interface DataRevision {
   question: string;
   brief: string[];
   cohort?: FixedCohort;
+  trend?: true;
 }
 
 /** The coordinator's shared state, persistence boundary and cross-controller actions. */

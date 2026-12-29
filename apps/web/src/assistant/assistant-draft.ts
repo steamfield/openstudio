@@ -21,6 +21,7 @@ const MAX_ENTRY = 256_000;
 export interface AssistantDraft {
   text: string;
   cohort?: FixedCohort;
+  trend?: true;
   checks?: readonly string[];
 }
 

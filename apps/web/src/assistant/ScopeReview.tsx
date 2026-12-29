@@ -30,11 +30,8 @@ export function ScopeReview({ review, onEdit }: ScopeReviewProps) {
     <>
       <ul aria-label="Data scope" className="type-label flex flex-col gap-1 text-ink-2">
         {review.scope?.map((note) => (
-          <li
-            key={note}
-            className={note.includes(' changed from ') ? 'type-label-strong' : undefined}
-          >
-            {note}
+          <li key={note.text} className={note.changed ? 'type-label-strong' : undefined}>
+            {note.kind === 'measure' && !note.changed ? `Measure: ${note.text}.` : note.text}
           </li>
         ))}
       </ul>

@@ -129,6 +129,7 @@ it('blocks a wider result after a text revision and offers both local remedies',
   await request.fill(`${fixed} Include 2023.`);
   await button('Send').click();
   await expect.element(button('Use this data')).toBeEnabled();
+  await expect.element(button('Review as line chart')).toBeEnabled();
   await request.fill('Include the latest year too.');
   await button('Send').click();
   await expect.element(studio.getByRole('heading', { name: 'Rent proposal 2' })).toBeVisible();
@@ -152,6 +153,7 @@ it('emptying the filled request drops its states, so the next request can add mo
   await request.fill('Show every state in both years.');
   await button('Send').click();
   await expect.element(button('Use this data')).toBeEnabled();
+  await expect.element(button('Review as line chart')).not.toBeInTheDocument();
 });
 
 it('compares scope before the preview but lets a typed request expand the population', async () => {
@@ -201,13 +203,13 @@ it('rechecks the exact names at acceptance and on Check again without another qu
     reason: drift,
     changedCohort: true,
     scope: [
-      '2 states now, 3 in this result.',
-      '2 rows now, 4 in this result.',
-      '2024 now, 2023–2024 in this result.',
-      'Measure: Rent.',
-      'Units not reported.',
-      'Ohio is missing 2024.',
-      'Illinois is missing 2023.',
+      { kind: 'groups', text: '2 states now, 3 in this result.' },
+      { kind: 'rows', text: '2 rows now, 4 in this result.' },
+      { kind: 'dates', text: '2024 now, 2023–2024 in this result.' },
+      { kind: 'measure', text: 'Rent' },
+      { kind: 'units', text: 'Units not reported.' },
+      { kind: 'gap', text: 'Ohio is missing 2024.' },
+      { kind: 'gap', text: 'Illinois is missing 2023.' },
     ],
   };
   // The scope and its remedy show at once, without Check again.
@@ -278,4 +280,22 @@ it('editing a failed example keeps the chosen states when the model proposes mor
   await button('Send').click();
   await expect.element(studio.getByText(drift, { exact: true })).toBeVisible();
   await expect.element(button('Use this data')).toBeDisabled();
+});
+
+it('offers a line alongside direct import for a trend without a fixed cohort', async () => {
+  const { studio, button, requests } = await panel(expanded);
+  await button(trend).click();
+  await studio
+    .getByRole('radiogroup', { name: 'States to include' })
+    .getByText('All available states', { exact: true })
+    .click();
+  await button('Fill request').click();
+  await button('Send').click();
+  await expect.element(button('Use this data')).toBeEnabled();
+  const sent = requests();
+  await button('Review as line chart').click();
+  await expect.element(studio.getByRole('img', { name: 'Line chart preview' })).toBeVisible();
+  await button('Use data and change chart').click();
+  await expect.element(button('Undo')).toHaveAccessibleDescription('Use OpenData data');
+  expect(requests()).toEqual(sent);
 });

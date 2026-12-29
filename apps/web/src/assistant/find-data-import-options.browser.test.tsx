@@ -316,10 +316,10 @@ it('loads missing map boundaries before planning and accepts the attached copy',
     reason: 'The US states boundaries are not loaded, so this change cannot run. Try again.',
     options: [],
     scope: [
-      '2 states now, 9 in this result.',
-      '2 rows now, 9 in this result.',
-      'Measure: Rent.',
-      'Units not reported.',
+      { kind: 'groups', text: '2 states now, 9 in this result.' },
+      { kind: 'rows', text: '2 rows now, 9 in this result.' },
+      { kind: 'measure', text: 'Rent' },
+      { kind: 'units', text: 'Units not reported.' },
     ],
   });
   const { deps, state } = editorOver(project);

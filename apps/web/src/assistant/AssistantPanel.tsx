@@ -323,6 +323,7 @@ export default function AssistantPanel({
       ? { rows: continuation.rows, columns: continuation.columns }
       : undefined,
     cohort: sizeReview || editingRequest ? undefined : ordinary.cohort,
+    trend: sizeReview || editingRequest ? undefined : ordinary.trend,
   };
   const operation = pendingOperation(view);
   const disclose = (kind: RequestOperation, text = draft.trim()) =>
@@ -337,7 +338,7 @@ export default function AssistantPanel({
       drafts.setContinuation({ id: view.receipt.request.source, text });
     } else {
       remaining.release();
-      setDraft({ text, cohort: context?.cohort, checks: context?.checks });
+      setDraft({ text, cohort: context?.cohort, trend: context?.trend, checks: context?.checks });
     }
     setRequestFocusKey(crypto.randomUUID());
   }
@@ -572,9 +573,9 @@ export default function AssistantPanel({
           blocked={blocked}
           running={view.running || !!view.findData?.running}
           onChoose={() => editor.navigate({ name: 'visualize', tab: 'chart-type' })}
-          onRequest={(text, cohort) => {
-            if (draft && draft !== filled.current) setOffer({ text, cohort });
-            else fill({ text, cohort });
+          onRequest={(text, cohort, trend) => {
+            if (draft && draft !== filled.current) setOffer({ text, cohort, trend });
+            else fill({ text, cohort, trend });
             setRequestFocusKey(crypto.randomUUID());
           }}
         />

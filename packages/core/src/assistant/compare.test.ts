@@ -234,3 +234,73 @@ it('requires distinct periods present in the table and one observation per label
     compareValues(newProject(tableSpec([...sales, sales[0]])), wide),
   ]).toEqual([two, two, duplicate, duplicate]);
 });
+
+it('displays differences at operand precision including exponent notation', () => {
+  const chart = newProject(
+    tableSpec([
+      { Region: 'A', 2023: 4.1, 2024: 4.4 },
+      { Region: 'B', 2023: 104294.12, 2024: 104828.53 },
+      { Region: 'C', 2023: 4.1e-7, 2024: 4.4e-7 },
+    ]),
+  );
+  const { rows, conclusion } = compare(chart, { ...wide, measure: 'absolute' });
+  expect(rows.map((row) => [row.absolute, row.absoluteText])).toEqual([
+    [4.4 - 4.1, '+0.3'],
+    [104828.53 - 104294.12, '+534.41'],
+    [4.4e-7 - 4.1e-7, '+3e-8'],
+  ]);
+  expect(conclusion).toBe('B had the largest absolute gain at +534.41.');
+});
+
+it('recognizes equal gains across scales without including a near miss', () => {
+  const chart = newProject(
+    tableSpec([
+      { Region: 'A', 2023: 52104.2, 2024: 52105.4 },
+      { Region: 'B', 2023: 2.1, 2024: 3.3 },
+      { Region: 'C', 2023: 52104.2, 2024: 52105.39999999 },
+    ]),
+  );
+  const { leaders, conclusion } = compare(chart, { ...wide, measure: 'absolute' });
+  expect({ leaders, conclusion }).toEqual({
+    leaders: ['A', 'B'],
+    conclusion: 'A and B tied for the largest absolute gain at +1.2.',
+  });
+});
+
+it('scales percentage ties by the baseline even for small changes', () => {
+  const chart = newProject(
+    tableSpec([
+      { Region: 'A', 2023: 1000000, 2024: 1000000.1 },
+      { Region: 'B', 2023: 1, 2024: 1.0000001 },
+      { Region: 'C', 2023: 1000000, 2024: 1000000.09999999 },
+    ]),
+  );
+  expect(compare(chart).leaders).toEqual(['A', 'B']);
+});
+
+it('keeps the sign of tiny percentages in both cells and conclusions', () => {
+  const chart = newProject(
+    tableSpec([
+      { Region: 'A', 2023: 1000000, 2024: 1000040 },
+      { Region: 'B', 2023: 1000000, 2024: 999960 },
+      { Region: 'C', 2023: 1000000, 2024: 1000000 },
+    ]),
+  );
+  const { rows, conclusion } = compare(chart);
+  expect(rows.map((row) => row.percentText)).toEqual([
+    'less than +0.01%',
+    'between −0.01% and 0%',
+    '0%',
+  ]);
+  expect(conclusion).toBe('A had the largest percentage gain at less than +0.01%.');
+  expect(compare(chart, { ...wide, ranking: 'largestDecline' }).conclusion).toBe(
+    'B had the largest percentage decline between −0.01% and 0%.',
+  );
+});
+
+it('refuses to group by the time column', () => {
+  expect(compareValues(newProject(tableSpec(periods)), { ...long, label: 'Year' })).toEqual({
+    ok: false,
+    message: 'Choose a label other than the time column, or choose Single series.',
+  });
+});

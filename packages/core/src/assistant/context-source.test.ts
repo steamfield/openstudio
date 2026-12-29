@@ -5,6 +5,7 @@ import { queryOrigin } from '../opendata/query-origin';
 import { newProject } from '../project';
 import { buildAssistantContext, renderContext } from './context';
 import { mapSpec } from './context.test-support';
+import { checkFigures } from './figures';
 
 function visits(filter: string) {
   const saved = queryOrigin(
@@ -71,5 +72,16 @@ it('reports only observed years for independent map points on an unaccepted sour
   expect(buildAssistantContext(project, { sendRows: false }).source).toEqual({
     ...source,
     observed: ['2021'],
+  });
+});
+
+it('keeps the exact accepted date in the source summary', () => {
+  const project = visits("date = '2020-04-01' AND branch = ?");
+  expect(checkFigures('Visits in 2020', { project, sourceAccepted: true, computed: [] })).toEqual({
+    ok: true,
+  });
+  expect(buildAssistantContext(project, { sendRows: false, sourceAccepted: true }).source).toEqual({
+    ...source,
+    period: 'Date: 2020-04-01',
   });
 });

@@ -140,6 +140,18 @@ export function ImportOptions({
       heading.current?.focus();
     }
   }
+  const alternatives = review.options
+    .filter((option) => option.route !== 'direct')
+    .map((option, index) => (
+      <Button
+        key={option.route}
+        variant={primary && !choice && index === 0 ? 'primary' : 'secondary'}
+        isDisabled={busy}
+        onPress={() => choose(option)}
+      >
+        {option.route === 'line' ? 'Review as line chart' : 'Review as table'}
+      </Button>
+    ));
   return (
     <div className="type-body flex flex-col items-start gap-2 border-t border-line pt-3 wrap-anywhere">
       <h4 tabIndex={-1} ref={heading} className="type-body-strong focus-visible:focus-ring">
@@ -218,7 +230,11 @@ export function ImportOptions({
             >
               {actions[choice.route]}
             </Button>
-            {selected && <Button onPress={() => choose()}>Cancel</Button>}
+            {choice.route === 'direct' ? (
+              alternatives
+            ) : (
+              <Button onPress={() => choose()}>Cancel</Button>
+            )}
           </div>
           {choice.preview && (
             <img
@@ -229,18 +245,7 @@ export function ImportOptions({
           )}
         </>
       )}
-      {!blocked &&
-        !choice &&
-        review.options.map((option, index) => (
-          <Button
-            key={option.route}
-            variant={primary && index === 0 ? 'primary' : 'secondary'}
-            isDisabled={busy}
-            onPress={() => choose(option)}
-          >
-            {option.route === 'line' ? 'Review as line chart' : 'Review as table'}
-          </Button>
-        ))}
+      {!blocked && !choice && alternatives}
       {(blocked || review.options.length === 0) && <Button isDisabled>Use this data</Button>}
       {review.status === 'refused' && (
         <Button

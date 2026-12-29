@@ -84,23 +84,24 @@ export function createSessionFindData(host: FindDataHost) {
     host.notify();
   }
 
-  function startRevision({ question, brief, cohort }: DataRevision, message: ReviewMessage) {
-    reviseData(question, undefined, message, { brief, cohort });
+  function startRevision({ question, brief, cohort, trend }: DataRevision, message: ReviewMessage) {
+    reviseData(question, undefined, message, { brief, cohort, trend });
   }
 
   function reviseData(
     question: string,
     resume?: FindDataRequest,
     message?: ReviewMessage,
-    author: Pick<FindDataRequest, 'brief' | 'cohort'> = {},
+    author: Pick<FindDataRequest, 'brief' | 'cohort' | 'trend'> = {},
   ) {
     const { history, access } = deps.commands.getState();
     const revised = revisionRequest(history.present, question);
-    const { brief, cohort } = resume ?? author;
+    const { brief, cohort, trend } = resume ?? author;
     const request = revised && {
       ...revised,
       ...(brief && { brief }),
       ...(cohort && { cohort }),
+      ...(trend && { trend }),
     };
     if (state.disposed || state.running) return;
     if (!request) {
@@ -321,6 +322,7 @@ export function createSessionFindData(host: FindDataHost) {
         reviseData(revision, undefined, undefined, {
           brief: reviewBrief(request, revision),
           cohort: request.cohort,
+          trend: request.trend,
         });
       }
       return;
@@ -513,6 +515,7 @@ export function createSessionFindData(host: FindDataHost) {
           !!findDataView.request.revision,
           findDataView.request.cohort,
           host.sourceAccepted(),
+          findDataView.request.trend,
         );
     reviewMessage?.(reviewSummary(plan));
     updateFindData({
@@ -596,6 +599,7 @@ export function createSessionFindData(host: FindDataHost) {
       !!pending.request.revision,
       pending.request.cohort,
       host.sourceAccepted(),
+      pending.request.trend,
     );
     const match = fresh.options.find((item) => item.route === choice.route);
     if (!match || match.signature !== choice.signature || fresh.reason !== pending.review.reason)

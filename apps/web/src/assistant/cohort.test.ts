@@ -131,14 +131,14 @@ it('reports the missing dates by group and changed measures and units', () => {
     ],
   });
   expect(scopeNotes(chart, proposed)).toEqual([
-    '2 states now, 2 in this result.',
-    '2 rows now, 4 in this result.',
-    '2024 now, 2022–2024 in this result.',
-    'Measure changed from Rent to Share.',
-    'Units changed from USD to %.',
-    '1 row in this result has a missing group, period or value.',
-    'Illinois is missing 2023.',
-    'Iowa is missing 2023, 2024.',
+    { kind: 'groups', text: '2 states now, 2 in this result.' },
+    { kind: 'rows', text: '2 rows now, 4 in this result.' },
+    { kind: 'dates', text: '2024 now, 2022–2024 in this result.' },
+    { kind: 'measure', text: 'Measure changed from Rent to Share.', changed: true },
+    { kind: 'units', text: 'Units changed from USD to %.', changed: true },
+    { kind: 'gap', text: '1 row in this result has a missing group, period or value.' },
+    { kind: 'gap', text: 'Illinois is missing 2023.' },
+    { kind: 'gap', text: 'Iowa is missing 2023, 2024.' },
   ]);
 });
 
@@ -155,12 +155,12 @@ it('uses the mapped state column ahead of other text when checking scope', () =>
     measure: 'Rent',
   });
   expect(scopeNotes(chart, extended)).toEqual([
-    '2 states now, 2 in this result.',
-    '2 rows now, 3 in this result.',
-    'No dates now, 2023–2024 in this result.',
-    'Measure: Rent.',
-    'Units not reported.',
-    'Iowa is missing 2023.',
+    { kind: 'groups', text: '2 states now, 2 in this result.' },
+    { kind: 'rows', text: '2 rows now, 3 in this result.' },
+    { kind: 'dates', text: 'No dates now, 2023–2024 in this result.' },
+    { kind: 'measure', text: 'Rent' },
+    { kind: 'units', text: 'Units not reported.' },
+    { kind: 'gap', text: 'Iowa is missing 2023.' },
   ]);
 });
 
@@ -196,12 +196,12 @@ it('keeps the mapped measure and flags a different set of the same size', () => 
     cohort: fixed,
   });
   expect(scopeNotes(chart, proposed)).toEqual([
-    '2 states now, 2 in this result.',
-    'The group names changed.',
-    '2 rows now, 2 in this result.',
-    '2024 now, 2024 in this result.',
-    'Measure: Monthly rent.',
-    'Units not reported.',
+    { kind: 'groups', text: '2 states now, 2 in this result.' },
+    { kind: 'groups', text: 'The group names changed.' },
+    { kind: 'rows', text: '2 rows now, 2 in this result.' },
+    { kind: 'dates', text: '2024 now, 2024 in this result.' },
+    { kind: 'measure', text: 'Monthly rent' },
+    { kind: 'units', text: 'Units not reported.' },
   ]);
   expect(cohortProblem(chart, proposed, fixed)).toBe(
     'This result does not keep the same 2 states.',

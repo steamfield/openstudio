@@ -102,3 +102,21 @@ function contradicts(project: StudioProject, filter: PeriodFact) {
   }
   return false;
 }
+
+function rangeCopy({ from, to, bounds }: Extract<Coverage, { kind: 'range' }>) {
+  if (bounds === '[]') return `Filtered to ${from}–${to}`;
+  const start = bounds[0] === '[' ? 'from' : 'after';
+  const end = bounds[1] === ']' ? 'through' : 'to before';
+  return `Filtered ${start} ${from} ${end} ${to}`;
+}
+
+/** Describes a query period without losing dates, gaps or exclusive bounds. */
+export function filterCopy(filter: PeriodFact) {
+  if (filter.kind === 'unavailable') return 'Not available from this query';
+  const { coverage } = filter;
+  const suffix = filter.kind === 'unverified' ? ' (unverified filter)' : '';
+  if (coverage.kind === 'range') return rangeCopy(coverage) + suffix;
+  const noun = coverage.values[0].length === 4 ? 'Year' : 'Date';
+  const label = coverage.values.length === 1 ? noun : `${noun}s`;
+  return `${label}: ${coverage.values.join(', ')}${suffix}`;
+}

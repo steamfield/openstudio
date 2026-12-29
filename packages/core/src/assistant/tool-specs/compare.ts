@@ -32,11 +32,11 @@ const properties = {
 export const COMPARE_TOOL = {
   name: 'compare_values',
   description:
-    'Use for changes, rankings and follow-ups. Call alone before writing text. Studio answers directly unless forEdit is true. Wide: start and end are number columns. Long: supply time and value columns and two time values as strings. Label names the grouping column.',
+    'Use for changes, rankings and follow-ups. Call alone before writing text. Studio answers directly unless forEdit is true. Wide: start and end are number columns. Long: supply time and value columns and two time values as strings. Label names the grouping column. Omit it only for a single long series.',
   input: {
     type: 'object',
     properties,
-    required: ['shape', 'label', 'start', 'end', 'measure', 'ranking'],
+    required: ['shape', 'start', 'end', 'measure', 'ranking'],
     additionalProperties: false,
   } satisfies JsonSchema,
 };
@@ -59,7 +59,6 @@ export function parseComparison(input: unknown): { fields: CompareInput; forEdit
     return value;
   };
   const common = {
-    label: name('label'),
     start: name('start'),
     end: name('end'),
     measure: readOneOf(input, 'measure', measures),
@@ -67,7 +66,13 @@ export function parseComparison(input: unknown): { fields: CompareInput; forEdit
   };
   const fields: CompareInput =
     shape === 'wide'
-      ? { ...common, shape }
-      : { ...common, shape, time: name('time'), value: name('value') };
+      ? { ...common, shape, label: name('label') }
+      : {
+          ...common,
+          shape,
+          label: readOptional(input, 'label', () => name('label')),
+          time: name('time'),
+          value: name('value'),
+        };
   return { fields, forEdit: readOptional(input, 'forEdit', readBoolean) ?? false };
 }

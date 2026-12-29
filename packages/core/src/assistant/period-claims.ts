@@ -17,12 +17,16 @@ export interface DraftField {
 }
 
 /** Calendar fields and their derived columns cannot substantiate quantities. */
-export function periodFields(project: StudioProject): Set<string> {
+export function periodFields(project: StudioProject) {
+  const labels = new Set<string>();
   const fields = new Set<string>();
   for (const rows of [project.source, project.spec.data, mapOf(project.spec)?.points?.data ?? []]) {
     const metadata = rows === project.source ? project.sourceFields : project.spec.fields;
     for (const name of new Set(rows.flatMap(Object.keys))) {
-      if (columnYears(rows, name, fieldType(rows, name, metadata))) fields.add(name);
+      const type = fieldType(rows, name, metadata);
+      const years = columnYears(rows, name, type);
+      if (years) fields.add(name);
+      if (years === 'ambiguous' && type === 'text') labels.add(name);
     }
   }
   for (const step of project.recipe) {
@@ -33,7 +37,7 @@ export function periodFields(project: StudioProject): Set<string> {
     if (step.kind === 'stack' && step.columns.some((name) => fields.has(name)))
       fields.add(step.value);
   }
-  return fields;
+  return { fields, labels };
 }
 
 function allowedYears(source: FigureSource): Set<string> {

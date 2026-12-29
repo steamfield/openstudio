@@ -105,7 +105,9 @@ function Evidence({
   const facts = useMemo(() => sourceFacts(project, { accepted: true }), [project]);
   const measure = useMemo(() => measureCopy(project), [project]);
   if (!facts) return null;
-  const inScope = review?.scope?.includes(`Measure: ${measure}.`);
+  const inScope = review?.scope?.some(
+    (note) => note.kind === 'measure' && !note.changed && note.text === measure,
+  );
   const agency =
     dataset?.agency || (dataset?.provider ?? proposal.dataset.split('/')[0]).toUpperCase();
   return (

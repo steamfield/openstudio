@@ -21,6 +21,8 @@ export interface FindDataRequest {
   brief?: string[];
   /** Groups every result must keep until the author chooses another scope. */
   cohort?: FixedCohort;
+  /** The author chose to see a single period over time. */
+  trend?: true;
   /** The dataset the author picked, `provider/slug`. */
   dataset: string;
   /** What the search said about that dataset, so the editor can describe it without searching again. */
@@ -36,6 +38,7 @@ export function isFindDataRequest(value: unknown): value is FindDataRequest {
     !isRecord(value) ||
     typeof value.question !== 'string' ||
     (value.revision !== undefined && value.revision !== true) ||
+    (value.trend !== undefined && value.trend !== true) ||
     typeof value.dataset !== 'string' ||
     !isDatasetRef(value.dataset) ||
     (value.brief !== undefined && !isTextList(value.brief)) ||

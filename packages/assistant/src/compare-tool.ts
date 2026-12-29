@@ -151,9 +151,13 @@ export function comparisonReply(
 }
 
 /** Names the fields used, including the value column for a long table. */
-export function comparisonHeading({ input }: Comparison) {
+export function comparisonHeading({ input, rows }: Comparison) {
   const group =
-    input.shape === 'long' ? `${input.value} by ${input.label} (${input.time})` : input.label;
+    input.shape === 'wide'
+      ? input.label
+      : input.label === undefined
+        ? `${rows[0].label} (${input.time})`
+        : `${input.value} by ${input.label} (${input.time})`;
   return `${group} from ${input.start} to ${input.end}.`;
 }
 
@@ -177,7 +181,7 @@ export function comparisonTranscript(comparison: Comparison) {
   const lines = [
     literal(`${comparisonHeading(comparison)} ${comparison.conclusion}`),
     '',
-    `| ${literal(input.label)} | Absolute | Percentage |`,
+    `| ${literal(input.label ?? 'Measure')} | Absolute | Percentage |`,
     '| --- | ---: | ---: |',
     ...rows.map(
       (row) =>

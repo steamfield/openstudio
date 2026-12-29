@@ -34,7 +34,7 @@ export function NextStep({
   blocked?: string;
   running: boolean;
   onChoose(): void;
-  onRequest(text: string, cohort?: FixedCohort): void;
+  onRequest(text: string, cohort?: FixedCohort, trend?: true): void;
 }) {
   const blockedId = useId();
   const examples = useMemo(() => nextStepExamples(project, { rows }), [project, rows]);
@@ -71,7 +71,13 @@ export function NextStep({
           {blocked}
         </p>
       )}
-      {choices && <CohortChoice choices={choices} disabled={running} onChoose={onRequest} />}
+      {choices && (
+        <CohortChoice
+          choices={choices}
+          disabled={running}
+          onChoose={(text, cohort) => onRequest(text, cohort, true)}
+        />
+      )}
       {examples.length > 0 && (
         <>
           <p className="type-caption text-muted">{NEXT_STEP_EXAMPLES_LABEL}</p>

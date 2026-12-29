@@ -9,7 +9,7 @@ import type { RoleId } from '../chart-types/types';
 import { type FieldType, fieldType } from '../document';
 import { pointsShareMapRows } from '../geography/predicates';
 import { REGION_KEY_FIELD } from '../geography/types';
-import { type SourceFacts, sourceFacts, verifiedYears } from '../opendata/source-facts';
+import { filterCopy, type SourceFacts, sourceFacts, verifiedYears } from '../opendata/source-facts';
 import { preparationProblem } from '../preparation';
 import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
@@ -349,24 +349,12 @@ function sequenceContext(project: StudioProject, sendRows: boolean): AssistantCo
   };
 }
 
-function filterSummary({ filter }: SourceFacts): string | undefined {
-  if (filter.kind !== 'verified') return;
-  const { coverage } = filter;
-  if (coverage.kind === 'values') {
-    const years = [...new Set(verifiedYears(filter))];
-    if (years.length === 1) return `Year: ${years[0]}`;
-    return `Filtered to ${years.join(', ')}`;
-  }
-  const { from, to, bounds } = coverage;
-  if (bounds === '[]') return `Filtered to ${from}–${to}`;
-  return `Filtered to ${bounds[0] === '(' ? 'after' : 'on or after'} ${from} and ${bounds[1] === ')' ? 'before' : 'on or before'} ${to}`;
-}
-
 function sourceSummary(project: StudioProject, accepted: boolean): AssistantContext['source'] {
   const facts = sourceFacts(project, { accepted });
   if (!facts) return;
   const { title, datasets, retrievedAt } = facts;
-  const period = facts.conflict ? undefined : filterSummary(facts);
+  const period =
+    facts.conflict || facts.filter.kind !== 'verified' ? undefined : filterCopy(facts.filter);
   const observed = facts.conflict ? [] : verifiedYears(facts.observed);
   return {
     title,

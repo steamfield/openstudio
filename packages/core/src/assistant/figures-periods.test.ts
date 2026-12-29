@@ -182,3 +182,22 @@ it('checks four-digit quantities against the data in calendar positions', () => 
     expect(checkFigures(text, source), text).toEqual({ ok: true });
   expect(checkFigures('Wins from 2023 to 2025', source)).toEqual(refusal('2025'));
 });
+
+it('accepts exact period names without treating their digits as quantities', () => {
+  for (const [field, first, last, digits] of [
+    ['Year', '2018-19', '2019-20', '2019'],
+    ['Period', 'FY2023', 'FY2024', '2024'],
+    ['Date', '2017-2018', '2019-2022', '2022'],
+  ]) {
+    const project = newProject(
+      tableSpec([
+        { [field]: first, Sales: 12 },
+        { [field]: last, Sales: 35 },
+      ]),
+    );
+    const source = { project, computed: [] };
+    expect(checkFigures(`Sales peaked in ${last}`, source), last).toEqual({ ok: true });
+    expect(checkFigures(`sold ${digits} units`, source)).toEqual(refusal(digits));
+    expect(checkFigures('Sales in 2019-2025', source)).toEqual(refusal('2019'));
+  }
+});

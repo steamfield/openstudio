@@ -36,15 +36,18 @@ function periods(project: StudioProject, time: string) {
   return [...values].sort(new Intl.Collator('en', { numeric: true }).compare);
 }
 
-function picker(label: string, names: string[], value: string, onChange: (value: string) => void) {
+function picker(
+  label: string,
+  names: string[],
+  value: string,
+  onChange: (value: string) => void,
+  single = false,
+) {
+  const options = names.map((name) => ({ label: name, value: name }));
+  if (single) options.unshift({ label: 'Single series', value: '' });
   return (
     <Field label={label}>
-      <Select
-        label={label}
-        options={names.map((name) => ({ label: name, value: name }))}
-        value={value ?? null}
-        onChange={onChange}
-      />
+      <Select label={label} options={options} value={value ?? null} onChange={onChange} />
     </Field>
   );
 }
@@ -52,7 +55,7 @@ function picker(label: string, names: string[], value: string, onChange: (value:
 type Columns = ReturnType<typeof choices>;
 
 function initialFields(
-  { numbers, label, time }: Columns,
+  { columns, numbers, label, time }: Columns,
   shape: CompareInput['shape'],
 ): CompareInput {
   const defaults = {
@@ -63,11 +66,16 @@ function initialFields(
     end: '',
   } as const;
   if (shape === 'wide') return { ...defaults, shape };
+  const value = numbers.find((name) => name !== time) ?? numbers[0];
   return {
     ...defaults,
     shape,
+    label:
+      label !== time && label !== value
+        ? label
+        : columns.find((name) => name !== time && name !== value),
     time: time ?? '',
-    value: numbers.find((name) => name !== time) ?? numbers[0],
+    value,
   };
 }
 
@@ -92,8 +100,7 @@ function columnPickers(
 ) {
   const layout = (shape: CompareInput['shape']) =>
     setInput({
-      ...initialFields(fields, shape),
-      label: input.label,
+      ...initialFields({ ...fields, label: input.label ?? fields.label }, shape),
       measure: input.measure,
       ranking: input.ranking,
     });
@@ -102,11 +109,25 @@ function columnPickers(
       <Field label="Layout">
         <Select label="Layout" options={layouts} value={input.shape} onChange={layout} />
       </Field>
-      {picker('Label', fields.columns, input.label, (label) => setInput({ ...input, label }))}
+      {input.shape === 'wide' &&
+        picker('Label', fields.columns, input.label, (label) => setInput({ ...input, label }))}
       {input.shape === 'long' && (
         <>
+          {picker(
+            'Label',
+            fields.columns.filter((name) => name !== input.time),
+            input.label ?? '',
+            (label) => setInput({ ...input, label: label || undefined }),
+            true,
+          )}
           {picker('Time', fields.columns, input.time, (time) =>
-            setInput({ ...input, time, start: '', end: '' }),
+            setInput({
+              ...input,
+              time,
+              label: input.label === time ? undefined : input.label,
+              start: '',
+              end: '',
+            }),
           )}
           {picker('Value', fields.numbers, input.value, (value) => setInput({ ...input, value }))}
         </>
@@ -154,7 +175,7 @@ function ComparisonFields({ project, onCompare, disabled }: CompareValuesProps) 
   const start = options.includes(input.start) ? input.start : options[0];
   const end = options.includes(input.end) ? input.end : (options.at(-1) ?? '');
   const ready =
-    fields.columns.includes(input.label) &&
+    (input.label === undefined || fields.columns.includes(input.label)) &&
     start &&
     end &&
     start !== end &&
