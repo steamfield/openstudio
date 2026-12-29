@@ -12,7 +12,7 @@ Which failures merit product changes? Can we remove a stall in OpenChart without
 | Case | Current evidence | Provisional impact | Proposed decision |
 | --- | --- | --- | --- |
 | A. Recovered cell text disappears | In-memory notice, reload unverified | Moderate if a normal reload loses the only copy | Try a warning and recoverable text independently |
-| B. Interrupted save | Previous QA lost a pending edit before the guard shipped | High if Saved was shown, moderate if only after an explicit refusal or forced close | Measure the remaining exposure before storing charts |
+| B. Interrupted save | In 12 early reloads on the shipping build, all 12 prompted. All six accepted reloads discarded the pending edit | Moderate for this path. No acknowledged loss observed | Defer a recovery store. Compare earlier saving first |
 | C. Numeric Bar stalls | Earlier Linux profile spent 17.9 s in SVG measurement | High for affected charts if it blocks input for seconds. Frequency unknown | Fix upstream if the real editor reproduces |
 | D. Commit during outside replacement | Guard exists, one timing window lacks an isolated test | Unknown. Writing to a different observation would be high | Seek a failing control before adding code |
 | E. MCP baseline | 70 and 26 failed checks in two protocol runs | Unknown until tied to an advertised operation | Classify before changing protocol support |
@@ -46,6 +46,42 @@ May,1590
 
 ## B. Can an author lose a committed change?
 
+### Exact replay of the December 28 report
+
+The original five examples all reloaded **during Saving**, 140–200 ms after Enter on the previous builds. The original controls that waited for **Saved** succeeded. The following replay uses the shipped guard.
+
+1. Use the [built editor](../../e2e/studio.spec.ts#L15) with a fresh browser library, then repeat with a [temporary signed-in server](../../e2e/support/accounts.ts#L41). Use the default chart type in both. Paste this original dataset and wait for Saved.
+
+```csv
+Month,Bus,Rail
+Jan,1200,800
+Feb,1300,900
+Mar,1470,1100
+Apr,1380,980
+May,1590,1220
+```
+
+2. On Data, double-click January's Bus cell, enter a new four-digit value each time and press Enter. For each trial record the previous value and check it against the value after the page has fully reopened. Schedule a real reload from the Enter keydown at 140, 175 and 200 ms, once at each offset per store and choice. Record the actual offset and save badge immediately before calling `location.reload()`. A timed reload is the stimulus. Wait for actual UI states to check results.
+3. First cancel each native prompt, confirm the edit remains visible, wait for Saved, then reload. In the second series accept each early reload. Finally perform three fresh edits per store and reload only after Saved, with no timed trigger.
+
+**Replay on 29 December.** OpenStudio `3415ccdc`, Playwright Chromium 159.0.8154.6, rr m4-mini, disposable stores, no network faults. Values 1877–1885 were entered in sequence in each store. Actual early reloads started 141–211 ms after Enter. In each group the browser and accounts results were identical.
+
+| Action | Browser library | Accounts server | Before reload |
+| --- | --- | --- | --- |
+| Cancel, wait for Saved, reload | 3/3 retained | 3/3 retained | All six early attempts prompted during Saving |
+| Accept the early reload | 3/3 reverted to the previous value | 3/3 reverted to the previous value | All six prompted during Saving |
+| Wait for Saved first | 3/3 retained | 3/3 retained | No prompt |
+
+This demonstrates the consequence of accepting a warning while an edit is pending. It gives no estimate of how often people do so. The server was local to the test host. This run did not cover a deployed network, other browser engines, long outages or process crashes. Each lost change was one number. We have no measurements of time lost by actual authors.
+
+### Earlier-save experiment
+
+In a throwaway build, change only `AUTOSAVE_DELAY_MS` in [autosave.ts](../../apps/web/src/editor/autosave.ts#L42) from 350 to 0. Repeat the early reload sequence in fresh stores with the same data, timing, host and browser, accepting any prompt. All six reloads (three per store, 142–211 ms after Enter) saw **Saved** before reload and retained the edit. None prompted. The experimental build was discarded.
+
+This is evidence that the delay matters for this small chart on a fast connection. It does not establish the safety or cost of a global change. Keep the existing delay for continuous input. If there is demand, try initiating a save at an explicit cell commit through the existing owner and revision checks. Measure write counts and responsiveness during rapid edits, and repeat with a slow server and a large chart. Keep the warning for outstanding writes. A change that increases churn without materially reducing the real exposure should be dropped.
+
+### Separate tests for failures and forced termination
+
 1. In a disposable folder, rename City trips to **Control**, press Enter, wait for Saved and reload. Confirm the name in the editor and the file. A mismatch here is a release blocker.
 2. In a fresh run, after initial load, intercept only the chart's `PUT /_studio/v1/charts/<id>` before it reaches the server. Use Playwright routing and the real folder fixture in [local-mode.spec.ts](../../e2e/local-mode.spec.ts#L19). Keep reads available. Rename to **Pending 947**, press Enter, wait for the intercepted PUT, and check that the file still says City trips.
 3. Attempt reload. First cancel, release the request, wait for Saved and verify Pending 947 survives reload. In a new run, hold or abort **every** matching PUT including retries, accept reload and inspect both file and UI. In another run force-close only the test page while pending, then reopen the same URL in the same profile. Record lost text, warnings and any recovery offered. Closing a test page with unload handlers disabled models abrupt termination. It does not demonstrate a browser crash.
@@ -54,14 +90,20 @@ May,1590
 
 [Autosave](../../apps/web/src/editor/autosave.ts#L42) waits 350 ms for ordinary edits. The [owner guard](../../apps/web/src/editor/autosave.ts#L351) warns on unsaved changes, and [pagehide and hidden tabs](../../apps/web/src/editor/autosave.ts#L450) attempt an asynchronous save. A dismissed dialog or a successful local recovery write cannot confer **Saved** status.
 
-**Design if justified.** Compare the current failed-save [project download](../../apps/web/src/editor/autosave.ts#L63) with an automatic recovery copy. Expose the download while the chart is still open if discovery is the problem. Durable recovery should cover a demonstrated gap beyond that. Start with browser-owned libraries. A browser-only solution will not fix the folder outage in step 2.
+### When would a second copy pay for itself?
 
-- Keep recovery separate from the authoritative [library](../../apps/web/src/store/open-store.ts#L20). Persist only a validated serialized chart, base revision, chart and library identity, writer ID, monotonic edit number and timestamp in a versioned IndexedDB record. No assistant history, credentials, server tags or undo stack. Measure serialization on a large map before choosing write frequency. Report the window before the first completed checkpoint.
-- Queue writes per writer and chart. A late completion or acknowledgement for edit N must never erase N+1 or another tab's copy. Cancel stale writes on dismiss or sign-out. Compare against the saved body on reopen to avoid offering an already saved copy. Acknowledge only the matching generation. A successful chart save cannot clear unrelated cell text.
-- After a reload, offer a validated project download and discard. Use the existing import flow for a separate chart. Never silently restore over a newer revision, deleted chart or another user's work. Invalid records, quota failures or unavailable storage must leave ordinary autosave working and show a single actionable notice. Expire abandoned copies after 24 hours on next access as a proposed default.
-- [StoreLocation](../../packages/library/src/location.ts#L15) identifies a host or path, not an authenticated person or stable workspace. Keep automatic disk copies off for accounts and folders unless a separately reviewed identity, consent, retention and sign-out design permits them. Clearing on logout alone cannot protect against a shared browser profile. Never use the CSRF token as a key. Evaluate session-only recovery for reloads independently of restart recovery.
+**Defer a recovery store.** The [browser library](../../apps/web/src/store/open-store.ts#L149) already saves to IndexedDB and [waits for its transaction](../../apps/web/src/store/indexeddb-store.ts#L65). A second copy needs to finish **earlier** or survive a failure of the main store to add any value. Storage exhaustion or a disabled database can defeat both. An on-device copy of folder or team data introduces a different risk, especially on a shared computer. [Server location](../../packages/library/src/location.ts#L15) alone cannot identify a member.
 
-Accept only after testing quota refusal, out-of-order saves, two tabs, changed remote revision, sign-out or store switch, and a page reopened after a completed checkpoint. No promise of recovering a keystroke before any durable write finishes.
+First establish what current safeguards miss. The [editor already offers a project download](../../apps/web/src/editor/EditorNotice.tsx#L148) for a failed save, and [chart exit](../../apps/web/src/editor/autosave.ts#L63) can offer an unsaved project in the library. These downloads preserve a serializable chart. They cannot recover an uncommitted cell. For an ordinary reload before a write starts, use the earlier-save experiment as the comparison. For failed saves, verify the download can actually be found and reimported. For a lost warning in A, consider a copy action and clearer wording first.
+
+**Evidence required to reopen this decision**
+
+1. Count confirmed incidents by store and cause over a stated period, with the number of editing sessions where known. Use support reports and opt-in observations. Do not collect chart data, titles, cell contents or credentials. A warning shown, a failed request that later succeeded, or a reload is not a confirmed loss. With no denominator, give a lower bound on incident count and leave frequency unknown.
+2. Record how much work had to be redone and whether the edit was reconstructible. A unique pasted dataset and a number that takes five seconds to retype carry different costs. Treat a single reproducible loss after **Saved** as an immediate investigation of the write path. A second copy is not the default fix for a broken acknowledgement.
+3. Reproduce the most expensive failures and compare the cheapest viable mitigation against a prototype. Only count an extra recovery when the checkpoint finished in time, belonged to the right author and chart, and restored work the cheaper option lost. Include the time spent recovering and handling false or stale prompts.
+4. Estimate annual hours saved as affected incidents per year × fraction additionally recoverable × net minutes saved per incident ÷ 60. Compare with implementation, review, tests, maintenance and support over the same horizon, using agreed costs for author and engineering time. Report uncertainty. Proceed only if a conservative estimate clears the cost and the design passes the privacy and performance checks. No incidence or payback estimate exists today.
+
+If that case is made, require isolation by owner, library, writer and revision, explicit recovery without overwriting newer data, cleanup on dismissal and sign-out, bounded retention, and tests for late acknowledgements, two tabs, quota errors and large projects. A chart checkpoint must never make the editor claim **Saved**. Keep these as evaluation criteria until the need is established.
 
 ## C. Does measuring numbers stall a real chart?
 
@@ -114,8 +156,8 @@ PY
 ## Delivery boundaries and open decisions
 
 1. Have an independent reviewer execute A–E against the same revision. Record results and uncertainties alongside each recommendation. Prioritize confirmed silent data loss above performance and test gaps.
-2. For confirmed A/B cases, compare a clearer warning and download with storing a second copy. Decide which deployments may retain data, for how long, and whether the extra copy is justified. Controller logic belongs in the editor and library, storage in the store layer. No chart format changes, automatic overwrites or new editing operations.
+2. For A/B, keep the existing safeguards by default. Evaluate narrow improvements first. Only scope retention if the evidence above warrants it. Controller logic belongs in the editor and library, storage in the store layer. No chart format changes, automatic overwrites or new editing operations.
 3. Treat C as independent. Land only the part the measurements identify. For D and E, open work only for demonstrated regressions or meaningful missing coverage.
 4. Cover storage ordering with node tests, UI behavior in the existing browser suites and reload or process death with real Playwright contexts. Require a failing reproduction before each fix and preserve the original workload for comparison.
 
-No implementation, release or deployment is requested by this draft. The initial three-to-five-day estimate excludes a new multi-user recovery policy, new protocol features and changes to the renderer's public API. Revisit it after reproduction.
+No implementation, release or deployment is requested by this draft. Re-estimate only the interventions supported by reproduction and the cost comparison above.
