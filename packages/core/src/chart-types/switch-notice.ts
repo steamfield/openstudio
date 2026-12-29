@@ -40,7 +40,9 @@ function lostHighlights(before: ChartSpec, after: ChartSpec | null) {
   return `Removes the highlight on ${short(missing[0]) || 'the blank category'}${extra}.`;
 }
 
-function lostIndividualColors(before: ChartSpec, after: ChartSpec | null) {
+/** Names saved colors lost when switching chart types or reassigning columns. */
+export function lostIndividualColors(before: ChartSpec | null, after: ChartSpec | null) {
+  if (!before) return;
   const names = (chart: ChartSpec) =>
     exactColors(chart)?.map(({ test }) => String(test.equal ?? '')) ?? [];
   const kept = new Set(after ? names(after) : []);

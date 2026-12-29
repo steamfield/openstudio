@@ -13,11 +13,12 @@ interface Props {
   name: string;
   color: string;
   exact: boolean;
+  resetOnly: boolean;
   change: ReturnType<typeof useEditor>['applyInDialog'];
 }
 
 /** Edits the named color in its current mode. @throws {Error} When theme resolution fails. */
-export function SeriesColorRow({ chart, name, color, exact, change }: Props) {
+export function SeriesColorRow({ chart, name, color, exact, resetOnly, change }: Props) {
   const marked = useContext(RefineRowMarkContext) === name;
   const ref = formatRef({ kind: 'series', name });
   const label = name || 'Blank series';
@@ -29,18 +30,25 @@ export function SeriesColorRow({ chart, name, color, exact, change }: Props) {
     >
       <Field label={label}>
         <div className="grid gap-1">
-          <ColorField
-            label={`${label} color`}
-            value={color.toLowerCase()}
-            swatches={paletteSwatches(chart, null)}
-            onChange={(color) =>
-              change({
-                name: 'colors.setSeriesColor',
-                input: exact ? { ref, color, preserveOthers: true } : { ref, color },
-              })
-            }
-          />
-          <ContrastNote color={color} background={resolveTheme(chart.theme).colors.background} />
+          {!resetOnly && (
+            <>
+              <ColorField
+                label={`${label} color`}
+                value={color.toLowerCase()}
+                swatches={paletteSwatches(chart, null)}
+                onChange={(color) =>
+                  change({
+                    name: 'colors.setSeriesColor',
+                    input: exact ? { ref, color, preserveOthers: true } : { ref, color },
+                  })
+                }
+              />
+              <ContrastNote
+                color={color}
+                background={resolveTheme(chart.theme).colors.background}
+              />
+            </>
+          )}
           {exact && (
             <Button
               variant="text"

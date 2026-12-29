@@ -96,6 +96,47 @@ it('updates one column twice and resets it without losing another condition', ()
     'Reset the Beta column color',
   );
 });
+it('resets a filtered-out bar so the remaining bar can be highlighted', () => {
+  const changed = applyOk(bar, operation, exact('Acme'));
+  expect(changed).toEqual({
+    ok: true,
+    label: 'Set the Acme bar color to #ff8800',
+    project: custom,
+  });
+
+  // The filter keeps the saved condition until the author resets it.
+  const conditions = [{ column: 'company', op: 'equals' as const, value: 'Beta' }];
+  const filtered = applyOk(changed.project, 'recipe.setFilter', { match: 'all', conditions });
+  const remaining: StudioProject = {
+    ...bar,
+    recipe: [{ id: 'phase-3-id', owner: 'data', kind: 'filter', match: 'all', conditions }],
+    spec: { ...chart(bar), data: [bar.spec.data[1]] },
+  };
+  expect(filtered).toEqual({
+    ok: true,
+    label: 'Filter rows: company = Beta',
+    project: painted(remaining, { condition: [acme] }),
+  });
+  const reset = applyOk(filtered.project, operation, exact('Acme', null));
+  expect(reset).toEqual({ ok: true, label: 'Reset the Acme bar color', project: remaining });
+  expectEdit(
+    reset.project,
+    { name: 'colors.setHighlight', input: { values: ['Beta'] } },
+    painted(remaining, { field: 'company', type: 'nominal', legend: null, highlight: ['Beta'] }),
+    'Highlight Beta',
+  );
+});
+it('resets a saved color when no bars are drawn', () => {
+  const spec = structuredClone(chart(bar));
+  for (const row of spec.data) row.revenue = null;
+  const empty = updateSpec(bar, spec);
+  expectEdit(
+    painted(empty, { condition: [acme] }),
+    { name: operation, input: exact('Acme', null) },
+    empty,
+    'Reset the Acme bar color',
+  );
+});
 it('reads conditional colors separately from one color and a category palette', () => {
   expect(colorModeOf(chart(custom))).toBe('exact');
 });
