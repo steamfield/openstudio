@@ -37,6 +37,7 @@ const routes: [string, AppRoute][] = [
   ],
   ['#/new', { name: 'new' }],
   ['#/new/find', { name: 'new', view: 'find' }],
+  ['#/new/find?chart=rent-1', { name: 'new', view: 'find', chartId: 'rent-1' }],
   ['#/new/find?q=rent', { name: 'new', view: 'find', q: 'rent' }],
   [
     '#/new/find?q=rent%20%26%20wages%20%23%3F%20%E5%B9%B4',
@@ -94,6 +95,17 @@ describe('routes', () => {
     ['#/new?q=rent', { name: 'library' }],
   ])('parses find-data route %s', (hash, expected) => {
     expect(parseAppRoute(hash)).toEqual(expected);
+  });
+
+  it('keeps only a valid draft id in a find link and never falls back to creation', () => {
+    const draft = { name: 'new', view: 'find', chartId: 'rent-1' } as const;
+    expect(parseAppRoute('#/new/find?chart=rent%2D1&q=private&project=x')).toEqual(draft);
+    expect(formatAppRoute({ ...draft, q: 'private', projectId: 'x' })).toBe(
+      '#/new/find?chart=rent-1',
+    );
+    expect(formatAppRoute({ ...draft, chartId: 'a&b' })).toBe('#/new/find?chart=a%26b');
+    for (const id of ['', 'a%26b', 'a%2Fb', 'a&chart=b'])
+      expect(parseAppRoute(`#/new/find?chart=${id}`)).toEqual({ name: 'library' });
   });
 
   it('writes a find-data search without blank or padded text', () => {

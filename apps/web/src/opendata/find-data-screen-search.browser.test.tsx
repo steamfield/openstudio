@@ -112,7 +112,7 @@ test('a dataset with every field shows each one in the detail', async () => {
   await expect
     .element(detail)
     .toHaveTextContent(
-      'HUD Fair Market RentsU.S. Department of Housing and Urban DevelopmentView on OpenDataRows203,795Period2005–2025EveryYearlyGeographyStatesUpdatedOct 1, 2025The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.LimitationsEstimates for small counties are based on the nearest metro area.Rents are set once a year.ColumnsNameTypeSample valuesstateTextAlabama, Alaska, ArizonayearDate2020, 2021rentNumber1200unitTextUSDextraText{"a":1}This creates an empty draft. To get rows, connect OpenData and a model provider in the assistant, press Send, then choose Use this data. Nothing goes to the model until you press Send. You can also paste a table into the draft without connecting.Use this dataset',
+      'HUD Fair Market RentsU.S. Department of Housing and Urban DevelopmentView on OpenDataRows203,795Period2005–2025EveryYearlyGeographyStatesUpdatedOct 1, 2025The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.LimitationsEstimates for small counties are based on the nearest metro area.Rents are set once a year.ColumnsNameTypeSample valuesstateTextAlabama, Alaska, ArizonayearDate2020, 2021rentNumber1200unitTextUSDextraText{"a":1}This creates an empty draft. Connect OpenData to get rows. The assistant shows any connection it still needs. Press Send, then choose Use this data. Nothing goes to the model until you press Send. You can also paste a table into the draft without connecting.Use this dataset',
     );
 });
 
@@ -126,7 +126,7 @@ test('Arrow Down selects the next result and its sparse detail leaves out empty 
   await expect
     .element(detail)
     .toHaveTextContent(
-      'Sparse dataFREDView on OpenDataThis creates an empty draft. To get rows, connect OpenData and a model provider in the assistant, press Send, then choose Use this data. Nothing goes to the model until you press Send. You can also paste a table into the draft without connecting.Use this dataset',
+      'Sparse dataFREDView on OpenDataThis creates an empty draft. Connect OpenData to get rows. The assistant shows any connection it still needs. Press Send, then choose Use this data. Nothing goes to the model until you press Send. You can also paste a table into the draft without connecting.Use this dataset',
     );
   await expect
     .element(detail.getByRole('heading', { name: 'Limitations' }))

@@ -9,6 +9,8 @@ import { updatedDate } from './updated-date';
 /** Props for {@link DatasetDetail}. */
 export interface DatasetDetailProps {
   dataset: DatasetSummary;
+  existingDraft: boolean;
+  hasKey: boolean | undefined;
   pending: boolean;
   disabled: boolean;
   failure: string;
@@ -46,7 +48,15 @@ function typeLabel(type: string): string {
 }
 
 /** Renders the selected dataset and its chart action. */
-export function DatasetDetail({ dataset, pending, disabled, failure, onUse }: DatasetDetailProps) {
+export function DatasetDetail({
+  existingDraft,
+  hasKey,
+  dataset,
+  pending,
+  disabled,
+  failure,
+  onUse,
+}: DatasetDetailProps) {
   const setupId = useId();
   const updated = dataset.lastUpdated && updatedDate(dataset.lastUpdated);
   const facts = [
@@ -141,9 +151,11 @@ export function DatasetDetail({ dataset, pending, disabled, failure, onUse }: Da
       </div>
       <footer className="grid shrink-0 gap-2 border-t border-line-strong bg-canvas px-6 py-4">
         <p id={setupId} className="type-caption text-muted">
-          This creates an empty draft. To get rows, connect OpenData and a model provider in the
-          assistant, press Send, then choose Use this data. Nothing goes to the model until you
-          press Send. You can also paste a table into the draft without connecting.
+          {!existingDraft && 'This creates an empty draft. '}
+          {hasKey === false && 'Connect OpenData to get rows. '}
+          The assistant shows any connection it still needs. Press Send, then choose Use this data.
+          Nothing goes to the model until you press Send. You can also paste a table into the draft
+          without connecting.
         </p>
         {failure && (
           <Notice tone="danger" title="Could not create the chart">
