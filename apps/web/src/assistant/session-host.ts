@@ -49,7 +49,8 @@ export interface SessionHost {
   nextConnectAttempt(): { epoch: number; signal: AbortSignal };
   resetConversationForSwitch(provider: ProviderId, model: string, withDivider: boolean): void;
   disconnected(): void;
-  effectiveRows(): boolean;
+  effectiveRows(requested?: boolean): boolean;
+  rowRestriction(): string | undefined;
   /** Whether this member accepted the chart's current query and rows. */
   sourceAccepted(): boolean;
   /**
@@ -100,6 +101,7 @@ export interface ReplyHost
     | 'observe'
     | 'persistRecord'
     | 'effectiveRows'
+    | 'rowRestriction'
     | 'sourceAccepted'
     | 'effectiveImages'
     | 'replyTarget'
@@ -131,6 +133,7 @@ export interface CandidatesHost
     | 'observe'
     | 'stop'
     | 'effectiveRows'
+    | 'rowRestriction'
     | 'sourceAccepted'
     | 'replyTarget'
     | 'refreshUsage'
@@ -145,7 +148,6 @@ export interface CandidatesHost
     | 'connection'
     | 'conversation'
     | 'disposed'
-    | 'organization'
     | 'recordVersion'
     | 'running'
   >;

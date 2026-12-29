@@ -4,8 +4,10 @@ import title from '@openstudio/assistant/test/recordings/openai/session-set-titl
 import twiceFailed from '@openstudio/assistant/test/recordings/openai/session-twice-failed.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, vi } from 'vitest';
-import { forgetProvider } from '../test/assistant';
+import { forgetProvider, openSentOptions } from '../test/assistant';
+import { network } from '../test/network/browser';
 import { modelText, modelTools } from '../test/network/models';
+import { refuseRequests, STUDIO_V1 } from '../test/network/studio-server';
 import {
   delta,
   editorHistoryButton,
@@ -16,7 +18,7 @@ import {
   STOP_FRAME,
 } from './assistant-panel.test-support';
 import { forgetKey } from './keys/vault';
-import { CHAT, open, send, setup } from './organization.test-support';
+import { CHAT, close, open, send, setup } from './organization.test-support';
 
 /** A reply that sets the title, then gets the same empty-note refusal twice. */
 const FAILING_REPLY = [replay(twiceFailed.exchanges[0]), replay(twiceFailed.exchanges[1])];
@@ -255,4 +257,30 @@ it('gives the workspace reason without offering a share or retry', async () => {
       studio.getByRole('log').getByRole('button', { name: /retry|try again|keep rows off/i }),
     )
     .not.toBeInTheDocument();
+});
+
+it('withdraws the share offer and explains when workspace settings become unavailable', async () => {
+  const { server, studio } = await setup();
+  const frames = (await modelTools([rowsCall, rowsCall]).text())
+    .split('\n\n')
+    .filter(Boolean)
+    .map((frame) => `${frame}\n\n`);
+  await server.provider.queue(CHAT, { frames });
+  await open(studio);
+  await send(studio, 'List companies');
+  const reply = studio.getByRole('article', { name: 'Assistant reply' });
+  const offer = reply.getByRole('button', { name: share });
+  await expect.element(offer).toBeVisible();
+  await close(studio);
+  network.use(refuseRequests('GET', (path) => path === `${STUDIO_V1}/assistant`, { status: 500 }));
+  await open(studio);
+  const reason =
+    'Row sharing is paused until workspace settings are available. Reopen the assistant to try again.';
+  await expect.element(reply.getByText(reason, { exact: true })).toBeVisible();
+  await expect.element(offer).not.toBeInTheDocument();
+  const options = await openSentOptions(studio);
+  await expect
+    .element(options.getByRole('switch', { name: 'Send rows for this chart' }))
+    .toBeDisabled();
+  await expect.element(options.getByText(reason, { exact: true })).toBeVisible();
 });

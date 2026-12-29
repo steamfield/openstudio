@@ -23,7 +23,7 @@ export interface ConversationProps {
   /** Sends a reply's request again, after undoing its changes when `undo` is true. Absent when read-only. */
   onRetry?(id: string, options: RetryOptions): void;
   /** Where shared rows would go, and whether the workspace withholds them. */
-  rows: { blocked: boolean; provider?: string };
+  rows: { restriction?: string; provider?: string };
   onKeepRowsOff?(id: string): void;
   onChange(replyId: string, index: number, change: ReplyChange): void;
   markedChange?: { replyId: string; changeIndex: number };

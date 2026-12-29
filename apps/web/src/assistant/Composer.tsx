@@ -33,7 +33,7 @@ export interface ComposerProps {
   sendImages?: boolean;
   imageRestriction?: string;
   onImages?(on: boolean): void;
-  rowsBlocked?: boolean;
+  rowRestriction?: string;
   openData?: boolean;
   onSend(): void;
   onStop(): void;
@@ -178,7 +178,7 @@ export function Composer(props: ComposerProps) {
         <SentPopover
           openData={props.openData}
           sendRows={props.sendRows}
-          rowsBlocked={props.rowsBlocked}
+          rowRestriction={props.rowRestriction}
           disabled={props.disabled}
           suggesting={Boolean(props.onSuggest)}
           onRows={props.onRows}

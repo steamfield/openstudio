@@ -16,12 +16,13 @@ import type { ImageRender } from '../editor/commands/image-export';
 import type { SessionOwner } from '../opendata/pending-owner';
 import type { FindDataRequest } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
-import { endingCopy } from './assistant-copy';
+import { endingCopy, ROWS_BLOCKED } from './assistant-copy';
 import type { ChartCandidate } from './candidate-builder';
 import type { DataReview, ReviewedOption } from './data-review';
 import type { KeyLine } from './keys/vault';
 import type { MemberUsage, OrganizationTransport } from './organization';
 import { type Activity, observeReply } from './reply-activity';
+import { ROWS_UNAVAILABLE, rowRestriction as workspaceRowRestriction } from './row-grant';
 import { createSessionCandidates } from './session-candidates';
 import { createSessionConnection } from './session-connection';
 import { createSessionFindData } from './session-find-data';
@@ -105,6 +106,7 @@ export interface AssistantView {
    * on, the workspace allows rows and this tab can edit.
    */
   sendImages: boolean;
+  rowRestriction?: string;
   imageRestriction?: string;
   undoReplyId?: string;
   /** Latest limit reply whose early-ending context is still held in this conversation. */
@@ -221,7 +223,7 @@ export interface AssistantSession {
    * Runs a candidates-mode reply against scratch copies of the present project; never touches
    * history. Ignored while running, read-only, not connected, or for an empty request.
    */
-  suggestCharts(request: string): void;
+  suggestCharts(request: string, withRows?: boolean): void;
   /**
    * Replays a finished candidate's calls on the present project with `runOperations` as one undo
    * step labelled `Assistant: <title>`, then clears the candidates. Returns false on a refusal,
@@ -311,6 +313,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     observe: (controller, deliver, settled) => observeReply(host, controller, deliver, settled),
     resetConversationForSwitch,
     effectiveRows,
+    rowRestriction,
     sourceAccepted: () =>
       matchesAcceptedSource(deps.commands.getState().history.present, state.acceptedPublicSource),
     effectiveImages,
@@ -379,6 +382,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       ...(state.running ? { progress } : {}),
       sendRows: effectiveRows(),
       sendImages: effectiveImages(),
+      rowRestriction: rowRestriction(),
       imageRestriction: imageRestriction(),
       ...(undoReplyId === undefined ? {} : { undoReplyId }),
       ...(continueReplyId === undefined ? {} : { continueReplyId }),
@@ -400,6 +404,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const rows = effectiveRows();
     if (rowsAllowed && !rows) reply.rowsRevoked();
     rowsAllowed = rows;
+    if (candidatesController.read()?.running) state.checkInterruption?.();
     finding.sync();
     const previous = cachedView;
     const next = view();
@@ -536,18 +541,21 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     notify();
   }
 
-  function effectiveRows(): boolean {
-    return state.sendRows && state.organization?.rows !== false;
+  function rowRestriction() {
+    return workspaceRowRestriction(Boolean(deps.organization), state.organization);
+  }
+
+  function effectiveRows(requested = state.sendRows): boolean {
+    return requested && !rowRestriction();
   }
 
   function imageRestriction(): string | undefined {
-    if (!deps.organization) return;
-    const policy = state.organization;
-    if (!policy) return 'Loading workspace sharing settings.';
-    if (policy.status === 'unavailable' || policy.error)
+    const restriction = rowRestriction();
+    if (restriction === ROWS_UNAVAILABLE)
       return 'Image sharing is paused until workspace settings are available. Reopen the assistant to try again.';
-    if (!policy.rows)
+    if (restriction === ROWS_BLOCKED)
       return 'Workspace settings block chart images because they can reveal row values.';
+    return restriction;
   }
 
   function effectiveImages(): boolean {
@@ -582,7 +590,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function setSendRows(on: boolean): void {
-    if (state.disposed || state.organization?.rows === false || state.sendRows === on) return;
+    if (state.disposed || (on && rowRestriction()) || state.sendRows === on) return;
     state.sendRows = on;
     persistRecord();
     notify();

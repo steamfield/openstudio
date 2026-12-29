@@ -1,7 +1,7 @@
 /** Shows what one retry shares, after any changes already made by the reply. */
 import type { TranscriptEntry } from '@openstudio/core/assistant/transcript';
 import { Button, Disclosure, Notice } from '../ui';
-import { ROWS_BLOCKED, ROWS_NEEDED } from './assistant-copy';
+import { ROWS_NEEDED } from './assistant-copy';
 import type { RetryOptions } from './assistant-session';
 import type { ConversationProps } from './Conversation';
 
@@ -19,12 +19,12 @@ export function RowsNeeded({
   onRetry?: (options: RetryOptions) => void;
   onKeepRowsOff?: ConversationProps['onKeepRowsOff'];
 }) {
-  const share = !rows.blocked && rows.provider && onRetry;
+  const share = !rows.restriction && rows.provider && onRetry;
   return (
     <Notice
       isLive={false}
       tone="warning"
-      title={rows.blocked ? ROWS_BLOCKED : ROWS_NEEDED}
+      title={rows.restriction ?? ROWS_NEEDED}
       actions={
         share && (
           <>
