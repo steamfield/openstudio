@@ -2,7 +2,7 @@
 
 import { type ComponentProps, type RefObject, useCallback, useEffect, useId, useRef } from 'react';
 import { TextField as AriaTextField, ButtonContext, TextArea } from 'react-aria-components';
-import type { TextAreaProps } from '../ui';
+import { Button, type TextAreaProps } from '../ui';
 import { AssistantAction } from './AssistantAction';
 import type { Connection } from './assistant-session';
 import { ConnectionModelPicker } from './ConnectionModelPicker';
@@ -44,10 +44,15 @@ export interface ComposerProps {
 /** Keeps focus in the request after sending or stopping, without taking it from the inspector. */
 export function Composer(props: ComposerProps) {
   const region = useRef<HTMLDivElement>(null);
+  const selectedId = useId();
   const contextId = useId();
   const blockedId = useId();
   const description =
-    [props.context ? contextId : undefined, props.blocked ? blockedId : undefined]
+    [
+      props.selected ? selectedId : undefined,
+      props.context ? contextId : undefined,
+      props.blocked ? blockedId : undefined,
+    ]
       .filter(Boolean)
       .join(' ') || undefined;
   const lastFocusInPanel = useRef(false);
@@ -123,10 +128,27 @@ export function Composer(props: ComposerProps) {
         </span>
       )}
       {props.selected && (
-        <p className="type-body text-ink">
-          <span className="type-caption text-muted">Selected </span>
-          {props.selected}
-        </p>
+        <div className="flex min-w-0 items-center gap-1 px-1">
+          <p
+            id={selectedId}
+            className="type-body min-w-0 flex-1 truncate text-ink"
+            title={props.selected}
+          >
+            Selected: {props.selected}
+          </p>
+          {props.onRemoveSelected && (
+            <Button
+              variant="text"
+              aria-label={`Remove ${props.selected} from request`}
+              onPress={() => {
+                props.onRemoveSelected?.();
+                focusRequest();
+              }}
+            >
+              Remove
+            </Button>
+          )}
+        </div>
       )}
       <AriaTextField
         aria-label="Request"

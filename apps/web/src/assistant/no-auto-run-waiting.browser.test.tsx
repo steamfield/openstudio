@@ -195,7 +195,14 @@ it('reconnect keeps the usable plan and unsent draft in the same data conversati
   await panel.getByRole('textbox', { name: 'Base URL', exact: true }).fill(MODEL_BASE);
   await panel.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
   await panel.getByRole('button', { name: 'Connect', exact: true }).click();
-  await expect.element(use).toBeEnabled();
+  await expect
+    .element(
+      panel.getByText('You have unsent changes. Send them or use the reviewed request.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(use).toBeDisabled();
   await expect.element(panel.getByRole('region', { name: 'Data plan', exact: true })).toBeVisible();
   await expect.element(request).toHaveValue('Keep the comparison across states');
   expect(model.bodies).toEqual(sent);

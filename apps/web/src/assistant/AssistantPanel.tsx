@@ -8,10 +8,11 @@ import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
 import { useChartStore } from '../app/StoreProvider';
 import { changeSection } from '../editor/change-section';
+import { useDraftLink } from '../editor/draft-link';
 import { useEditor } from '../editor/EditorProvider';
 import { partAfterHistory } from '../editor/state/selection';
 import { hasSourceColumns } from '../editor/state/source-data';
-import { useDatasetChoice } from '../opendata/DatasetChoice';
+import { DatasetChoice } from '../opendata/DatasetChoice';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { Button, Loading, Notice, useLoadingStage, useLoadingTransition, Working } from '../ui';
 import { AssistantFrame, AssistantPlaceholder } from './AssistantFrame';
@@ -205,8 +206,8 @@ export default function AssistantPanel({
     session.clearConnectError();
     setChangeFrom(undefined);
   }
-  const datasetChoice = useDatasetChoice();
-  const choosingDataset = !connecting && !active && datasetChoice !== undefined;
+  const draftLink = useDraftLink();
+  const choosingDataset = !connecting && !active && draftLink !== undefined;
   const showingSetup = !connecting && !active && !choosingDataset && (!connected || changing);
   const showingComposer =
     !connecting && !changing && !choosingDataset && Boolean(connected || hasTranscript || active);
@@ -404,7 +405,7 @@ export default function AssistantPanel({
           save={() => editor.commandDeps.chart?.flush() ?? Promise.resolve(true)}
         />
       )}
-      {choosingDataset && datasetChoice}
+      {choosingDataset && <DatasetChoice href={draftLink} />}
       {showingSetup && (
         // Above a kept conversation, setup takes only the room it needs and the conversation the rest.
         <div

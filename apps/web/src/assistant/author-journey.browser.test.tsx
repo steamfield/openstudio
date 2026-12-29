@@ -153,6 +153,7 @@ it('Use this data imports the plan’s rows, clears the request and offers the n
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
   await request.fill('Only rents in 2025');
   await expect.element(request).toHaveValue('Only rents in 2025');
+  await plan.getByRole('button', { name: 'Use reviewed request', exact: true }).click();
   await plan.getByRole('button', { name: 'Use this data', exact: true }).click();
   const grid = studio.getByRole('grid', { name: 'Data editor' });
   await expect

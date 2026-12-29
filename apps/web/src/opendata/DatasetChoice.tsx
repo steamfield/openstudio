@@ -1,7 +1,12 @@
 /** The assistant panel's way back to a dataset for a draft that still has no data. */
-import type { ReactNode } from 'react';
+import { Button } from '../ui';
 
-/** The action shown in place of ordinary chat, or undefined when the chart takes requests. */
-export function useDatasetChoice(): ReactNode | undefined {
-  return undefined;
+/** Stands in for ordinary chat. A viewer sees the waiting state without its action. */
+export function DatasetChoice({ href }: { href: string | null }) {
+  return (
+    <div className="grid justify-items-start gap-3 p-4">
+      <p className="type-body text-ink-2">This chart is waiting for data.</p>
+      {href && <Button href={href}>Search public data</Button>}
+    </div>
+  );
 }

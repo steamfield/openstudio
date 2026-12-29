@@ -1,7 +1,7 @@
 /** Compute tool: folds and groups over private rows are refused unless the result stays aggregate. */
 import { expect, it } from 'vitest';
 import { withRows } from '../../test/assistant-fixtures';
-import { OperationInputError } from '../operations/types';
+import { OperationInputError, RowsWithheldError } from '../operations/types';
 import { computeRows } from './compute';
 
 it.each([{ fold: ['Visits', 'Visits'] }, { fold: ['Visits', 'Other'] }])(
@@ -23,6 +23,7 @@ it.each([{ fold: ['Visits', 'Visits'] }, { fold: ['Visits', 'Other'] }])(
         { sendRows: false },
       );
     expect(compute).toThrow(OperationInputError);
+    expect(compute).toThrow(RowsWithheldError);
     expect(compute).toThrow(
       'Rows are not sent for this chart, so fold must follow the first aggregate step.',
     );
@@ -33,7 +34,7 @@ it('refuses singleton groups without overflowing the stack on large tables', () 
   const project = withRows(
     Array.from({ length: 150_000 }, (_, i) => ({ Month: String(i), Visits: i })),
   );
-  expect(() =>
+  const compute = () =>
     computeRows(
       project,
       {
@@ -42,8 +43,9 @@ it('refuses singleton groups without overflowing the stack on large tables', () 
         ],
       },
       { sendRows: false },
-    ),
-  ).toThrowError(
+    );
+  expect(compute).toThrow(RowsWithheldError);
+  expect(compute).toThrowError(
     new OperationInputError(
       'Rows are not sent for this chart, so each group must combine at least two rows. Group by fewer columns.',
     ),

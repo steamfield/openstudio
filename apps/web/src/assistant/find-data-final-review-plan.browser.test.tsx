@@ -241,7 +241,7 @@ it.each([
     expect(userQuestions).toEqual([]);
   } else {
     await expect
-      .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
+      .element(panel.getByText('This chart is waiting for data.', { exact: true }))
       .toBeVisible();
     expect(userQuestions).toEqual([]);
     if (['malformed', 'wrong-type', 'unsafe-link'].includes(kind))

@@ -86,6 +86,9 @@ export class OperationInputError extends Error {
   override name = 'OperationInputError';
 }
 
+/** The requested calculation would disclose chart rows that are currently withheld. */
+export class RowsWithheldError extends OperationInputError {}
+
 /** An operation's own rule refuses the change; the message is a sentence for the notice row. */
 export class OperationRefusedError extends Error {
   override name = 'OperationRefusedError';

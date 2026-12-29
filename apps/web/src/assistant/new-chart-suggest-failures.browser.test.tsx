@@ -5,6 +5,7 @@ import length from '@openstudio/assistant/test/recordings/openai/length.json';
 import candidates from '@openstudio/assistant/test/recordings/openai/session-candidates.json';
 import type { RecordedExchange } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, vi } from 'vitest';
+import { modelTools, stubCustomModel } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 import { readDocument } from '../test/visualize-step';
 import { announceKeyChange } from './key-present';
@@ -295,4 +296,22 @@ it('dismissing a warning keeps the finished suggestions pickable', async () => {
   await expect
     .element(studio.getByRole('button', { name: 'Undo', exact: true }))
     .toHaveAccessibleDescription('Assistant: Revenue by company');
+});
+
+it('A suggestion that needs withheld rows says so and offers no retry', async () => {
+  const compute = { name: 'compute_rows', input: { transforms: [] } };
+  stubCustomModel([() => modelTools([compute, compute])]);
+  const studio = await renderStudio({ hash: '#/data' });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await connect(studio);
+  await suggest(studio);
+  const notice = studio.getByRole('region', { name: 'Chart suggestions' }).getByRole('status');
+  await expect
+    .element(notice)
+    .toHaveTextContent(
+      'This needs individual chart rows. They are off.Your chart is unchanged.DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.',
+    );
+  await expect
+    .element(notice.getByRole('button', { name: /try again|suggest again/i }))
+    .not.toBeInTheDocument();
 });

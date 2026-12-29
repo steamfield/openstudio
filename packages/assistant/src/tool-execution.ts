@@ -31,7 +31,11 @@ import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { sequenceRowsRefusal } from '@openstudio/core/assistant/withheld';
 import { matchesAcceptedSource } from '@openstudio/core/opendata/accepted-source';
 import { applyOperation } from '@openstudio/core/operations/apply';
-import { type OperationCall, OperationInputError } from '@openstudio/core/operations/types';
+import {
+  type OperationCall,
+  OperationInputError,
+  RowsWithheldError,
+} from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import type { HostTool, HostToolOutcome, ReplyEnding, ReplyOptions } from './loop';
 import type { ToolResult, TurnEvent } from './model-client';
@@ -72,10 +76,13 @@ function callKey(toolCall: ToolCallEvent, candidate: number | null): string {
 /** One tool call the model made in a turn. */
 export type ToolCallEvent = Extract<TurnEvent, { type: 'toolCall' }>;
 
-type ToolExecution = { ok: true; content: string } | { ok: false; message: string };
+type ToolExecution =
+  { ok: true; content: string } | { ok: false; message: string; code?: 'rowsWithheld' };
+
+type CompletedTool = HostToolOutcome | Extract<ToolExecution, { ok: false }>;
 
 /** What one tool call produced, or that the reply was aborted while a host tool ran. */
-type CallOutcome = HostToolOutcome | { stopped: true };
+type CallOutcome = CompletedTool | { stopped: true };
 
 const STOPPED: CallOutcome = { stopped: true };
 
@@ -146,6 +153,8 @@ function runComputeTool(
     computed.push(table);
     return { ok: true, content: JSON.stringify(table) };
   } catch (error) {
+    if (error instanceof RowsWithheldError)
+      return { ok: false, code: 'rowsWithheld', message: error.message };
     if (error instanceof OperationInputError) return { ok: false, message: error.message };
     throw error;
   }
@@ -246,8 +255,8 @@ async function runOperationTool(
 ): Promise<ToolExecution> {
   const project = options.project();
   if (!options.sendRows) {
-    const message = sequenceRowsRefusal(call, project);
-    if (message) return { ok: false, message };
+    const refusal = sequenceRowsRefusal(call, project);
+    if (refusal) return { ok: false, ...refusal };
   }
   if (DRAFTING_OPERATIONS.includes(call.name)) {
     const figureCheck = checkDraftingCall(call, figureSource(project, options, computed, upcoming));
@@ -397,7 +406,7 @@ export async function executeToolCall(
  */
 export function settleToolCall(
   toolCall: ToolCallEvent,
-  outcome: HostToolOutcome,
+  outcome: CompletedTool,
   state: LoopState,
 ): ToolResult | ReplyEnding {
   const { id, name } = toolCall;
@@ -419,7 +428,12 @@ export function settleToolCall(
     count >= MAX_CONSECUTIVE_REFUSALS_PER_TOOL ||
     state.consecutiveRefusals >= MAX_CONSECUTIVE_REFUSALS_PER_REPLY
   ) {
-    return { kind: 'failed', operation: name, message: outcome.message };
+    return {
+      kind: 'failed',
+      operation: name,
+      message: outcome.message,
+      ...('code' in outcome && { code: outcome.code }),
+    };
   }
   return {
     id,

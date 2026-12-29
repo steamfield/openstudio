@@ -53,7 +53,7 @@ function suppliesYLimits(step: unknown): boolean {
 export function sequenceRowsRefusal(
   call: OperationCall,
   project: StudioProject,
-): string | undefined {
+): { code: 'rowsWithheld'; message: string } | undefined {
   if (call.name !== 'sequence.set' && call.name !== 'sequence.edit') return;
   if (!isPlainObject(call.input)) return;
   const supplied = call.name === 'sequence.set' ? call.input.sequence : call.input;
@@ -66,7 +66,11 @@ export function sequenceRowsRefusal(
       : suppliesYLimits(supplied.intro) ||
         (Array.isArray(supplied.steps) && supplied.steps.some(suppliesYLimits)))
   )
-    return 'Rows are not sent for this chart. Use an automatic Y axis and omit step limits or use the filtered domain.';
+    return {
+      code: 'rowsWithheld',
+      message:
+        'Rows are not sent for this chart. Use an automatic Y axis and omit step limits or use the filtered domain.',
+    };
   if (!Array.isArray(supplied.annotations)) return;
   const color = encoding?.color;
   const series = color && 'field' in color ? color.field : undefined;
@@ -80,5 +84,8 @@ export function sequenceRowsRefusal(
     );
   };
   if (supplied.annotations.some((note) => isPlainObject(note) && restricted(note.point)))
-    return 'Rows are not sent for this chart. Identify a point by its date and series only.';
+    return {
+      code: 'rowsWithheld',
+      message: 'Rows are not sent for this chart. Identify a point by its date and series only.',
+    };
 }

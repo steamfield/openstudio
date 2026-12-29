@@ -3,7 +3,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { runTransforms } from '@opendata-ai/openchart-engine';
 import { type FieldType, fieldType } from '../document';
-import { OperationInputError } from '../operations/types';
+import { OperationInputError, RowsWithheldError } from '../operations/types';
 import { preparationProblem } from '../preparation';
 import type { StudioProject } from '../project';
 import { sortRows } from '../recipe/sort';
@@ -145,6 +145,7 @@ function sortedRows(rows: DataRow[], input: ComputeInput): DataRow[] {
 
 /**
  * Computes bounded rows, validating each step against the columns it receives.
+ * @throws {RowsWithheldError} When a calculation would reveal a withheld row.
  * @throws {OperationInputError} When a field is malformed, unavailable or has an incompatible type.
  */
 export function computeRows(
@@ -156,7 +157,7 @@ export function computeRows(
   if (problem) throw new OperationInputError(problem);
   const parsed = parseComputeInput(input);
   if (!options.sendRows && !parsed.transforms.some((step) => 'aggregate' in step))
-    throw new OperationInputError(
+    throw new RowsWithheldError(
       'Rows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.',
     );
   const table = parsed.table ?? 'rows';
@@ -181,13 +182,13 @@ export function computeRows(
     checkReferences(transformReads(step, `transforms[${index}]`), available, withheld);
     checkOutputs(step, `transforms[${index}]`, withheld);
     if (!combined && 'fold' in step)
-      throw new OperationInputError(
+      throw new RowsWithheldError(
         'Rows are not sent for this chart, so fold must follow the first aggregate step.',
       );
     if (!combined && 'aggregate' in step) {
       // The first aggregate sees source rows; a group of one would return that row as is.
       if (smallestGroup(rows, step.groupby) < 2)
-        throw new OperationInputError(
+        throw new RowsWithheldError(
           'Rows are not sent for this chart, so each group must combine at least two rows. Group by fewer columns.',
         );
       combined = true;

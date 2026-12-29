@@ -5,6 +5,7 @@ import twiceFailed from '@openstudio/assistant/test/recordings/openai/session-tw
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, vi } from 'vitest';
 import { forgetProvider } from '../test/assistant';
+import { modelText, modelTools } from '../test/network/models';
 import {
   delta,
   editorHistoryButton,
@@ -15,6 +16,7 @@ import {
   STOP_FRAME,
 } from './assistant-panel.test-support';
 import { forgetKey } from './keys/vault';
+import { CHAT, open, send, setup } from './organization.test-support';
 
 /** A reply that sets the title, then gets the same empty-note refusal twice. */
 const FAILING_REPLY = [replay(twiceFailed.exchanges[0]), replay(twiceFailed.exchanges[1])];
@@ -186,4 +188,71 @@ it('New conversation clears the transcript and the model history but keeps the c
     .element(studio.log)
     .toHaveTextContent('SecondUpdated again.Set the title to “Second title”Undo');
   expect(historyOf(studio.bodies[firstReplyRequests])).toEqual(historyOf(studio.bodies[0]));
+});
+
+const rowsCall = { name: 'compute_rows', input: { transforms: [] } };
+const needsRows = 'This needs individual chart rows. They are off.';
+const scope =
+  'Custom endpoint will receive all rows up to 5,000, otherwise the first 200, for this reply and its tool calls. Later requests may include values in the answer or chart text.';
+const share = 'Share once and retry';
+
+it('offers a single share below the applied edits and retries only unfinished work', async () => {
+  const studio = await panel([
+    () =>
+      modelTools([
+        { name: 'text_set', input: { key: 'title', text: 'Annual revenue' } },
+        rowsCall,
+        rowsCall,
+      ]),
+    () => modelText('Finished.'),
+  ]);
+  await send(studio, 'Title and list companies');
+  const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
+  await expect
+    .element(reply)
+    .toHaveTextContent(
+      `Set the title to “Annual revenue”${needsRows}The changes above were applied. The rest of the request is unfinished.${scope}DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.${share}Keep rows offUndo and try againUndo`,
+    );
+  await reply.getByRole('button', { name: share, exact: true }).click();
+  await expect.element(studio.log.getByText('Finished.', { exact: true })).toBeVisible();
+  expect(String(lastUserContent(studio.bodies[1])).split('Author request:\n').at(-1)).toBe(
+    'Title and list companies\n\nComplete only the unfinished work. Keep these applied changes: Set the title to “Annual revenue”.',
+  );
+  await expect.element(studio.log.getByRole('button', { name: share })).not.toBeInTheDocument();
+});
+
+it('Keep rows off closes the offer without a generic retry', async () => {
+  const studio = await panel([() => modelTools([rowsCall, rowsCall])]);
+  await send(studio, 'List companies');
+  await studio.log.getByRole('button', { name: 'Keep rows off' }).click();
+  await expect
+    .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
+    .toHaveTextContent(
+      `${needsRows}Nothing was changed.DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.`,
+    );
+  await expect
+    .element(studio.log.getByRole('button', { name: /retry|try again|keep rows off/i }))
+    .not.toBeInTheDocument();
+  expect(studio.bodies).toHaveLength(1);
+});
+
+it('gives the workspace reason without offering a share or retry', async () => {
+  const { server, studio } = await setup({ sendRows: false });
+  const frames = (await modelTools([rowsCall, rowsCall]).text())
+    .split('\n\n')
+    .filter(Boolean)
+    .map((frame) => `${frame}\n\n`);
+  await server.provider.queue(CHAT, { frames });
+  await open(studio);
+  await send(studio, 'List companies');
+  await expect
+    .element(studio.getByRole('article', { name: 'Assistant reply' }))
+    .toHaveTextContent(
+      'Your workspace does not send rows.DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.',
+    );
+  await expect
+    .element(
+      studio.getByRole('log').getByRole('button', { name: /retry|try again|keep rows off/i }),
+    )
+    .not.toBeInTheDocument();
 });

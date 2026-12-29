@@ -32,18 +32,26 @@ export function ResumeFindData({ request, onResume, onDiscard }: ResumeFindDataP
   );
 }
 
+/** Explains why the author needs to ask again on this device. */
+export const MISSING_QUESTION =
+  'This browser does not have your original question. Choose a dataset and ask again.';
+
 /** Points a draft whose search could not be restored at a fresh search or an import. */
-export function SearchAgain({ href }: { href: string }): JSX.Element {
+export function SearchAgain({ href }: { href?: string }): JSX.Element {
   return (
     <section aria-label="Data search unavailable" className="flex flex-col gap-2 p-8">
       <h2 className="type-headline-small text-ink">This chart is waiting for data</h2>
-      <p className="type-body-large max-w-measure text-ink-2">
-        Paste a table or choose Import data to fill this chart. Searching public data starts a
-        separate chart.
-      </p>
-      <div className="flex gap-2">
-        <Button href={href}>Search public data</Button>
-      </div>
+      {href && (
+        <>
+          <p className="type-body-large max-w-measure text-ink-2">{MISSING_QUESTION}</p>
+          <p className="type-body-large max-w-measure text-ink-2">
+            You can also paste a table or choose Import data to fill this chart.
+          </p>
+          <div className="flex gap-2">
+            <Button href={href}>Search public data</Button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

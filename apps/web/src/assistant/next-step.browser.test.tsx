@@ -56,6 +56,7 @@ it('Use this data clears the composer and leaves the empty chat guidance', async
   await expect.element(use).toBeEnabled();
   await request.fill('Only rents in 2025');
   await expect.element(request).toHaveValue('Only rents in 2025');
+  await panel.getByRole('button', { name: 'Use reviewed request', exact: true }).click();
   await use.click();
   await expect
     .element(
@@ -211,7 +212,9 @@ it('empty guidance disappears after Send and stays absent for a restored convers
   if (!empty) throw new Error('Expected empty chart');
   location.hash = `#/chart/${empty.id}/data`;
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  await expect
+    .element(panel.getByText('This chart is waiting for data.', { exact: true }))
+    .toBeVisible();
   await expect.element(next).not.toBeInTheDocument();
   expect(model.bodies).toEqual(sent);
 });
