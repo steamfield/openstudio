@@ -4,6 +4,7 @@ import { type ClipboardEvent, type FormEvent, useEffect, useEffectEvent, useStat
 import { ListBox } from 'react-aria-components';
 import { FIND_QUERY_LIMIT, formatAppRoute } from '../app/routes';
 import { useThemeStore } from '../app/StoreProvider';
+import { OpenDataKeyForm, OpenDataWait } from '../assistant/keys/OpenDataKeyForm';
 import { createOpenDataClient, type DatasetSummary } from '../opendata/client';
 import {
   CONNECT_FAILED_BODY,
@@ -87,15 +88,23 @@ export function FindDataScreen({ projectId, query, cache }: FindDataScreenProps)
       await search(question);
     },
     onReturn(resume) {
-      if (resume.surface === 'search') setText(resume.question);
+      if (resume.surface !== 'search') return;
+      lastQuestion.current = resume.question;
+      setText(resume.question);
+      return resume;
     },
   });
   const runQuery = useEffectEvent((value: string | undefined) => {
     setText(value ?? '');
     clearFailure();
     connect.clearStatus();
-    if (value && !connect.finishing) void restore(value);
-    else if (!value) reset();
+    if (connect.finishing) {
+      lastQuestion.current = value ?? '';
+      return;
+    }
+    connect.cancel();
+    if (value) void restore(value);
+    else reset();
   });
   useEffect(() => {
     runQuery(query);
@@ -108,6 +117,7 @@ export function FindDataScreen({ projectId, query, cache }: FindDataScreenProps)
     if (!next) return;
     const hash = formatAppRoute({ name: 'new', view: 'find', q: next, projectId });
     clearFailure();
+    connect.cancel();
     connect.clearStatus();
     void search(next);
     if (location.hash !== hash) location.hash = hash;
@@ -257,6 +267,9 @@ function FindDataStatus({
   /** The new-chart screen Use your own data returns to, keeping the destination project. */
   ownData: string;
 }) {
+  const [pasting, setPasting] = useState(false);
+  const canConnect = status.kind === 'signupRequired' || status.kind === 'disconnected';
+  const denied = connect.notice && !connect.line;
   return (
     <output
       aria-live={
@@ -298,7 +311,7 @@ function FindDataStatus({
           </Button>
         </div>
       )}
-      {status.kind === 'signupRequired' && (
+      {status.kind === 'signupRequired' && !connect.waiting && (
         <Notice
           title={SIGNUP_REQUIRED_TITLE}
           isLive={false}
@@ -311,7 +324,7 @@ function FindDataStatus({
           {SIGNUP_REQUIRED_BODY}
         </Notice>
       )}
-      {status.kind === 'disconnected' && (
+      {status.kind === 'disconnected' && !connect.waiting && (
         <Notice
           tone="warning"
           title={OPENDATA_DISCONNECTED_TITLE}
@@ -346,12 +359,24 @@ function FindDataStatus({
         </Notice>
       )}
       {connect.finishing && <p>Finishing OpenData connection</p>}
-      {connect.waiting && (
-        <div>
-          <p>Waiting for OpenData</p>
-          <Button onPress={connect.cancel}>Cancel</Button>
-        </div>
+      {connect.waiting ? (
+        <OpenDataWait connect={connect} onPaste={() => setPasting(true)} />
+      ) : (
+        !connect.finishing &&
+        (connect.blocked ||
+          connect.error ||
+          denied ||
+          (pasting && (canConnect || status.kind === 'idle'))) && (
+          <Disclosure
+            label="Paste a key instead"
+            isExpanded={pasting}
+            onExpandedChange={setPasting}
+          >
+            <OpenDataKeyForm connect={connect} />
+          </Disclosure>
+        )
       )}
+      {denied && !canConnect && <Button onPress={() => void connect.start()}>Connect again</Button>}
       {connect.blocked && (
         <Button onPress={() => void connect.sameTab()}>Connect in this tab</Button>
       )}

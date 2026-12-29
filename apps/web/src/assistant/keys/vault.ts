@@ -5,7 +5,8 @@
 
 import { PROVIDER_IDS, type ProviderId } from '@openstudio/assistant/provider-id';
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
-import { KEYS_DATABASE, KEYS_STORE } from './vault-names';
+import { type KeyAttempt, replaceOpenDataRecord } from './open-data-write';
+import { KEYS_DATABASE, KEYS_STORE, rememberAllowed } from './vault-names';
 
 /** Describes a connected provider without exposing its key. */
 export interface KeyLine {
@@ -34,7 +35,9 @@ const OPENDATA_RECORD = 'opendata';
 /** The record id of a stored key: a model provider, or the OpenData key. */
 type StoredKeyId = ProviderId | typeof OPENDATA_RECORD;
 
-interface EncryptedKey {
+/** The encrypted payload and metadata kept for a remembered key. */
+export interface EncryptedKey {
+  connectedAt?: number;
   provider: StoredKeyId;
   label: string;
   iv: Uint8Array<ArrayBuffer>;
@@ -43,7 +46,8 @@ interface EncryptedKey {
   email?: string;
 }
 
-interface KeyDatabase extends DBSchema {
+/** The IndexedDB stores shared by the key readers and writers. */
+export interface KeyDatabase extends DBSchema {
   keys: { key: StoredKeyId; value: EncryptedKey };
   crypto: { key: string; value: CryptoKey };
 }
@@ -54,10 +58,11 @@ const MINIMUM_LABEL_LENGTH = 12;
 const STORAGE_UNAVAILABLE =
   'This browser can’t remember keys here. Keep the key for this tab only.';
 const SHARED_ORIGIN = 'This address is shared with other sites, so keys can’t be remembered here.';
+/** The format shared by pasted keys and consent responses. */
 export const OPENDATA_KEY_FORMAT = /^od_live_[A-Za-z0-9]{32}$/;
 const NOT_AN_OPENDATA_KEY = 'That doesn’t look like an OpenData key. It starts with od_live_.';
 const sessionKeys = new Map<ProviderId, KeptKey>();
-let sessionOpenDataKey: KeptOpenDataKey | null = null;
+let sessionOpenDataKey: { kept: KeptOpenDataKey; connectedAt: number } | null = null;
 
 function isProviderId(id: string): id is ProviderId {
   return PROVIDER_IDS.some((supported) => supported === id);
@@ -81,11 +86,8 @@ export function keyLabel(key: string): string {
   return key.length < MINIMUM_LABEL_LENGTH ? '••••' : `••••${key.slice(-4)}`;
 }
 
-/** Returns whether the hostname permits remembering keys outside a shared GitHub Pages origin. */
-export function rememberAllowed(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/\.$/, '');
-  return host !== 'github.io' && !host.endsWith('.github.io');
-}
+/** Whether this origin can remember keys. */
+export { rememberAllowed } from './vault-names';
 
 async function accessStorage<T>(access: () => Promise<T>): Promise<T> {
   try {
@@ -230,20 +232,19 @@ export async function getKey(provider: ProviderId): Promise<KeptKey | null> {
   );
 }
 
-async function rememberKey(
+async function encryptKey(
+  db: IDBPDatabase<KeyDatabase>,
   identity: Pick<EncryptedKey, 'provider' | 'label' | 'baseUrl' | 'email'>,
   key: string,
-): Promise<void> {
-  await withDatabase(async (db) => {
-    const storedKey = await encryptionKey(db);
-    const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
-    const ciphertext = await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv },
-      storedKey,
-      new TextEncoder().encode(key),
-    );
-    await accessStorage(() => db.put(KEYS_STORE, { ...identity, iv, ciphertext }));
-  });
+): Promise<EncryptedKey> {
+  const storedKey = await encryptionKey(db);
+  const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    storedKey,
+    new TextEncoder().encode(key),
+  );
+  return { ...identity, iv, ciphertext };
 }
 
 function deleteRememberedKey(id: StoredKeyId): Promise<void> {
@@ -274,7 +275,10 @@ export async function keepKey(
   );
   if (options.remember) {
     const { remembered: _remembered, ...identity } = line;
-    await rememberKey(identity, trimmed);
+    await withDatabase(async (db) => {
+      const encrypted = await encryptKey(db, identity, trimmed);
+      await accessStorage(() => db.put(KEYS_STORE, encrypted));
+    });
     sessionKeys.delete(provider);
   } else {
     sessionKeys.set(provider, { ...line, key: trimmed });
@@ -322,15 +326,46 @@ export interface OpenDataKeyLine {
 /** The kept OpenData key, for a request to OpenData. */
 type KeptOpenDataKey = OpenDataKeyLine & { key: string };
 
+/** A more recent connection already owns the vault slot. */
+export class AlreadyConnectedError extends Error {
+  override name = 'AlreadyConnectedError';
+  constructor() {
+    super('OpenData is already connected.');
+  }
+}
+
+async function writeOpenDataKey(key: string, line: OpenDataKeyLine, attempt: KeyAttempt) {
+  const newerInTab = () =>
+    sessionOpenDataKey !== null && sessionOpenDataKey.connectedAt > attempt.startedAt;
+  const replace = () =>
+    withDatabase(async (db) => {
+      const record = line.remembered
+        ? await encryptKey(
+            db,
+            { provider: OPENDATA_RECORD, label: line.label, email: line.email },
+            key,
+          )
+        : undefined;
+      return accessStorage(() => replaceOpenDataRecord(db, record, attempt, newerInTab));
+    });
+  const outcome = line.remembered ? await replace() : await optionalStorage(replace, Date.now());
+  if (outcome === 'canceled' || !attempt.current())
+    throw new DOMException('Canceled', 'AbortError');
+  if (outcome === 'newer' || newerInTab()) throw new AlreadyConnectedError();
+  sessionOpenDataKey = line.remembered ? null : { kept: { ...line, key }, connectedAt: outcome };
+}
+
 /**
  * Keeps the author's OpenData key for this tab, or remembers it encrypted on this device.
  * It's stored apart from provider keys and never listed by `keyLines()`.
+ * @throws AlreadyConnectedError when another connection finished after this one started.
+ * @throws DOMException (AbortError) when the attempt ended before the write.
  * @throws KeyStorageError When the key isn't an OpenData key, the origin is shared, or remembering is unavailable.
  * @throws DOMException When WebCrypto cannot encrypt the key.
  */
 export async function keepOpenDataKey(
   key: string,
-  options: { remember: boolean; hostname?: string; email?: string },
+  options: { remember: boolean; hostname?: string; email?: string; attempt?: KeyAttempt },
 ): Promise<OpenDataKeyLine> {
   const trimmed = typeof key === 'string' ? key.trim() : '';
   if (!OPENDATA_KEY_FORMAT.test(trimmed)) throw new KeyStorageError(NOT_AN_OPENDATA_KEY);
@@ -340,13 +375,8 @@ export async function keepOpenDataKey(
     remembered: options.remember,
     ...(options.email ? { email: options.email } : {}),
   };
-  if (options.remember) {
-    await rememberKey({ provider: OPENDATA_RECORD, label: line.label, email: line.email }, trimmed);
-    sessionOpenDataKey = null;
-  } else {
-    sessionOpenDataKey = { ...line, key: trimmed };
-    await optionalStorage(() => deleteRememberedKey(OPENDATA_RECORD), undefined);
-  }
+  const attempt = options.attempt ?? { startedAt: Date.now(), current: () => true };
+  await writeOpenDataKey(trimmed, line, attempt);
   return line;
 }
 
@@ -355,7 +385,7 @@ export async function keepOpenDataKey(
  * An undecryptable record is removed and logged once; unavailable storage counts as no key.
  */
 export async function getOpenDataKey(): Promise<KeptOpenDataKey | null> {
-  if (sessionOpenDataKey) return { ...sessionOpenDataKey };
+  if (sessionOpenDataKey) return { ...sessionOpenDataKey.kept };
   const remembered = await optionalStorage(
     () => withDatabase((db) => readRememberedKey(db, OPENDATA_RECORD)),
     null,

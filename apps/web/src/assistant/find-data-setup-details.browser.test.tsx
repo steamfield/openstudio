@@ -202,10 +202,10 @@ it('shows the read-only explanation once when OpenData asks a connected account 
   ).toEqual(['This chart is read-only in this tab.']);
 });
 
-it('keeps pasted rows after connecting a pending OpenData popup', async () => {
+it('pasting rows cancels the pending OpenData popup and keeps the rows', async () => {
   await findDataKeys({ openData: false });
   const model = stubFindDataModel([]);
-  stubOpenData({
+  const network = stubOpenData({
     '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
     '/v1/auth/app-keys': connectedResponse,
   });
@@ -213,7 +213,14 @@ it('keeps pasted rows after connecting a pending OpenData popup', async () => {
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
-  await expect.element(panel.getByText('Waiting for OpenData', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      panel.getByText(
+        'Finish connecting in the OpenData window. If you closed it, open it again or paste a key.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
   await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
   await studio
     .getByRole('dialog', { name: 'Start with your data' })
@@ -223,9 +230,8 @@ it('keeps pasted rows after connecting a pending OpenData popup', async () => {
     .element(panel.getByRole('region', { name: 'Find data steps' }))
     .not.toBeInTheDocument();
   await popup.reply();
-  await expect
-    .element(panel.getByText('Connected to OpenData as author@example.com', { exact: true }))
-    .toBeVisible();
+  await expect.poll(popup.isClosed).toBe(true);
+  expect(network.requests.map(({ path }) => path)).toEqual(['/v1/discover/batch']);
   await expect
     .element(panel.getByRole('region', { name: 'Find data steps' }))
     .not.toBeInTheDocument();

@@ -58,7 +58,14 @@ test('Sign up free connects at the cap and reruns the last search with its key, 
   expect(await datasetNames(studio)).toEqual(['BLS Consumer Price Index']);
   await search(studio, 'rent by state');
   await studio.getByRole('button', { name: 'Sign up free', exact: true }).click();
-  await expect.element(studio.getByText('Waiting for OpenData', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      studio.getByText(
+        'Finish connecting in the OpenData window. If you closed it, open it again or paste a key.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
   await popup.reply();
   expect(await datasetNames(studio)).toEqual(['BLS Consumer Price Index']);
   exchange.resolve(connectedResponse());
@@ -251,3 +258,29 @@ test.each(['blocked', 'denied'] as const)(
       );
   },
 );
+
+test('a damaged saved question falls back to the search in the address', async () => {
+  await forgetOpenDataKey();
+  onTestFinished(forgetOpenDataKey);
+  const { requests } = stubOpenData({
+    [DISCOVER]: () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/auth/app-keys': connectedResponse,
+  });
+  savedOpenDataReturn();
+  sessionStorage.setItem(CONNECT_RESUME, '{');
+  const studio = await renderStudio({ hash: '#/new/find?q=rent%20by%20state' });
+  await searchStatus(studio).getByRole('button', { name: 'Details' }).click();
+  await expect
+    .element(
+      studio.getByText('The saved OpenData request could not be read. Start again.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(studio.getByRole('textbox', SEARCH_BOX)).toHaveValue('rent by state');
+  expect(await datasetNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
+  expect(requests.map(({ headers, body }) => [headers.authorization, body])).toEqual([
+    [undefined, { code: 'returned-code', code_verifier: 'a'.repeat(43) }],
+    [`Bearer ${OD_KEY}`, { queries: ['rent by state'], limit_per_query: 10 }],
+  ]);
+});

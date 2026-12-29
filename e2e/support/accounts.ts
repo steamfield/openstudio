@@ -36,14 +36,14 @@ async function signIn(origin: string, accounts: Accounts, context: BrowserContex
   }
 }
 
-/** Per-test accounts server; the built assets and entry come from local-assets global setup.
+/** Starts the accounts server with the local build or the standalone editor build.
  * @throws Process, filesystem, HTTP or browser errors when a fixture cannot complete.
  */
 export const test = base.extend<{ accounts: AccountsServer }>({
   accounts: async ({}, use) => {
-    const assets = process.env.OPENSTUDIO_TEST_ASSETS;
+    const assets = process.env.OPENSTUDIO_TEST_ASSETS ?? process.env.STUDIO_TEST_DIST;
     const entry = process.env.OPENSTUDIO_TEST_SERVER;
-    if (!assets || !entry) throw new Error('The accounts fixture needs the local project build.');
+    if (!assets) throw new Error('The accounts fixture needs the built editor.');
     const server = await startLocalServer(undefined, { assets, entry, accounts: true });
     try {
       const accounts = server.accounts;

@@ -3,7 +3,7 @@
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { ReplyChange, TranscriptEntry } from '@openstudio/core/assistant/transcript';
 import { formatRef, parseRef, refLabel } from '@openstudio/core/chart-ref';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
 import { changeSection } from '../editor/change-section';
@@ -64,12 +64,24 @@ export default function AssistantPanel({
       : undefined,
     save: () => editor.commandDeps.chart?.flush() ?? Promise.resolve(true),
     onReturn(resume) {
-      if (resume.surface === 'chart' && resume.chartId === editor.chartId)
-        session.findData(resume.request);
+      if (
+        resume.surface !== 'chart' ||
+        resume.chartId !== editor.chartId ||
+        session.view().findData
+      )
+        return;
+      session.findData(resume.request);
+      // Restoring a revision rebuilds its dataset summary from the open chart.
+      const request = session.view().findData?.request;
+      if (request) return { ...resume, request };
     },
     onConnected(resume) {
-      if (resume?.surface === 'chart' && resume.chartId === editor.chartId)
-        session.findData(resume.request);
+      if (
+        resume?.surface === 'chart' &&
+        resume.chartId === editor.chartId &&
+        session.view().findData?.request === resume.request
+      )
+        session.resumeFindData();
     },
   });
   const [openDataDisconnected, setOpenDataDisconnected] = useState(false);
@@ -87,8 +99,10 @@ export default function AssistantPanel({
       if (view.findData) session.findData(view.findData.request);
     }
   }, [openDataDisconnected, view.running, view.findData, session]);
-  const findingData = Boolean(view.findData);
-  const wasFindingData = useRef(findingData);
+  const search = view.findData?.request;
+  const findingData = Boolean(search);
+  const previousSearch = useRef(search);
+  const cancelOpenData = openData.cancel;
   const clearOpenDataStatus = openData.clearStatus;
   const [ordinaryDraft, setDraft] = useState('');
   const lastDataRequest = useRef<string | undefined>(undefined);
@@ -136,16 +150,19 @@ export default function AssistantPanel({
     setReviewDraft(undefined);
     setRequestFocusKey(crypto.randomUUID());
   }, [waiting]);
-  useEffect(() => {
-    if (wasFindingData.current && !findingData) {
-      clearOpenDataStatus();
+  useLayoutEffect(() => {
+    const previous = previousSearch.current;
+    previousSearch.current = search;
+    if (!previous || previous === search) return;
+    cancelOpenData();
+    clearOpenDataStatus();
+    if (!search) {
       setDraft('');
       setChecks(undefined);
       setReviewDraft(undefined);
       lastDataRequest.current = undefined;
     }
-    wasFindingData.current = findingData;
-  }, [findingData, clearOpenDataStatus]);
+  }, [search, cancelOpenData, clearOpenDataStatus]);
   const [showSent, setShowSent] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   const bottom = useStickToBottom({ initial: 'instant', resize: 'instant' });

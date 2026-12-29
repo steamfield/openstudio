@@ -2,7 +2,9 @@
  * The vault calls the OpenData connect hook makes. The hook imports this module on demand, so the
  * vault and its errors stay out of the chunks a chart or `#/new` loads before the author connects.
  */
+import type { KeyAttempt } from '../assistant/keys/open-data-write';
 import {
+  AlreadyConnectedError,
   forgetOpenDataKey,
   getOpenDataKey,
   KeyStorageError,
@@ -16,21 +18,29 @@ export function storageRefusal(cause: unknown): string | undefined {
   return cause instanceof KeyStorageError ? cause.message : undefined;
 }
 
-/**
- * Keeps a connected key, remembered where this origin allows it. When remembering is refused the
- * key is kept for this tab and the refusal is returned for the author to see.
- * @throws When keeping the key fails for any reason other than a storage refusal.
+/** Keeps a current connection, falling back to this tab if automatic remembering fails.
+ * @throws KeyStorageError for invalid input or a refused explicit remember choice.
+ * @throws DOMException if encryption fails or the attempt was canceled.
  */
 export async function keepConnectedKey(
   key: string,
   email: string,
-): Promise<{ kept: OpenDataKeyLine; refusal?: KeyStorageError }> {
-  const remember = rememberAllowed(location.hostname);
+  attempt: KeyAttempt,
+  remember?: boolean,
+): Promise<{ kept: OpenDataKeyLine; refusal?: KeyStorageError; notice?: string }> {
+  const save = (persist: boolean) => keepOpenDataKey(key, { remember: persist, email, attempt });
   try {
-    return { kept: await keepOpenDataKey(key, { remember, email }) };
+    try {
+      return { kept: await save(remember ?? rememberAllowed(location.hostname)) };
+    } catch (cause) {
+      if (!(cause instanceof KeyStorageError) || remember !== undefined) throw cause;
+      return { kept: await save(false), refusal: cause };
+    }
   } catch (cause) {
-    if (!(cause instanceof KeyStorageError)) throw cause;
-    return { kept: await keepOpenDataKey(key, { remember: false, email }), refusal: cause };
+    if (!(cause instanceof AlreadyConnectedError)) throw cause;
+    const kept = await getOpenDataKey();
+    if (!kept) throw new KeyStorageError('OpenData could not connect. Try again.', { cause });
+    return { kept, notice: cause.message };
   }
 }
 
