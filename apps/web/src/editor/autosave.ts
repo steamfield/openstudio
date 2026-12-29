@@ -344,6 +344,17 @@ function useLeaveSave(
   write: () => Promise<boolean>,
   hasUnsavedEdits: () => boolean,
 ): void {
+  // A reload can tear down the page before the pagehide write finishes.
+  useLayoutEffect(() => {
+    if (!session) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (latestState.current.access !== 'owner' || !hasUnsavedEdits()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [session, latestState, hasUnsavedEdits]);
   useEffect(() => {
     if (!session) return;
     return installLeaveGuard((proceed) => {

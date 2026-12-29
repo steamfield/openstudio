@@ -31,10 +31,12 @@ test('an own save keeps its editor undo step when its event arrives before the s
   await renameDocument(studio, 'Saved by this editor');
   await responseReady.promise;
   await event.promise;
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toHaveAccessibleDescription('Rename to “Saved by this editor”');
   release.resolve();
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
   await expectTooltip(studio, undo, /^Undo: rename to “Saved by this editor”$/);
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected an open chart.');

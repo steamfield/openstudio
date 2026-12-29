@@ -4,6 +4,7 @@ import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, test } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
+import { holdAutosave, runPendingAutosave, saveStatus } from '../test/autosave';
 import { storedTitle } from '../test/chart-lock';
 import {
   captureProjectDownload,
@@ -39,6 +40,18 @@ async function backToAllCharts(studio: Studio): Promise<void> {
     .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
     .toBeVisible();
 }
+
+test('refresh asks before losing an edit during the autosave delay and stops asking once saved', async () => {
+  const studio = await renderStudio();
+  const canLeave = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  expect(canLeave()).toBe(true);
+  holdAutosave();
+  await renameDocument(studio, 'Saving before refresh');
+  expect(canLeave()).toBe(false);
+  await runPendingAutosave(studio);
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+  expect(canLeave()).toBe(true);
+});
 
 test('going back to the library saves an edit whose autosave failed', async () => {
   const { studio, id } = await renameWithFailedSave('Saved on the way back');

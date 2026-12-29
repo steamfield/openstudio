@@ -161,8 +161,10 @@ test('losing the chart lock with an edit pending reports it unsaved and never wr
   await renameDocument(studio, 'Unsaved after lock loss');
   await expect.element(status).toMatchTextContent(/^Saving$/);
 
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
   await holdChartLock(route.id, true);
   await expect.element(studio.getByText(READ_ONLY_NOTICE, { exact: true })).toBeVisible();
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
   await expect.element(status).toMatchTextContent(/^Not saved$/);
   await expect
     .element(studio.getByRole('region', { name: 'Notification', exact: true }))
