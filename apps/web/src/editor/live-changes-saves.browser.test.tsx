@@ -79,9 +79,25 @@ test('unsaved edits survive an outside event and the next save reports the folde
   await expect
     .element(notice)
     .toHaveTextContent(
-      "This chart's file was changed outside this tab.Load the newer versionKeep this tab's version",
+      "This chart's file was changed outside this tab.Loading the latest chart discards this tab’s edits. Keeping this tab replaces the entire chart at revision 2.Load the newer versionKeep this tab's version",
     );
   expect(await studio.local?.readFile(path())).toBe(pretty(outside));
+  const newer = retitled(initial, 'Changed again');
+  await outsideWrite(studio, newer);
+  const keep = notice.getByRole('button', { name: "Keep this tab's version" });
+  await keep.click();
+  await expect
+    .element(notice)
+    .toHaveTextContent(
+      "This chart's file was changed outside this tab.Loading the latest chart discards this tab’s edits. Keeping this tab replaces the entire chart at revision 3.Load the newer versionKeep this tab's version",
+    );
+  expect(await studio.local?.readFile(path())).toBe(pretty(newer));
+  await keep.click();
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+  await expect.element(keep).not.toBeInTheDocument();
+  expect(await studio.local?.readFile(path())).toBe(
+    pretty(retitled(initial, 'Unsaved in this tab')),
+  );
 });
 
 test('a stopped edit saves after reconnect with no new edit and clears the stopped notice', async () => {

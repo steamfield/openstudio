@@ -75,10 +75,14 @@ export interface ChartSession {
   }): () => void;
   /** Saves when the revision still matches; null clears the assistant record, undefined keeps it. */
   save(project: StudioProject, assistant?: AssistantRecord | null): Promise<SaveResult>;
-  /** Saves against the reported conflict revision, or the live revision before any conflict.
-   * A stopped attempt retains that revision; null clears the assistant record, undefined keeps it.
+  /** Saves against the revision the author approved, even if a later save found a new conflict.
+   * Without an explicit revision, uses the last conflict or the live revision before any conflict.
    */
-  overwrite(project: StudioProject, assistant?: AssistantRecord | null): Promise<SaveResult>;
+  overwrite(
+    project: StudioProject,
+    assistant?: AssistantRecord | null,
+    approvedRevision?: number,
+  ): Promise<SaveResult>;
   /**
    * The store revision this tab last saved or reloaded: the one its open project was acknowledged
    * at once no save is pending. Publishing names it so the server builds exactly what this tab saw.
@@ -358,6 +362,7 @@ export function createChartSession(
     project: StudioProject,
     overwrite: boolean,
     assistant = deps.assistant?.(),
+    approvedRevision = conflictRevision,
   ): Promise<SaveResult> {
     const completion = pending?.completion ?? Promise.withResolvers<SaveResult>();
     // An explicit keep still applies when a newer edit replaces its queued snapshot.
@@ -365,7 +370,7 @@ export function createChartSession(
       project,
       assistant: assistant === undefined ? undefined : structuredClone(assistant),
       overwrite: overwrite || (pending?.overwrite ?? false),
-      overwriteRevision: overwrite ? conflictRevision : pending?.overwriteRevision,
+      overwriteRevision: overwrite ? approvedRevision : pending?.overwriteRevision,
       completion,
     };
     if (!inFlight) void drain();
@@ -405,7 +410,8 @@ export function createChartSession(
       };
     },
     save: (project, assistant) => queue(project, false, assistant),
-    overwrite: (project, assistant) => queue(project, true, assistant),
+    overwrite: (project, assistant, approvedRevision) =>
+      queue(project, true, assistant, approvedRevision),
     revision: () => revision,
   };
 }

@@ -87,6 +87,7 @@ export const overlayReducers = {
   saveSucceeded: (state) => ({
     ...state,
     saveStatus: 'saved',
+    conflictRevision: null,
     saveFailureKind: null,
     unsavedSince: null,
     notice: state.notice?.source === 'conflict' ? null : state.notice,
@@ -94,6 +95,7 @@ export const overlayReducers = {
   saveConflicted: (state, { location, current }) => ({
     ...state,
     saveStatus: 'conflict',
+    conflictRevision: current.revision,
     saveFailureKind: null,
     notice: { tone: 'danger', message: conflictTitle(location, current), source: 'conflict' },
   }),

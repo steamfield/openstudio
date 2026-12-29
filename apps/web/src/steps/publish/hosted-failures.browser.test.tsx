@@ -106,7 +106,7 @@ test('a colleague’s save that lands before Publish shows the conflict notice',
   await expect
     .element(studio.getByRole('alert'))
     .toMatchTextContent(
-      /^This chart was changed by someone else\.Load the newer versionKeep this tab's version$/,
+      /^This chart was changed by someone else\.Loading the latest chart discards this tab’s edits\. Keeping this tab replaces the entire chart at revision 2\.Load the newer versionKeep this tab's version$/,
     );
   await expect.element(publishButton(studio)).toBeVisible();
   expect(await serverPublication(server)).toMatchObject({ published: false, version: 0 });

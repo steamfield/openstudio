@@ -51,7 +51,7 @@ test('a conflicting save in this browser names another tab and keeps both choice
     .element(notice.getByRole('alert'))
     .toMatchTextContent(
       wholeText(
-        "This chart was changed in another tab.Load the newer versionKeep this tab's version",
+        "This chart was changed in another tab.Loading the latest chart discards this tab’s edits. Keeping this tab replaces the entire chart at revision 2.Load the newer versionKeep this tab's version",
       ),
     );
   expect(

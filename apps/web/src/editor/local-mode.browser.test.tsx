@@ -122,7 +122,7 @@ test.each(['keep', 'reload'] as const)(
     await expect
       .element(notice.getByRole('alert'))
       .toHaveTextContent(
-        "This chart's file was changed outside this tab.Load the newer versionKeep this tab's version",
+        "This chart's file was changed outside this tab.Loading the latest chart discards this tab’s edits. Keeping this tab replaces the entire chart at revision 2.Load the newer versionKeep this tab's version",
       );
     await expect.element(saveStatus(studio)).toHaveTextContent('Not saved');
     const conflictText = (await notice.findElement()).textContent;
@@ -155,7 +155,7 @@ test.each(['keep', 'reload'] as const)(
       ),
     );
     expect(conflictText).toBe(
-      "This chart's file was changed outside this tab.Load the newer versionKeep this tab's version",
+      "This chart's file was changed outside this tab.Loading the latest chart discards this tab’s edits. Keeping this tab replaces the entire chart at revision 2.Load the newer versionKeep this tab's version",
     );
   },
 );

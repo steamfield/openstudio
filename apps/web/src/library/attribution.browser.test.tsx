@@ -177,7 +177,9 @@ test('conflict notices name the saved editor and time, including after Bea renam
     // that error's page snapshot competes with the save under load.
     await expect
       .poll(() => notice.query()?.textContent)
-      .toBe(`${name} changed this chart at ${time}.Load the newer versionKeep this tab's version`);
+      .toBe(
+        `${name} changed this chart at ${time}.Loading the latest chart discards this tab’s edits. Keeping this tab replaces the entire chart at revision ${current.revision}.Load the newer versionKeep this tab's version`,
+      );
     await notice.getByRole('button', { name: 'Load the newer version', exact: true }).click();
     await expect.element(preview(studio).getByText(saved, { exact: true })).toBeVisible();
     await expect.element(notice).not.toBeInTheDocument();

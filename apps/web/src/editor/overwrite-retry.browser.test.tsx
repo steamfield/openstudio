@@ -139,11 +139,13 @@ test.each(['autosave', 'reconnect'] as const)(
       body: serializeProject(outside),
     });
     expect(written.status).toBe(200);
-    const { updatedAt } = await written.json();
+    const { updatedAt, revision } = await written.json();
     const conflictText = `Bea changed this chart at ${new Intl.DateTimeFormat(undefined, {
       hour: '2-digit',
       minute: '2-digit',
-    }).format(updatedAt)}.Load the newer versionKeep this tab's version`;
+    }).format(
+      updatedAt,
+    )}.Loading the latest chart discards this tab’s edits. Keeping this tab replaces the entire chart at revision ${revision}.Load the newer versionKeep this tab's version`;
     await server.signIn(server.accounts.admin.email);
     if (retry === 'reconnect') network.reconnect.resolve();
     else window.dispatchEvent(new PageTransitionEvent('pagehide'));

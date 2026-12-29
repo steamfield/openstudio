@@ -92,6 +92,7 @@ it('records folder conflict copy from the save location', () => {
   ).toEqual({
     ...state,
     saveStatus: 'conflict',
+    conflictRevision: current.revision,
     saveFailureKind: null,
     notice: {
       tone: 'danger',
@@ -168,6 +169,7 @@ it('names the member from conflict metadata and clears the notice when another c
   expect(conflicted).toEqual({
     ...state,
     saveStatus: 'conflict',
+    conflictRevision: current.revision,
     saveFailureKind: null,
     notice: { tone: 'danger', source: 'conflict', message: `Bea changed this chart at ${time}.` },
   });

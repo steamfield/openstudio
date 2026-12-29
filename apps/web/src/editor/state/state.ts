@@ -152,6 +152,8 @@ export interface EditorState {
   autosaveArmed: boolean;
   /** The chart's save state as the top bar shows it. */
   saveStatus: SaveStatus;
+  /** The revision shown for a whole-chart overwrite, even while another notice is visible. */
+  conflictRevision: number | null;
   /** Whether the served store has stopped accepting requests. */
   storeStopped: boolean;
   /** Whether the stopped save needs a new accounts session. */
@@ -262,6 +264,7 @@ export function initialEditorState(width: number = DEFAULT_CHART_WIDTH): EditorS
     assistantRequest: null,
     autosaveArmed: false,
     saveStatus: 'idle',
+    conflictRevision: null,
     storeStopped: false,
     signedOut: false,
     saveFailureKind: null,
@@ -449,6 +452,7 @@ function openedProject(
     storeStopped: false,
     signedOut: false,
     saveStatus: 'saved',
+    conflictRevision: null,
     saveFailureKind: null,
     unsavedSince: null,
     unavailableReason,
@@ -475,7 +479,7 @@ const documentReducers = {
               // Equal outside projects must still become the saved snapshot autosave tracks.
               present: project,
             },
-      notice: state.notice?.refusal ? null : state.notice,
+      notice: state.notice?.refusal || state.notice?.source === 'conflict' ? null : state.notice,
       patch: null,
       assistantRequest: null,
       markedChange: null,
@@ -483,6 +487,7 @@ const documentReducers = {
       focusRequest: null,
       dialog: state.dialog === 'fix' ? null : state.dialog,
       saveStatus: 'saved',
+      conflictRevision: null,
       saveFailureKind: null,
       unsavedSince: null,
       autosaveArmed: false,

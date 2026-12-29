@@ -256,7 +256,9 @@ function useChartSave(
 
       if (currentSession.current === session) dispatch({ type: 'saveScheduled' });
       const completion = (
-        replacesConflict ? session.overwrite(project) : session.save(project)
+        replacesConflict && latestState.current.conflictRevision !== null
+          ? session.overwrite(project, undefined, latestState.current.conflictRevision)
+          : session.save(project)
       ).then((saved) => {
         const latest = writing.current?.completion === completion;
         // An attach that landed during the write moved it onto the attached project, which

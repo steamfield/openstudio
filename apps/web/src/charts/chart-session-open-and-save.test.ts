@@ -108,6 +108,22 @@ it('reports a concurrent save as conflict and leaves the other tab’s record in
   expect(await store.get(id)).toEqual({ meta: current, body: change.body });
 });
 
+it('keeps the approved revision even if another save discovers a newer conflict', async () => {
+  const { store, opened } = await readyChart();
+  const session = createChartSession(store, opened, undefined, { kind: 'browser' });
+  const shown = await store.put(chartFixture(id, { title: 'First outside edit' }));
+  const mine = titledChart('My edit');
+  expect(await session.save(mine)).toEqual({ status: 'conflict', current: shown });
+  const latest = chartFixture(id, { title: 'Next outside edit' });
+  const current = await store.put(latest);
+  expect(await session.save(mine)).toEqual({ status: 'conflict', current });
+  expect(await session.overwrite(mine, undefined, shown.revision)).toEqual({
+    status: 'conflict',
+    current,
+  });
+  expect(await store.get(id)).toEqual({ meta: current, body: latest.body });
+});
+
 it('overwrites a live chart using its latest revision', async () => {
   const { store, opened } = await readyChart();
   const session = createChartSession(store, opened, undefined, { kind: 'browser' });

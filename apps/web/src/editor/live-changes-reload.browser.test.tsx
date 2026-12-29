@@ -250,7 +250,7 @@ test('an outside write loses no LiveInput frame racing the autosave debounce and
   await expect
     .element(studio.getByRole('region', { name: 'Notification' }))
     .toHaveTextContent(
-      "This chart's file was changed outside this tab.Load the newer versionKeep this tab's version",
+      "This chart's file was changed outside this tab.Loading the latest chart discards this tab’s edits. Keeping this tab replaces the entire chart at revision 3.Load the newer versionKeep this tab's version",
     );
   await expect.element(description).toHaveValue('Last frame must survive');
 });

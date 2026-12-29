@@ -86,7 +86,10 @@ function ConflictNotice(): JSX.Element {
           <Button onPress={() => resolveConflict('keep')}>Keep this tab's version</Button>
         </>
       }
-    />
+    >
+      Loading the latest chart discards this tab’s edits. Keeping this tab replaces the entire chart
+      at revision {state.conflictRevision}.
+    </Notice>
   );
 }
 

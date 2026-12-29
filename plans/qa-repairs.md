@@ -16,11 +16,13 @@ Error model: refuse ambiguous writes, keep the user's draft available, retain ex
 
 ## Contracts (scaffold commit)
 
-Existing feature boundaries only. No shared interfaces to change. Independent browser regressions use renderStudio. Each lane owns its feature tests to extend alongside the current cases per .claude/rules/testing.md. Entry points and test cases below. For every changed case, run alone, show red before green and state the product mutation caught. Use rr, with timeouts. Read AGENTS.md, .claude/rules/testing.md, docs/test-map.md, DESIGN.md, ce:writing-tests and applicable references.
+The editor passes the conflict revision it displayed through ChartSession.overwrite. No storage or wire changes. Independent browser regressions use renderStudio. Each lane owns its feature tests to extend alongside the current cases per .claude/rules/testing.md. Entry points and test cases below. For every changed case, run alone, show red before green and state the product mutation caught. Use rr, with timeouts. Read AGENTS.md, .claude/rules/testing.md, docs/test-map.md, DESIGN.md, ce:writing-tests and applicable references.
 
 ## Phases
 
 ### Phase 1: Protect edits and clarify what crosses chart boundaries
+
+Scaffold: 51fda3ab850117536c4dd97323f3e2b9b97cee77
 
 Demo: Run local mode with a chart, change source rows over MCP during typing, refresh during Saving, inspect a comparison, download a chart, and reimport a backup.
 
@@ -32,10 +34,10 @@ Inline work and test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/steps/data/DataGrid.tsx, apps/web/src/steps/data/grid/, apps/web/src/steps/data/grid.browser.test.tsx, apps/web/src/steps/data/cell-errors.browser.test.tsx, apps/web/src/steps/data/DataStep.tsx, apps/web/src/editor/live-grid.browser.test.tsx | editor/autosave.ts | grid and live changes | opus | pending | | An outside change cannot retarget a draft |
-| b | M | apps/web/src/library/ImportProjects.tsx, apps/web/src/library/BackupStrip.tsx, apps/web/src/library/LibraryScreen.tsx, apps/web/src/library/useLibraryBackup.ts, apps/web/src/library/backup.test-support.tsx, apps/web/src/library/backup-projects.browser.test.tsx, apps/web/src/library/backup-themes.browser.test.tsx, e2e/backup.spec.ts, e2e/support/backup.ts, e2e/social-sizes.spec.ts, e2e/theme-files.spec.ts, apps/site/src/demo/editor-look/DatasetDetail.tsx, apps/site/src/demo/editor-look/DatasetDetail.browser.test.tsx, apps/web/src/opendata/, apps/web/src/library/FindDataScreen.browser.test.tsx, apps/web/src/library/NewChartScreen.browser.test.tsx | charts/import-projects.ts | library and public data | opus | pending | | Copies and waiting drafts are explicit |
-| c | M | apps/web/src/editor/DocumentMenu.tsx, apps/web/src/editor/document-menu.browser.test.tsx, apps/web/src/editor/commands/commands.ts, apps/web/src/editor/editor-notice.browser.test.tsx, apps/web/src/editor/notice-tone.browser.test.tsx, apps/web/src/test/data-step.ts, apps/web/src/library/library-download.ts, apps/web/src/library/LibraryScreen.browser.test.tsx, apps/web/src/charts/project-filename.ts, apps/web/src/charts/project-filename.test.ts, apps/web/src/steps/publish/ImageSection.tsx, apps/web/src/steps/publish/ImageSection.browser.test.tsx, apps/web/src/steps/publish/ImageSectionMeasurement.browser.test.tsx, apps/web/src/steps/data/DataToolbar.tsx, apps/web/src/steps/data/columns.browser.test.tsx | editor/commands/image-export.ts | downloads and rename | opus | pending | | Names, CSV scope and SVG size are clear |
-| d | M | apps/web/src/steps/visualize/, apps/web/src/editor/canvas/ | chart-type/ValuesPicker.tsx | first preview | opus | pending | | Authors see the plotted value and comparison route |
+| a | M | apps/web/src/steps/data/DataGrid.tsx, apps/web/src/steps/data/grid/, apps/web/src/steps/data/grid.browser.test.tsx, apps/web/src/steps/data/cell-errors.browser.test.tsx, apps/web/src/steps/data/DataStep.tsx, apps/web/src/editor/live-grid.browser.test.tsx | editor/autosave.ts | grid and live changes | opus | running | deliver/qa-repairs-1a | An outside change cannot retarget a draft |
+| b | M | apps/web/src/library/ImportProjects.tsx, apps/web/src/library/BackupStrip.tsx, apps/web/src/library/LibraryScreen.tsx, apps/web/src/library/useLibraryBackup.ts, apps/web/src/library/backup.test-support.tsx, apps/web/src/library/backup-projects.browser.test.tsx, apps/web/src/library/backup-themes.browser.test.tsx, e2e/backup.spec.ts, e2e/support/backup.ts, e2e/social-sizes.spec.ts, e2e/theme-files.spec.ts, apps/site/src/demo/editor-look/DatasetDetail.tsx, apps/site/src/demo/editor-look/DatasetDetail.browser.test.tsx, apps/web/src/opendata/, apps/web/src/library/FindDataScreen.browser.test.tsx, apps/web/src/library/NewChartScreen.browser.test.tsx | charts/import-projects.ts | library and public data | opus | running | deliver/qa-repairs-1b | Copies and waiting drafts are explicit |
+| c | M | apps/web/src/editor/DocumentMenu.tsx, apps/web/src/editor/document-menu.browser.test.tsx, apps/web/src/editor/commands/commands.ts, apps/web/src/editor/editor-notice.browser.test.tsx, apps/web/src/editor/notice-tone.browser.test.tsx, apps/web/src/test/data-step.ts, apps/web/src/library/library-download.ts, apps/web/src/library/LibraryScreen.browser.test.tsx, apps/web/src/charts/project-filename.ts, apps/web/src/charts/project-filename.test.ts, apps/web/src/steps/publish/ImageSection.tsx, apps/web/src/steps/publish/ImageSection.browser.test.tsx, apps/web/src/steps/publish/ImageSectionMeasurement.browser.test.tsx, apps/web/src/steps/data/DataToolbar.tsx, apps/web/src/steps/data/columns.browser.test.tsx | editor/commands/image-export.ts | downloads and rename | opus | running | deliver/qa-repairs-1c | Names, CSV scope and SVG size are clear |
+| d | M | apps/web/src/steps/visualize/, apps/web/src/editor/canvas/ | chart-type/ValuesPicker.tsx | first preview | opus | running | deliver/qa-repairs-1d | Authors see the plotted value and comparison route |
 
 #### Lane a brief
 
@@ -81,6 +83,8 @@ Critique decisions:
 7. Keep one phase. Each change shares only existing interfaces and smaller copy changes fit the capability that owns the surface. Demo also covers rename, CSV, SVG, public data setup, token refusal and reading a map.
 8. Keep token copy inline. No change to auth policy, wire status or code. Require the final reviewer to check it specifically.
 Repo rules put feature regressions alongside existing cases in their own files. Protect the new scaffold assertions. Add more cases before implementation in each lane, red first.
+
+Inline results. The new tests failed on the original implementation for dropped reload protection, the browser-oriented token refusal, the map summary, missing revision and an overwrite at a later revision. 93 web cases and 61 API cases passed. Chrome confirmed the unsaved warning, MCP title protection, two successive conflicts and explicit overwrite. A local accounts token listed tools and returned the expected 401 once revoked.
 
 ## Follow-ups
 

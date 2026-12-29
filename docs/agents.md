@@ -4,7 +4,7 @@ description: Connect Claude Code or any MCP client to local mode, and watch its 
 section: agents
 slug: connect-an-agent
 order: 1
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Working with an agent
@@ -368,7 +368,7 @@ For a new sequence, pass the [version 1 example](../plans/archive/29-timed-chart
 
 In a full `read_chart` response, `inChart` means the column is present in prepared data. Use **Publication** to review the ordered fields and row count for the Publish CSV, embed and optional **Get the data** CSV. Only the author can change these settings. A configured download with no current columns gives readers no link. If a list says “incomplete”, check Publish before confirming the full set of fields. The summary omits protected names and limits each list to 20 names of up to 100 characters each.
 
-For maps, the embed can carry separate point rows. A CSV can include unmatched places that have no symbol on the map. When a saved map needs bundled boundaries, `read_chart` reports the CSV policy and leaves the embed pending until the editor loads the boundaries.
+For maps, the embed can carry separate point rows. A CSV can include unmatched places that have no symbol on the map. When a saved map needs bundled boundaries, `read_chart` reports the CSV policy and skips the embed check. Open **Publish** in the editor to check the embed with the boundaries loaded.
 
 An unpinned check reads the latest saved draft. A revision by itself could match another tab’s chart, so always pair it with the ID. If the revision changed, call `read_chart` again and compare edits before proceeding. Both check and render previews identify the base revision.
 
@@ -627,7 +627,9 @@ To check an edit after reopening the chart, choose **Last agent edit** from the 
 
 When the agent omits the ID, the server looks for a chart in a visible editor tab. With two tabs visible, that is the one you most recently brought to the front or switched to another chart. Hidden tabs don't count, and a tab that stops reporting (closed, crashed, or asleep) drops out after a minute.
 
-You can keep editing while the agent works. If the agent writes while your tab has edits it hasn't saved yet, the tab keeps your edits and doesn't load the agent's change, and your next save goes through the editor's usual conflict handling. If your save lands just before the agent's, the agent's tool reads the newer revision and applies its change once more on top of yours; if that also collides, it gets a refusal asking it to read the chart again.
+If an agent saves while your tab has unsaved edits, OpenStudio keeps your work in the tab. The next save shows the revision that conflicts with your edits. **Load the newer version** discards your unsaved edits. **Keep this tab's version** replaces the entire chart at the revision shown, including changes to other fields. If someone saves again before you confirm, check the new revision before choosing again.
+
+If your save lands first, an agent working without a pinned revision can retry once on top of your changes. A second collision asks the agent to read the chart again.
 
 ## Limits
 

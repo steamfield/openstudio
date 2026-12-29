@@ -59,8 +59,8 @@ export function publicationSummary(project: StudioProject): string {
     if (embed.points) lines.push(`Embed points: ${describe(embed.points, points)}.`);
     if (shipped.regionKeys) lines.push('The embed matches rows to regions.');
   }
-  const status = unchecked ? 'unchecked' : embed instanceof Error ? 'blocked' : 'ready';
-  lines.push(downloadLine(offer, status, rows));
+  const status = embed instanceof Error ? 'blocked' : 'ready';
+  lines.push(downloadLine(offer, unchecked ? 'unchecked' : status, rows));
   lines.push(`Stays in the project: ${names(staying, rows)}.`);
   return lines.join('\n');
 }
