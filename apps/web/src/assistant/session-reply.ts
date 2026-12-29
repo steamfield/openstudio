@@ -47,7 +47,7 @@ import type {
 } from './assistant-session';
 import { allowsSizeEdit, chartReplyTools } from './chart-render';
 import { replyMode } from './open-data-revision';
-import { ReplyHistory } from './reply-history';
+import { previousRequest, ReplyHistory } from './reply-history';
 import { targetProblem, targetRefusal } from './request-target';
 import { type RowGrant, sameRowContext } from './row-grant';
 import type { ReplyHost } from './session-host';
@@ -596,21 +596,16 @@ export function createSessionReply(host: ReplyHost) {
       : undefined;
   }
 
-  function retry(replyId: string, options: RetryOptions = {}): void {
+  function retry(
+    previous: NonNullable<ReturnType<typeof previousRequest>>,
+    options: RetryOptions = {},
+  ): void {
     // Checked before the undo below, so a retry that could not send never reverts the reply.
     if (!host.replyTarget()) return;
-    const index = state.transcript.entries.findIndex((entry) => entry.id === replyId);
-    const request = state.transcript.entries[index - 1];
-    if (index < 1 || request?.role !== 'you') return;
-    const entry = state.transcript.entries[index];
-    if (entry.role !== 'assistant') return;
+    const { request, entry, context } = previous;
+    const replyId = entry.id;
     if (options.shareRows && (!rowOffer(replyId) || host.rowRestriction())) return;
     if (options.undo && !undo(replyId)) return;
-    const context = sentContexts.has(replyId)
-      ? sentContexts.get(replyId)
-      : request.context === undefined
-        ? undefined
-        : { selected: request.context };
     const unfinished =
       entry.needs === 'rows' &&
       !options.undo &&
@@ -733,6 +728,8 @@ export function createSessionReply(host: ReplyHost) {
     followEarlyEndingStep,
     reset,
     read,
+    previous: (id: string) =>
+      previousRequest(state.transcript, sentContexts, id, state.continuation),
     clearContexts: () => sentContexts.clear(),
   };
 }

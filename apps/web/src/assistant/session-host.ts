@@ -124,6 +124,7 @@ export interface ReplyHost
     | 'activeAbort'
     | 'activeReplyId'
     | 'checkInterruption'
+    | 'continuation'
     | 'connection'
     | 'conversation'
     | 'disposed'

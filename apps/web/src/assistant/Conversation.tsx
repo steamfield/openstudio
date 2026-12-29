@@ -22,7 +22,7 @@ export interface ConversationProps {
   undoReplyId?: string;
   continueReplyId?: string;
   onUndo(id: string): void;
-  /** Sends Continue with the current selection; absent when sending is unavailable. */
+  /** Sends Continue with the ended reply’s context; absent when sending is unavailable. */
   onContinue?(): void;
   /** Sends a reply's request again, after undoing its changes when `undo` is true. Absent when read-only. */
   onRetry?(id: string, options: RetryOptions): void;

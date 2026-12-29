@@ -25,6 +25,7 @@ export function createServedToken(
   let changed = false;
   let refreshing: Promise<string | null> | undefined;
   const replace = async (signal?: AbortSignal) => {
+    credential.refreshVerified = false;
     const refreshed = await refresh(signal);
     if (refreshed.status === 'changed') {
       changed = true;
@@ -32,10 +33,11 @@ export function createServedToken(
       throw new StoreFolderChangedError();
     }
     if (refreshed.status !== 'ready') return null;
+    credential.refreshVerified = true;
     value = refreshed.token;
     return value;
   };
-  return {
+  const credential: StoreToken & { refreshVerified?: boolean } = {
     currentToken() {
       if (changed) throw new StoreFolderChangedError();
       return value;
@@ -52,4 +54,5 @@ export function createServedToken(
       }
     },
   };
+  return credential;
 }

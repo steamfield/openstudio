@@ -281,9 +281,9 @@ it('U warns about the stale headline and keeps the note through Undo, Redo and r
   ]);
 });
 
-async function rentReview() {
+async function rentReview(...after: ReturnType<typeof proposalAnswers>) {
   await findDataKeys();
-  const model = stubFindDataModel(proposalAnswers());
+  const model = stubFindDataModel([...proposalAnswers(), ...after]);
   stubOpenData({
     '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
     '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }),
@@ -586,4 +586,68 @@ it('a follow-up replacing a stale review belongs to the new brief only after con
   session.resolveReplacement(true);
   await ready();
   expect(session.view().findData?.request.brief).toEqual([ask, followUp]);
+});
+
+it('Continue after a limited continuation stays edit-only and completes the receipt', async () => {
+  const { studio, request, button, model, panel } = await rentReview(
+    () =>
+      new Response(
+        'data: {"choices":[{"index":0,"delta":{},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n',
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+    title('Rent by state'),
+    () => modelText('Finished.'),
+  );
+  await button('Use this data').click();
+  await expect.element(request).toHaveValue(QUESTION);
+  await button('Send').click();
+  await expect.element(button('Continue')).toBeVisible();
+  await expect.element(button('Use previous request')).toBeVisible();
+  const { store } = await openStore();
+  await expect
+    .poll(async () => (await store.getAssistant(openedChartId()))?.continuation?.brief)
+    .toEqual([QUESTION]);
+  await request.fill('Continue');
+  await seeSentPreview(studio);
+  const preview = JSON.parse(
+    studio.getByRole('region', { name: 'Request body', exact: true }).element().textContent ?? '',
+  );
+  await studio.getByRole('button', { name: 'Close', exact: true }).click();
+  await button('Continue').click();
+  await expect.element(panel.getByText('Finished.', { exact: true })).toBeVisible();
+  expect(model.bodies[4].tools).toEqual(model.bodies[3].tools);
+  expect(model.bodies[4]).toEqual(preview);
+  await expect
+    .poll(async () => (await store.getAssistant(openedChartId()))?.continuation)
+    .toBeUndefined();
+  await expect.element(button('Use previous request')).not.toBeInTheDocument();
+});
+
+it('Retry after reopening a failed receipt stays edit-only and resolves it', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([
+    ...proposalAnswers(),
+    () => Response.json({ error: { message: 'Invalid request' } }, { status: 400 }),
+    title('Rent by state'),
+    () => modelText('Finished.'),
+  ]);
+  queryNetwork();
+  const studio = await renderFindDataSession();
+  await sendSessionFindData(studio);
+  await planReady(studio);
+  const { session, editor } = studio.read();
+  expect(await session.useProposal()).toBe(true);
+  session.send(QUESTION, { continuation: { rows: 9, columns: 2 } });
+  await expect.poll(() => session.view().running).toBe(false);
+  await editor.commandDeps.chart?.flush();
+  await studio.reopen();
+  const reopened = studio.read().session;
+  expect(reopened.view().receipt?.status).toBe('restored');
+  const answer = reopened.view().transcript.entries.at(-1);
+  if (answer?.role !== 'assistant' || answer.status !== 'providerError')
+    throw Error('Expected a failed reply.');
+  reopened.retry(answer.id);
+  await expect.poll(() => reopened.view().running).toBe(false);
+  expect(model.bodies[4]).toEqual(model.bodies[3]);
+  expect(reopened.view().receipt).toBeUndefined();
 });

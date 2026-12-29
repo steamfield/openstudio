@@ -33,6 +33,7 @@ it('Ada lists charts through the proxy and a missing session receives the comple
     folder: server.folder,
     version: APP_VERSION,
     mode: 'accounts',
+    memberId: (await (await server.request('/me')).json()).id,
   });
   const signedOut = await server.request('/charts', { credentials: 'omit' });
   expect([signedOut.status, await signedOut.json()]).toEqual([

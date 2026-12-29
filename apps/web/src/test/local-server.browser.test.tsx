@@ -230,6 +230,8 @@ it('signs the page member in after a secret change and leaves stored keys unread
   if (!before.body || typeof before.body !== 'object') throw new Error('Missing settings.');
   const oldToken = server.token;
   await server.restart({ env: { OPENSTUDIO_SECRET: 'b'.repeat(64) } });
+  const api = await pageApi();
+  const member = await api.me();
   expect(
     readServerTag(
       document.querySelector<HTMLMetaElement>('meta[name="openstudio-server"]')?.content ?? null,
@@ -239,10 +241,10 @@ it('signs the page member in after a secret change and leaves stored keys unread
     folder: server.folder,
     version: server.version,
     mode: 'accounts',
+    memberId: member.id,
   });
   expect(server.token).not.toBe(oldToken);
-  const api = await pageApi();
-  expect(await api.me()).toEqual({
+  expect(member).toEqual({
     id: expect.any(String),
     name: 'Bea',
     email: server.accounts.member.email,

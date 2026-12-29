@@ -87,7 +87,15 @@ function injectedToken(tag: ServerTag, onFolderChange?: () => void): StoreToken 
     tag.token,
     async (signal) => {
       const refreshed = await refreshServerTag(tag.folder, fetch, signal);
-      if (refreshed.status === 'ready') return { status: 'ready', token: refreshed.tag.token };
+      if (refreshed.status === 'ready') {
+        const next = refreshed.tag;
+        if (next.mode !== tag.mode) return { status: 'changed' };
+        if (tag.mode === 'accounts') {
+          if (!tag.memberId || !next.memberId) return { status: 'unavailable' };
+          if (next.memberId !== tag.memberId) return { status: 'changed' };
+        }
+        return { status: 'ready', token: next.token };
+      }
       return { status: refreshed.status === 'different-folder' ? 'changed' : 'unavailable' };
     },
     onFolderChange,
