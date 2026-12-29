@@ -85,7 +85,8 @@ Use these rules to recognize a period reference.
 
 - Accept four digits from 1900 to 2100 with no comma, decimal, sign, percent or currency.
 - Accept them when the whole label is the year, in a parenthesized or comma-separated year position, or after “in,” “for,” “during” or “since.”
-- Accept “from 2023 to 2024” and “2023–2024” only when both references are available.
+- Accept “from 2023 to 2024,” “2023 to 2024,” “2023–2024” and “2023-2024” only when both references are available.
+- Accept a year after a capitalized month, such as “April 2020.”
 - For an axis title or table heading, also accept an exact match to its mapped heading.
 
 Remove only the accepted occurrence before the ordinary figure check. Exclude period-only fields, date components and their summaries from measurement evidence. In long form a year cell equal to 2024 still cannot support “sold 2024 units.” Require a matching sales value. Check the proposed mapping for a candidate or batch, so a mapping change cannot borrow the previous chart’s period.

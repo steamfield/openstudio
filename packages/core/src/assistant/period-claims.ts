@@ -61,13 +61,17 @@ function heading(project: StudioProject, draft?: DraftField) {
 }
 
 const yearsInText =
-  /(?<![\p{L}\p{N}\p{Sc}.+−-])(?:from\s+(\d{4})\s+to\s+(\d{4})|(\d{4})\s*–\s*(\d{4})|(\d{4}))(?![\p{L}\p{N}%\p{Sc}]|[.,]\d)/giu;
+  /(?<![\p{L}\p{N}\p{Sc}.+−-])(?:(?:from\s+)?(\d{4})\s+to\s+(\d{4})|(\d{4})\s*[–-]\s*(\d{4})|(\d{4}))(?![\p{L}\p{N}%\p{Sc}]|[.,]\d)/giu;
+
+/** Capitalized, so the verb “may” before a quantity is not a month. */
+const monthBefore =
+  /\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?$/;
 
 function singleYearPosition(before: string, after: string) {
   if (!before && !after) return true;
   if (before.endsWith('(') && after.startsWith(')')) return true;
   if (before.endsWith(',') && (!after || /^[,.;:!?]/.test(after))) return true;
-  return /\b(in|for|during|since)$/i.test(before);
+  return monthBefore.test(before) || /\b(in|for|during|since)$/i.test(before);
 }
 
 /** Removes only the year occurrences that the surrounding words and proposed mapping support. */

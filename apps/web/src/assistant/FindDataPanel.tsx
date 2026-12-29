@@ -311,6 +311,7 @@ export function FindDataPanel({
           heading={heading}
           proposed={data.proposal}
           outline={outline}
+          review={data.review}
           busy={data.running || !!data.checking}
         >
           <ImportOptions

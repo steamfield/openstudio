@@ -3,7 +3,7 @@ title: Ask the assistant
 description: Connect a model, ask for chart changes in plain words, and undo a whole reply at once.
 section: assistant
 order: 1
-updated: 2026-12-18
+updated: 2026-12-29
 ---
 
 import Walkthrough from '../../../components/docs/Walkthrough.astro';
@@ -27,35 +27,45 @@ Open the [editor](/app/) and press **Assistant** in the top bar. Connect a provi
 | **Paste a key** | Choose **Provider**: OpenRouter, OpenAI, Anthropic or Google Gemini. Paste a key you made with that provider and press **Connect** |
 | **Use an endpoint** | Enter **Base URL** and **Model** for a server that speaks the OpenAI chat API, such as Ollama, LM Studio or a company gateway. Fill in **Key, if it needs one**, then press **Connect** |
 
-Use a key with a spend limit to limit what requests can cost. The model must support tool calls, which let it make chart changes. Choose one from **Model** in the request box. Untested models may make poor changes.
+Use a key with a spend limit to limit what requests can cost. Choose a model that supports tool calls so it can edit charts. For a model on your computer, add this site's address to `OLLAMA_ORIGINS` for Ollama or turn on CORS in LM Studio.
 
-For a model on your computer, allow requests from web pages: add this site's address to `OLLAMA_ORIGINS` for Ollama, or turn on CORS in LM Studio's server settings.
+**Remember on this device** keeps the key encrypted in this browser until you press **Forget key**. Leave it off to keep the key in this tab. Check [what the model receives](/docs/assistant/what-is-sent-where/) before sharing sensitive data.
 
-**Remember on this device** keeps the key encrypted in this browser until you press **Forget key**. Leave it off to keep the key for this tab only. **Provider, key and cost** shows the provider and masked key, the conversation’s input and output tokens, its reported cost, and **Change provider** and **Forget key**. See [What is sent where](/docs/assistant/what-is-sent-where/) before sharing sensitive data.
-
-The **Assistant** heading shows the tokens used so far and the price in US dollars as each round finishes. A round is one request to the model. A reported zero price appears as **$0**. If the provider leaves prices out, open **Provider, key and cost** to see which rounds have a price. Workspace spending for the week appears separately.
-
-The meter includes chart suggestions and public data requests. It starts over when you change models, start a new conversation or reopen the chart. A stopped request can still cost money even if the provider never returns a usage report.
+**Usage this session** includes suggestions and data requests. It resets when you change models, start a new conversation or reopen the chart. Open **Provider, key and cost** to see which requests have a reported price. Stopped requests can still cost money. Workspace spending for the week appears separately.
 
 ## Ask for a change
 
-Type into **Request** and press **Send**. Name the result you want, such as “Make this a bar chart sorted by value.” The assistant can change the chart type, columns, axes, colors, labels, text, notes and theme through the same operations as the editor's controls.
+Type “Sort the bars by revenue” in **Request** and press **Send**. To change one table heading, select the column, check the name beside your request and ask “Rename this column to Survey year.” Remove the selection if you want to ask about the whole table.
 
-Read **What changed** under the reply. Press a change to open the control it changed. **Undo** under the reply, or the editor's **Undo**, takes that reply's changes back as one step. The step is named after its first change: “Assistant: Change chart type to Bar” also takes back the sort made in that reply. A later highlight reply gets its own step, “Assistant: Highlight Amazon”.
+If a proposed highlight would mute other bars, check the effect before you press **Apply** or **Cancel**. You can close the panel and reopen it to finish reviewing the change.
 
-You can also ask questions about your data. The assistant computes figures it cites, such as a percentage change, from the chart's rows. For titles, descriptions, notes or alt text, it can offer up to three options; press **Use this** to apply one.
+Press a change under the reply to open its control. **Undo** takes back the reply's edits together. The answer stays in the conversation. Its status changes from **Applied** to **Undone**, then **Redone** if you restore the edits. **Superseded** means a later edit followed this one. The reply offers Undo or Redo only when its changes are next in the chart's history.
+
+This tab keeps your unsent text for each chart, even when you return to the library. The draft stays out of the project file. Reopening the chart sends nothing. **Discard draft** clears the text. Signing out clears drafts, including any held in memory when the browser can't store them.
 
 ## Compare suggested charts
 
-On **Data**, enter what you want to show and press **Suggest from this request** in the request box. Compare the candidates before choosing one. They leave the open chart alone until you pick a chart.
+On **Data**, press **Explore chart ideas** for suggestions based on the columns. To use your own words, type a brief and press **Suggest from this request**. Pick a suggestion to apply it. **Edit request** brings your brief back.
 
-On **Publish**, press **Fix with assistant** beside a check to put it in the request box. You can also ask the assistant to [find public data](/docs/add-data/find-public-data/) for a new chart.
+## Review a data request
+
+When you [find public data](/docs/add-data/find-public-data/) or ask for more years, check the proposed rows and **Chart fit**. A result can be complete and still repeat categories your bar chart needs just once. Try **Review as table** or **Review as line chart** when offered. Check which edits would disappear before you approve removals.
+
+Check the source, retrieval time, measure and period. **Year: 2024** can come from a filter even when the table has no year column. **Visible rows** shows dates found in the data. An unverified filter alone can't establish the year. To check it later, open **Data**, expand **Data source** and press **Show query**.
+
+**Back to chat** keeps the result until you discard it or leave the chart. **Review result** reopens it without another query. Reloading loses the preview.
+
+Check **Still to do**, especially if your title mentions the old dates. **Use this data** imports the rows in one undo step. After import, edit the remaining request and press **Send** to make chart changes separately. If another draft is open, **Use saved request** brings back your earlier instructions. Choose **Change data** to request different rows.
+
+## Compare values
+
+Open **Compare values**, choose the label and the start and end values, then choose **Percentage** or **Absolute** and press **Calculate**. This works in your browser with rows off. The table shows both measures and includes ties. A rise from zero to 12 is a gain of 12 with no percentage change defined.
 
 ## If a reply stops
 
-While the assistant works, look below the request for its current task. Longer replies show elapsed time and the round number from the second round onward. Press **Stop** or press **Escape** in **Request** to end the reply and keep its edits as one undo step. Your unsent text stays in the box.
+Press **Stop** or press **Escape** in **Request**. **Stopped** tells you how many changes the assistant made. For **Partially applied**, check the changes before trying again. **Details** gives the reason for a failure. **Edit request** lets you reword a failed request within its original limits.
 
-A reply can make up to 600 tool calls and 200 rounds. Each round can return up to 65,536 tokens. The model or your provider can stop it sooner. Use **Continue** when offered to ask the assistant to finish.
+If the editor can't read workspace settings, the reply fails. Press **Try again** when settings are available. Use **Continue** when offered after a reply reaches a limit. A reply can make up to 600 tool calls over 200 rounds, with up to 65,536 tokens per round. Your provider can stop it sooner.
 
 | What you see | Why | What to do |
 | --- | --- | --- |
