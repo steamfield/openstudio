@@ -4,7 +4,7 @@ import {
   compareValues,
   displayedPercent,
 } from '@openstudio/core/assistant/compare';
-import type { ComputeResult } from '@openstudio/core/assistant/compute';
+import { COMPUTE_LIMITS, type ComputeResult } from '@openstudio/core/assistant/compute';
 import { COMPARE_TOOL, parseComparison } from '@openstudio/core/assistant/tool-specs/compare';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
@@ -39,7 +39,35 @@ export function upcomingYears(project: StudioProject, calls: readonly ToolCallEv
   return [start, end];
 }
 
+function sharedConclusion({ leaders, conclusion }: Comparison) {
+  return leaders.length > COMPUTE_LIMITS.rows
+    ? `${leaders.length} groups tied for the lead.`
+    : conclusion;
+}
+
 function evidence(comparison: Comparison) {
+  const totalRows = comparison.rows.length;
+  const limit = COMPUTE_LIMITS.rows;
+  const truncated = totalRows > limit;
+  const leaders = comparison.leaders.slice(0, limit);
+  const selected = new Set(leaders);
+  const visible = truncated
+    ? [
+        ...comparison.rows.filter((row) => selected.has(row.label)),
+        ...comparison.rows.filter((row) => !selected.has(row.label)),
+      ].slice(0, limit)
+    : comparison.rows;
+  return {
+    ...comparison,
+    conclusion: sharedConclusion(comparison),
+    leaders,
+    rows: visible,
+    totalRows,
+    truncated,
+  };
+}
+
+function serialize(comparison: ReturnType<typeof evidence>) {
   const rows = comparison.rows.map(({ label, start, end, absolute, percent, percentText }) => ({
     label,
     start,
@@ -51,7 +79,7 @@ function evidence(comparison: Comparison) {
   return JSON.stringify({ ...comparison, rows });
 }
 
-function figures({ rows }: Comparison): ComputeResult {
+function figures({ rows, totalRows, truncated }: ReturnType<typeof evidence>): ComputeResult {
   return {
     columns: ['absolute', 'percent', 'displayPercent'],
     rows: rows.map(({ absolute, percent }) => ({
@@ -59,8 +87,8 @@ function figures({ rows }: Comparison): ComputeResult {
       percent,
       displayPercent: percent === null ? null : displayedPercent(percent),
     })),
-    totalRows: rows.length,
-    truncated: false,
+    totalRows,
+    truncated,
   };
 }
 
@@ -80,9 +108,10 @@ export function runComparison(
     upcoming.some((call) => options.tools.some((tool) => tool.name === call.name));
   state.compared = { comparison, forEdit };
   if (!options.sendRows || !forEdit) return { ok: true as const, content: '' };
-  state.computed.push(figures(comparison));
+  const shared = evidence(comparison);
+  state.computed.push(figures(shared));
   state.comparisonYears.push(comparison.input.start, comparison.input.end);
-  return { ok: true as const, content: evidence(comparison) };
+  return { ok: true as const, content: serialize(shared) };
 }
 
 /**
@@ -130,7 +159,7 @@ export function comparisonHeading({ input }: Comparison) {
 
 /** Keeps shared conclusions in message history without copying the underlying evidence table. */
 export function comparisonAnswer(comparison: Comparison) {
-  return `${comparisonHeading(comparison)} ${comparison.conclusion}`;
+  return `${comparisonHeading(comparison)} ${sharedConclusion(comparison)}`;
 }
 
 /** Describes omissions consistently in the live log and a restored shared reply. */
@@ -146,7 +175,7 @@ function literal(text: string) {
 export function comparisonTranscript(comparison: Comparison) {
   const { input, rows, omitted } = comparison;
   const lines = [
-    literal(comparisonAnswer(comparison)),
+    literal(`${comparisonHeading(comparison)} ${comparison.conclusion}`),
     '',
     `| ${literal(input.label)} | Absolute | Percentage |`,
     '| --- | ---: | ---: |',

@@ -109,6 +109,8 @@ it('shares structured evidence with an edit and checks its years and calculated 
   expect(JSON.parse(toolResultsAfter(s, 1)[0].content)).toEqual({
     input,
     leaders: ['East'],
+    totalRows: 4,
+    truncated: false,
     conclusion: 'East had the largest percentage gain at +50%.',
     omitted: 0,
     rows: [
@@ -242,5 +244,75 @@ it('allows the rounded percentage shown in a shared long comparison as evidence'
   );
   expect((await runReply(s.options)).changes).toEqual([
     { operation: 'text.set', label: 'Set the title to “East gained 33.33%”' },
+  ]);
+});
+
+it('keeps a late leader and only the first remaining rows in mixed edit evidence', async () => {
+  const rows = Array.from({ length: 52 }, (_, i) => ({
+    Region: `Group ${i}`,
+    2023: 100,
+    2024: i === 51 ? 200 : i === 49 ? 173 : 101,
+  }));
+  const s = setup(
+    [
+      [call('c', 'compare_values', { ...input, forEdit: true }), done(1, 'toolCalls')],
+      [call('e', 'text_set', { key: 'title', text: 'A gain of 73%' }), done(2, 'toolCalls')],
+      [done(3)],
+    ],
+    undefined,
+    newProject(tableSpec(rows)),
+  );
+  const reply = await runReply(s.options);
+  expect(JSON.parse(toolResultsAfter(s, 1)[0].content)).toEqual({
+    input,
+    leaders: ['Group 51'],
+    conclusion: 'Group 51 had the largest percentage gain at +100%.',
+    omitted: 0,
+    totalRows: 52,
+    truncated: true,
+    rows: [
+      { label: 'Group 51', start: 100, end: 200, absolute: 100, percent: 100 },
+      ...Array.from({ length: 49 }, (_, i) => ({
+        label: `Group ${i}`,
+        start: 100,
+        end: 101,
+        absolute: 1,
+        percent: 1,
+      })),
+    ],
+  });
+  expect(reply.changes).toEqual([]);
+  expect(
+    s.events.flatMap((e) => (e.type === 'comparison' ? e.comparison.rows.map((r) => r.label) : [])),
+  ).toEqual(rows.map((r) => r.Region));
+});
+
+it('bounds a wide tie in both mixed evidence and later message history', async () => {
+  const rows = Array.from({ length: 51 }, (_, i) => ({
+    Region: `Group ${100 + i}`,
+    2023: 100,
+    2024: 110,
+  }));
+  const s = setup(
+    [[call('c', 'compare_values', { ...input, forEdit: true }), done(1, 'toolCalls')], [done(2)]],
+    undefined,
+    newProject(tableSpec(rows)),
+  );
+  const reply = await runReply(s.options);
+  const conclusion = '51 groups tied for the lead.';
+  const leaders = rows.slice(0, 50).map((r) => r.Region);
+  expect(JSON.parse(toolResultsAfter(s, 1)[0].content)).toEqual({
+    input,
+    leaders,
+    conclusion,
+    omitted: 0,
+    totalRows: 51,
+    truncated: true,
+    rows: leaders.map((label) => ({ label, start: 100, end: 110, absolute: 10, percent: 10 })),
+  });
+  expect(reply.messages).toEqual([
+    ...history,
+    user,
+    s.client.assistantMessage(`Region from 2023 to 2024. ${conclusion}`),
   ]);
 });
