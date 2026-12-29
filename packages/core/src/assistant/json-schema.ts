@@ -5,6 +5,9 @@ import type { OperationName } from '../operations/types';
  * definitions, schema agreement tests and provider schema lowering.
  */
 
+/** A `pattern` for text with more than spaces, over the whole string. */
+export const NOT_BLANK = '^\\s*\\S[\\s\\S]*$';
+
 /** Primitive JSON Schema 2020-12 type names supported by assistant tools. */
 export type JsonSchemaType =
   'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean' | 'null';
@@ -32,6 +35,7 @@ export type JsonSchema = {
   exclusiveMaximum?: number;
   minLength?: number;
   maxLength?: number;
+  /** Anchor both ends: a provider that generates to the schema matches it against the whole string. */
   pattern?: string;
   format?: string;
 };

@@ -10,7 +10,7 @@ export const hexColor: JsonSchema = {
 /** String reference to a named series or the blank category. */
 export const seriesRef: JsonSchema = {
   type: 'string',
-  pattern: '^series:',
+  pattern: '^series:[\\s\\S]*$',
   description: 'series:<name>; series: alone names the blank category',
 };
 

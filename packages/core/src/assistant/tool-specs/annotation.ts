@@ -1,5 +1,5 @@
 /** Describes adding, editing and removing notes by stable annotation id. */
-import type { JsonSchema, ToolSpecs } from '../json-schema';
+import { type JsonSchema, NOT_BLANK, type ToolSpecs } from '../json-schema';
 import { hexColor } from './colors';
 
 const text: JsonSchema = { type: 'string' };
@@ -20,7 +20,7 @@ const textDraft: JsonSchema = {
     kind: { const: 'text' },
     x: text,
     y: text,
-    text: { type: 'string', pattern: '\\S' },
+    text: { type: 'string', pattern: NOT_BLANK },
     axis,
   },
   required: ['kind', 'x', 'y', 'text'],

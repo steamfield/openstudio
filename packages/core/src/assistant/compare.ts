@@ -207,12 +207,17 @@ function rank(rows: ComparedRow[], input: CompareInput, format?: ColumnFormat) {
   return rankedConclusion(comparable, input);
 }
 
-function rankedConclusion(comparable: ComparedRow[], input: CompareInput) {
+function rankedConclusion(
+  comparable: ComparedRow[],
+  input: CompareInput,
+): Pick<Comparison, 'leaders' | 'conclusion'> {
   const measure = input.measure === 'percent' ? 'percentage' : 'absolute';
   if (input.ranking === 'all')
     return {
       leaders: [],
-      conclusion: `${measure === 'percentage' ? 'Percentage' : 'Absolute'} change by ${input.label} from ${input.start} to ${input.end}.`,
+      conclusion: (['largestGain', 'largestDecline'] as const)
+        .map((ranking) => rankedConclusion(comparable, { ...input, ranking }).conclusion)
+        .join(' '),
     };
   const gain = input.ranking === 'largestGain';
   const direction = gain ? 'gain' : 'decline';
