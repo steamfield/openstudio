@@ -3,10 +3,11 @@
  * an OpenData key never counts as a model-provider key.
  */
 
-import { deleteDB } from 'idb';
+import { deleteDB, openDB } from 'idb';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { announceKeyChange, useKeyPresent } from '../key-present';
+import type { KeyDatabase } from './vault';
 import { inspectDatabase, reloadVault } from './vault.test-support';
 
 const databaseName = 'openstudio-keys';
@@ -146,4 +147,103 @@ test('counts a provider key but not an OpenData key as a model key', async () =>
   announceKeyChange(false);
   await expect.element(screen.getByText('No connected key', { exact: true })).toBeVisible();
   expect((await vault.getOpenDataKey())?.key).toBe(openDataKey);
+});
+
+const replacement = `od_live_${'z'.repeat(32)}`;
+const attempt = { startedAt: 1, current: () => true };
+
+test.each([true, false])(
+  'a late connection cannot overwrite or delete a newer remembered key (remember: %s)',
+  async (remember) => {
+    const vault = await reloadVault();
+    await vault.keepOpenDataKey(openDataKey, { remember: true });
+    await expect(vault.keepOpenDataKey(replacement, { remember, attempt })).rejects.toThrow(
+      'OpenData is already connected.',
+    );
+    expect(await vault.getOpenDataKey()).toEqual({ ...openDataLine, key: openDataKey });
+    expect(await (await reloadVault()).getOpenDataKey()).toEqual({
+      ...openDataLine,
+      key: openDataKey,
+    });
+  },
+);
+
+test('a record without a connection time can be replaced and the new key is dated', async () => {
+  const vault = await reloadVault();
+  await vault.keepOpenDataKey(openDataKey, { remember: true });
+  await inspectDatabase(async (db) => {
+    const saved = await db.get('keys', 'opendata');
+    delete saved.connectedAt;
+    await db.put('keys', saved);
+  });
+  await vault.keepOpenDataKey(replacement, { remember: true, attempt });
+  expect(await vault.getOpenDataKey()).toEqual({
+    key: replacement,
+    remembered: true,
+    label: '••••zzzz',
+  });
+  expect(
+    await inspectDatabase(async (db) => (await db.get('keys', 'opendata')).connectedAt),
+  ).toBeGreaterThan(1);
+});
+
+test('cancel during encryption leaves the vault untouched', async () => {
+  const vault = await reloadVault();
+  const controller = new AbortController();
+  const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+  const cancellation = vi
+    .spyOn(crypto.subtle, 'encrypt')
+    .mockImplementationOnce(async (...args) => {
+      controller.abort();
+      return encrypt(...args);
+    });
+  try {
+    await expect(
+      vault.keepOpenDataKey(openDataKey, {
+        remember: true,
+        attempt: { startedAt: 1, current: () => !controller.signal.aborted },
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(await vault.getOpenDataKey()).toBeNull();
+  } finally {
+    cancellation.mockRestore();
+  }
+});
+
+test.each([true, false])(
+  'simultaneous vault writes compare inside the transaction (remember: %s)',
+  async (remember) => {
+    const { replaceOpenDataRecord } = await import('./open-data-write');
+    const vault = await reloadVault();
+    await vault.keepOpenDataKey(openDataKey, { remember: true });
+    const db = await openDB<KeyDatabase>(databaseName);
+    try {
+      const saved = await db.get('keys', 'opendata');
+      if (!saved) throw new Error('Expected a remembered key.');
+      await db.delete('keys', 'opendata');
+      const old = remember ? { ...saved, label: 'obsolete' } : undefined;
+      // Both connections reach the write together, after encryption has finished.
+      const writes = await Promise.all([
+        replaceOpenDataRecord(db, saved, attempt, () => false),
+        replaceOpenDataRecord(db, old, attempt, () => false),
+      ]);
+      expect(writes).toEqual([expect.any(Number), 'newer']);
+    } finally {
+      db.close();
+    }
+    expect(await vault.getOpenDataKey()).toEqual({ ...openDataLine, key: openDataKey });
+  },
+);
+
+test('canceling a tab-only connection preserves the remembered record', async () => {
+  const vault = await reloadVault();
+  await vault.keepOpenDataKey(openDataKey, { remember: true });
+  const controller = new AbortController();
+  const write = vault.keepOpenDataKey(replacement, {
+    remember: false,
+    attempt: { startedAt: Date.now(), current: () => !controller.signal.aborted },
+  });
+  controller.abort();
+  await expect(write).rejects.toMatchObject({ name: 'AbortError' });
+  expect(await vault.getOpenDataKey()).toEqual({ ...openDataLine, key: openDataKey });
 });

@@ -241,3 +241,20 @@ test('blocked same-tab storage tells the author to allow popups before connectin
   );
   expect(Object.fromEntries(Object.entries(sessionStorage))).toEqual({});
 });
+
+test('replaying an approved callback cannot exchange the same code twice', async () => {
+  savedOpenDataReturn();
+  const { requests } = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
+  expect(await finishConnectInThisTab()).toEqual({ key: OD_KEY, email: 'author@example.com' });
+  sessionStorage.setItem(
+    CONNECT_CALLBACK,
+    JSON.stringify({ code: 'returned-code', state: 'saved-state' }),
+  );
+  await expect(finishConnectInThisTab()).rejects.toThrow(
+    new ConnectError('OpenData connection was incomplete. Connect again.'),
+  );
+  expect(requests.map((r) => r.body)).toEqual([
+    { code: 'returned-code', code_verifier: 'a'.repeat(43) },
+  ]);
+  expect(await finishConnectInThisTab()).toBeNull();
+});

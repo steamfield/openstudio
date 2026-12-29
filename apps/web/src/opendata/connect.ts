@@ -1,15 +1,25 @@
-/** OpenData's PKCE handoff. Only the verifier and single-use code enter session storage. */
+/** OpenData's PKCE handoff. Session storage holds the handshake and return context, never the key. */
 import { readSessionItem, removeSessionItem } from '../shared/session-storage';
 import { openDataApiUrl } from './client';
-import { CONNECT_CALLBACK, CONNECT_CHANNEL, CONNECT_SESSION } from './connect-names';
+import type { ConnectAttempt, ConnectResume } from './connect-attempt';
+import {
+  CONNECT_CALLBACK,
+  CONNECT_CHANNEL,
+  CONNECT_RESUME,
+  CONNECT_SESSION,
+} from './connect-names';
 import { CONNECT_DENIED_COPY } from './copy';
 
+/** Describes a connection refusal the author can act on. */
 export class ConnectError extends Error {
   name = 'ConnectError';
 }
+/** The browser prevented the consent window from opening. */
 export class ConnectPopupBlockedError extends ConnectError {}
+/** The author declined consent. */
 export class ConnectDeniedError extends ConnectError {}
 
+/** The credential returned by a successful code exchange. */
 export interface ConnectedOpenData {
   key: string;
   /** The account's address, or "" when OpenData has none for it. */
@@ -19,6 +29,7 @@ interface PendingConnect {
   verifier: string;
   state: string;
   returnTo: string;
+  attempt?: unknown;
 }
 const INVALID = 'OpenData connection did not match this tab. Connect again.';
 
@@ -28,7 +39,8 @@ function base64url(bytes: Uint8Array): string {
     .replaceAll('/', '_')
     .replace(/=+$/, '');
 }
-function token(): string {
+/** Generates an independent PKCE verifier or authorization state. */
+export function token(): string {
   return base64url(crypto.getRandomValues(new Uint8Array(32)));
 }
 
@@ -78,7 +90,12 @@ function pendingConnect(value: unknown): PendingConnect {
     typeof value.returnTo !== 'string'
   )
     throw new ConnectError(INVALID);
-  return { verifier: value.verifier, state: value.state, returnTo: value.returnTo };
+  return {
+    verifier: value.verifier,
+    state: value.state,
+    returnTo: value.returnTo,
+    attempt: 'attempt' in value ? value.attempt : undefined,
+  };
 }
 function returnedCode(value: unknown, state: string): string {
   if (!value || typeof value !== 'object' || !('state' in value) || value.state !== state)
@@ -146,15 +163,23 @@ async function exchange(
 /**
  * Opens synchronously so the click's activation permits a popup.
  * @remarks COOP can sever the opener and report a closed window while consent is open.
- * Only Cancel aborts the wait, as in the OpenRouter handoff.
+ * @throws ConnectError when authorization or exchange fails.
+ * @throws DOMException on cancellation.
  */
-export async function connectInPopup(signal: AbortSignal): Promise<ConnectedOpenData> {
+export async function connectInPopup(
+  signal: AbortSignal,
+  attempt?: ConnectAttempt,
+): Promise<ConnectedOpenData> {
   signal.throwIfAborted();
   removeSessionItem(CONNECT_SESSION);
   removeSessionItem(CONNECT_CALLBACK);
   const popup = window.open('about:blank', '_blank', 'popup,width=600,height=760');
   if (!popup) throw new ConnectPopupBlockedError('Allow popups or connect OpenData in this tab.');
-  const pending = { verifier: token(), state: token(), returnTo: location.href };
+  const pending = {
+    verifier: token(),
+    state: attempt?.identity.id ?? token(),
+    returnTo: location.href,
+  };
   const channel = new BroadcastChannel(CONNECT_CHANNEL + pending.state);
   let cleanup = () => {};
   try {
@@ -176,7 +201,10 @@ export async function connectInPopup(signal: AbortSignal): Promise<ConnectedOpen
       };
     });
     popup.location.href = url.href;
-    return await exchange(await code, pending.verifier, signal);
+    const returned = await code;
+    await attempt?.verify();
+    signal.throwIfAborted();
+    return await exchange(returned, pending.verifier, signal);
   } finally {
     cleanup();
     channel.close();
@@ -184,8 +212,14 @@ export async function connectInPopup(signal: AbortSignal): Promise<ConnectedOpen
   }
 }
 
-/** Saves the verifier before navigating; callers save their pending request first. */
-export async function connectInThisTab(returnTo: string): Promise<void> {
+/** Saves the verifier and owner before navigating.
+ * @throws ConnectError for an invalid destination, changed session or unavailable storage.
+ */
+export async function connectInThisTab(
+  returnTo: string,
+  attempt?: ConnectAttempt,
+  resume?: ConnectResume,
+): Promise<void> {
   let destination: URL;
   try {
     destination = new URL(returnTo, location.href);
@@ -194,10 +228,17 @@ export async function connectInThisTab(returnTo: string): Promise<void> {
   }
   if (destination.origin !== location.origin)
     throw new ConnectError('Return to OpenStudio on this address after connecting.');
-  const pending = { verifier: token(), state: token(), returnTo: destination.href };
+  const pending = {
+    verifier: token(),
+    state: attempt?.identity.id ?? token(),
+    returnTo: destination.href,
+    attempt: attempt?.identity,
+  };
   const url = await authorizationUrl(pending);
+  await attempt?.verify();
   removeSessionItem(CONNECT_CALLBACK);
   try {
+    if (resume) sessionStorage.setItem(CONNECT_RESUME, JSON.stringify(resume));
     sessionStorage.setItem(CONNECT_SESSION, JSON.stringify(pending));
   } catch (cause) {
     if (!(cause instanceof DOMException)) throw cause;
@@ -211,8 +252,13 @@ export async function connectInThisTab(returnTo: string): Promise<void> {
   location.assign(url.href);
 }
 
-/** Consumes the callback exactly once, including refused and malformed handshakes. */
-export async function finishConnectInThisTab(): Promise<ConnectedOpenData | null> {
+/** Consumes the callback exactly once, including refused and malformed handshakes.
+ * @throws ConnectError for a malformed handshake, changed owner, denial or failed exchange.
+ * @throws DOMException on cancellation.
+ */
+export async function finishConnectInThisTab(
+  restore?: (saved: unknown, state: string) => Promise<AbortSignal>,
+): Promise<ConnectedOpenData | null> {
   const saved = readSessionItem(CONNECT_SESSION);
   const callback = readSessionItem(CONNECT_CALLBACK);
   removeSessionItem(CONNECT_SESSION);
@@ -221,5 +267,7 @@ export async function finishConnectInThisTab(): Promise<ConnectedOpenData | null
   if (!saved || !callback)
     throw new ConnectError('OpenData connection was incomplete. Connect again.');
   const pending = pendingConnect(readJson(saved));
-  return exchange(returnedCode(readJson(callback), pending.state), pending.verifier);
+  const signal = await restore?.(pending.attempt, pending.state);
+  signal?.throwIfAborted();
+  return exchange(returnedCode(readJson(callback), pending.state), pending.verifier, signal);
 }

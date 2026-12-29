@@ -13,6 +13,7 @@ import {
   findDataKeys,
   OD_KEY,
   proposalAnswers,
+  QUESTION,
   RESULT,
   sendFindData,
   tabStorageBesideKeptSearch,
@@ -23,7 +24,7 @@ import {
   CONNECT_EMAIL,
   connectedResponse,
   fakeOpenDataPopup,
-  savedOpenDataReturn,
+  savedOpenDataReturn as seedReturn,
   watchConnectConsole,
 } from '../test/opendata-connect';
 import { failChartWrites } from '../test/storage';
@@ -31,6 +32,19 @@ import { tokenColor } from '../test/token-color';
 import { USE_DATA_COPY } from './assistant-copy';
 import { openDataNetwork } from './find-data-panel.test-support';
 import { getOpenDataKey, keepOpenDataKey, keyLines } from './keys/vault';
+
+function savedOpenDataReturn(chartId: string, callback?: unknown) {
+  seedReturn(chartId, callback);
+  const saved = JSON.parse(sessionStorage.getItem(CONNECT_SESSION) ?? '{}');
+  saved.attempt = {
+    id: 'saved-state',
+    library: 'browser',
+    owner: 'local',
+    chartId,
+    startedAt: Date.now(),
+  };
+  sessionStorage.setItem(CONNECT_SESSION, JSON.stringify(saved));
+}
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
@@ -47,7 +61,14 @@ it('connects from step 1, labels the account, resumes the request and keeps the 
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
-  await expect.element(panel.getByText('Waiting for OpenData', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      panel.getByText(
+        'Finish connecting in the OpenData window. If you closed it, open it again or paste a key.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
   await popup.reply();
   await sendFindData(studio);
   await panel.getByRole('button', { name: 'Provider, key and cost', exact: true }).click();
@@ -121,6 +142,7 @@ it('Disconnect forgets the account and returns step 1 to setup', async () => {
 });
 
 it.each([
+  ['missing code', { code: '' }, 'OpenData returned no code. Connect again.', false],
   ['denied', { error: 'access_denied' }, 'OpenData wasn’t connected.', false],
   ['expired code', { code: 'expired-code' }, 'This authorization code expired.', true],
   [
@@ -354,7 +376,7 @@ it('accepts the reply from a severed popup after focus returns to OpenStudio', a
 });
 
 it.each(['unreadable', 'another chart'])(
-  'keeps the returned key and shows the outcome on this chart with %s resume state',
+  'checks the originating draft independently of %s resume state',
   async (kind) => {
     await findDataKeys({ openData: false, model: false });
     const network = stubOpenData({
@@ -369,14 +391,22 @@ it.each(['unreadable', 'another chart'])(
     await expect
       .element(studio.getByText('Chart closed for navigation', { exact: true }))
       .toBeVisible();
-    savedOpenDataReturn('another-chart');
+    savedOpenDataReturn(kind === 'unreadable' ? route.id : 'another-chart');
     if (kind === 'unreadable') sessionStorage.setItem(CONNECT_RESUME, '{');
     await studio.rerender(<App />);
     const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
-    if (kind === 'unreadable')
+    if (kind === 'another chart') {
       await expect
         .element(panel.getByRole('alert'))
-        .toHaveTextContent('The saved OpenData request could not be read. Start again.');
+        .toHaveTextContent('OpenData connection did not match this tab. Connect again.');
+      expect(await getOpenDataKey()).toBeNull();
+      expect(network.requests.filter((r) => r.path === '/v1/auth/app-keys')).toEqual([]);
+      expect(await tabStorageBesideKeptSearch(route.id)).toEqual({});
+      return;
+    }
+    await expect
+      .element(panel.getByRole('alert'))
+      .toHaveTextContent('The saved OpenData request could not be read. Start again.');
     await expect
       .element(panel.getByText(`Connected to OpenData as ${CONNECT_EMAIL}`, { exact: true }))
       .toBeVisible();
@@ -465,4 +495,52 @@ it('a failed chart flush keeps the OpenData handoff in this tab without saving c
   const saved = JSON.stringify(Object.entries(sessionStorage));
   expect(saved).not.toContain(OD_KEY);
   expect(saved).not.toContain('model-test-key');
+});
+
+it('Open again closes the previous channel and keeps the question for Send', async () => {
+  await findDataKeys({ openData: false });
+  const model = stubFindDataModel([]);
+  const network = stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/auth/app-keys': connectedResponse,
+  });
+  const first = fakeOpenDataPopup();
+  const studio = await buildFindDataChart();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel.getByRole('button', { name: 'Connect OpenData' }).click();
+  await first.address;
+  const next = fakeOpenDataPopup();
+  await panel.getByRole('button', { name: 'Open again' }).click();
+  await expect.poll(first.isClosed).toBe(true);
+  await first.reply({ code: 'obsolete' });
+  await next.reply();
+  await expect
+    .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue(QUESTION);
+  expect(network.requests.filter((r) => r.path === '/v1/auth/app-keys').map((r) => r.body)).toEqual(
+    [{ code: 'returned-code', code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) }],
+  );
+  expect(model.bodies).toEqual([]);
+});
+
+it('Paste a key instead ends consent before the author types', async () => {
+  await findDataKeys({ openData: false, model: false });
+  const network = openDataNetwork();
+  const popup = fakeOpenDataPopup();
+  const studio = await buildFindDataChart();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel.getByRole('button', { name: 'Connect OpenData' }).click();
+  await popup.address;
+  await panel.getByRole('button', { name: 'Paste a key instead' }).click();
+  await expect.poll(popup.isClosed).toBe(true);
+  await popup.reply();
+  await panel.getByLabelText('OpenData key', { exact: true }).fill(OD_KEY);
+  await panel.getByRole('button', { name: 'Use this key' }).click();
+  await expect.element(panel.getByText('Connected', { exact: true })).toBeVisible();
+  expect(network.requests.map((r) => r.path)).toEqual(['/v1/discover/batch']);
+  expect(await getOpenDataKey()).toEqual({
+    key: OD_KEY,
+    label: `••••${OD_KEY.slice(-4)}`,
+    remembered: true,
+  });
 });

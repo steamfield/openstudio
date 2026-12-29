@@ -1,6 +1,7 @@
 /** OpenData handoff across a real external redirect and built callback page. */
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
+import { test as accountsTest } from './support/accounts';
 import { downloadBackupZip } from './support/backup';
 import { downloadProject } from './support/documentMenu';
 import { folderOf } from './support/embed';
@@ -277,4 +278,113 @@ test('only the originating tab can resume a draft after reloading', async ({ pag
     .poll(() => page.evaluate(() => JSON.stringify(sessionStorage)))
     .not.toContain(question);
   await expect(page).toHaveURL(chartUrl);
+});
+
+// Boundary: a top-level link from another site omits the Strict cookie. The callback's
+// own module requests need the live session on the built accounts server.
+for (const [path, refusal] of [
+  ['/opendata-callback.html', 'OpenData could not return to OpenStudio. Return and connect again.'],
+  ['/openrouter-callback.html', 'OpenRouter did not return a code and state. Return to OpenStudio to start sign-in again.'],
+]) {
+  accountsTest(`direct and cross-site visits reach ${path} without state`, async ({ accounts, context, page }) => {
+    await accounts.signIn(context, accounts.accounts.admin.email);
+    const callback = accounts.origin + path;
+    await page.goto(callback);
+    await expect(page.getByRole('status')).toHaveText(refusal);
+    const provider = 'https://consent.example.org/';
+    await page.route(provider, route => route.fulfill({
+      contentType: 'text/html', body: `<a href="${callback}">Return</a>`,
+    }));
+    await page.goto(provider);
+    const navigation = page.waitForResponse(callback);
+    await page.getByRole('link', { name: 'Return' }).click();
+    const response = await navigation;
+    expect(await response.request().headerValue('cookie')).toBeNull();
+    expect(response.status()).toBe(200);
+    await expect(page.getByRole('status')).toHaveText(refusal);
+    await context.clearCookies();
+    await page.goto(provider);
+    await page.getByRole('link', { name: 'Return' }).click();
+    await expect(page.getByRole('status')).toHaveText(
+      `If this page does not finish, return to OpenStudio, sign in and connect ${path.includes('opendata') ? 'OpenData' : 'OpenRouter'} again.`,
+    );
+  });
+}
+
+async function beginConsent(page: Page, origin: string, question: string, sameTab = false) {
+  if (sameTab) await page.addInitScript(() => { window.open = () => null; });
+  await page.goto(`${origin}/#/new/find?q=${encodeURIComponent(question)}`);
+  await page.getByRole('button', { name: 'Use this dataset', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'Assistant', exact: true });
+  const popup = sameTab ? page : page.context().waitForEvent('page');
+  await panel.getByRole('button', { name: 'Connect OpenData', exact: true }).click();
+  const draft = page.url();
+  if (sameTab) await panel.getByRole('button', { name: 'Connect in this tab' }).click();
+  const consent = await popup;
+  await expect(consent.getByRole('link', { name: 'Approve' })).toBeVisible();
+  expect(new URL(consent.url()).origin).toBe('https://tryopendata.ai');
+  return { panel, consent, draft };
+}
+
+accountsTest.describe('Strict workspace cookie on a provider return', () => {
+  const calls: string[] = [];
+  accountsTest.beforeEach(async ({ accounts, context }) => {
+    calls.length = 0;
+    await accounts.signIn(context, accounts.accounts.admin.email);
+    await context.route('https://api.tryopendata.ai/v1/discover/batch', route =>
+      route.fulfill({ json: { datasets: [dataset], join_hints: [] } }),
+    );
+    await context.route('https://tryopendata.ai/connect?**', route => {
+      const params = new URL(route.request().url()).searchParams;
+      const callback = new URL(params.get('callback_url') ?? '');
+      callback.searchParams.set('state', params.get('state') ?? '');
+      return route.fulfill({
+        contentType: 'text/html',
+        body: `<a href="${callback}&amp;code=authorized">Approve</a><a href="${callback}&amp;error=access_denied">Deny</a>`,
+      });
+    });
+    await context.route('https://api.tryopendata.ai/v1/auth/app-keys', route => {
+      expect(route.request().postDataJSON()).toEqual({
+        code: 'authorized', code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+      });
+      calls.push('exchange');
+      return route.fulfill({ status: 201, json: { key, email } });
+    });
+    context.on('request', request => {
+      if (/\/(chat\/completions|query|assistant\/turn)$/.test(new URL(request.url()).pathname))
+        calls.push('request');
+    });
+  });
+
+  accountsTest('two popups return only to their own drafts, including denial', async ({ page, context, accounts }) => {
+    const first = await beginConsent(page, accounts.origin, 'rent in Iowa');
+    const other = await context.newPage();
+    const second = await beginConsent(other, accounts.origin, 'rent in Illinois');
+    await second.consent.getByRole('link', { name: 'Deny' }).click();
+    await expect(second.panel.getByText('OpenData wasn’t connected.', { exact: true })).toBeVisible();
+    await first.consent.getByRole('link', { name: 'Approve' }).click();
+    await expect(first.panel.getByText(`Connected as ${email}`, { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(first.draft);
+    await expect(other).toHaveURL(second.draft);
+    expect(second.draft).not.toBe(first.draft);
+    await expect(second.panel.getByRole('button', { name: 'Connect OpenData' })).toBeEnabled();
+    expect(calls).toEqual(['exchange']);
+  });
+
+  accountsTest('the same tab restores its question and waits for Send', async ({ page, accounts }) => {
+    const { panel, consent, draft } = await beginConsent(page, accounts.origin, 'monthly rent', true);
+    await consent.getByRole('link', { name: 'Approve' }).click();
+    await expect(page).toHaveURL(draft);
+    await expect(panel.getByText(`Connected as ${email}`, { exact: true })).toBeVisible();
+    await page.route('http://localhost:11434/v1/**', route =>
+      route.fulfill({ json: { data: [{ id: 'test-model' }] } }),
+    );
+    await panel.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
+    await panel.getByRole('textbox', { name: 'Base URL' }).fill('http://localhost:11434/v1');
+    await panel.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
+    await panel.getByRole('button', { name: 'Connect', exact: true }).click();
+    await expect(panel.getByRole('textbox', { name: 'Request', exact: true })).toHaveValue('monthly rent');
+    await expect(panel.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+    expect(calls).toEqual(['exchange']);
+  });
 });

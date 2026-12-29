@@ -121,7 +121,14 @@ test('A rejected stored key offers Reconnect, which reruns the search with the n
       'OpenData didn’t accept your connectionReconnect OpenData to keep searching.Reconnect OpenData',
     );
   await notice.getByRole('button', { name: 'Reconnect OpenData', exact: true }).click();
-  await expect.element(status.getByText('Waiting for OpenData', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      status.getByText(
+        'Finish connecting in the OpenData window. If you closed it, open it again or paste a key.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
   await popup.reply();
   expect(await datasetNames(studio)).toEqual([
     FAIR_MARKET_RENTS.name,
@@ -277,10 +284,22 @@ test('Reconnect keeps its button after denied consent, a closed popup and Cancel
   await popup.address;
   popup.close();
   // COOP can report a closed popup during consent, so only Cancel ends the wait.
-  await expect.element(status.getByText('Waiting for OpenData', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      status.getByText(
+        'Finish connecting in the OpenData window. If you closed it, open it again or paste a key.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
   await status.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect
-    .element(status.getByText('Waiting for OpenData', { exact: true }))
+    .element(
+      status.getByText(
+        'Finish connecting in the OpenData window. If you closed it, open it again or paste a key.',
+        { exact: true },
+      ),
+    )
     .not.toBeInTheDocument();
   await expect.element(reconnect).toBeEnabled();
   await expect.element(status.getByRole('alert')).not.toBeInTheDocument();
@@ -368,4 +387,28 @@ test('an unexpected authenticated search failure logs only its error class', asy
       'Couldn’t reach OpenDataCheck your connection and search again.Search againUse your own data',
     );
   expect(log.mock.calls).toEqual([['OpenData search failed.', { errorClass: 'RangeError' }]]);
+});
+
+test('pasting a key while waiting ends the popup and retries only the original search', async () => {
+  await findDataKeys({ openData: false, model: false });
+  const popup = fakeOpenDataPopup();
+  const { requests } = answerSearches((request) =>
+    request.headers.authorization
+      ? discoverResponse([FAIR_MARKET_RENTS])
+      : signupRequiredResponse('https://tryopendata.ai/sign-up'),
+  );
+  const studio = await renderStudio({ hash: '#/new/find?q=rent' });
+  const status = searchStatus(studio);
+  await status.getByRole('button', { name: 'Sign up free' }).click();
+  await popup.address;
+  await status.getByRole('button', { name: 'Paste a key instead' }).click();
+  await expect.poll(popup.isClosed).toBe(true);
+  await popup.reply();
+  await status.getByLabelText('OpenData key', { exact: true }).fill(OD_KEY);
+  await status.getByRole('button', { name: 'Use this key' }).click();
+  expect(await datasetNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
+  expect(requests.map(({ headers, body }) => [headers.authorization, body])).toEqual([
+    [undefined, { queries: ['rent'], limit_per_query: 10 }],
+    [`Bearer ${OD_KEY}`, { queries: ['rent'], limit_per_query: 10 }],
+  ]);
 });
