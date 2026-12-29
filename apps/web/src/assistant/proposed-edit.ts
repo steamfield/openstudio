@@ -1,11 +1,13 @@
 /** Checks the actual color change before commit and scopes consent to the reviewed chart. */
+import { isOpaqueColor } from '@opendata-ai/openchart-core';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { sameJson } from '@openstudio/core/document';
 import { otherMarksChange } from '@openstudio/core/exact-color';
 import { isAttachedCopy } from '@openstudio/core/geography/reference';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import { highlightOf } from '@openstudio/core/refine/color-controls';
+import { isPlainObject } from '@openstudio/core/project-format/fields';
+import { colorModeOf, highlightOf } from '@openstudio/core/refine/color-controls';
 import { colorTargetNoun } from '@openstudio/core/refine/orientation';
 import { chartOf } from '@openstudio/core/spec-kind';
 import {
@@ -32,17 +34,18 @@ interface PendingColor {
   proposal: ProposedEdit;
   call: OperationCall;
   reply: AssistantReply;
+  closeGroup?: () => void;
   project: WeakRef<StudioProject>;
   selection: EditorState['requestTarget'];
   connection: Connection;
 }
 
-/** The only words after the name that also agree to muting everything else. */
+/** Optional consent to muting the remaining marks. */
 const MUTES_THE_REST =
   /^,? and (mute|dim|fade|gr[ae]y out) (the (others|rest)|(all )?the other (bars|columns|lines|areas|points|dots|slices|series|marks))$/;
 
 /** Whether the author asked for this one highlight, with nothing left to interpret. */
-function explicitHighlight(author: string, names: readonly string[]) {
+function explicitHighlight(author: string, names: readonly string[], input: unknown) {
   if (names.length !== 1 || !names[0].trim()) return false;
   const words = author
     .trim()
@@ -51,7 +54,12 @@ function explicitHighlight(author: string, names: readonly string[]) {
     .replace(/^please\s+/, '');
   const target = `highlight ${names[0].toLowerCase()}`;
   if (!words.startsWith(target)) return false;
-  return !words.slice(target.length) || MUTES_THE_REST.test(words.slice(target.length));
+  let rest = words.slice(target.length);
+  if (isPlainObject(input) && typeof input.color === 'string') {
+    const phrase = /^ in (#?[a-z0-9]+)/.exec(rest);
+    if (phrase && isOpaqueColor(phrase[1])) rest = rest.slice(phrase[0].length);
+  }
+  return !rest || MUTES_THE_REST.test(rest);
 }
 
 /** Returns the additional effect of a validated operation, if it needs the author's approval. */
@@ -66,6 +74,7 @@ export function colorEffect(
   if (
     !highlight &&
     !highlightColor &&
+    call.name !== 'colors.setField' &&
     call.name !== 'colors.setSeriesColor' &&
     call.name !== 'document.replaceSpec'
   )
@@ -73,6 +82,12 @@ export function colorEffect(
   const chart = chartOf(before.spec);
   const edited = chartOf(after.spec);
   if (!chart || !edited) return 'Other colors may change in light or dark mode.';
+  const removesScale =
+    (highlight || call.name === 'colors.setField' || call.name === 'colors.setSeriesColor') &&
+    colorModeOf(chart) === 'value' &&
+    colorModeOf(edited) !== 'value';
+  if (removesScale && !highlight) return 'This will remove the value colors.';
+  if (call.name === 'colors.setField') return;
 
   const ref = callRef(call, after);
   const names =
@@ -81,11 +96,14 @@ export function colorEffect(
       : call.name === 'colors.setSeriesColor' && ref?.kind === 'series'
         ? [ref.name]
         : [];
-  if (!otherMarksChange(chart, edited, names)) return;
-  if (highlight && explicitHighlight(author, names)) return;
+  if (!removesScale) {
+    if (!otherMarksChange(chart, edited, names)) return;
+    if (highlight && explicitHighlight(author, names, call.input)) return;
+  }
   if (!highlight || !names.length) return 'Other colors may change in light or dark mode.';
   const noun = colorTargetNoun(chart);
-  return `This will mute the other ${noun === 'series' ? noun : `${noun}s`}.`;
+  const effect = removesScale ? 'remove the value colors and mute' : 'mute';
+  return `This will ${effect} the other ${noun === 'series' ? noun : `${noun}s`}.`;
 }
 
 /** Why this review can no longer authorize a write to the open chart. */
@@ -132,7 +150,9 @@ export class ColorReviews {
   }
 
   clear() {
+    const pending = this.pending;
     this.pending = undefined;
+    pending?.closeGroup?.();
   }
 
   check(host: ReplyHost, reply: AssistantReply, author: string, call: OperationCall) {
@@ -141,7 +161,10 @@ export class ColorReviews {
     return (after: StudioProject, label: string) => {
       const effect = colorEffect(author, call, before, after);
       if (!effect) return;
+      const group = reply.recorded && editor.history.group;
+      const { dispatch } = host.deps.commands;
       this.pending = {
+        closeGroup: group ? () => dispatch({ type: 'editGroupClosed', group }) : undefined,
         reply,
         call,
         project: new WeakRef(before),
@@ -156,7 +179,20 @@ export class ColorReviews {
   resolve(host: ReplyHost, steps: ReplySteps, approve: boolean, context?: SendContext) {
     const pending = this.pending;
     if (!pending || host.state.disposed || host.state.running) return;
-    this.clear();
+    try {
+      return this.decide(pending, host, steps, approve, context);
+    } finally {
+      this.clear();
+    }
+  }
+
+  private decide(
+    pending: PendingColor,
+    host: ReplyHost,
+    steps: ReplySteps,
+    approve: boolean,
+    context?: SendContext,
+  ) {
     const { call, reply } = pending;
     const editor = host.deps.commands.getState();
     if (!approve)
@@ -176,7 +212,8 @@ export class ColorReviews {
     });
     if (!outcome.ok) return { message: outcome.message };
     const group = host.deps.commands.getState().history.group;
-    if (group) host.deps.commands.dispatch({ type: 'editGroupClosed', group });
+    if (group && group !== editor.history.group)
+      host.deps.commands.dispatch({ type: 'editGroupClosed', group });
     return {
       change: {
         operation: call.name,

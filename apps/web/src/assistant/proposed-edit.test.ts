@@ -57,3 +57,31 @@ it('an edit to the active highlight also checks for changes to muted marks', () 
     colorEffect('Set the highlighted bar to orange', highlightColor, highlighted, after),
   ).toBeUndefined();
 });
+
+it('only a highlight with a color can use explicit consent for that color', () => {
+  const orange = { name: call.name, input: { values: ['Acme'], color: '#f80' } };
+  const after = applyOk(bar, orange.name, orange.input).project;
+  expect([
+    colorEffect('Highlight Acme in orange.', orange, bar, after),
+    colorEffect('Highlight Acme in #f80 and mute the others', orange, bar, after),
+    colorEffect('Highlight Acme in orange.', call, bar, highlighted),
+    colorEffect('Highlight Acme in orange. Leave other colors alone.', orange, bar, after),
+  ]).toEqual([
+    undefined,
+    undefined,
+    'This will mute the other bars.',
+    'This will mute the other bars.',
+  ]);
+});
+
+it('a series edit that removes value colors always needs review', () => {
+  const before = applyOk(bar, 'colors.setByValue', { scheme: 'blue' }).project;
+  const series = {
+    name: 'colors.setSeriesColor',
+    input: { ref: 'series:Acme', color: '#f80' },
+  } as const;
+  const after = applyOk(bar, series.name, series.input).project;
+  expect(colorEffect('Make Acme orange', series, before, after)).toBe(
+    'This will remove the value colors.',
+  );
+});

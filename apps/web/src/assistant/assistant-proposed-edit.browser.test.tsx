@@ -1,11 +1,15 @@
 /** Checks the chart, history and transcript on both sides of a color review. */
+import { chartOf } from '@openstudio/core/spec-kind';
+import { applyOk } from '@openstudio/core/test/fixtures/operation-assertions';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it } from 'vitest';
 import { accountsServer } from '../test/local-server';
 import { modelText, modelTools, stubCustomModel } from '../test/network/models';
+import { savedProject } from '../test/opened-chart-id';
 import { enableAssistant } from '../test/organization-assistant';
 import { renderStudio } from '../test/studio';
+import { preview } from '../test/visualize-step';
 import { connectedSession, liveEditorDeps, sentBody } from './assistant-session.test-support';
 import { connected } from './conversation.test-support';
 import { forgetKey } from './keys/vault';
@@ -88,6 +92,73 @@ it('the top state waits for Apply and records the reviewed change as one undoabl
   await expect.element(studio.undo).toBeDisabled();
 });
 
+const orange = {
+  name: 'colors_setHighlight',
+  input: { values: ['Massachusetts'], color: '#ff8800' },
+};
+const words = 'Highlight Massachusetts in orange.';
+
+async function reviewIncome(calls: Parameters<typeof modelTools>[0], expected: string) {
+  const project = applyOk(income, 'colors.setByValue', { scheme: 'blue' }).project;
+  const studio = await connected([() => modelTools(calls), () => modelTools(calls)], project);
+  const before = await savedProject();
+  const undo = studio.getByRole('main', { name: 'Canvas' }).getByRole('button', { name: 'Undo' });
+  async function propose() {
+    await studio.request.fill(words);
+    await studio.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect.element(studio.log.getByText(expected, { exact: true })).toBeVisible();
+    await expect.element(undo).toBeDisabled();
+    expect(await savedProject()).toEqual(before);
+  }
+  await propose();
+  await studio.log.getByRole('button', { name: 'Cancel' }).click();
+  await expect.element(studio.log.getByText('Canceled. Nothing changed.')).toBeVisible();
+  await expect.element(undo).toBeDisabled();
+  expect(await savedProject()).toEqual(before);
+  return { ...studio, undo, before, propose };
+}
+
+it('a value-colored chart keeps its scale until Apply and restores it after one Undo', async () => {
+  const studio = await reviewIncome(
+    [orange],
+    'This will remove the value colors and mute the other bars.',
+  );
+  // Repeat on the same chart so a canceled proposal cannot affect the approved edit.
+  await studio.propose();
+  await studio.log.getByRole('button', { name: 'Apply' }).click();
+  await expect
+    .element(studio.undo)
+    .toHaveAccessibleDescription('Assistant: Highlight Massachusetts in #ff8800');
+  await expect.element(studio.log.getByText('Applied', { exact: true })).toBeVisible();
+  const bar = preview(studio).getByLabelText(/^Massachusetts, Massachusetts:/);
+  await expect.element(bar).toBeVisible();
+  await expect
+    .poll(() => bar.element().getElementsByTagName('path')[0]?.getAttribute('fill'))
+    .toBe('#ff8800');
+  await expect
+    .poll(async () => chartOf((await savedProject()).spec)?.encoding.color)
+    .toEqual({
+      field: 'state',
+      type: 'nominal',
+      legend: null,
+      highlight: ['Massachusetts'],
+      scale: {
+        domain: ['Massachusetts', 'New Jersey', 'Maryland', 'Hawaii', 'California'],
+        range: ['#ff8800', '#be0600', '#00a282', '#d447d2', '#c08400'],
+      },
+    });
+  await studio.log.getByRole('button', { name: 'Undo' }).click();
+  await expect.element(studio.undo).toBeDisabled();
+  await expect.poll(savedProject).toEqual(studio.before);
+});
+
+it('a preparatory color field waits before replacing the value scale', async () => {
+  await reviewIncome(
+    [{ name: 'colors_setField', input: { field: 'state' } }, orange],
+    'This will remove the value colors.',
+  );
+});
+
 it('a direct instruction to mute others highlights immediately', async () => {
   const words = 'Highlight South and mute the others';
   const studio = await ask(sales, words, 'South');
@@ -160,22 +231,58 @@ it('switching the model retires the waiting edit', async () => {
   expect(harness.state().history).toEqual({ past: [], present: sales, future: [] });
 });
 
-it('applying after an earlier tool group closed never offers Undo for only part of the reply', async () => {
-  const { harness, session } = await review([
-    { name: 'text_set', input: { key: 'title', text: 'Regional sales' } },
-    highlight('South'),
-  ]);
+const titleAndHighlight = [
+  { name: 'text_set', input: { key: 'title', text: 'Regional sales' } },
+  highlight('South'),
+];
+
+it('applying a review extends the earlier edit into one whole-reply Undo', async () => {
+  const { harness, session } = await review(titleAndHighlight);
   session.resolveProposedEdit(true);
-  expect(harness.state().history.past.map(({ label }) => label)).toEqual([
-    'Assistant: Set the title to “Regional sales”',
-    'Assistant: Highlight South',
+  expect(harness.state().history.past).toEqual([
+    { project: sales, label: 'Assistant: Set the title to “Regional sales”' },
   ]);
+  expect(harness.state().history.group).toBeUndefined();
   const id = session.view().transcript.entries.at(-1)?.id ?? '';
   expect(session.view().replyStatus?.get(id)).toEqual({
     kind: 'applied',
-    text: 'A later or concurrent edit prevents a safe whole-reply Undo.',
+    text: 'Applied',
+    action: 'undo',
   });
-  expect(session.undo(id)).toBe(false);
+  expect(session.undo(id)).toBe(true);
+  expect(harness.state().history.present).toEqual(sales);
+});
+
+it.each(['cancel', 'switch model'])(
+  '%s closes the earlier edit when review is dropped',
+  async (action) => {
+    const { harness, session } = await review(titleAndHighlight);
+    const id = session.view().proposedEdit?.replyId;
+    expect(harness.state().history.group).toBe(`assistant:${id}`);
+    if (action === 'cancel') session.resolveProposedEdit(false);
+    else session.chooseModel('new-model');
+    expect(harness.state().history.group).toBeUndefined();
+    expect(session.view().proposedEdit).toBeUndefined();
+  },
+);
+
+it('a manual edit during review keeps its own Undo and refuses approval', async () => {
+  const { harness, session } = await review(titleAndHighlight);
+  const earlier = harness.state().history;
+  expect(earlier.group).toBe(`assistant:${session.view().proposedEdit?.replyId}`);
+  harness.commands.applyLive(
+    { name: 'text.set', input: { key: 'title', text: 'Manual' } },
+    'title',
+  );
+  const manual = harness.state().history;
+  expect(manual.group).toBe('title');
+  session.resolveProposedEdit(true);
+  expect(harness.state().history).toBe(manual);
+  expect(session.view().transcript.entries.at(-1)).toMatchObject({
+    error: 'The chart changed. Ask for the color change again.',
+  });
+  harness.dispatch({ type: 'undone' });
+  expect(harness.state().history.present).toBe(earlier.present);
 });
 
 it('an exact category edit that preserves the other bars runs immediately', async () => {

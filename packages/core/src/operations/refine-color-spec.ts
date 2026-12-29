@@ -6,7 +6,13 @@ import { encodingRows } from '../composition';
 import { otherMarksChange } from '../exact-color';
 import { highlightOf } from '../refine/color-controls';
 import { colorTargetNoun } from '../refine/orientation';
-import { categoryField, exactColors, withSeriesColor } from '../series-style';
+import {
+  categoryField,
+  changeSeriesColor,
+  exactColors,
+  seriesColors,
+  withSeriesColor,
+} from '../series-style';
 import { withoutMarkPaint } from '../theme/chart-theme';
 import { checkedEncoding } from './refine-chart-spec';
 import { OperationRefusedError } from './types';
@@ -73,9 +79,12 @@ export function withUnmutedColors(
 export function withHighlightColor(chart: ChartSpec, color: string): ChartSpec {
   const values = highlightOf(chart);
   if (!values.length) throw new OperationRefusedError('Turn on highlight first.');
-  return withUnmutedColors(chart, (unhighlighted) =>
-    values.reduce((next, name) => withSeriesColor(next, name, color), unhighlighted),
-  );
+  return withUnmutedColors(chart, (unhighlighted) => {
+    const edited = values.reduce((next, name) => withSeriesColor(next, name, color), unhighlighted);
+    if (edited !== unhighlighted) return edited;
+    // A match in the light palette still needs an explicit range to hold in dark mode.
+    return changeSeriesColor(unhighlighted, seriesColors(unhighlighted), values[0], color);
+  });
 }
 
 /** Uses one mark color while preserving unrelated mark settings. @throws OperationRefusedError When one color merges series or observations cannot be drawn. @throws Error When transforms fail. */
@@ -97,7 +106,7 @@ export function withSingleColor(chart: ChartSpec, color: string): ChartSpec {
 
 function highlightChannel(chart: ChartSpec): EncodingChannel {
   const color = chart.encoding.color;
-  if (color && 'field' in color) return color;
+  if (color && 'field' in color && color.type !== 'quantitative') return color;
   const field = categoryField(chart);
   const category = [chart.encoding.x, chart.encoding.y].find((channel) => channel?.field === field);
   const categoryType = category?.type;

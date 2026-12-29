@@ -48,16 +48,26 @@ export const colorsToolSpecs: ToolSpecs = {
   },
   'colors.setHighlight': {
     description:
-      'Highlight the named category or series values and mute the others. An empty values array turns highlighting off.',
+      'Highlight named categories or series and mute the others, even on a chart colored by value (replaces the value scale). For “highlight X in orange” pass values [“X”] and color #ff8800 together, without setting a color field first. To turn off highlight, pass empty values and omit color.',
     input: {
       type: 'object',
-      properties: { values: { type: 'array', items: { type: 'string' } } },
+      properties: { values: { type: 'array', items: { type: 'string' } }, color: hexColor },
+      anyOf: [
+        { properties: { values: { type: 'array', minItems: 1 } } },
+        { properties: { values: {} }, additionalProperties: false },
+      ],
       required: ['values'],
       additionalProperties: false,
     },
     examples: {
-      accepted: [{ values: ['Acme', 'Other'] }, { values: [] }],
-      rejected: [{ values: 'Acme' }, {}, { values: [1] }],
+      accepted: [{ values: ['Massachusetts'], color: '#ff8800' }, { values: [] }],
+      rejected: [
+        { values: 'Acme' },
+        {},
+        { values: [1] },
+        { values: [], color: '#f80' },
+        { values: ['Acme'], color: 'orange' },
+      ],
     },
   },
   'colors.setHighlightColor': {
