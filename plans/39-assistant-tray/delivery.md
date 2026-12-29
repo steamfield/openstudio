@@ -236,6 +236,7 @@ A stub's types are a starting point; its lane may change them when only its own 
 
 Demo: turn on the public-data default, switch charts without losing a draft, undo from the editor and see the reply marked Undone.
 Scaffold: dbd82d678cc3e544a9ee143997f903eb2350dcaf
+Tag: assistant-tray-phase-4
 Depends on: phase 3
 Test cases: the "Testing" lists in RFCs 39.2 (S3), 39.6 (A2 guard, A3, A4, A5) and 39.4 (G3), one case per rule.
 Seams the scaffold added, already wired, so a lane fills in its own files:
