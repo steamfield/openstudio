@@ -73,6 +73,7 @@ function servedLibrary(tag: ServerTag, token: StoreToken) {
       token,
     }),
     token,
+    ...(tag.mode === 'accounts' && tag.memberId && { memberId: tag.memberId }),
     unavailableReason: null,
     location:
       tag.mode === 'accounts'
@@ -127,6 +128,7 @@ export async function openStore(
   unavailableReason: string | null;
   location: StoreLocation;
   token?: StoreToken;
+  memberId?: string;
 }> {
   const { present, tag } = readDocumentServerTag();
   if (present) {
@@ -142,7 +144,10 @@ export async function openStore(
   const session = await fetchDemoSession(globalThis.fetch.bind(globalThis));
   if (session.status === 'unavailable') throw new DemoSessionUnavailableError(session.reason);
   if (session.status === 'member')
-    return servedLibrary(session.tag, demoToken(session, options?.onFolderChange));
+    return servedLibrary(
+      { ...session.tag, memberId: session.member.id },
+      demoToken(session, options?.onFolderChange),
+    );
   forgetMember();
   return openBrowserStore(factory, options);
 }

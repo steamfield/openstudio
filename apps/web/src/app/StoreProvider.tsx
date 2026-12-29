@@ -3,6 +3,7 @@ import { FOLDER_CHANGED_MESSAGE } from '@openstudio/library/errors';
 import { served } from '@openstudio/library/location';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import { openingDefault, rowOwner } from '../assistant/row-default';
 import { bootstrapLibrary } from '../charts/bootstrap';
 import { startEventsStream } from '../charts/events-stream';
 import { announceFolderChanged, onFolderChanged, onLibraryChange } from '../charts/library-events';
@@ -16,10 +17,12 @@ import { Button, Notice } from '../ui';
 import { CellDraftsProvider } from './CellDrafts';
 import { type FolderLibrary, openFolderLibrary } from './folder-library';
 import { OpeningFrame, useOpeningStep } from './Opening';
+import { parseAppRoute } from './routes';
 
 type LibraryStore = Awaited<ReturnType<typeof bootstrapLibrary>> & {
   /** Who this page's private data searches belong to; null when that cannot be verified. */
   pendingOwner: SessionOwner | null;
+  rowDefaults?: ReturnType<typeof openingDefault>;
   /** The themes this library stores itself, without a served folder's theme on top. */
   storedThemes: ThemeStore;
 };
@@ -131,7 +134,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .then(async (result) => {
         // Before any screen renders, so none can show another owner's search.
         const pendingOwner = await openSessionOwner(result);
-        return { ...result, pendingOwner };
+        const owner = rowOwner(result.location, result.memberId);
+        const rowDefaults = owner ? openingDefault(owner) : undefined;
+        if (pendingOwner && rowDefaults) {
+          pendingOwner.openingSearch = (chart) => {
+            const route = parseAppRoute(location.hash);
+            if (route.name === 'new' && route.view === 'find' && !route.chartId)
+              rowDefaults.created(chart);
+          };
+        }
+        return { ...result, pendingOwner, rowDefaults };
       })
       .then(
         async (result) => {

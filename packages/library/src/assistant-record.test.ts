@@ -14,3 +14,34 @@ it('discards a blank message or missing digest without losing the conversation',
       parseAssistantRecord({ ...record, continuation: { ...continuation, ...invalid } }),
     ).toEqual(record);
 });
+
+it('drops invalid row choices without reviving a legacy grant or losing the transcript', () => {
+  const record = {
+    sendRows: false,
+    transcript: { entries: [{ role: 'you', id: 'a', text: 'Check prices' }] },
+  };
+  const rowScope = {
+    version: 1,
+    owner: 'member',
+    chart: 'chart',
+    destination: 'openai',
+    source: 'snapshot',
+    via: 'public',
+  };
+  const on = { ...record, rowChoice: 'on', rowScope };
+  expect(parseAssistantRecord({ ...on, sendRows: true })).toEqual(on);
+  for (const change of [
+    { rowChoice: 'yes' },
+    { rowChoice: null },
+    { rowScope: undefined },
+    { rowScope: { ...rowScope, owner: '' } },
+    { rowScope: { ...rowScope, version: 2 } },
+    { rowScope: { ...rowScope, via: 'once' } },
+  ]) {
+    expect(parseAssistantRecord({ ...on, sendRows: true, ...change })).toEqual(record);
+  }
+  expect(parseAssistantRecord({ ...record, sendRows: true })).toEqual({
+    ...record,
+    sendRows: true,
+  });
+});

@@ -305,3 +305,18 @@ it('offers chart help before opening the assistant when the workspace provides t
     .toBeVisible();
   expect((await server.provider.requests()).filter(({ path }) => path === CHAT)).toEqual([]);
 });
+
+it('rechecks workspace policy before sharing from an already open panel', async () => {
+  const { server, studio } = await setup();
+  await open(studio);
+  const options = await openSentOptions(studio);
+  await options.getByText('Send rows for this chart', { exact: true }).click();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(studio.getByText('Rows on for this chart', { exact: true })).toBeVisible();
+  expect((await policy(server, { sendRows: false })).status).toBe(200);
+  await send(studio);
+  await expect
+    .element(studio.getByText('Rows blocked by workspace', { exact: true }))
+    .toBeVisible();
+  expect((await server.provider.requests()).filter(({ path }) => path === CHAT)).toEqual([]);
+});
