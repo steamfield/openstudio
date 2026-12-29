@@ -16,7 +16,9 @@ import { seeSentPreview } from '../test/assistant';
 import { saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
 import { findDataKeys, proposalAnswers } from '../test/find-data';
+import { network } from '../test/network/browser';
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
+import { refuseRequests } from '../test/network/studio-server';
 import { candidates, findDataScenario, openData } from '../test/one-composer';
 import { textFrames } from '../test/organization-assistant';
 import { renderStudio } from '../test/studio';
@@ -440,6 +442,45 @@ it('clears an expired draft and lets the same member send after signing back in'
   await field.fill('Describe the chart');
   await button(studio, 'Send').click();
   await expect.element(studio.getByRole('log')).toHaveTextContent('Describe the chartReady.');
+});
+
+it('a session that cannot be checked for a moment keeps the draft and its Publish checks', async () => {
+  const { server, studio } = await setup();
+  await open(studio);
+  const field = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(field).toBeEnabled();
+  await goToStep(studio, 'Publish');
+  await button(studio, 'Go to Checks').click();
+  const message = 'Alt text is automatic. Write one in Annotate.';
+  await studio
+    .getByRole('region', { name: 'Checks' })
+    .getByRole('listitem')
+    .filter({ hasText: message })
+    .getByRole('button', { name: 'Fix with assistant' })
+    .click();
+  await expect.element(field).toHaveValue(message);
+  await field.fill('Describe the trend');
+  let unavailable = true;
+  network.use(
+    refuseRequests(
+      'GET',
+      (path) => path === './',
+      { status: 503 },
+      () => unavailable,
+    ),
+  );
+  await server.signIn(server.accounts.member.email);
+  await renameDocument(studio, 'Waiting to save');
+  await expect.element(field).toBeDisabled();
+  await expect.element(field).toHaveValue('Describe the trend');
+  unavailable = false;
+  await renameDocument(studio, 'Saved again');
+  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  await expect.element(field).toBeEnabled();
+  await seeSentPreview(studio);
+  await expect
+    .element(studio.getByRole('dialog').getByText(message, { exact: true }))
+    .toBeVisible();
 });
 
 it('reopening a fixed group draft still blocks a result with other states', async () => {

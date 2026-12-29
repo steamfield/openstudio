@@ -749,7 +749,11 @@ export default function AssistantPanel({
           onSuggest={canSuggest ? () => suggestCharts(draft) : undefined}
           blocked={blocked}
           disabled={
-            drafts.blocked || !connected || view.readOnly || Boolean(active?.needs && !waiting)
+            drafts.blocked ||
+            drafts.paused ||
+            !connected ||
+            view.readOnly ||
+            Boolean(active?.needs && !waiting)
           }
           running={view.running || !!view.findData?.running}
           refocusAfterRun={!view.findData && !view.candidates}

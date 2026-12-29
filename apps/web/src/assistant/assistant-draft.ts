@@ -189,7 +189,9 @@ export function useAssistantDraft(
     setContinuation,
     review: review?.text,
     warning,
-    blocked: blocked || access === 'unverified',
+    blocked,
+    /** The session could not be checked. Keep the draft, but accept no input until it can be. */
+    paused: access === 'unverified',
   };
 }
 
