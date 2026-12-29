@@ -9,17 +9,19 @@ import { nextStepExamples } from './next-step-examples';
 
 it.each([
   {
-    name: 'time column',
+    name: 'one observation',
     rows: [{ year: 2025, Rent: 1200, State: 'Illinois' }],
     expected: [
-      'Show Rent by year as a line chart',
       'Write a title and description that say what the data shows',
       'Point out the highest Rent',
     ],
   },
   {
     name: 'category-only dimension',
-    rows: [{ State: 'Illinois', Rent: 1200 }],
+    rows: [
+      { State: 'Illinois', Rent: 1200 },
+      { State: 'Iowa', Rent: 900 },
+    ],
     expected: [
       'Show Rent by State as a bar chart',
       'Write a title and description that say what the data shows',
@@ -38,7 +40,10 @@ it.each([
   },
   {
     name: 'date values and numeric strings',
-    rows: [{ recorded: '2025-01-01', Rent: '1200' }],
+    rows: [
+      { recorded: '2025-01-01', Rent: '1200' },
+      { recorded: '2025-02-01', Rent: '1300' },
+    ],
     expected: [
       'Show Rent by recorded as a line chart',
       'Write a title and description that say what the data shows',
@@ -85,9 +90,15 @@ function chart(
 ) {
   return chartProject(type, {
     refine: 0,
-    table: dataTable([{ year: '2025-01-01', Rate: 5, Other: 3, State: 'Illinois' }], {
-      roles: assignment,
-    }),
+    table: dataTable(
+      [
+        { year: '2025-01-01', Rate: 5, Other: 3, State: 'Illinois' },
+        { year: '2024-01-01', Rate: 4, Other: 2, State: 'Illinois' },
+      ],
+      {
+        roles: assignment,
+      },
+    ),
   });
 }
 
@@ -113,7 +124,7 @@ it.each([
   {
     name: 'different dimension',
     type: 'line',
-    assignment: { labels: ['State'], values: ['Rate'] },
+    assignment: { labels: ['Other'], values: ['Rate'] },
     expected: ['Show Rate by year as a line chart', TITLE_REQUEST],
   },
   {
@@ -134,9 +145,15 @@ it.each([
 it('omits the chart request the chart already shows for a category bar chart', () => {
   const project = chartProject('bar', {
     refine: 0,
-    table: dataTable([{ State: 'Illinois', Rate: 5 }], {
-      roles: { labels: ['State'], values: ['Rate'] },
-    }),
+    table: dataTable(
+      [
+        { State: 'Illinois', Rate: 5 },
+        { State: 'Iowa', Rate: 4 },
+      ],
+      {
+        roles: { labels: ['State'], values: ['Rate'] },
+      },
+    ),
   });
   expect(nextStepExamples(project, { rows: false })).toEqual([TITLE_REQUEST]);
 });
@@ -199,9 +216,90 @@ it('offers requests for the current prepared columns', () => {
       {
         ...project,
         chartType: 'table',
-        spec: tableSpec([{ period: '2025-01-01', total: 5 }]),
+        spec: tableSpec([
+          { period: '2025-01-01', total: 5 },
+          { period: '2024-01-01', total: 4 },
+        ]),
       },
       { rows: true },
     ),
   ).toEqual(['Show total by period as a line chart', TITLE_REQUEST, 'Point out the highest total']);
+});
+
+it('compares five states in one year without editing the saved field names or labels', () => {
+  const project = newProject(
+    tableSpec(
+      ['Massachusetts', 'New Jersey', 'Maryland', 'Hawaii', 'California'].map((state_name, i) => ({
+        state_name,
+        year: 2024,
+        median_household_income: 104828 - i,
+      })),
+      { fields: { state_name: { label: 'State' }, median_household_income: { type: 'number' } } },
+    ),
+  );
+  const saved = structuredClone(project);
+  expect(nextStepExamples(project, { rows: true })).toEqual([
+    'Show Median household income by State as a bar chart',
+    TITLE_REQUEST,
+    'Point out the highest Median household income',
+  ]);
+  expect(project).toEqual(saved);
+});
+
+it('keeps monthly observations within a year distinct', () => {
+  const project = newProject(
+    tableSpec([
+      { date: '2020-03-01', unemployment_rate: 4.4 },
+      { date: '2020-04-01', unemployment_rate: 14.8 },
+    ]),
+  );
+  expect(nextStepExamples(project, { rows: false })).toEqual([
+    'Show Unemployment rate by date as a line chart',
+    TITLE_REQUEST,
+  ]);
+});
+
+it('compares categories when each series has only one usable time', () => {
+  const project = newProject(
+    tableSpec([
+      { State: 'Illinois', year: '2023', Rent: 1100 },
+      { State: 'Iowa', year: '2024', Rent: 900 },
+    ]),
+  );
+  expect(nextStepExamples(project, { rows: false })).toEqual([
+    'Show Rent by State as a bar chart',
+    TITLE_REQUEST,
+  ]);
+});
+
+it('requires two distinct valid periods with values in a series before offering grouped lines', () => {
+  const rows = [
+    { State: 'Illinois', year: '2024', Rent: 1200 },
+    { State: 'Illinois', year: ' ', Rent: 1300 },
+    { State: 'Illinois', year: '2024-02-31', Rent: 1400 },
+    { State: 'Illinois', year: '2022', Rent: null },
+    { State: 'Iowa', year: '2023', Rent: 900 },
+  ];
+  const examples = () => nextStepExamples(newProject(tableSpec(rows)), { rows: false });
+  expect(examples()).toEqual(['Show Rent by State as a bar chart', TITLE_REQUEST]);
+  rows.push({ State: 'Illinois', year: '2023', Rent: 1100 });
+  expect(examples()).toEqual([
+    'Show Rent by year as a line chart, one line per State',
+    TITLE_REQUEST,
+  ]);
+  rows.push({ State: 'Iowa', year: '2024', Rent: 950 });
+  expect(examples()).toEqual([
+    'Show Rent by year as a line chart, one line per State',
+    TITLE_REQUEST,
+  ]);
+});
+
+it('does not turn repeated observations at one date into a trend', () => {
+  const project = newProject(
+    tableSpec([
+      { year: 2024, Rent: 1100 },
+      { year: 2024, Rent: 1200 },
+    ]),
+  );
+  expect(nextStepExamples(project, { rows: false })).toEqual([TITLE_REQUEST]);
 });

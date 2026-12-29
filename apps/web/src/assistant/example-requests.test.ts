@@ -157,3 +157,18 @@ it('recognizes a VARCHAR(64) dimension without a geographic fallback', () => {
     'Change in Rent from 2005 to 2025 for each State',
   ]);
 });
+
+it('uses readable identifiers and skips text year columns in a one-year catalog entry', () => {
+  expect(
+    exampleRequests({
+      ...summary,
+      period: '2024',
+      periodYears: [2024, 2024],
+      columns: [
+        { name: 'year', type: 'text', sampleValues: ['2024'] },
+        { name: 'state_name', type: 'text', sampleValues: ['Hawaii'] },
+        { name: 'median_household_income', type: 'integer', sampleValues: [100745] },
+      ],
+    }),
+  ).toEqual(['Median household income by State name in 2024']);
+});
