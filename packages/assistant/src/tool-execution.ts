@@ -98,6 +98,8 @@ export interface LoopState {
   consecutiveRefusals: number;
   readonly computed: ComputeResult[];
   compared?: ComparedTurn;
+  rowsNeeded?: Extract<ReplyEnding, { kind: 'failed' }>;
+  hiddenText?: boolean;
   readonly comparisonYears: string[];
   readonly changes: ReplyChange[];
   /** Candidates opened so far; always 0 in edit mode. */
@@ -408,9 +410,12 @@ export function settleToolCall(
   toolCall: ToolCallEvent,
   outcome: CompletedTool,
   state: LoopState,
+  options: Pick<ReplyOptions, 'mode'>,
 ): ToolResult | ReplyEnding {
   const { id, name } = toolCall;
   if (outcome.ok) {
+    if (state.rowsNeeded?.operation === name || name === COMPARE_TOOL.name)
+      state.rowsNeeded = undefined;
     state.refusalsByTool.clear();
     state.consecutiveRefusals = 0;
     const png = outcome.pngBase64 === undefined ? {} : { pngBase64: outcome.pngBase64 };
@@ -418,6 +423,19 @@ export function settleToolCall(
   }
   if ('end' in outcome) {
     return { kind: 'hostEnded', tool: name, message: outcome.message, cause: outcome.cause };
+  }
+  if (
+    'code' in outcome &&
+    outcome.code === 'rowsWithheld' &&
+    !isCandidates(options) &&
+    !isFindData(options)
+  ) {
+    state.rowsNeeded = {
+      kind: 'failed',
+      operation: name,
+      message: outcome.message,
+      code: outcome.code,
+    };
   }
   state.consecutiveRefusals += 1;
   const previous = state.refusalsByTool.get(name);

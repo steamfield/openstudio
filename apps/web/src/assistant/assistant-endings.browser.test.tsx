@@ -72,7 +72,16 @@ it('Stop counts the applied changes and preserves the ending after Undo', async 
     .toHaveTextContent(
       'Changed 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied.Undo',
     );
+  await expect
+    .element(studio.panel.getByRole('button', { name: 'Edit request', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.panel.getByRole('button', { name: 'Try again', exact: true }))
+    .toBeVisible();
+  const restart = studio.panel.getByRole('button', { name: 'Undo and try again' });
+  await expect.element(restart).toBeVisible();
   await reply.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(restart).not.toBeInTheDocument();
   await expect
     .element(reply)
     .toHaveTextContent(

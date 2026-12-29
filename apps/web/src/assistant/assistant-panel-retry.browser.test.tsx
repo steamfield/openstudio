@@ -3,11 +3,15 @@
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import twiceFailed from '@openstudio/assistant/test/recordings/openai/session-twice-failed.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
+import { newProject } from '@openstudio/core/project';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { forgetProvider, openSentOptions } from '../test/assistant';
+import { findDataKeys } from '../test/find-data';
 import { network } from '../test/network/browser';
-import { modelText, modelTools } from '../test/network/models';
+import { modelText, modelTools, stubCustomModel } from '../test/network/models';
 import { refuseRequests, STUDIO_V1 } from '../test/network/studio-server';
+import { renderStudio } from '../test/studio';
 import {
   delta,
   editorHistoryButton,
@@ -284,3 +288,56 @@ it('withdraws the share offer and explains when workspace settings become unavai
     .toBeDisabled();
   await expect.element(options.getByText(reason, { exact: true })).toBeVisible();
 });
+
+it.each([
+  {
+    request: 'What was South’s exact 2023 value? Check the South row only.',
+    transforms: [
+      { filter: { field: 'Region', equal: 'South' } },
+      { aggregate: [{ op: 'max', field: '2023', as: 'Sales' }], groupby: [] },
+    ],
+    rows: [{ Sales: 100 }],
+    answer: 'South had 100 in 2023.',
+  },
+  {
+    request: 'List mean 2023 sales by Region.',
+    transforms: [{ aggregate: [{ op: 'mean', field: '2023', as: 'Sales' }], groupby: ['Region'] }],
+    rows: [
+      { Region: 'North', Sales: 80 },
+      { Region: 'South', Sales: 100 },
+    ],
+    answer: 'North averaged 80 and South averaged 100.',
+  },
+])(
+  'offers one-time sharing after a single refusal for $request',
+  async ({ request, transforms, rows, answer }) => {
+    await findDataKeys({ openData: false });
+    const advice = 'Tell me the values so I can answer.';
+    const compute = () => modelTools([{ name: 'compute_rows', input: { transforms } }]);
+    const { bodies } = stubCustomModel([
+      compute,
+      () => modelText(advice),
+      compute,
+      () => modelText(answer),
+    ]);
+    const project = newProject(
+      tableSpec([
+        { Region: 'North', 2023: 80 },
+        { Region: 'South', 2023: 100 },
+      ]),
+    );
+    const studio = await renderStudio({ project });
+    await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+    await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+    await send(studio, request);
+    const log = studio.getByRole('log', { name: 'Conversation' });
+    await expect.element(log.getByText(needsRows, { exact: true })).toBeVisible();
+    await expect.element(log.getByText(advice)).not.toBeInTheDocument();
+    await expect.element(log.getByRole('button', { name: 'Keep rows off' })).toBeVisible();
+    await log.getByRole('button', { name: share }).click();
+    await expect.element(log.getByText(answer, { exact: true })).toBeVisible();
+    expect(JSON.stringify(bodies[2])).not.toContain(advice);
+    expect(JSON.parse(String(bodies[3].messages.at(-1)?.content)).rows).toEqual(rows);
+    await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+  },
+);

@@ -154,7 +154,7 @@ describe('assistant reply loop', () => {
         }),
         done(1, 'toolCalls'),
       ],
-      [done(2)],
+      [{ type: 'text', delta: 'Tell me the value.' }, done(2)],
     ]);
     s.options.sendRows = false;
     const result = await runReply(s.options);
@@ -174,8 +174,14 @@ describe('assistant reply loop', () => {
       },
     });
     expect(result).toEqual({
-      ending: { kind: 'done' },
-      messages: [...history, user, native(1), first, native(2)],
+      ending: {
+        kind: 'failed',
+        operation: 'compute_rows',
+        code: 'rowsWithheld',
+        message:
+          'Rows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.',
+      },
+      messages: history,
       changes: [],
     });
     expect(s.events).toEqual([]);

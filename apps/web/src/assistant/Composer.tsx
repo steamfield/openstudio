@@ -2,6 +2,7 @@
 
 import {
   type ComponentProps,
+  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
@@ -283,6 +284,7 @@ export function RequestRecovery({
   onClear,
   disabled,
   focusAfterStop,
+  children,
 }: {
   brief?: string;
   failed?: string;
@@ -292,6 +294,7 @@ export function RequestRecovery({
   onClear?(): void;
   disabled: boolean;
   focusAfterStop: boolean;
+  children?: ReactNode;
 }) {
   type Source = 'brief' | 'failed';
   const [replace, setReplace] = useState<Source>();
@@ -309,7 +312,7 @@ export function RequestRecovery({
   if (!brief && !failed) return null;
   return (
     <section
-      aria-label={brief ? 'Suggestion request' : 'Failed request'}
+      aria-label={brief ? 'Suggestion request' : 'Unfinished request'}
       className="type-body mx-3 flex max-h-32 shrink-0 flex-col gap-1 overflow-auto border-t border-line py-2"
     >
       {brief && (
@@ -318,7 +321,7 @@ export function RequestRecovery({
           <p className="whitespace-pre-wrap wrap-anywhere">{brief}</p>
         </>
       )}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           ref={edit}
           variant="text"
@@ -329,9 +332,10 @@ export function RequestRecovery({
         </Button>
         {brief && failed && failed !== brief && (
           <Button variant="text" isDisabled={disabled} onPress={() => restore('failed')}>
-            Edit failed request
+            Edit unfinished request
           </Button>
         )}
+        {children}
         {brief && onClear && (
           <Button variant="text" isDisabled={disabled} onPress={onClear}>
             Clear brief

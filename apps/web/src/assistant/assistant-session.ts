@@ -189,7 +189,7 @@ export interface SendContext {
   selected?: string;
   checks?: readonly string[];
   /** The request finishes an accepted data change, so the reply only edits the chart. */
-  continuation?: { rows: number; columns: number };
+  continuation?: { rows: number; columns: number; reworded?: boolean };
   /** Groups to keep if this request leads to a data change. */
   cohort?: FixedCohort;
   trend?: true;
@@ -270,7 +270,7 @@ export interface AssistantSession {
    * reply may read chart rows; the chart's saved choice doesn't change.
    */
   retry(replyId: string, options?: RetryOptions): void;
-  /** The latest failed model request with the same scope a retry would use. */
+  /** The latest failed or stopped model request with the same scope a retry would use. */
   failedRequest(): { text: string; context?: SendContext } | undefined;
   /** Dismisses a reply's offer to share rows, without a request, an edit or a saved change. */
   keepRowsOff(replyId: string): void;
@@ -339,6 +339,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   const grants = chartGrants(deps, initial);
   let grant: boolean | undefined;
   let receipt = restoreReceipt(project(), initial.continuation);
+  // Stored receipts have no destination. Only an explicit Send can share those words again.
+  let receiptDestination: string | undefined;
   const state: SessionHost['state'] = {
     organization: undefined,
     connection: NONE_CONNECTION,
@@ -427,7 +429,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     replyFinished,
   };
   const connectionController = createSessionConnection(host);
-  const reply = createSessionReply(host);
+  const reply = createSessionReply(host, unfinishedRequest);
   const candidatesController = createSessionCandidates(host);
   const finding = createSessionFindData(host);
 
@@ -620,6 +622,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const replacement = readInitialRecord(record);
     grants.replace(replacement, beforeImport);
     reply.clearContexts();
+    receiptDestination = undefined;
     setReceipt(restoreReceipt(project(), replacement.continuation));
     state.requestMode = replacement.requestMode;
     state.transcript = replacement.transcript;
@@ -914,6 +917,14 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     return state.continuation && destination(state.connection, state.organization);
   }
 
+  function unfinishedRequest(request: string, context?: SendContext) {
+    if (!receipt || receipt.sent || !receiptDestination || context?.reviewSizes) return;
+    if (context?.continuation && !context.continuation.reworded) return;
+    if (canContinue() !== receiptDestination) return;
+    const brief = state.continuation?.brief.join('\n\n').trim();
+    return brief && !request.includes(brief) ? brief : undefined;
+  }
+
   function retry(replyId: string, options?: RetryOptions) {
     if (state.disposed || state.running) return;
     const previous = reply.previous(replyId);
@@ -959,6 +970,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       crypto.randomUUID(),
       `Data changed: ${rowCount(before)} to ${rowCount(current)}.`,
     );
+    receiptDestination = destination(state.connection, state.organization);
     setReceipt(accepted.receipt);
     deps.commands.dispatch({ type: 'proposalAccepted' });
     deps.commands.navigate({ name: 'data' });
@@ -1021,7 +1033,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       const answer = state.transcript.entries.at(-1);
       if (
         answer?.role !== 'assistant' ||
-        !['failed', 'providerError', 'refused'].includes(answer.status)
+        !['failed', 'providerError', 'refused', 'stopped'].includes(answer.status)
       )
         return;
       const previous = reply.previous(answer.id);
