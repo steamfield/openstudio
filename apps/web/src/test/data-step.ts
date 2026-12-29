@@ -184,13 +184,18 @@ export async function openSection(studio: Studio, name: RegExp) {
   await expect.element(section).toHaveAttribute('aria-expanded', 'true');
 }
 
-/** Reads the file handed to the browser download link, without writing it to disk. */
-export async function downloadText(action: () => Promise<void>, name: string) {
+/**
+ * Reads the file handed to the browser download link, without writing it to disk.
+ *
+ * @param name - The exact file name, or a pattern when the name follows the chart's title.
+ */
+export async function downloadText(action: () => Promise<void>, name: string | RegExp) {
   let file: Promise<string> | undefined;
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
     this: HTMLAnchorElement,
   ) {
-    if (this.download === name) file = fetch(this.href).then((response) => response.text());
+    const matches = typeof name === 'string' ? this.download === name : name.test(this.download);
+    if (matches) file = fetch(this.href).then((response) => response.text());
   });
   try {
     await action();
@@ -213,7 +218,7 @@ export async function documentAction(studio: Studio, name: 'View JSON' | 'Downlo
 /** Downloads the current document from its menu and parses the file shown to the user. */
 export async function downloadProject(studio: Studio) {
   return JSON.parse(
-    await downloadText(() => documentAction(studio, 'Download project'), 'openchart.studio.json'),
+    await downloadText(() => documentAction(studio, 'Download project'), /\.studio\.json$/),
   );
 }
 

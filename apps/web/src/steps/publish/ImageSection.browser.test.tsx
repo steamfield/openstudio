@@ -209,7 +209,7 @@ test('Table SVG and PNG use the complete sorted proof from page two and explain 
   const [, , width, height] = (svg.documentElement.getAttribute('viewBox') ?? '')
     .split(' ')
     .map(Number);
-  await expectCaption(studio, 'first-page.svg', `${width} by ${height} px`);
+  await expectCaption(studio, 'first-page.svg', `${Math.round(width)} by ${Math.round(height)} px`);
   await pressChoice(studio, 'Format', 'PNG');
   const files = captureImages();
   await imageButton(studio).click();

@@ -255,9 +255,11 @@ test('Custom width is capped at 16384 and an oversized chart raster can still ex
     .split(' ')
     .map(Number);
   expect(width).toBe(16384);
-  // CSS layout rounds subpixel chart chrome, while the vector retains fractional units.
-  const caption = await studio.getByText(/^16384 by [0-9.]+ px$/).findElement();
-  expect(Number(caption.textContent?.split(' ')[2])).toBeCloseTo(height, 1);
+  // The file keeps the fraction that the caption rounds away.
+  expect(Number.isInteger(height)).toBe(false);
+  await expect
+    .element(studio.getByText(`16384 by ${Math.round(height)} px`, { exact: true }))
+    .toBeVisible();
   await expect
     .element(studio.getByText('amazon-pulls-away-from-its-peers.svg', { exact: true }))
     .toBeVisible();
@@ -377,14 +379,10 @@ test('a sequence measures and exports the full chart when previewing an earlier 
   await choose(studio, 'Size', 'Phone');
   await pressChoice(studio, 'Format', 'SVG');
   const base = await exportedSvg(studio);
+  const height = Number(base.documentElement.getAttribute('viewBox')?.split(' ')[3]);
+  const size = `320 by ${Math.round(height)} px`;
   const caption = studio.getByText(/^320 by [0-9.]+ px$/);
-  await expect.element(caption).toBeVisible();
-  const size = caption.element().textContent ?? '';
-  // The caption measures CSS pixels, while the SVG viewBox retains fractional units.
-  expect(Number(size.split(' ')[2])).toBeCloseTo(
-    Number(base.documentElement.getAttribute('viewBox')?.split(' ')[3]),
-    1,
-  );
+  await expect.element(caption).toHaveTextContent(size);
   await select(studio, /Preview through year$/, '2021');
   await expect.element(studio.getByText('Steps and image exports use all years.')).toBeVisible();
   const after = await exportedSvg(studio);

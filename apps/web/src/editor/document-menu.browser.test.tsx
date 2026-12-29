@@ -36,6 +36,51 @@ test('Enter commits the name and closes the document menu in one undo step', asy
   await expect.element(trigger).toHaveAccessibleName(`${SAMPLE_TITLE}, document menu`);
 });
 
+test.each([{ isComposing: true }, { keyCode: 229 }])(
+  'Enter that confirms an input method composition keeps the document menu open (%o)',
+  async (composition) => {
+    const studio = await renderStudio();
+    const menu = await typeDocumentName(studio, 'Rev');
+    const field = menu.getByRole('textbox', { name: 'Name', exact: true });
+    field.element().dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+        ...composition,
+      }),
+    );
+    await field.fill('Revenue leaders');
+    await studio.userEvent.keyboard('{Enter}');
+    await expect.element(menu).not.toBeInTheDocument();
+    const trigger = documentTrigger(studio);
+    await expect.element(trigger).toHaveAccessibleName('Revenue leaders, document menu');
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.element(trigger).toHaveAccessibleName(`${SAMPLE_TITLE}, document menu`);
+  },
+);
+
+test('Escape that cancels a composition does not discard the name Enter commits', async () => {
+  const studio = await renderStudio();
+  const menu = await typeDocumentName(studio, 'Revenue leaders');
+  menu
+    .getByRole('textbox', { name: 'Name', exact: true })
+    .element()
+    .dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect
+    .element(documentTrigger(studio))
+    .toHaveAccessibleName('Revenue leaders, document menu');
+});
+
 test('pressing outside the document menu commits the name', async () => {
   const studio = await renderStudio();
   const menu = await typeDocumentName(studio, 'Revenue leaders');
@@ -87,17 +132,17 @@ test('Download project hands the named project to the browser', async () => {
   const menu = studio.getByRole('dialog');
   await expect.element(menu.getByRole('button', obsoleteDownload)).not.toBeInTheDocument();
   await menu.getByRole('button', { name: 'Download project', exact: true }).click();
-  expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(files.map(({ name }) => name)).toEqual(['amazon-pulls-away-from-its-peers.studio.json']);
   expect(JSON.parse(await files[0].text).spec.chrome.title).toBe(SAMPLE_TITLE);
 });
 
 test('Download project includes the name typed in the open menu', async () => {
   const studio = await renderStudio();
   const files = captureProjectDownload();
-  const menu = await typeDocumentName(studio, 'Revenue leaders');
+  const menu = await typeDocumentName(studio, 'Q3: Revenue / Costs?');
   await menu.getByRole('button', { name: 'Download project', exact: true }).click();
-  expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
-  expect(JSON.parse(await files[0].text).spec.chrome.title).toBe('Revenue leaders');
+  expect(files.map(({ name }) => name)).toEqual(['q3-revenue-costs.studio.json']);
+  expect(JSON.parse(await files[0].text).spec.chrome.title).toBe('Q3: Revenue / Costs?');
 });
 
 test('using the menu on an untitled chart leaves its title empty', async () => {
@@ -110,7 +155,7 @@ test('using the menu on an untitled chart leaves its title empty', async () => {
     .element(menu.getByRole('textbox', { name: 'Name', exact: true }))
     .toHaveValue('Untitled chart');
   await menu.getByRole('button', { name: 'Download project', exact: true }).click();
-  expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(files.map(({ name }) => name)).toEqual(['untitled-chart.studio.json']);
   expect(JSON.parse(await files[0].text).spec.chrome?.title).toBeUndefined();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });

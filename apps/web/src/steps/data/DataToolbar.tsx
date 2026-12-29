@@ -85,7 +85,14 @@ function downloadSections(
     },
     {
       id: 'readers',
-      items: [{ id: 'published', label: 'Published data as CSV', onAction: openPublishedData }],
+      items: [
+        {
+          id: 'published',
+          label: 'Published data as CSV',
+          detail: 'Clean CSV of the columns readers receive, without generated row IDs.',
+          onAction: openPublishedData,
+        },
+      ],
     },
   ];
 }

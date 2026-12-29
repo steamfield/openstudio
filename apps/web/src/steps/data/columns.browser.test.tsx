@@ -256,7 +256,13 @@ test('Download identifies working files before saving and focuses the published 
     'Year,Rate,Region,Note,_rowId\n2023,0.2,North,Estimate,row-a\n2024,0.9,South,Private,row-b\n2025,0.3,North,Final,row-c',
   );
   await open.click();
-  await studio.getByRole('menuitem', { name: 'Published data as CSV', exact: true }).click();
+  const published = studio.getByRole('menuitem', { name: 'Published data as CSV', exact: true });
+  await expect
+    .element(published)
+    .toHaveAccessibleDescription(
+      'Clean CSV of the columns readers receive, without generated row IDs.',
+    );
+  await published.click();
   await expect.element(studio.getByRole('group', { name: 'Published data' })).toHaveFocus();
   await studio.userEvent.keyboard('{Tab}');
   await expect

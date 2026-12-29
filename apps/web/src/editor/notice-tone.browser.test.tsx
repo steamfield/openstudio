@@ -104,7 +104,7 @@ test('An unexpected failure is a danger notice with Download project', async () 
     .toBeVisible();
   const files = captureProjectDownload();
   await failure.getByRole('button', { name: 'Download project', exact: true }).click();
-  expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(files.map(({ name }) => name)).toEqual(['amazon-pulls-away-from-its-peers.studio.json']);
   await editCell(studio, 'revenue', 1, '123');
   await expect
     .element(failure.getByText("That change didn't work.", { exact: true }))
@@ -132,7 +132,7 @@ test('A failed project download offers Download project and View JSON', async ()
   click.mockRestore();
   const files = captureProjectDownload();
   await failure.getByRole('button', { name: 'Download project', exact: true }).click();
-  expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(files.map(({ name }) => name)).toEqual(['amazon-pulls-away-from-its-peers.studio.json']);
   await failure.getByRole('button', { name: 'View JSON', exact: true }).click();
   await expect
     .element(studio.getByRole('dialog', { name: 'Portable JSON document', exact: true }))

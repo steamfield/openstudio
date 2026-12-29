@@ -71,7 +71,7 @@ test('a failed save shows Not saved and offers a working project download', asyn
     .element(failure.getByText('This browser is out of space', { exact: true }))
     .toBeVisible();
   await failure.getByRole('button', { name: 'Download project', exact: true }).click();
-  expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(files.map(({ name }) => name)).toEqual(['unsaved-title.studio.json']);
   expect(JSON.parse(await files[0].text).spec.chrome.title).toBe('Unsaved title');
 });
 
@@ -157,7 +157,7 @@ test('a failed write is reported while a newer edit waits for its debounce', asy
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
   const files = captureProjectDownload();
   await notice(studio).getByRole('button', { name: 'Download project', exact: true }).click();
-  expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(files.map(({ name }) => name)).toEqual(['newer-edit.studio.json']);
   expect(JSON.parse(await files[0].text).spec.chrome.title).toBe('Newer edit');
 });
 
