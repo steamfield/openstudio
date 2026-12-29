@@ -123,6 +123,7 @@ export function reviewProposal(
   proposal: ProposedData,
   revision: boolean,
   cohort?: FixedCohort,
+  accepted = false,
 ): DataReview {
   try {
     const scope = scopeNotes(project, proposal.imported);
@@ -130,7 +131,7 @@ export function reviewProposal(
     if (problem)
       return { status: 'refused', reason: problem, options: [], scope, changedCohort: true };
     const plan = planImport(project, proposalCall(project, proposal, revision), OPERATION_CONTEXT);
-    const review = reviewedPlan(plan, previewImport);
+    const review = reviewedPlan(plan, previewImport, project, accepted);
     return scope.length ? { ...review, scope } : review;
   } catch (cause) {
     console.error('Could not review the import.', {

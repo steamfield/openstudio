@@ -27,6 +27,7 @@ import {
 } from './data-review';
 import { reviewCopy, reviewSummary } from './data-review-copy';
 import { createFindDataRun } from './find-data-run';
+import { boundedBrief, previousInstruction, reviewBrief } from './import-handoff';
 import { forgetOpenDataKey, getOpenDataKey, KeyStorageError } from './keys/vault';
 import { loadReviewMap, reviewProposal, revisionRequest } from './open-data-revision';
 import type { DataRevision, FindDataHost } from './session-host';
@@ -111,7 +112,12 @@ export function createSessionFindData(host: FindDataHost) {
     reset();
     reviewMessage = message;
     base = history.present;
-    findDataView = { request, steps: [], running: false };
+    findDataView = {
+      request,
+      steps: [],
+      running: false,
+      previous: message ? previousInstruction(state.transcript.entries) : undefined,
+    };
     void runFindData(undefined, !resume);
   }
 
@@ -141,15 +147,20 @@ export function createSessionFindData(host: FindDataHost) {
   function reviewContextChanged(next: SessionOwner | null) {
     if (owner && (next?.library !== owner.library || next.owner !== owner.owner)) {
       endReview();
+      host.memberLeft();
     }
     owner = next;
     host.notify();
   }
 
   function sync() {
+    if (deps.commands.getState().signedOut || (owner && !owner.current())) {
+      host.memberLeft();
+      if (findDataView) endReview();
+      return;
+    }
     if (!findDataView) return;
     const policy = state.organization;
-    if (deps.commands.getState().signedOut || (owner && !owner.current())) return endReview();
     if (policy && !policy.ownKeys && (policy.status === 'off' || policy.status === 'noModels')) {
       // The same member can resume the tab's saved search when access returns.
       return endReview(true);
@@ -220,12 +231,22 @@ export function createSessionFindData(host: FindDataHost) {
       return;
     findDataRun = undefined;
     findDataView = {
-      request: { ...findDataView.request, question: question.trim() },
+      request: submittedRequest(findDataView.request, question.trim()),
+      previous: findDataView.previous,
       steps: [],
       running: false,
       needs: 'send',
     };
     void runFindData(undefined, true);
+  }
+
+  function submittedRequest(request: FindDataRequest, question: string) {
+    if (!request.revision) return { ...request, question, brief: undefined };
+    return {
+      ...request,
+      question,
+      brief: reviewBrief(request, question !== request.question ? question : undefined),
+    };
   }
 
   function retryFindData(): void {
@@ -277,7 +298,13 @@ export function createSessionFindData(host: FindDataHost) {
     )
       return;
     if (base && !sameChart(base, project()) && !sameSource(base, project())) {
-      if (revision) reviseData(revision, undefined, undefined, findDataView.request);
+      if (revision) {
+        const { request } = findDataView;
+        reviseData(revision, undefined, undefined, {
+          brief: reviewBrief(request, revision),
+          cohort: request.cohort,
+        });
+      }
       return;
     }
     const started = project();
@@ -354,6 +381,10 @@ export function createSessionFindData(host: FindDataHost) {
       unchanged();
     const run = beginSearch(controller, live);
     if (!run) return;
+    if (revision && findDataView) {
+      const request = findDataView.request;
+      updateFindData({ request: { ...request, brief: reviewBrief(request, revision) } });
+    }
     let proposed: ProposedData | undefined;
     try {
       const { ending } = await run.reply(
@@ -464,6 +495,7 @@ export function createSessionFindData(host: FindDataHost) {
           proposal,
           !!findDataView.request.revision,
           findDataView.request.cohort,
+          host.sourceAccepted(),
         );
     reviewMessage?.(reviewSummary(plan));
     updateFindData({
@@ -531,11 +563,15 @@ export function createSessionFindData(host: FindDataHost) {
     }
     const choice = approvedOption(pending.review, option, approved);
     if (!choice) return false;
+    const brief = boundedBrief(reviewBrief(pending.request));
+    if (!brief) return false;
+    const before = project();
     const fresh = reviewProposal(
       project(),
       pending.proposal,
       !!pending.request.revision,
       pending.request.cohort,
+      host.sourceAccepted(),
     );
     const match = fresh.options.find((item) => item.route === choice.route);
     if (!match || match.signature !== choice.signature || fresh.reason !== pending.review.reason)
@@ -546,7 +582,7 @@ export function createSessionFindData(host: FindDataHost) {
         ? applyOperationResult(deps.commands, match.calls[0])
         : applyBatchResult(deps.commands, match.calls, { label: 'Use OpenData data' });
     if (!applied.ok) return refuse(applied.message);
-    host.proposalImported();
+    host.proposalImported(before, brief, pending.proposal.result.columns.length);
     return true;
   }
 
@@ -633,6 +669,13 @@ export function createSessionFindData(host: FindDataHost) {
     reviewContextChanged,
     hideReview,
     openReview: () => updateFindData({ visibility: 'open' }),
+    confirmBrief(brief: string[]) {
+      if (!findDataView?.proposal || state.running || viewer() || !boundedBrief(brief)) return;
+      updateFindData({
+        request: { ...findDataView.request, brief: [...brief] },
+        previous: undefined,
+      });
+    },
     editReview: (draft: string) => updateFindData({ draft }),
     checkReview,
     resolveReplacement,

@@ -72,7 +72,8 @@ export interface SessionHost {
   discardRejectedKey(provider: ProviderId): Promise<void>;
   resumeFindData(): void;
   startRequestedFindData(): void;
-  proposalImported(): void;
+  memberLeft(): void;
+  proposalImported(before: StudioProject, brief: string[], columns: number): void;
   replyFinished(replyId: string, recordVersion: number, revision?: DataRevision): void;
 }
 
@@ -173,6 +174,8 @@ export interface FindDataHost
     | 'discardRejectedKey'
     | 'startRequestedFindData'
     | 'proposalImported'
+    | 'memberLeft'
+    | 'sourceAccepted'
   > {
   state: Pick<
     SessionHost['state'],
@@ -181,6 +184,7 @@ export interface FindDataHost
     | 'checkInterruption'
     | 'connection'
     | 'disposed'
+    | 'transcript'
     | 'findingEpoch'
     | 'openingRequest'
     | 'organization'

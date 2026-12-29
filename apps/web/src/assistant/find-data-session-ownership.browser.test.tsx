@@ -1,8 +1,12 @@
 /** Exercises who owns a find-data reply and plan: taking over, outside changes, version records, logging and dataset links. */
 
 import { FIND_DATA_PROMPT, SYSTEM_PROMPT } from '@openstudio/assistant/loop';
+import { pendingTableProject } from '@openstudio/core/new-chart';
 import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
+import { editorOver } from '../charts/geography-editor.test-support';
 import { OPENDATA_EXPIRED_COPY } from '../opendata/copy';
+import { openSessionOwner } from '../opendata/pending-owner';
+import { openStore } from '../store/open-store';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import {
@@ -17,10 +21,15 @@ import {
   renderFindDataSession,
   sendSessionFindData,
 } from '../test/find-data';
+import { accountsServer } from '../test/local-server';
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
+import { enableAssistant, textFrames } from '../test/organization-assistant';
+import { createAssistantSession } from './assistant-session';
 import { planReady, queryNetwork } from './find-data-session.test-support';
 import { getOpenDataKey, keepOpenDataKey } from './keys/vault';
+import { createOrganizationTransport } from './organization';
+import { CHAT, policy } from './organization.test-support';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
 
@@ -104,9 +113,9 @@ it('a composer send during the vault read owns the only active reply', async () 
   await expect.poll(() => studio.read().view.running).toBe(false);
 });
 
-it('starts the accepted plan in a new record version after earlier edit requests', async () => {
+it('keeps earlier edit requests across acceptance without replaying provider history', async () => {
   await findDataKeys();
-  stubFindDataModel([
+  const model = stubFindDataModel([
     () => modelText('Earlier explanation'),
     ...proposalAnswers(),
     () => modelText(),
@@ -121,8 +130,17 @@ it('starts the accepted plan in a new record version after earlier edit requests
   await planReady(studio);
   expect(await studio.read().session.useProposal()).toBe(true);
   expect(studio.read().view.candidates).toBeUndefined();
-  expect(studio.read().view.recordVersion).toBe(version + 1);
-  expect(studio.read().view.transcript.entries).toEqual([]);
+  const { session } = studio.read();
+  expect(session.view().recordVersion).toBe(version);
+  expect(session.view().transcript.entries.map(({ id, ...entry }) => entry)).toEqual([
+    { role: 'you', text: 'Explain this chart', context: 'chrome:title' },
+    { role: 'assistant', text: 'Earlier explanation', status: 'done', changes: [] },
+    { role: 'divider', text: 'Data changed: 0 rows to 9 rows.' },
+  ]);
+  session.send('What changed?');
+  await expect.poll(() => session.view().running).toBe(false);
+  expect(model.bodies[4].messages.map(({ role }) => role)).toEqual(['system', 'user']);
+  expect(JSON.stringify(model.bodies[4])).not.toContain('Earlier explanation');
 });
 
 it('shows search-specific copy when the author stops a pending query', async () => {
@@ -267,4 +285,76 @@ it('links an unlisted proposed dataset through the shared OpenData dataset URL',
     href: 'https://tryopendata.ai/datasets/census/household-income',
   });
   expect(after.past).toEqual([{ project: studio.project, label: 'Use OpenData data' }]);
+});
+
+it('a second tab cannot send or clear an accepted request and a changed member loses access', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel(proposalAnswers());
+  queryNetwork();
+  const studio = await renderFindDataSession();
+  const { session } = studio.read();
+  let value = 'member';
+  const owner = await openSessionOwner({
+    location: { kind: 'server', host: 'studio.example' },
+    token: { currentToken: () => value, refreshToken: async () => value },
+  });
+  if (!owner) throw new Error('Expected a member');
+  session.reviewContextChanged(owner);
+  await sendSessionFindData(studio);
+  await planReady(studio);
+  expect(await session.useProposal()).toBe(true);
+  await studio.read().editor.commandDeps.chart?.flush();
+  const before = structuredClone(model.bodies);
+  await holdChartLock(studio.id, true);
+  await expect.poll(() => session.view().readOnly).toBe(true);
+  session.send(QUESTION, { continuation: { rows: 9, columns: 2 } });
+  session.clearContinuation();
+  expect(session.view().receipt?.request.brief).toEqual([QUESTION]);
+  expect(model.bodies).toEqual(before);
+  value = 'someone else';
+  session.editorChanged();
+  expect(session.view().receipt).toBeUndefined();
+  expect(session.view().transcript.entries).toEqual([]);
+});
+
+it('revoking workspace access blocks sending but keeps the accepted request', async () => {
+  const server = await accountsServer({ as: 'member', provider: true });
+  await enableAssistant(server, { ownKeys: false });
+  const opened = await openStore();
+  if (!opened.token) throw new Error('Expected a workspace token.');
+  const { deps } = editorOver(pendingTableProject('Rent'));
+  const session = createAssistantSession({
+    commands: deps,
+    record: null,
+    hostname: location.hostname,
+    organization: {
+      host: location.host,
+      transport: createOrganizationTransport(opened.token, (input, init) =>
+        globalThis.fetch(input, init),
+      ),
+    },
+    saveRecord(record) {
+      deps.dispatch({ type: 'assistantRecordChanged', record });
+    },
+  });
+  onTestFinished(() => session.dispose());
+  await findDataKeys({ model: false });
+  queryNetwork();
+  const tool = modelTools([{ name: 'propose_data', input: proposedData().proposal }]);
+  await server.provider.queue(CHAT, { frames: [await tool.text()] });
+  await server.provider.queue(CHAT, { frames: textFrames('Ready.', 5, 6) });
+  await session.restore();
+  session.findData(FIND_REQUEST);
+  await expect.poll(() => session.view().findData?.needs).toBe('send');
+  session.sendFindData(FIND_REQUEST.question);
+  await expect.poll(() => session.view().findData?.running).toBe(false);
+  expect(session.view().findData?.review?.status).toBe('current');
+  expect(await session.useProposal()).toBe(true);
+  const before = session.view().transcript;
+  await policy(server, { enabled: false });
+  await session.restore();
+  session.send(QUESTION, { continuation: { rows: 9, columns: 2 } });
+  expect(session.view().transcript).toEqual(before);
+  expect(session.view().receipt?.request.brief).toEqual([QUESTION]);
+  expect(session.view().receipt?.sent).toBe(false);
 });

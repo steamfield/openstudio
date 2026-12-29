@@ -126,7 +126,9 @@ it('acceptance builds three complete candidates without adding edits to the impo
       })),
     });
   expect(studio.read().editor.commandDeps.getState().history).toEqual(history);
-  expect(studio.read().view.transcript.entries).toEqual([]);
+  expect(studio.read().view.transcript.entries).toEqual([
+    { id: expect.any(String), role: 'divider', text: 'Data changed: 0 rows to 9 rows.' },
+  ]);
   // Replace the session probe with the real panel while retaining the open editor.
   await studio.rerender(
     <StoreProvider>
@@ -137,8 +139,8 @@ it('acceptance builds three complete candidates without adding edits to the impo
   );
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(request).toBeEnabled();
-  await expect.element(request).toHaveValue('');
-  await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  await expect.element(request).toHaveValue(QUESTION);
+  await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
 });
 
 it('importing other data aborts a held public-data query and leaves only the replacement edit', async () => {
@@ -514,6 +516,7 @@ it('a mixed data and chart request explains that other edits were deferred and k
     .poll(() => studio.read().view.findData?.proposal?.proposal)
     .toEqual(proposedData().proposal);
   await expect.poll(() => studio.read().view.running).toBe(false);
+  expect(session.view().findData?.request.brief).toEqual(['Change the title and fetch more years']);
   session.cancelDataRevision();
   expect(session.view().transcript.entries.at(-1)).toMatchObject({
     role: 'assistant',

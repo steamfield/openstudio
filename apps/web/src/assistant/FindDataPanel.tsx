@@ -314,6 +314,9 @@ export function FindDataPanel({
         >
           <ImportOptions
             review={data.review}
+            request={data.request}
+            previous={data.previous}
+            rows={data.proposal.result.rows.length}
             session={session}
             busy={view.running || data.running || view.readOnly || setup || !!data.checking}
             draft={data.draft}
