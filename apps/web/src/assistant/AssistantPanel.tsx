@@ -295,6 +295,11 @@ export default function AssistantPanel({
       view,
       preview: session.preview(draft.trim(), context, kind),
     });
+  function changeDraft(text: string) {
+    setDraft(text);
+    // A cohort belongs to the example that chose it, not to the next thing typed.
+    if (!text.trim()) setCohort(undefined);
+  }
   function send() {
     if (chartRequest) return suggestCharts(draft.trim());
     if (active) {
@@ -631,7 +636,7 @@ export default function AssistantPanel({
                 ? setReviewDraft
                 : editingRequest
                   ? remaining.change
-                  : setDraft
+                  : changeDraft
           }
           placeholder={
             active

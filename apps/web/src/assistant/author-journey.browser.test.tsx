@@ -145,7 +145,7 @@ it('corrected OpenData queries reach a data plan whose query opens in OpenData',
     );
 });
 
-it('Use this data imports the plan’s rows, clears the request and offers the next step', async () => {
+it('Use this data imports the plan’s rows, keeps the request to edit and offers the next step once it is cleared', async () => {
   await findDataKeys();
   stubFindDataModel(proposalAnswers());
   rentsNetwork();
@@ -164,6 +164,8 @@ it('Use this data imports the plan’s rows, clears the request and offers the n
         .map((row) => row.textContent),
     )
     .toEqual(IMPORTED_ROWS);
+  await expect.element(request).toHaveValue(QUESTION);
+  await panel.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect.element(request).toHaveValue('');
   await expect
     .element(panel.getByRole('region', { name: 'Find data steps' }))
@@ -219,6 +221,7 @@ it('an example request on accepted OpenData sends its previewed body, recovers f
     .toEqual(IMPORTED_ROWS);
   const next = panel.getByRole('region', { name: 'Next step', exact: true });
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  await next.getByRole('button', { name: 'Clear', exact: true }).click();
   await next.getByRole('button', { name: EXAMPLE, exact: true }).click();
   await expect.element(request).toHaveValue(EXAMPLE);
   // Capture the whole author-visible request, including the accepted chart's context and tools.

@@ -534,8 +534,15 @@ export function createSessionFindData(host: FindDataHost) {
     present(pending.proposal, failure);
   }
 
-  function refuse(reason: string) {
-    plan = { status: 'refused', options: [], reason, recheck: true };
+  function refuse(reason: string, checked?: DataReview) {
+    plan = {
+      status: 'refused',
+      options: [],
+      reason,
+      recheck: true,
+      ...(checked?.scope && { scope: checked.scope }),
+      ...(checked?.changedCohort && { changedCohort: true }),
+    };
     reviewMessage?.(reviewSummary(plan));
     updateFindData({ review: plan });
     return false;
@@ -575,7 +582,7 @@ export function createSessionFindData(host: FindDataHost) {
     );
     const match = fresh.options.find((item) => item.route === choice.route);
     if (!match || match.signature !== choice.signature || fresh.reason !== pending.review.reason)
-      return refuse(!match && fresh.reason ? fresh.reason : reviewCopy.changed);
+      return refuse(!match && fresh.reason ? fresh.reason : reviewCopy.changed, fresh);
     plan = { status: 'accepted', reason: reviewCopy.accepted, options: [] };
     const applied =
       match.calls.length === 1

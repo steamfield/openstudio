@@ -554,7 +554,10 @@ async function rejectedRevision(importPlan: boolean) {
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const use = panel.getByRole('button', { name: 'Use this data', exact: true });
   await expect.element(use).toBeEnabled();
-  if (importPlan) await use.click();
+  if (importPlan) {
+    await use.click();
+    await panel.getByRole('button', { name: 'Change data', exact: true }).click();
+  }
   rejected = true;
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
   await request.fill(question);

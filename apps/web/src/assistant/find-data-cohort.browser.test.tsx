@@ -142,6 +142,17 @@ it('blocks a wider result after a text revision and offers both local remedies',
   expect(requests()).toEqual(sent);
 });
 
+it('emptying the filled request drops its states, so the next request can add more', async () => {
+  const { button, request } = await panel(expanded);
+  await button(trend).click();
+  await button('Fill request').click();
+  await expect.element(request).toHaveValue(fixed);
+  await request.fill('');
+  await request.fill('Show every state in both years.');
+  await button('Send').click();
+  await expect.element(button('Use this data')).toBeEnabled();
+});
+
 it('compares scope before the preview but lets a typed request expand the population', async () => {
   const { studio, button, request } = await panel(expanded);
   await request.fill('Include Ohio too.');
@@ -183,9 +194,7 @@ it('rechecks the exact names at acceptance and on Check again without another qu
   // A changed proposal would also fail the preview signature. Check the specific refusal.
   pending.proposal.imported.rows[0].State = 'Ohio';
   expect(await session.useProposal()).toBe(false);
-  expect(session.view().findData?.review?.reason).toBe(drift);
-  await session.checkReview();
-  expect(session.view().findData?.review).toEqual({
+  const refused = {
     status: 'refused',
     options: [],
     reason: drift,
@@ -199,7 +208,11 @@ it('rechecks the exact names at acceptance and on Check again without another qu
       'Ohio is missing 2024.',
       'Illinois is missing 2023.',
     ],
-  });
+  };
+  // The scope and its remedy show at once, without Check again.
+  expect(session.view().findData?.review).toEqual({ ...refused, recheck: true });
+  await session.checkReview();
+  expect(session.view().findData?.review).toEqual(refused);
   expect(await session.useProposal()).toBe(false);
   expect(editor.commandDeps.getState().history).toEqual(before);
   expect(requests()).toEqual(sent);

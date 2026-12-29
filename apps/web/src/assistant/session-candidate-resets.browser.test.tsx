@@ -13,6 +13,7 @@ import {
   DATASET,
   findDataKeys,
   proposalAnswers,
+  QUESTION,
   RESULT,
   sendFindData,
 } from '../test/find-data';
@@ -71,7 +72,7 @@ it('accepting public data clears the selected chart part from the composer', asy
     .not.toBeInTheDocument();
   await expect
     .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveValue('');
+    .toHaveValue(QUESTION);
   await expect
     .element(studio.getByRole('grid', { name: 'Data editor', exact: true }))
     .toBeVisible();

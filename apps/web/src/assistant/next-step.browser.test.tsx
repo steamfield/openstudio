@@ -8,7 +8,13 @@ import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
-import { buildFindDataChart, findDataKeys, proposalAnswers, sendFindData } from '../test/find-data';
+import {
+  buildFindDataChart,
+  findDataKeys,
+  proposalAnswers,
+  QUESTION,
+  sendFindData,
+} from '../test/find-data';
 // Authored note ids (peak/later) are the saved change refs these cases exercise.
 import { annotatedProject } from '../test/fixtures/annotate-projects';
 import {
@@ -44,7 +50,7 @@ const EXAMPLES = [
   'Write a title and description that say what the data shows',
 ];
 
-it('Use this data clears the composer and leaves the empty chat guidance', async () => {
+it('Clearing the request kept by Use this data leaves the empty chat guidance', async () => {
   await findDataKeys();
   stubFindDataModel([...proposalAnswers()]);
   openData();
@@ -63,6 +69,9 @@ it('Use this data clears the composer and leaves the empty chat guidance', async
       studio.getByRole('grid', { name: 'Data editor' }).getByText('Illinois', { exact: true }),
     )
     .toBeVisible();
+  await expect.element(request).toHaveValue(QUESTION);
+  await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+  await panel.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect.element(request).toHaveValue('');
   await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   const next = panel.getByRole('region', { name: 'Next step', exact: true });

@@ -60,7 +60,7 @@ it('ownership handback and invalid sends leave the pending question waiting', as
   expect(model.bodies).toEqual([]);
 });
 
-it('Use this data clears and focuses the composer without running suggestions until their button is pressed', async () => {
+it('Use this data keeps the question to edit without running suggestions until their button is pressed', async () => {
   await findDataKeys();
   const model = stubFindDataModel([...proposalAnswers(), () => modelText('Choose a chart.')]);
   network();
@@ -74,15 +74,15 @@ it('Use this data clears and focuses the composer without running suggestions un
   const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
   await expect
     .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveValue('');
-  await expect
-    .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveFocus();
+    .toHaveValue(QUESTION);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect
+    .element(panel.getByRole('heading', { name: 'Data replaced', exact: true }))
+    .toHaveFocus();
   await expect
     .element(panel.getByRole('group', { name: 'Suggested charts', exact: true }))
     .not.toBeInTheDocument();
-  await expect.element(composer.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  await expect.element(composer.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
   expect(model.bodies).toEqual(sent);
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected chart');
@@ -101,6 +101,7 @@ it('Use this data clears and focuses the composer without running suggestions un
   await expect
     .element(composer.getByRole('button', { name: 'What is sent: no rows', exact: true }))
     .toBeVisible();
+  await panel.getByRole('button', { name: 'Clear', exact: true }).click();
   await panel
     .getByRole('region', { name: 'Next step', exact: true })
     .getByRole('button', { name: 'Suggest charts', exact: true })

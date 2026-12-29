@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phases 1 and 2 done and tagged `assistant-tray-phase-2` (gate: 18,372 passed). Phase 3: scaffold committed, 3/b and 3/d merged, two lanes running.
+Progress: phases 1 and 2 done and tagged `assistant-tray-phase-2` (gate: 18,372 passed). Phase 3: scaffold committed, 3/a, 3/b and 3/d merged, one lane left.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -278,6 +278,7 @@ Depends on: phase 4
 - Phase 3 scaffold: `050c4fb1`. The record parser drops a malformed continuation and keeps the transcript.
 - 3/d: the choice preselects the same groups and needs Fill request, so nothing is sent or replaced by opening it. When the groups can't be listed, it asks the author to describe the scope. For lane 3/a's merge: keep `scope` and `changedCohort` when acceptance finds drift, and drop the chosen cohort when the draft is emptied.
 - 3/b: the tool takes `forEdit` for a request that also asks for a change, ties are listed alphabetically, and shared answers are saved as a Markdown table. The orchestrator made Compare values start from a time column when the table has one, instead of comparing the year with the measure.
+- 3/a: the accepted request stays in the composer until it is sent, cleared or its data changes. A reply that finishes with a change resolves it; a partial, stopped or unrelated reply leaves it. Asking for other data goes through Change data, because the kept request can only edit the chart, and Suggest charts and the examples appear once it is cleared. At the merge, the scope notes survive a refusal at acceptance, and emptying the draft drops the groups an example chose.
 
 ## Follow-ups
 

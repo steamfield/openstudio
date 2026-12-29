@@ -192,7 +192,7 @@ it('keeps a pending run alive while the panel closes and reopens from the toolba
   ]);
 });
 
-it('Use this data keeps the panel open and waits before suggesting three candidates', async () => {
+it('Use this data keeps the request in the open panel and waits before suggesting three candidates', async () => {
   await findDataKeys();
   const candidates = ['Rent comparison', 'Rent ranking', 'Rent table'];
   const captions = ['Compares states', 'Ranks rents', 'Lists state rents'];
@@ -223,9 +223,12 @@ it('Use this data keeps the panel open and waits before suggesting three candida
   const choices = panel.getByRole('group', { name: 'Suggested charts', exact: true });
   await expect
     .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveValue('');
-  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
+    .toHaveValue(QUESTION);
+  await expect
+    .element(panel.getByRole('heading', { name: 'Data replaced', exact: true }))
+    .toHaveFocus();
   await expect.element(choices).not.toBeInTheDocument();
+  await panel.getByRole('button', { name: 'Clear', exact: true }).click();
   await panel
     .getByRole('region', { name: 'Next step', exact: true })
     .getByRole('button', { name: 'Suggest charts', exact: true })
@@ -371,6 +374,7 @@ it('Back to chat leaves an OpenData replacement unapplied and ordinary edits wor
   const use = panel.getByRole('button', { name: 'Use this data' });
   await use.click();
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  await panel.getByRole('button', { name: 'Change data', exact: true }).click();
   await request.fill(question);
   await panel.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.element(use).toBeEnabled();
@@ -403,6 +407,7 @@ it('a new conversation discards the pending OpenData plan and returns to the ori
   const use = panel.getByRole('button', { name: 'Use this data' });
   await use.click();
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  await panel.getByRole('button', { name: 'Change data', exact: true }).click();
   await request.fill(question);
   await panel.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.element(use).toBeEnabled();
@@ -423,6 +428,7 @@ it('the sharing options distinguish the current chart from new OpenData previews
   const studio = await buildFindDataChart();
   await sendFindData(studio);
   await studio.getByRole('button', { name: 'Use this data' }).click();
+  await studio.getByRole('button', { name: 'Change data', exact: true }).click();
   const options = await openSentOptions(studio);
   await expect
     .element(
@@ -467,6 +473,7 @@ async function staleReview(change: 'cell' | 'undo') {
     await ask();
     await button('Use this data').click();
     await expect.element(button('Undo')).toHaveAccessibleDescription('Use OpenData data');
+    await button('Change data').click();
   }
   await ask();
   await button('Back to chat').click();
