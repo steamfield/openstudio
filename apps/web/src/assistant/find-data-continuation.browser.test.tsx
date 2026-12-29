@@ -25,6 +25,7 @@ import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opend
 import { openedChartId, savedProject } from '../test/opened-chart-id';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
+import { buildTurnMessage } from './assistant-preview';
 import { expectTranscript, sentBody } from './assistant-session.test-support';
 import { planReady, queryNetwork } from './find-data-session.test-support';
 
@@ -515,20 +516,112 @@ it.each(['Retry', 'Redo'])(
   },
 );
 
-it('a batch conversion carries the edit request across one data boundary', async () => {
-  await findDataKeys();
+function rentBars() {
   const plan = proposedData();
-  const project = applied(pendingTableProject('Rent'), [
+  return applied(pendingTableProject('Rent'), [
     openDataImportCall(plan, { pageUrl: DATASET.pageUrl, retrievedAt: plan.retrievedAt }),
     {
       name: 'chartType.choose',
       input: { type: 'bar', assignment: { labels: ['State'], values: ['Rent'] } },
     },
   ]);
+}
+
+async function revisedRent(...after: ReturnType<typeof proposalAnswers>) {
+  await findDataKeys();
+  const model = stubFindDataModel([
+    revise,
+    () => modelTools([{ name: 'propose_data', input: proposedData().proposal }]),
+    () => modelText(),
+    ...after,
+  ]);
+  queryNetwork();
+  const project = rentBars();
+  const studio = await renderStudio({ hash: '#/data', project });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  const chat = controls(studio);
+  await chat.ask('Refresh rents');
+  await chat.button('Use this data').click();
+  await expect.element(chat.request).toHaveValue('Refresh rents');
+  return { studio, model, project, ...chat };
+}
+
+it('Change data followed by Undo restores ordinary typing and Send', async () => {
+  const { studio, project, request, panel, button, model } = await revisedRent(() =>
+    modelText('Ready.'),
+  );
+  await button('Change data').click();
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Use OpenData data');
+  await undo.click();
+  await expect
+    .element(
+      panel.getByText(
+        'The remaining request was set aside because its data is no longer current.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  const words = 'Which states are listed?';
+  await request.fill(words);
+  await expect.element(request).toHaveValue(words);
+  await button('Send').click();
+  await expect.element(panel.getByText('Ready.', { exact: true })).toBeVisible();
+  expect(model.bodies[3].messages.slice(1)).toEqual([
+    { role: 'user', content: buildTurnMessage(project, false, words).text },
+  ]);
+});
+
+it.each(['Cancel', 'Apply'])(
+  '%s on a paused highlight updates the receipt and saved request together',
+  async (action) => {
+    const { panel, button, ask } = await revisedRent(() =>
+      modelTools([{ name: 'colors_setHighlight', input: { values: ['Illinois'] } }]),
+    );
+    const receipt = panel.getByRole('heading', { name: 'Data replaced' });
+    const saved = button('Use saved request');
+    const { store } = await openStore();
+    const read = () => store.getAssistant(openedChartId());
+    await ask('Make Illinois stand out');
+    await expect.element(button('Apply')).toBeVisible();
+    await expect.element(receipt).toBeVisible();
+    await expect.element(saved).toBeVisible();
+    await expect.poll(async () => (await read())?.continuation?.brief).toEqual(['Refresh rents']);
+    const before = (await read())?.continuation;
+    await button(action).click();
+    const status = action === 'Apply' ? 'done' : 'hostEnded';
+    await expect
+      .poll(async () => {
+        const record = await read();
+        const reply = record?.transcript.entries.at(-1);
+        return [
+          reply?.role === 'assistant' && reply.status,
+          reply?.role === 'assistant' && reply.error,
+          record?.continuation,
+        ];
+      })
+      .toEqual([
+        status,
+        action === 'Apply' ? undefined : 'Canceled. Nothing changed.',
+        action === 'Apply' ? undefined : before,
+      ]);
+    if (action === 'Apply') {
+      await expect.element(receipt).not.toBeInTheDocument();
+      await expect.element(saved).not.toBeInTheDocument();
+    } else {
+      await expect.element(receipt).toBeVisible();
+      await expect.element(saved).toBeVisible();
+    }
+  },
+);
+
+it('a batch conversion carries the edit request across one data boundary', async () => {
+  await findDataKeys();
+  const project = rentBars();
   const instruction = 'Show rent in both years and give it a title.';
   stubFindDataModel([
     revise,
-    propose(plan.proposal.dataset, 'SELECT State, Rent, Year FROM "hud/fair-market-rents"'),
+    propose(DATASET.ref, 'SELECT State, Rent, Year FROM "hud/fair-market-rents"'),
     () => modelText(),
   ]);
   stubOpenData({
@@ -625,44 +718,61 @@ it('Continue after a limited continuation stays edit-only and completes the rece
   await expect.element(button('Use saved request')).not.toBeInTheDocument();
 });
 
-it('Retry after reopening a failed receipt stays edit-only and resolves it', async () => {
-  await findDataKeys();
-  const model = stubFindDataModel([
-    ...proposalAnswers(),
-    () => Response.json({ error: { message: 'Invalid request' } }, { status: 400 }),
-    title('Rent by state'),
-    () => modelText('Finished.'),
-  ]);
-  queryNetwork();
-  const studio = await renderFindDataSession();
-  await sendSessionFindData(studio);
-  await planReady(studio);
-  const { session, editor } = studio.read();
-  expect(await session.useProposal()).toBe(true);
-  session.send(QUESTION, { continuation: { rows: 9, columns: 2 } });
-  await expect.poll(() => session.view().running).toBe(false);
-  await editor.commandDeps.chart?.flush();
-  await studio.reopen();
-  const reopened = studio.read().session;
-  expect(reopened.view().receipt?.status).toBe('restored');
-  const answer = reopened.view().transcript.entries.at(-1);
-  if (answer?.role !== 'assistant' || answer.status !== 'providerError')
-    throw Error('Expected a failed reply.');
-  reopened.retry(answer.id);
-  await expect.poll(() => reopened.view().running).toBe(false);
-  expect(model.bodies[4]).toEqual(model.bodies[3]);
-  expect(reopened.view().receipt).toBeUndefined();
-});
+it.each(['edited', 'legacy'])(
+  'Retry after reopening a failed %s receipt stays edit-only and resolves it',
+  async (kind) => {
+    await findDataKeys();
+    const model = stubFindDataModel([
+      ...proposalAnswers(),
+      () => Response.json({ error: { message: 'Invalid request' } }, { status: 400 }),
+      title('Rent by state'),
+      () => modelText('Finished.'),
+    ]);
+    queryNetwork();
+    const studio = await renderFindDataSession();
+    await sendSessionFindData(studio);
+    await planReady(studio);
+    const { session, editor } = studio.read();
+    expect(await session.useProposal()).toBe(true);
+    const words = kind === 'legacy' ? QUESTION : 'Title it Rent';
+    const context = { continuation: { rows: 9, columns: 2 } };
+    session.send(words, context);
+    await expect.poll(() => session.view().running).toBe(false);
+    await editor.commandDeps.chart?.flush();
+    if (kind === 'legacy') {
+      const record = await studio.store.getAssistant(studio.id);
+      if (!record) throw Error('Expected a saved conversation.');
+      const { requestMode: _mode, ...legacy } = record;
+      await studio.store.putAssistant(studio.id, legacy);
+    }
+    await studio.reopen();
+    const reopened = studio.read().session;
+    expect(reopened.view().receipt?.status).toBe('restored');
+    const answer = reopened.view().transcript.entries.at(-1);
+    if (answer?.role !== 'assistant' || answer.status !== 'providerError')
+      throw Error('Expected a failed reply.');
+    expect(reopened.failedRequest()).toEqual({ text: words, context });
+    reopened.retry(answer.id);
+    await expect.poll(() => reopened.view().running).toBe(false);
+    expect(model.bodies[4]).toEqual(model.bodies[3]);
+    expect(reopened.view().receipt).toBeUndefined();
+  },
+);
 
 it('editing a failed continuation keeps the accepted rows and the edit-only tools', async () => {
-  const { request, button, model, panel, ask } = await rentReview(
+  const { studio, request, button, model, panel, ask } = await rentReview(
     () => Response.json({ error: { message: 'Invalid request' } }, { status: 400 }),
     () => modelText('Finished.'),
   );
   await button('Use this data').click();
   await expect.element(request).toHaveValue(QUESTION);
   await ask('Title the chart');
+  await expect.element(button('Edit request')).toBeVisible();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await studio.getByRole('link', { name: DATASET.name, exact: true }).click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await button('Edit request').click();
+  await studio.getByRole('button', { name: 'Replace draft', exact: true }).click();
   await expect.element(request).toHaveValue('Title the chart');
   await expect.element(button('Change data')).toBeVisible();
   await ask('Title it Rent');

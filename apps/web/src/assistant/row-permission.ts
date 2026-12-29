@@ -1,4 +1,5 @@
 /** Resolves the chart's permissions and binds them to the rows the author approved. */
+import { pointsShareMapRows } from '@openstudio/core/geography/predicates';
 import { acceptedSource, matchesAcceptedSource } from '@openstudio/core/opendata/accepted-source';
 import type { StudioProject } from '@openstudio/core/project';
 import type { AssistantRecord, SharingScope } from '@openstudio/library/assistant-record';
@@ -24,10 +25,16 @@ export type SharingRecord = Pick<
   'sendRows' | 'rowChoice' | 'rowScope' | 'sendImages' | 'imageScope' | 'acceptedPublicSource'
 >;
 
+/** Prepared symbols follow the map's source. Only separate point data needs its own grant. */
+export function pointRows({ spec, geography }: StudioProject) {
+  if ('points' in spec && spec.points && !pointsShareMapRows(spec, geography))
+    return spec.points.data;
+}
+
 /** The chart's source identity includes independent map points even on private charts. */
 export function sharingSource(project: StudioProject) {
-  const { dataOrigin, spec } = project;
-  const points = 'points' in spec ? spec.points?.data : undefined;
+  const { dataOrigin } = project;
+  const points = pointRows(project);
   // Use the same synchronous digest as acceptedSource for private snapshots. This input
   // exists only for hashing and never serves as evidence that a query was accepted.
   return acceptedSource({

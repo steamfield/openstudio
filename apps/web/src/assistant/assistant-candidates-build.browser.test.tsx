@@ -253,16 +253,14 @@ it('withholds explicit rows from suggestions after a previously allowed policy f
   await enableAssistant(server);
   const session = workspaceSession(server);
   await session.restore();
-  // A choice saved before choices had a destination needs confirming once.
-  session.confirmRows();
+  session.setSendRows(true);
   await server.provider.queue(CHAT, { frames: textFrames('Done.', 1, 1) });
   await suggested(session);
   network.use(refuseRequests('GET', (path) => path === `${STUDIO_V1}/assistant`, { status: 500 }));
   await session.restore();
   expect(session.view().organization?.error).toBeTruthy();
   await server.provider.queue(CHAT, { frames: textFrames('Done.', 1, 1) });
-  session.suggestCharts(REQUEST, true);
-  await expect.poll(() => session.view().running).toBe(false);
+  await suggested(session);
   const chats = (await server.provider.requests()).filter(({ path }) => path === CHAT);
   expect(chats.map(({ body }) => suggestionRows(body))).toEqual([true, false]);
 });

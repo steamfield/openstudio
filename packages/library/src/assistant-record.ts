@@ -8,7 +8,7 @@ import {
 import { ProjectFormatError } from '@openstudio/core/errors';
 import type { AcceptedPublicSource } from '@openstudio/core/opendata/accepted-source';
 import type { OperationName } from '@openstudio/core/operations/types';
-import { isPlainObject } from '@openstudio/core/project-format/fields';
+import { isPlainObject, isStringList } from '@openstudio/core/project-format/fields';
 
 /** Most author messages one unfinished request keeps. */
 export const CONTINUATION_MESSAGES = 20;
@@ -53,6 +53,8 @@ export interface AssistantRecord {
   acceptedPublicSource?: AcceptedPublicSource;
   /** The request to finish after a data change. */
   continuation?: AssistantContinuation;
+  /** The tool limits of the latest request, identified without storing its input again. */
+  requestMode?: { replyId: string; kind: 'continuation' | 'sizeReview' | 'edit' };
   /** The conversation shown in the assistant panel. */
   transcript: Transcript;
 }
@@ -90,18 +92,12 @@ function change(value: unknown, field: string) {
   return { label, operation, ...(ref === undefined ? {} : { ref }) };
 }
 
-function acceptedPublicSource(value: unknown): AcceptedPublicSource {
-  const field = 'acceptedPublicSource';
-  const item = object(value, field);
-  if (!Array.isArray(item.datasets))
-    throw new AssistantRecordError(`The assistant "${field}.datasets" field must be a list.`);
-  return {
-    datasets: Array.from(item.datasets, (dataset, index) =>
-      text(dataset, `${field}.datasets.${index}`),
-    ),
-    retrievedAt: text(item.retrievedAt, `${field}.retrievedAt`),
-    fingerprint: text(item.fingerprint, `${field}.fingerprint`),
-  };
+function acceptedPublicSource(value: unknown): AcceptedPublicSource | undefined {
+  if (!isPlainObject(value)) return;
+  const { datasets, retrievedAt, fingerprint } = value;
+  if (!isStringList(datasets) || typeof retrievedAt !== 'string' || typeof fingerprint !== 'string')
+    return;
+  return { datasets: [...datasets], retrievedAt, fingerprint };
 }
 
 /** An unreadable continuation is dropped, so it never costs the author the conversation. */
@@ -123,6 +119,13 @@ function continuation(value: unknown): AssistantContinuation | undefined {
   )
     return;
   return { brief, source, rows, columns };
+}
+
+function requestMode(value: unknown): AssistantRecord['requestMode'] {
+  if (!isPlainObject(value)) return;
+  const { replyId, kind } = value;
+  if (typeof replyId !== 'string' || !replyId.trim()) return;
+  if (kind === 'continuation' || kind === 'sizeReview' || kind === 'edit') return { replyId, kind };
 }
 
 function sharingScope(value: unknown): SharingScope | undefined {
@@ -202,10 +205,6 @@ function entry(value: unknown, index: number): TranscriptEntry {
     throw new AssistantRecordError(
       `The assistant "${field}.retryable" field must be true or false.`,
     );
-  if (item.needs !== undefined && item.needs !== 'rows')
-    throw new AssistantRecordError(`The assistant "${field}.needs" field must be rows.`);
-  if (item.comparison !== undefined && item.comparison !== 'local')
-    throw new AssistantRecordError(`The assistant "${field}.comparison" field must be local.`);
   return {
     role: item.role,
     id,
@@ -215,15 +214,15 @@ function entry(value: unknown, index: number): TranscriptEntry {
     ...(error === undefined ? {} : { error }),
     ...(detail === undefined ? {} : { detail }),
     ...(item.retryable === true ? { retryable: true } : {}),
-    ...(item.needs === undefined ? {} : { needs: item.needs }),
-    ...(item.comparison === undefined ? {} : { comparison: item.comparison }),
+    ...(item.needs === 'rows' && { needs: item.needs }),
+    ...(item.comparison === 'local' && { comparison: item.comparison }),
   };
 }
 
 /**
  * Reads a stored assistant record, settling a reply saved mid-run as stopped. A `sendImages` of
  * false is dropped, so an off switch saves the same as a record from before the switch existed.
- * @throws {AssistantRecordError} When a field is missing or malformed, naming the field.
+ * @throws {AssistantRecordError} When the required record or transcript structure is invalid.
  */
 export function parseAssistantRecord(value: unknown): AssistantRecord {
   const record = object(value, 'record');
@@ -234,12 +233,13 @@ export function parseAssistantRecord(value: unknown): AssistantRecord {
   const transcript = object(record.transcript, 'transcript');
   if (!Array.isArray(transcript.entries))
     throw new AssistantRecordError('The assistant "transcript.entries" field must be a list.');
+  const mode = requestMode(record.requestMode);
+  const accepted = acceptedPublicSource(record.acceptedPublicSource);
   const unfinished = continuation(record.continuation);
   return {
     ...sharing(record),
-    ...(record.acceptedPublicSource === undefined
-      ? {}
-      : { acceptedPublicSource: acceptedPublicSource(record.acceptedPublicSource) }),
+    ...(mode && { requestMode: mode }),
+    ...(accepted && { acceptedPublicSource: accepted }),
     ...(unfinished ? { continuation: unfinished } : {}),
     transcript: settleTranscript({ entries: Array.from(transcript.entries, entry) }),
   };

@@ -246,7 +246,7 @@ export function createSessionReply(host: ReplyHost) {
     const message = record.client.assistantMessage(
       earlyEndingNote(record.reason, record.changes, outcome),
     );
-    history.native = history.native.map((entry) => (entry === record.message ? message : entry));
+    history.replace(record.message, message);
     earlyEnding = { ...record, message, outcome };
   }
 
@@ -262,7 +262,11 @@ export function createSessionReply(host: ReplyHost) {
       clearHistory();
       return;
     }
-    history.remember(turn.reply.id, turn.client, turn.author, answer, reviewId);
+    const editNote =
+      earlyEnding?.replyId === turn.reply.id && earlyEnding.changes.length
+        ? earlyEnding.message
+        : undefined;
+    history.remember(turn.reply.id, turn.client, turn.author, answer, reviewId, editNote);
     if (turn.shareOnce || (turn.sendRows && !hasSharedRows)) {
       history.restoreText();
       hasSharedRows = false;
@@ -323,11 +327,23 @@ export function createSessionReply(host: ReplyHost) {
     });
   }
 
+  function rememberRequest(replyId: string, context?: SendContext) {
+    sentContexts.set(replyId, context);
+    // Mark ordinary chat alongside a receipt too, even when its words match the brief.
+    state.requestMode = context?.continuation
+      ? { replyId, kind: 'continuation' }
+      : context?.reviewSizes
+        ? { replyId, kind: 'sizeReview' }
+        : state.continuation
+          ? { replyId, kind: 'edit' }
+          : undefined;
+  }
+
   /** Answers a request that can't be sent, so the reason stays in the conversation. */
   function refuseRequest(request: string, problem: string, context?: SendContext): void {
     const replyId = crypto.randomUUID();
     reviews.clear();
-    sentContexts.set(replyId, context);
+    rememberRequest(replyId, context);
     state.transcript = endReply(
       startReply(
         addRequest(state.transcript, crypto.randomUUID(), request, context?.selected),
@@ -453,7 +469,7 @@ export function createSessionReply(host: ReplyHost) {
   ) {
     const replyId = turn.reply.id;
     reviews.clear();
-    sentContexts.set(replyId, context);
+    rememberRequest(replyId, context);
     state.checkInterruption = interrupted;
     state.activeAbort = controller;
     state.activeReplyId = replyId;
@@ -590,9 +606,10 @@ export function createSessionReply(host: ReplyHost) {
           outcome,
         ),
       );
-      history.native = history.native.map((entry) => (entry === message ? next : entry));
+      history.replace(message, next);
       earlyEnding = null;
     }
+    host.completeContinuation(id);
     host.persistRecord();
     host.notify();
   }
@@ -756,10 +773,17 @@ export function createSessionReply(host: ReplyHost) {
     previous: (id: string) =>
       id.startsWith('comparison:')
         ? undefined
-        : previousRequest(state.transcript, sentContexts, id, state.continuation),
+        : previousRequest(
+            state.transcript,
+            sentContexts,
+            id,
+            state.continuation,
+            state.requestMode,
+          ),
     forgetSteps,
     clearContexts: () => {
       sentContexts.clear();
+      state.requestMode = undefined;
       forgetSteps();
     },
   };
