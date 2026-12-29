@@ -26,6 +26,7 @@ import {
   SUGGEST_TOOL,
   type SuggestInput,
 } from '@openstudio/core/assistant/suggest';
+import { COMPARE_TOOL } from '@openstudio/core/assistant/tool-specs/compare';
 import { toolOperation } from '@openstudio/core/assistant/tools';
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { sequenceRowsRefusal } from '@openstudio/core/assistant/withheld';
@@ -37,6 +38,7 @@ import {
   RowsWithheldError,
 } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
+import { type ComparedTurn, runComparison, upcomingYears } from './compare-tool';
 import type { HostTool, HostToolOutcome, ReplyEnding, ReplyOptions } from './loop';
 import type { ToolResult, TurnEvent } from './model-client';
 import { checkRenderOutput } from './render-output';
@@ -95,6 +97,8 @@ export interface LoopState {
   readonly successfulCalls: Map<StudioProject | null, Set<string>>;
   consecutiveRefusals: number;
   readonly computed: ComputeResult[];
+  compared?: ComparedTurn;
+  readonly comparisonYears: string[];
   readonly changes: ReplyChange[];
   /** Candidates opened so far; always 0 in edit mode. */
   candidates: number;
@@ -164,7 +168,7 @@ function runComputeTool(
 function figureSource(
   project: StudioProject,
   options: ReplyOptions,
-  computed: readonly ComputeResult[],
+  state: LoopState,
   upcoming: readonly ToolCallEvent[],
 ): FigureSource {
   let proposed = project;
@@ -181,7 +185,11 @@ function figureSource(
   return {
     project,
     proposed,
-    computed,
+    computed: state.computed,
+    comparisonYears:
+      options.sendRows && !isCandidates(options)
+        ? [...state.comparisonYears, ...upcomingYears(proposed, upcoming)]
+        : [],
     sourceAccepted: matchesAcceptedSource(proposed, options.acceptedPublicSource),
   };
 }
@@ -190,7 +198,7 @@ function runSuggestTool(
   input: unknown,
   upcoming: readonly ToolCallEvent[],
   options: ReplyOptions,
-  computed: readonly ComputeResult[],
+  state: LoopState,
 ): ToolExecution {
   let parsed: SuggestInput;
   try {
@@ -199,7 +207,7 @@ function runSuggestTool(
     if (error instanceof OperationInputError) return { ok: false, message: error.message };
     throw error;
   }
-  const source = figureSource(options.project(), options, computed, upcoming);
+  const source = figureSource(options.project(), options, state, upcoming);
   for (const option of parsed.options) {
     const figureCheck = checkFigures(option, source, {
       operation: SUGGEST_TOOL.name,
@@ -225,12 +233,7 @@ function runCandidateTool(
     if (error instanceof OperationInputError) return { ok: false, message: error.message };
     throw error;
   }
-  const source = figureSource(
-    state.requestProject ?? options.project(),
-    options,
-    state.computed,
-    upcoming,
-  );
+  const source = figureSource(state.requestProject ?? options.project(), options, state, upcoming);
   for (const field of ['title', 'caption'] as const) {
     const figureCheck = checkFigures(parsed[field], source, {
       operation: CANDIDATE_TOOL.name,
@@ -249,8 +252,7 @@ function runCandidateTool(
 async function runOperationTool(
   call: OperationCall,
   options: ReplyOptions,
-  computed: readonly ComputeResult[],
-  changes: ReplyChange[],
+  state: LoopState,
   upcoming: readonly ToolCallEvent[],
 ): Promise<ToolExecution> {
   const project = options.project();
@@ -259,7 +261,7 @@ async function runOperationTool(
     if (refusal) return { ok: false, ...refusal };
   }
   if (DRAFTING_OPERATIONS.includes(call.name)) {
-    const figureCheck = checkDraftingCall(call, figureSource(project, options, computed, upcoming));
+    const figureCheck = checkDraftingCall(call, figureSource(project, options, state, upcoming));
     if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
   }
   const outcome = await options.apply(call);
@@ -269,7 +271,7 @@ async function runOperationTool(
     label: outcome.label,
     ...(outcome.ref === undefined ? {} : { ref: outcome.ref }),
   };
-  changes.push(change);
+  state.changes.push(change);
   options.onEvent({ type: 'change', change });
   const content =
     outcome.notice === undefined ? outcome.label : `${outcome.label}\n${outcome.notice}`;
@@ -287,9 +289,13 @@ function executeChartToolCall(
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
     return runComputeTool(toolCall.input, options, state.computed);
   }
+  if (!candidates && toolCall.name === COMPARE_TOOL.name) {
+    if (typeof toolCall.input === 'string') return invalidJsonFailure();
+    return runComparison(toolCall.input, options, state, upcoming);
+  }
   if (!candidates && toolCall.name === SUGGEST_TOOL.name) {
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
-    return runSuggestTool(toolCall.input, upcoming, options, state.computed);
+    return runSuggestTool(toolCall.input, upcoming, options, state);
   }
   if (candidates && toolCall.name === CANDIDATE_TOOL.name) {
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
@@ -305,13 +311,7 @@ function executeChartToolCall(
   if (candidates && state.candidates === 0) return { ok: false, message: CANDIDATE_FIRST_MESSAGE };
   // Adapters pass the raw argument string when streamed JSON fails to parse.
   if (typeof toolCall.input === 'string') return invalidJsonFailure();
-  return runOperationTool(
-    { name: operation, input: toolCall.input },
-    options,
-    state.computed,
-    state.changes,
-    upcoming,
-  );
+  return runOperationTool({ name: operation, input: toolCall.input }, options, state, upcoming);
 }
 
 /**
@@ -451,6 +451,7 @@ export function createLoopState(options: ReplyOptions, changes: ReplyChange[]): 
     successfulCalls: new Map(),
     consecutiveRefusals: 0,
     computed: [],
+    comparisonYears: [],
     changes,
     candidates: 0,
     imagesRefused: false,

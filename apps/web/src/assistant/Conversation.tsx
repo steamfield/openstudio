@@ -160,7 +160,7 @@ const Entry = memo(function Entry({
       aria-label="Assistant reply"
       className={classes('flex flex-col gap-2', fresh && 'fade-in')}
     >
-      <ReplyText text={entry.text} />
+      {!comparison && <ReplyText text={entry.text} />}
       {(comparison || entry.comparison) && (
         <ComparisonResult comparison={comparison} local={entry.comparison === 'local'} />
       )}
