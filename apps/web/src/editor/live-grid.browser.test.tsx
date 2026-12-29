@@ -287,3 +287,25 @@ test('two interrupted edits keep both values without a long draft pushing the gr
   await expectCell(studio, 'Bus', 1, '1200');
   await expectCell(studio, 'Bus', 2, '1590');
 });
+
+test.each(['rejected', 'interrupted'])(
+  'leaving a chart keeps the %s cell text out of history and visible in the library',
+  async (kind) => {
+    const studio = await typing(transit(JAN_FIRST), '17x');
+    if (kind === 'rejected') {
+      await studio.userEvent.keyboard('{Enter}');
+      await expect.element(busEditor(studio)).toHaveValue('17x');
+    } else {
+      await outsideWrite(studio, transit(MAY_FIRST));
+      await expectKept(studio, '17x');
+    }
+    await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+    await expect
+      .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+      .toBeVisible();
+    await expect
+      .element(studio.getByText("“17x” in Bus wasn't saved.", { exact: true }))
+      .toBeVisible();
+    expect(JSON.stringify(history.state)).not.toContain('17x');
+  },
+);

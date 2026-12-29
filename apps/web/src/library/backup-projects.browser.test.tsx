@@ -472,6 +472,37 @@ test('a second ZIP asks even while the first import is waiting for the list to r
   expect(await storedTitles()).toEqual(['From the ZIP']);
 });
 
+test('a second projects-only ZIP asks before the refreshed list arrives', async () => {
+  const studio = await renderStudio({ store: 'local', hash: '#/', empty: true });
+  await expect
+    .element(studio.getByRole('heading', { name: 'Make your first chart' }))
+    .toBeVisible();
+  const release = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  network.use(
+    holdStudioRequest('/charts', release.promise, { method: 'GET', onHeld: () => held.resolve() }),
+  );
+  const filing = {
+    format: 'openstudio-projects',
+    version: 1,
+    projects: [{ id: 'empty', name: 'Autumn', note: '', archived: false }],
+    assignments: {},
+  };
+  const bytes = zipSync({ 'projects.json': strToU8(JSON.stringify(filing)) });
+  const backup = [new File([bytes], 'empty.zip', { type: 'application/zip' })];
+  await uploadProjects(studio, backup);
+  await held.promise;
+  const { store } = await openStore();
+  const names = async () => (await store.projects.list()).map(({ name }) => name);
+  expect(await names()).toEqual(['Autumn']);
+  await uploadProjects(studio, backup);
+  await expect.element(copiesDialog(studio)).toBeVisible();
+  await studio.getByRole('button', { name: 'Cancel', exact: true }).click();
+  release.resolve();
+  expect(await names()).toEqual(['Autumn']);
+});
+
 /** Stores one chart for a case to put somewhere the All charts list leaves out. */
 async function storeChart(store: ChartStore): Promise<string> {
   const project = chartProject('line', { title: 'Out of sight' });

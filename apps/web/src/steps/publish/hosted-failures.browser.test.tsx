@@ -1,5 +1,6 @@
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
+import { openStore } from '../../store/open-store';
 import { network } from '../../test/network/browser';
 import { holdStudioRequest, refuseRequests } from '../../test/network/studio-server';
 import {
@@ -110,6 +111,46 @@ test('a colleague’s save that lands before Publish shows the conflict notice',
     );
   await expect.element(publishButton(studio)).toBeVisible();
   expect(await serverPublication(server)).toMatchObject({ published: false, version: 0 });
+});
+
+test('keeping this tab after a Publish conflict cannot replace a later unseen revision', async () => {
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  const { server, studio } = await openRentsPublish({
+    async before() {
+      network.use(holdStudioRequest('/events', release.promise));
+    },
+  });
+  const colleague = server.as(server.accounts.admin.email);
+  async function save(title: string, revision: number) {
+    const answer = await colleague.request('/charts/rents', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'text/plain', 'If-Match': `"${revision}"` },
+      body: chartFixture('rents', { title }).body,
+    });
+    expect(answer.status).toBe(200);
+  }
+  const notice = studio.getByRole('alert');
+  await expect.element(publishButton(studio)).toBeVisible();
+  await save('An earlier revision', 1);
+  await publishButton(studio).click();
+  await expect.element(notice).toMatchTextContent(/at revision 2\./);
+  await save('A later revision', 2);
+  const { store } = await openStore();
+  const later = await store.get('rents');
+  if (!later) throw new Error('Expected the colleague’s saved chart.');
+  expect(later.meta.revision).toBe(3);
+  const time = new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(later.meta.updatedAt);
+  await notice.getByRole('button', { name: "Keep this tab's version" }).click();
+  await expect
+    .element(notice)
+    .toHaveTextContent(
+      `Ada changed this chart at ${time}.Loading the latest chart discards this tab’s edits. Keeping this tab replaces the entire chart at revision 3.Load the newer versionKeep this tab's version`,
+    );
+  expect(await store.get('rents')).toEqual(later);
 });
 
 test('with publishing turned off the card and the top bar badge stay hidden', async () => {

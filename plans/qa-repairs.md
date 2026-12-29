@@ -94,6 +94,10 @@ Lane a. Kept a draft only against a matching observation and moved focus outside
 
 Lane d. Refine now names the plotted measure and offers the same comparison as Chart type. Skip profiling other chart types and reuse results while the project is unchanged. The integrated tests passed (39), including both large-list cases that timed out under load during development. The keyboard case also timed out without this change.
 
+Chrome confirmed Visualize opens Refine after creating a chart from the library. Grouping Bus and Rail produced ten plotted values, also read over MCP. With Ferry added, the picker offered Rail and Ferry, and choosing Ferry plotted Bus and Ferry.
+
+Final review. Accepted all three findings. The Publish conflict test holds the events stream and verifies that keeping revision 2 leaves the whole stored revision 3 intact. Dropping the approved revision from autosave failed that test. Both rejected and interrupted cell text now travel to the library in memory, outside browser history. A projects-only ZIP bypassed confirmation until inventory counted as unknown during refresh. The new cases failed without the changes. All 61 affected tests and rr check passed. Review also confirmed the MCP response changes only its static text, preserving the authentication checks, status and error code.
+
 ## Follow-ups
 
 Deploying a new Docker image is outside this change.

@@ -86,7 +86,7 @@ function reportUnsavedLeave(project: StudioProject): void {
   const onLibrary = parseAppRoute(location.hash).name === 'library';
   const existing = readAppNotice();
   if (onLibrary && !existing) openLibrary(notice, true);
-  else if (!onLibrary) showAppNotice(notice);
+  else if (!onLibrary) showAppNotice({ ...notice, cellDraft: existing?.cellDraft });
   else if (existing && !existing.message.includes('not saved'))
     showAppNotice({
       ...existing,
@@ -373,6 +373,16 @@ function useLeaveSave(
     return () => {
       const next = parseAppRoute(location.hash);
       if (next.name === 'chart' && next.id === session.id) return;
+      // The grid's layout cleanup has already handed any unfinished text to the editor.
+      const { cellDraftNotice, history } = latestState.current;
+      if (cellDraftNotice) {
+        const existing = readAppNotice();
+        showAppNotice({
+          ...existing,
+          message: existing?.message ?? `Unsaved cell edits in ${chartTitle(history.present.spec)}`,
+          cellDraft: cellDraftNotice.message,
+        });
+      }
       // A viewer's dropped edits were reported when the lock was lost.
       if (latestState.current.access !== 'owner' || !hasUnsavedEdits()) return;
       const project = latestState.current.history.present;

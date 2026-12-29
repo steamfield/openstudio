@@ -9,12 +9,14 @@ import { onLibraryChange, onProjectsChanged, onStoreReconnect } from '../charts/
 export function useLibraryCharts(store: ChartStore) {
   const [charts, setCharts] = useState<ChartMeta[] | null>(null);
   const [projects, setProjects] = useState<LibraryProject[]>([]);
+  const [refreshing, setRefreshing] = useState(true);
   const [projectFailed, setProjectFailed] = useState(false);
   const [loadFailed, setLoadFailed] = useState<{ cause: unknown } | null>(null);
   const [indexing, setIndexing] = useState<{ done: number; total: number } | null>(null);
   const [indexFailed, setIndexFailed] = useState(false);
   const request = useRef<AbortController | null>(null);
   const refresh = useCallback(() => {
+    setRefreshing(true);
     request.current?.abort();
     const current = new AbortController();
     request.current = current;
@@ -27,6 +29,7 @@ export function useLibraryCharts(store: ChartStore) {
     ]).then(
       ([metas, groups]) => {
         if (current.signal.aborted) return;
+        setRefreshing(false);
         setProjectFailed(groups === null);
         if (groups) setProjects(groups);
         setCharts(metas);
@@ -34,6 +37,7 @@ export function useLibraryCharts(store: ChartStore) {
       },
       (cause: unknown) => {
         if (current.signal.aborted) return;
+        setRefreshing(false);
         console.error('Could not load the chart library.', cause);
         setLoadFailed({ cause });
       },
@@ -78,5 +82,14 @@ export function useLibraryCharts(store: ChartStore) {
       );
     return () => current.abort();
   }, [store, refresh]);
-  return { charts, projects, projectFailed, loadFailed, refresh, indexing, indexFailed };
+  return {
+    charts,
+    projects,
+    projectFailed,
+    loadFailed,
+    refresh,
+    refreshing,
+    indexing,
+    indexFailed,
+  };
 }

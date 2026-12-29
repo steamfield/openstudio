@@ -44,6 +44,9 @@ export function LibraryFeedback({ actions, batch }: Props) {
             className="type-body-strong max-h-40 min-w-0 overflow-y-auto wrap-anywhere"
           >
             {message}
+            {!batch.notice && actions.notice?.cellDraft && (
+              <span className="block whitespace-pre-wrap">{actions.notice.cellDraft}</span>
+            )}
           </p>
           {batch.notice
             ? batch.undo && (

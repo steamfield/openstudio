@@ -49,8 +49,16 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
   const me = account.status === 'ready' ? account.me : undefined;
   const { themes } = useThemeStore();
   const demo = demoEnabled();
-  const { charts, projects, loadFailed, projectFailed, refresh, indexing, indexFailed } =
-    useLibraryCharts(store);
+  const {
+    charts,
+    projects,
+    loadFailed,
+    projectFailed,
+    refresh,
+    refreshing,
+    indexing,
+    indexFailed,
+  } = useLibraryCharts(store);
   const api = useAccountsApi();
   const guard = useDeleteGuard(api);
   const rowActions = useLibraryActions(store, refresh);
@@ -84,10 +92,8 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
   const first = empty && !projectFailed;
   // The unfiltered lists, so Trash, Examples and archived projects count. A failed or unfinished
   // read counts too, since the library may hold what the ZIP would copy.
-  const inventoryKnown = charts !== null && !loadFailed && !projectFailed;
-  // A completed import can be selected again before its charts reach the refreshed list.
-  const mayHoldCopies =
-    !inventoryKnown || charts.length > 0 || projects.length > 0 || recent.addition !== null;
+  const inventoryKnown = !refreshing && charts !== null && !loadFailed && !projectFailed;
+  const mayHoldCopies = !inventoryKnown || charts.length > 0 || projects.length > 0;
   const projectControls = useProjectActions({
     charts: all,
     projects,
