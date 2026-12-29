@@ -141,9 +141,7 @@ export function useOpenChart(
     } catch (error) {
       if (!isCurrent()) return;
       if (takeOpeningSearch(chartId)) forgetPendingRequest(chartId);
-      console.error('Could not open the chart.', {
-        errorClass: error instanceof Error ? error.name : typeof error,
-      });
+      console.error('Could not open the chart.', error);
       openLibrary(
         { message: `The chart could not be opened. ${libraryFailureDetail(error, storeLocation)}` },
         true,
