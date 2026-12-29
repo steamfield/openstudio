@@ -33,7 +33,7 @@ Live data, import and teams follow phase 2 for a full alternative to Datawrapper
 
 | Plan | Progress and remaining work |
 | --- | --- |
-| [39 · Assistant tray repairs](39-assistant-tray/README.md) | Six draft plans cover the Docker connection, sharing, data review, chart suggestions, source accuracy and editing. Each links to a matching RFC. |
+| [39 · Assistant tray repairs](39-assistant-tray/README.md) | Six draft plans cover the Docker connection, sharing, data review, chart suggestions, source accuracy and editing. Each links to a matching RFC. (in progress on `deliver/assistant-tray`: [delivery plan](39-assistant-tray/delivery.md)) |
 | [37 · Embed performance](37-embed-performance/README.md) | Measure reader downloads and compare OpenChart packaging, font and fallback changes before rollout. |
 | [11 · Export and embed](11-export-and-embed-bundle.md) · [RFC](technical/11-export-and-embed-bundle.md#phases) | Downloads, dark mode and theme fonts shipped. Hosted tables include an HTML fallback. Downloaded tables still use PNG. Static HTML tables remain open. |
 | [21 · OpenChart engine](21-openchart-engine-work.md) and [23 · Animated changes](23-animated-chart-changes.md) | Land engine changes before their consumers. Check ordinary transitions against the installed OpenChart version. Timed playback shipped separately. |
