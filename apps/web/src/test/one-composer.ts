@@ -121,7 +121,9 @@ export async function assertComposerFrame(studio: Studio) {
     'Suggest from this request',
     'Send',
   ]);
-  await expect.element(composer).toHaveTextContent('Compare revenue across companiestest-model');
+  await expect
+    .element(composer)
+    .toHaveTextContent('Compare revenue across companiestest-modelRows off');
   const field = getComputedStyle(request.element());
   expect([
     field.borderTopWidth,

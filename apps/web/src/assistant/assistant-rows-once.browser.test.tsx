@@ -101,14 +101,9 @@ it('shares once across tool rounds and sends only author text and the final answ
   expect(bodies.slice(3)).toEqual([
     { ...initial, messages: [system, user(prompt), user(prompt), finalAnswer, ordinary] },
   ]);
-  expect(harness.savedRecords.map((r) => r.sendRows)).toEqual([
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-  ]);
+  expect(harness.savedRecords.map((r) => [r.sendRows, r.rowChoice])).toEqual(
+    Array(6).fill([false, undefined]),
+  );
 });
 
 it('Keep rows off dismisses for good without sending, editing or changing the preference', async () => {
@@ -122,7 +117,7 @@ it('Keep rows off dismisses for good without sending, editing or changing the pr
   expect(harness.state().history).toEqual(before);
   // The dismissal is saved, so reopening the chart does not offer the share again.
   const saved = harness.savedRecords.at(-1);
-  expect(saved?.sendRows).toBe(true);
+  expect([saved?.sendRows, saved?.rowChoice]).toEqual([false, 'on']);
   expect(saved?.transcript.entries.at(-1)).not.toHaveProperty('needs');
   expect(bodies).toEqual([initial]);
   expect(session.view().running).toBe(false);

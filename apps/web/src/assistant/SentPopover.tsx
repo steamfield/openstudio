@@ -100,8 +100,8 @@ export function SentPopover({
               <p className="type-caption text-muted">
                 Chart settings, field names, types, ranges and up to 50 category values per field
                 can be sent even with rows off.
-                {suggesting && ' Suggest charts uses the same row setting.'} Earlier replies and
-                chart text may still contain values.
+                {suggesting && ' Suggestions use the same row setting.'} Earlier replies and chart
+                text may still contain values.
               </p>
               {editing && onImages && (
                 <ImagePermission

@@ -455,7 +455,11 @@ export default function AssistantPanel({
     >
       {view.findData?.proposal && <ReviewLeaveGuard session={session} chartId={editor.chartId} />}
       {view.findData?.replacement && <ReplaceReview session={session} />}
-      {view.organization?.error && <Notice tone="danger" title={view.organization.error} />}
+      {/* The setup card shows a failed attempt beside its button, so don't say it twice. */}
+      {view.organization?.error &&
+        !(showingSetup && view.organization.error === view.connectError) && (
+          <Notice tone="danger" title={view.organization.error} />
+        )}
       {connecting && !showingHistory && <AssistantPlaceholder leaving={!pendingConnection} />}
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
       {(connecting || !active) && (

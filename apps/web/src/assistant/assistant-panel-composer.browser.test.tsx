@@ -230,7 +230,7 @@ it('shows title options, applies Use this, previews the exact next body and forg
   await expect
     .element(studio.getByRole('dialog', { name: 'What is sent', exact: true }))
     .toHaveTextContent(
-      'What is sentSend routes your chart request directly to the provider you connect.Your wordsThe request you are writingThe chartIts settings: type, title, colors, axes, labels and notesColumnsyear, date, 2019-01-01 to 2024-01-01; revenue, number, 71 to 638; company, text, 5 category valuesRowsAll 30 rows.ToolsAvailable edits and calculations. Results may follow during the reply.Connect a provider to see the request body.Close',
+      'What is sentSend routes your chart request directly to the provider you connect.Your wordsThe request you are writingThe chartIts settings: type, title, colors, axes, labels and notesColumnsyear, date, 2019-01-01 to 2024-01-01; revenue, number, 71 to 638; company, text, 5 category valuesRowsCurrent chart rows: off.ToolsAvailable edits and calculations. Results may follow during the reply.Connect a provider to see the request body.Close',
     );
 });
 
