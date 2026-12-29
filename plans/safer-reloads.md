@@ -59,6 +59,10 @@ The [release workflow](https://github.com/tryopendata/openchart/actions/runs/525
 
 Using the same Linux ARM64 Chromium 159.0.8154.6 container for both builds, the original 1,200-row income chart took 47.189 seconds from a hard reload until Refine responded on 10.0.0. Its longest task was 16.060 seconds. With the published 10.0.2 packages the three runs took 3.277, 3.321 and 3.209 seconds. Their longest tasks took 402, 430 and 408 ms. All 2,134 widths matched the reference by key every time. Each run moved District 2 above District 1 using ArrowRight, Enter, Home and Enter from row 2, checked focus and the Undo description, and restored the complete order. A separate run on each build entered the list from Refine using Tab, then used ArrowDown to reach District 2. Both passed.
 
+I also replayed the RFC reviewer's script with event tracing on the published packages. Load the 1,200-row income or unique Trips fixture in Chromium, reload, click Refine, Chart type and Refine again. Starting from the tab, focus the Move District 2 button directly with Playwright and press Enter. In both cases focus passed through District 1, the first insertion point was after District 1, and the moved row lacked focus five seconds after the drop. The drag did start. This does not reproduce the earlier failure to start a drag.
+
+Keeping the same steps and changing only how focus entered the list, Tab to District 1, press ArrowDown, ArrowRight, Enter, ArrowUp twice and Enter. On both fixtures the first insertion point was after District 2, District 2 moved above District 1, focus followed it and Undo restored every label. These were Chromium keyboard events in a Linux container. They do not cover assistive technology that moves focus straight to the button.
+
 ## Follow-ups
 
 Finish the keyboard investigation and integrated review before the Studio merge.
