@@ -3,6 +3,7 @@
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import suggestions from '@openstudio/assistant/test/recordings/openai/session-suggest-title.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
+import { parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import {
@@ -12,6 +13,7 @@ import {
   seeSentPreview,
 } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
+import { openedChartId } from '../test/opened-chart-id';
 import { delta, held, panel, replay } from './assistant-panel.test-support';
 import { forgetKey } from './keys/vault';
 
@@ -335,4 +337,46 @@ it('renders duplicate text suggestions as separate usable rows without React key
     .element(studio.getByRole('button', { name: 'Revenue by company, document menu', exact: true }))
     .toBeVisible();
   expect(errors.mock.calls).toEqual([]);
+});
+
+it('Stop drops suggestions and restores the unfinished request and retry after reopening', async () => {
+  const live = held();
+  const studio = await panel(
+    [replay(suggestions.exchanges[0]), live.response, ...suggestions.exchanges.map(replay)],
+    undefined,
+    true,
+  );
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  const prompt = 'Suggest a title';
+  await studio.request.fill(prompt);
+  await button('Send').click();
+  live.push(delta('Here are'));
+  await expect.element(studio.log.getByText('Here are', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('Revenue by company', { exact: true })).toBeVisible();
+  await button('Stop').click();
+  await expect.element(studio.log).toHaveTextContent(`${prompt}Here are${STOPPED}`);
+  expect(button('Use this').elements()).toEqual([]);
+  await expect.element(button('Try again')).toBeVisible();
+  await expect.element(button('Edit request')).toBeVisible();
+  const id = openedChartId();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const { store } = await openStore();
+  await expect
+    .poll(async () => (await store.getAssistant(id))?.transcript.entries.at(-1))
+    .toMatchObject({ role: 'assistant', status: 'stopped', text: 'Here are', changes: [] });
+  const record = await store.getAssistant(id);
+  expect(parseAssistantRecord(record)).toEqual(record);
+  await studio.getByRole('link', { name: 'Amazon pulls away from its peers', exact: true }).click();
+  await button('Assistant').click();
+  await expect.element(studio.log).toHaveTextContent(`${prompt}Here are${STOPPED}`);
+  await expect.element(button('Undo and try again')).not.toBeInTheDocument();
+  await studio
+    .getByRole('region', { name: 'Unfinished request' })
+    .getByRole('button', { name: 'Edit request' })
+    .click();
+  await expect.element(studio.request).toHaveValue(prompt);
+  await button('Try again').click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(`${prompt}Here are${STOPPED}${prompt}Here are two options.`);
 });

@@ -41,15 +41,22 @@ it('allows a corrected aggregate without asking for pasted rows', async () => {
   const s = setup([
     [call('a', 'compute_rows', detail), done(1, 'toolCalls')],
     [
+      { type: 'text', delta: 'Tell me a value.' },
       call('b', 'compute_rows', {
         transforms: [{ aggregate: [{ op: 'sum', field: 'revenue', as: 'total' }], groupby: [] }],
       }),
-      done(2, 'toolCalls'),
+      {
+        type: 'done',
+        stop: 'toolCalls',
+        native: { provider: 'openai', message: { role: 'assistant', content: 'Tell me a value.' } },
+      },
     ],
-    [done(3)],
+    [{ type: 'text', delta: 'Total revenue was 8372.' }, done(3)],
   ]);
   const reply = await runReply({ ...s.options, sendRows: false, system: SYSTEM_PROMPT });
+  expect(s.events).toEqual([{ type: 'text', delta: 'Total revenue was 8372.' }]);
   expect(reply.ending).toEqual({ kind: 'done' });
+  expect(JSON.stringify(reply.messages)).not.toContain('Tell me a value.');
   expect(toolResultsAfter(s, 2)).toEqual([
     {
       id: 'b',
@@ -65,7 +72,7 @@ it('allows a corrected aggregate without asking for pasted rows', async () => {
     },
   ]);
   expect(s.client.requests[0].system.split('\n\n')).toContain(
-    'Never ask the author to paste withheld rows or values into the conversation.',
+    'If rows are missing from context and you need a value from one row or a small group, call compute_rows for exactly that value so Studio can offer one-time sharing. Never suggest the author supply a value.',
   );
 });
 
@@ -90,4 +97,39 @@ it('keeps an ordinary tool failure ordinary even with the identical privacy sent
     messages: history,
     changes: [],
   });
+});
+
+it('keeps edits but hides advice after a sequence refusal, even across an unrelated success', async () => {
+  const advice = { type: 'text', delta: 'Supply the point value.' } as const;
+  const s = setup([
+    [
+      call('a', 'sequence_set', { sequence: { annotations: [{ point: { field: 'private' } }] } }),
+      done(1, 'toolCalls'),
+    ],
+    [advice, call('b', 'text_set', { key: 'title', text: 'Revenue' }), done(2, 'toolCalls')],
+    [advice, done(3)],
+  ]);
+  const change = { operation: 'text.set', label: 'Set the title to “Revenue”' };
+  expect(await runReply({ ...s.options, mode: 'opendata-edit', sendRows: false })).toEqual({
+    ending: {
+      kind: 'failed',
+      operation: 'sequence_set',
+      code: 'rowsWithheld',
+      message: 'Rows are not sent for this chart. Identify a point by its date and series only.',
+    },
+    changes: [change],
+    messages: history,
+  });
+  expect(s.events).toEqual([{ type: 'change', change }]);
+});
+
+it('keeps a candidate reply independent of the chart sharing offer', async () => {
+  const answer = { type: 'text', delta: 'I can use the column names.' } as const;
+  const s = setup([
+    [call('a', 'compute_rows', detail), done(1, 'toolCalls')],
+    [answer, done(2)],
+  ]);
+  const reply = await runReply({ ...s.options, mode: 'candidates', sendRows: false });
+  expect(reply.ending).toEqual({ kind: 'done' });
+  expect(s.events).toEqual([answer]);
 });

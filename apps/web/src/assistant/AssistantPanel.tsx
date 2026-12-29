@@ -18,9 +18,10 @@ import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { Button, Loading, Notice, useLoadingStage, useLoadingTransition, Working } from '../ui';
 import { AssistantFrame, AssistantPlaceholder } from './AssistantFrame';
 import { type AssistantDraft, changeDraft, useAssistantDraft } from './assistant-draft';
+import type { RetryOptions } from './assistant-session';
 import { CompareValues } from './CompareValues';
 import { Composer, RequestRecovery } from './Composer';
-import { Conversation } from './Conversation';
+import { Conversation, RetryButtons } from './Conversation';
 import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
 import { connectedBefore, markConnected } from './connected-before';
 import { destination } from './data-review';
@@ -320,7 +321,7 @@ export default function AssistantPanel({
     selected: target.selected,
     checks: sizeReview || editingRequest ? undefined : ordinary.checks,
     continuation: continuation
-      ? { rows: continuation.rows, columns: continuation.columns }
+      ? { rows: continuation.rows, columns: continuation.columns, reworded: remaining.differs }
       : undefined,
     cohort: sizeReview || editingRequest ? undefined : ordinary.cohort,
     trend: sizeReview || editingRequest ? undefined : ordinary.trend,
@@ -329,6 +330,11 @@ export default function AssistantPanel({
   const disclose = (kind: RequestOperation, text = draft.trim()) =>
     requestDisclosure({ operation: kind, view, preview: session.preview(text, context, kind) });
   const failed = session.failedRequest();
+  const last = view.transcript.entries.at(-1);
+  function retry(replyId: string, options: RetryOptions) {
+    session.retry(replyId, options);
+    void bottom.scrollToBottom({ animation: 'instant' });
+  }
   function editFailedRequest() {
     if (!failed) return;
     const { text, context } = failed;
@@ -541,7 +547,17 @@ export default function AssistantPanel({
             else setDraft({ text });
             setRequestFocusKey(crypto.randomUUID());
           }}
-        />
+        >
+          {connected?.model &&
+            failed &&
+            last?.role === 'assistant' &&
+            last.status === 'stopped' && (
+              <RetryButtons
+                onRetry={(options) => retry(last.id, options)}
+                undoable={view.undoReplyId === last.id}
+              />
+            )}
+        </RequestRecovery>
       )}
       {!connecting &&
         !changing &&
@@ -602,14 +618,7 @@ export default function AssistantPanel({
                 }
               : undefined
           }
-          onRetry={
-            connecting || !connected || view.readOnly
-              ? undefined
-              : (replyId, options) => {
-                  session.retry(replyId, options);
-                  void bottom.scrollToBottom({ animation: 'instant' });
-                }
-          }
+          onRetry={connecting || !connected || view.readOnly ? undefined : retry}
           rows={{
             restriction: view.rowRestriction,
             provider: connected ? PROVIDERS[connected.key.provider].label : undefined,

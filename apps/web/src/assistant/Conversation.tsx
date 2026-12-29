@@ -56,6 +56,22 @@ function answerText(entry: AssistantEntry) {
     : `Changed ${entry.changes.length} settings.`;
 }
 
+/** Retries with the changes kept, or undone when the reply still owns the next Undo. */
+export function RetryButtons({
+  onRetry,
+  undoable,
+}: {
+  onRetry(options: RetryOptions): void;
+  undoable: boolean;
+}) {
+  return (
+    <>
+      <Button onPress={() => onRetry({})}>Try again</Button>
+      {undoable && <Button onPress={() => onRetry({ undo: true })}>Undo and try again</Button>}
+    </>
+  );
+}
+
 /** The ending's sentence, what was kept, the exact message and, when it may help, a retry. */
 function EndingNotice({
   entry,
@@ -86,16 +102,7 @@ function EndingNotice({
       isLive={false}
       tone={tone}
       title={title}
-      actions={
-        onRetry && (
-          <>
-            <Button onPress={() => onRetry({})}>Try again</Button>
-            {undoable && (
-              <Button onPress={() => onRetry({ undo: true })}>Undo and try again</Button>
-            )}
-          </>
-        )
-      }
+      actions={onRetry && <RetryButtons onRetry={onRetry} undoable={undoable} />}
     >
       {(kept || entry.detail) && (
         <div className="flex flex-col gap-2">

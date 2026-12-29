@@ -72,6 +72,7 @@ interface ReplyTurn {
   reply: AssistantReply;
   client: ModelClient;
   request: string;
+  historyText: string;
   author: string;
   cohort?: FixedCohort;
   trend?: true;
@@ -132,7 +133,10 @@ export function assistantGroup(replyId: string): string {
 }
 
 /** Creates the reply controller for a chart session. */
-export function createSessionReply(host: ReplyHost) {
+export function createSessionReply(
+  host: ReplyHost,
+  unfinishedRequest: (request: string, context?: SendContext) => string | undefined,
+) {
   const { state, deps } = host;
   let progress: ReplyProgress = 'Thinking';
   let suggestions: AssistantView['suggestions'];
@@ -236,7 +240,7 @@ export function createSessionReply(host: ReplyHost) {
       changes,
       outcome: 'kept',
     };
-    history.native = [...history.native, turn.client.userMessage(turn.request), message];
+    history.native = [...history.native, turn.client.userMessage(turn.historyText), message];
   }
 
   /** Keeps the model history in step with the changes the author kept. */
@@ -275,8 +279,14 @@ export function createSessionReply(host: ReplyHost) {
 
   async function settleReply(turn: ReplyTurn, result: ReplyResult, answer: string): Promise<void> {
     const { ending } = result;
+    if (ending.kind === 'stopped') suggestions = undefined;
     const provider = turn.client.provider;
-    if (state.conversation === turn.conversation) history.native = result.messages;
+    if (state.conversation === turn.conversation) {
+      // Recheck the saved words on each Send. Clear or a destination change must retire them.
+      if (ending.kind === 'done' && turn.historyText !== turn.request)
+        result.messages[history.native.length] = turn.client.userMessage(turn.historyText);
+      history.native = result.messages;
+    }
     // A finished reply's history carries no note of its own, so no older note follows the editor.
     if (ending.kind === 'done' && state.conversation === turn.conversation) earlyEnding = null;
     if (ending.kind !== 'done') recordEarlyEnding(turn, endingReason(ending), result.changes);
@@ -382,7 +392,7 @@ export function createSessionReply(host: ReplyHost) {
     }
     const sendRows = host.effectiveRows(shareOnce || undefined);
     if (outdatedShare(beforeReplyProject)) clearHistory();
-    const { text: userMessageText } = buildTurnMessage(
+    const { text: userMessageText, historyText } = buildTurnMessage(
       beforeReplyProject,
       sendRows,
       withStatus(
@@ -392,6 +402,7 @@ export function createSessionReply(host: ReplyHost) {
       ),
       context,
       host.sourceAccepted(),
+      unfinishedRequest(trimmed, context),
     );
     runChartReply(
       {
@@ -399,6 +410,7 @@ export function createSessionReply(host: ReplyHost) {
         client,
         model,
         request: userMessageText,
+        historyText,
         author: trimmed,
         cohort: context?.cohort,
         trend: context?.trend,
@@ -686,6 +698,7 @@ export function createSessionReply(host: ReplyHost) {
       connection: state.connection,
       nativeMessages: canSend && !outdatedShare(project) ? history.native : [],
       request: canSend ? withStatus(request) : request,
+      unfinished: canSend ? unfinishedRequest(request, context) : undefined,
       context,
     });
   }

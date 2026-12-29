@@ -79,11 +79,39 @@ it('finishes a read-only comparison with one host answer, then recalculates the 
 });
 
 it('ends locally with only a receipt in later provider messages', async () => {
-  const s = setup([[wrong, comparison, done(1, 'toolCalls')], [done(2)]], undefined, project);
+  const s = setup(
+    [
+      [call('a', 'compute_rows', { transforms: [] }), done(1, 'toolCalls')],
+      [wrong, comparison, done(2, 'toolCalls')],
+      [done(3)],
+    ],
+    undefined,
+    project,
+  );
   const first = await runReply({ ...s.options, sendRows: false });
+  expect(s.events.filter((event) => event.type === 'text')).toEqual([]);
   await runReply({ ...s.options, messages: first.messages });
   expect(s.client.requests.map((r) => r.messages)).toEqual([
     [...history, user],
+    [
+      ...history,
+      user,
+      { provider: 'openai', message: { role: 'assistant', turn: 1 } },
+      {
+        provider: 'openai',
+        message: {
+          role: 'tool',
+          results: [
+            {
+              id: 'a',
+              name: 'compute_rows',
+              isError: true,
+              content: `compute_rows failed: Rows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.${REFUSAL_WARNING}`,
+            },
+          ],
+        },
+      },
+    ],
     [...history, user, s.client.assistantMessage('Calculated locally.'), user],
   ]);
   expect(

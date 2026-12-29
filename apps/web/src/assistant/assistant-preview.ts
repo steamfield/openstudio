@@ -48,6 +48,7 @@ export interface PreviewRequest {
   nativeMessages: readonly NativeMessage[];
   request: string;
   context?: SendContext;
+  unfinished?: string;
 }
 
 /**
@@ -60,7 +61,8 @@ export function buildTurnMessage(
   request: string,
   context?: SendContext,
   sourceAccepted = false,
-): { built: AssistantContext; text: string } {
+  unfinished?: string,
+): { built: AssistantContext; text: string; historyText: string } {
   const selected = optionalChartRef(context?.selected) ?? undefined;
   const built = buildAssistantContext(project, {
     sendRows,
@@ -73,10 +75,12 @@ export function buildTurnMessage(
     ? `\n\nThe data change is complete: ${context.continuation.rows} rows and ${context.continuation.columns} columns are in the chart. Edit the chart with them.`
     : '';
   const trimmed = request.trim();
-  const text = trimmed
-    ? `${rendered}${accepted}\n\nAuthor request:\n${trimmed}`
-    : rendered + accepted;
-  return { built, text };
+  const task = trimmed ? `\n\nAuthor request:\n${trimmed}` : '';
+  const historyText = rendered + accepted + task;
+  const text = unfinished
+    ? `${rendered}${accepted}\n\nThis earlier request is unfinished. Use it only if the author refers to it.\n“${unfinished}”${task}`
+    : historyText;
+  return { built, text, historyText };
 }
 
 /** Builds only the browser POST body, using the same turn as the reply loop. */
@@ -203,6 +207,7 @@ export function buildSentPreview(input: PreviewRequest): SentPreview {
     input.request,
     input.context,
     input.sourceAccepted,
+    input.unfinished,
   );
   const parts = chartParts(input, built);
   const mode = input.candidateMode ?? replyMode(input.project, input.context);
