@@ -10,9 +10,13 @@ import {
   NEXT_STEP_HEADING,
   NEXT_STEP_SENTENCE,
 } from './assistant-copy';
-import { CohortChoice } from './CohortChoice';
+import { CohortChoice, useTrendChoices } from './CohortChoice';
 import { nextStepExamples } from './next-step-examples';
 
+/**
+ * Offers local requests even when the only remaining option is to ask for more years.
+ * @throws Error outside the editor.
+ */
 export function NextStep({
   suggesting,
   project,
@@ -34,8 +38,9 @@ export function NextStep({
 }) {
   const blockedId = useId();
   const examples = useMemo(() => nextStepExamples(project, { rows }), [project, rows]);
+  const choices = useTrendChoices();
   const choosing = suggesting || Boolean(tableOf(project.spec));
-  if (!choosing && examples.length === 0) return null;
+  if (!choosing && !choices && examples.length === 0) return null;
   return (
     <section
       aria-label="Next step"
@@ -66,7 +71,7 @@ export function NextStep({
           {blocked}
         </p>
       )}
-      <CohortChoice project={project} disabled={running} onChoose={onRequest} />
+      {choices && <CohortChoice choices={choices} disabled={running} onChoose={onRequest} />}
       {examples.length > 0 && (
         <>
           <p className="type-caption text-muted">{NEXT_STEP_EXAMPLES_LABEL}</p>
