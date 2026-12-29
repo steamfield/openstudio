@@ -254,23 +254,6 @@ test('a draft moved to Trash before choosing cannot keep a search', async () => 
   });
 });
 
-test('another member’s draft opens without a dataset handoff', async () => {
-  const server = await accountsServer();
-  const response = await server.as(server.accounts.member.email).request('/charts/other', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'text/plain', 'If-None-Match': '*' },
-    body: serializeProject(pendingTableProject(title)),
-  });
-  expect(response.status).toBe(200);
-  const before = await server.listCharts();
-  const studio = await renderStudio({ empty: true, hash: '#/new/find?chart=other' });
-  await expect
-    .element(studio.getByText('This draft belongs to another member.', { exact: true }))
-    .toBeVisible();
-  expect(location.hash).toBe('#/chart/other/data');
-  expect(await server.listCharts()).toEqual(before);
-});
-
 test('a changed session refuses the handoff after the library refreshes its token', async () => {
   const { studio, id, store, use } = await choosing(true);
   const before = await store.list();
@@ -312,9 +295,9 @@ test('Use your own data after a refused draft search returns to the existing cha
   expect(await store.list()).toEqual([before.meta]);
 });
 
-test('a workspace member can choose data for their own draft', async () => {
+test('a workspace member can choose data for a colleague’s draft', async () => {
   const server = await accountsServer({ as: 'member' });
-  const response = await server.request('/charts/mine', {
+  const response = await server.as(server.accounts.admin.email).request('/charts/shared', {
     method: 'PUT',
     headers: { 'Content-Type': 'text/plain', 'If-None-Match': '*' },
     body: serializeProject(pendingTableProject(title)),
@@ -323,13 +306,13 @@ test('a workspace member can choose data for their own draft', async () => {
   const { store } = await openStore();
   const before = await store.list();
   stubOpenData({ [DISCOVER]: () => discoverResponse([FAIR_MARKET_RENTS]) });
-  const studio = await renderStudio({ empty: true, hash: '#/chart/mine/data' });
+  const studio = await renderStudio({ empty: true, hash: '#/chart/shared/data' });
   await studio.getByRole('link', SEARCH_BOX).click();
   await search(studio, QUESTION);
   await studio.getByRole('button', BUILD).click();
   await expect
     .element(studio.getByRole('heading', { name: `Waiting for data from ${DATASET.name}` }))
     .toBeVisible();
-  expect(location.hash).toBe('#/chart/mine/data');
+  expect(location.hash).toBe('#/chart/shared/data');
   expect(await store.list()).toEqual(before);
 });

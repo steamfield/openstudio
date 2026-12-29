@@ -61,6 +61,7 @@ it('accepting public data clears the selected chart part from the composer', asy
   await preview(studio).getByText(DATASET.name, { exact: true }).click();
   const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
   await expect.element(composer.getByText('Selected: the title', { exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Check again', exact: true }).click();
   await useData.click();
   await expect
     .element(studio.getByRole('link', { name: 'Data', exact: true }))

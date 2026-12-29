@@ -4,22 +4,15 @@ import { isPendingData } from '@openstudio/core/pending-data';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartStore } from '@openstudio/library/types';
 import { type Dispatch, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import { useAccountsApi } from '../accounts/use-account';
 import { type AppNotice, showAppNotice } from '../app/notices';
-import { formatAppRoute, parseAppRoute } from '../app/routes';
+import { parseAppRoute } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { localOwnerCounts } from '../charts/chart-lock-state';
 import { type ChartSession, createChartSession, openChart } from '../charts/chart-session';
 import { attachOpened } from '../charts/geography';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { storeWords } from '../charts/store-words';
-import { useDraftDestination } from '../opendata/DatasetChoice';
-import {
-  ALREADY_FILLED,
-  ANOTHER_MEMBER,
-  SESSION_CHANGED,
-  takeOpeningSearch,
-} from '../opendata/opening-search';
+import { ALREADY_FILLED, SESSION_CHANGED, takeOpeningSearch } from '../opendata/opening-search';
 import { forgetPendingRequest } from '../opendata/pending-request';
 import { forgetWaitingPresses } from './commands/run-operation';
 import type { EditorAction, EditorState } from './state/state';
@@ -49,21 +42,19 @@ async function ownsDraft(id: string) {
 
 interface DraftAccess {
   waiting: boolean;
-  foreign: boolean;
   changed: boolean;
   owns: boolean;
 }
 
-function draftRefusal({ waiting, foreign, changed, owns }: DraftAccess) {
+function draftRefusal({ waiting, changed, owns }: DraftAccess) {
   if (!waiting) return ALREADY_FILLED;
-  if (foreign) return ANOTHER_MEMBER;
   if (changed) return SESSION_CHANGED;
   if (!owns) return 'This chart is open in another tab. Take over to edit here.';
 }
 
 function applyChoice(id: string, access: DraftAccess, dispatch: Dispatch<EditorAction>) {
   const choice = takeOpeningSearch(id);
-  if (!choice && !access.foreign && !access.changed) return;
+  if (!choice && !access.changed) return;
   const message = choice && 'message' in choice ? choice.message : draftRefusal(access);
   if (message) {
     forgetPendingRequest(id);
@@ -89,17 +80,8 @@ export function useOpenChart(
   latestState: RefObject<EditorState>,
 ): OpenChartHandle {
   const { pendingOwner } = useChartStore();
-  const accounts = useAccountsApi();
-  const [foreign, setForeign] = useState(false);
   const [initialProjectId, setInitialProjectId] = useState<string>();
   const [session, setSession] = useState<ChartSession | null>(null);
-  const state = latestState.current;
-  const waiting = session && !state.findDataRequest && isPendingData(state.history.present);
-  const editable =
-    !foreign && state.access === 'owner' && !state.signedOut && pendingOwner?.current();
-  useDraftDestination(
-    !waiting ? undefined : editable ? formatAppRoute({ name: 'new', view: 'find', chartId }) : null,
-  );
   const opening = useRef<AbortController | null>(null);
   const reload = useCallback(async () => {
     opening.current?.abort();
@@ -125,11 +107,8 @@ export function useOpenChart(
       const project = await attachOpened(opened.project);
       if (!isCurrent()) return;
       const waiting = isPendingData(project);
-      const creator = waiting && accounts ? (await store.getMeta(chartId))?.createdBy : undefined;
-      const foreign = !!(creator && accounts && (await accounts.me()).id !== creator.id);
       const owns = !waiting || (await ownsDraft(chartId));
       if (!isCurrent()) return;
-      setForeign(foreign);
       dispatch({
         type: 'chartOpened',
         project,
@@ -141,7 +120,6 @@ export function useOpenChart(
         chartId,
         {
           waiting,
-          foreign,
           changed: waiting && pendingOwner !== null && !pendingOwner.current(),
           owns: owns && latestState.current.access === 'owner',
         },
@@ -171,16 +149,7 @@ export function useOpenChart(
         true,
       );
     }
-  }, [
-    accounts,
-    pendingOwner,
-    store,
-    chartId,
-    unavailableReason,
-    dispatch,
-    storeLocation,
-    latestState,
-  ]);
+  }, [pendingOwner, store, chartId, unavailableReason, dispatch, storeLocation, latestState]);
   useEffect(() => {
     void reload();
     return () => opening.current?.abort();

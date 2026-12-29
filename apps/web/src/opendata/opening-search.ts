@@ -11,9 +11,6 @@ export const ALREADY_FILLED = 'This chart already has data.';
 /** A refreshed credential cannot claim the previous session’s question. */
 export const SESSION_CHANGED = 'Your session changed. Reload the page and try again.';
 
-/** Only the creator can attach a search to an attributed draft. */
-export const ANOTHER_MEMBER = 'This draft belongs to another member.';
-
 let opening: {
   chartId: string;
   request: OpeningChoice;
