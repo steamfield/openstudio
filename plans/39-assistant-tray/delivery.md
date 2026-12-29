@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phases 1 to 4 done and tagged `assistant-tray-phase-4` (gate: 18,571 passed). Phase 5: both lanes merged, gate and final review running. After that, the build goes to staging for a manual QA pass by an Astra agent before the merge to main.
+Progress: phases 1 to 4 done and tagged `assistant-tray-phase-4`. Phase 5: both lanes and the final review's fixes merged, final gate running. After that, the build goes to staging for a manual QA pass by an Astra agent before the merge to main.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -365,7 +365,14 @@ Lane a shares no file with lane 4/a, so it starts before the phase 4 gate. Lane 
 - Phase 4 review: three blockers and one follow-up, all fixed on `deliver/assistant-tray-4fix`. Edit request now restores a failed request's size, data, state, check and selection limits, and a failed local comparison no longer offers it. A failed read of the workspace's sharing settings ends the reply as failed with Try again instead of as stopped. A color review survives closing and reopening the panel. Sign-out clears drafts held only in memory. The orchestrator undid three of the fixes and five of the new tests failed.
 - 5/b: four crossed journeys, six provider evaluation cases and updated guides. The journeys found that “April 2020: 14.8%” was refused as an unsupported figure. The orchestrator now accepts a year after a month, and “2019 to 2022” or “2019-2022”, when the data supports the years. The guides' troubleshooting table and spend-limit advice are back, and the public data guide no longer says a waiting draft's new search makes a separate chart.
 - The user asked for a manual QA pass by an Astra agent on the staging server before the merge, without signing out of OpenData or OpenStudio.
+- Final review, four reviewers by area: 12 blockers, 11 distinct, and 17 follow-ups. No path sent rows or images without permission. Three Astra lanes fixed every blocker and most follow-ups. Compare values no longer shows rounding noise, finds ties between rows of any size and compares a single series. School years and fiscal years count as names. Filtering a symbol map keeps sharing on. Applying a paused color change completes the saved request. Retry and Edit request keep their limits after a reload. A renewed session can type and connect again. A damaged optional field no longer costs the conversation.
+- The phase 5 gate failed once on `e2e/social-sizes.spec.ts`. The page was still drawing the size's preview on a loaded `m1-mini`, so Download PNG was rightly disabled. That wait covers an image render and now uses `RENDERED_DOWNLOAD`.
 
 ## Follow-ups
+
+- `createAssistantSession` still holds the sharing rules and the receipt lifecycle. Split them into `session-sharing.ts` and a receipt controller.
+- `AssistantPanel.tsx` picks the active draft in several places. Extract a `useActiveDraft` hook.
+- `FindDataPanel.tsx` mixes connection setup with progress and review. Move the setup into its own component.
+- `assistant-draft.ts` keeps its module-level registry beside its hooks.
 
 - `import-plan.ts` logs only a class name on an unexpected failure; match the sentence plus `errorClass` used elsewhere.

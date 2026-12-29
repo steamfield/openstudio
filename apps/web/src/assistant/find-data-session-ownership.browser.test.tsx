@@ -396,8 +396,10 @@ it('a verified token rotation preserves the member record through the next Send'
   session.send('Are we ready?');
   await expect.poll(() => session.view().running).toBe(false);
   await flush();
-  expect(await saved()).toEqual({
+  const record = await saved();
+  expect(record).toEqual({
     ...before,
+    requestMode: { replyId: record?.transcript.entries.at(-1)?.id, kind: 'edit' },
     transcript: {
       entries: [
         ...before.transcript.entries,

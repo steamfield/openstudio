@@ -140,6 +140,7 @@ export function useAssistantDraft(
   const [ordinary, setOrdinary] = useState<AssistantDraft>({
     text: initial?.ordinary ?? '',
     cohort: initial?.cohort,
+    trend: initial?.trend,
     checks: initial?.checks,
   });
   const [brief, setBrief] = useState({ text: initial?.suggestion, persist: true });
@@ -165,6 +166,7 @@ export function useAssistantDraft(
       ...scope,
       ordinary: ordinary.text,
       cohort: ordinary.cohort,
+      trend: ordinary.trend,
       checks: ordinary.checks,
       suggestion,
       sizeReview,

@@ -193,8 +193,8 @@ it('offers a different question or dataset after a text-only reply and retains t
     );
   await expect.element(studio.getByRole('region', { name: 'Data request' })).toBeVisible();
   await expect
-    .element(studio.getByRole('link', { name: 'Find other data' }))
-    .toHaveAttribute('href', `#/new/find?q=${encodeURIComponent(question)}`);
+    .element(studio.getByRole('button', { name: 'Find other data', exact: true }))
+    .toBeEnabled();
   await expect
     .element(studio.getByRole('button', { name: 'Retry', exact: true }))
     .not.toBeInTheDocument();

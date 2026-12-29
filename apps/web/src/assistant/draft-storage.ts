@@ -19,6 +19,7 @@ export interface TextEdit {
 export interface Drafts extends PendingScope {
   ordinary: string;
   cohort?: FixedCohort;
+  trend?: true;
   checks?: readonly string[];
   suggestion?: string;
   sizeReview?: string;
@@ -57,6 +58,7 @@ export function storedDraft(draft: Drafts) {
     chartId,
     ordinary,
     cohort: readCohort(draft.cohort),
+    trend: draft.trend,
     checks: textList(draft.checks),
     suggestion,
     sizeReview,
@@ -105,6 +107,7 @@ export function parseDraft(raw: string, scope: PendingScope, reviewId?: string) 
     chartId: scope.chartId,
     ordinary,
     cohort: readCohort(value.cohort),
+    trend: value.trend === true || undefined,
     checks: textList(value.checks),
     suggestion,
     sizeReview,
