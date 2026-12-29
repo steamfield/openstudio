@@ -154,7 +154,9 @@ export default function AssistantPanel({
       return;
     }
     setReviewDraft(undefined);
-    if (request) {
+    if (!request) {
+      setDraft((current) => ({ ...current, checks: undefined }));
+    } else {
       // Empty requests open and focus the panel. Leaving Find data clears its draft below.
       if (request.text === NEXT_STEP_SUGGEST_REQUEST)
         setDraft((current) => (current.text ? current : { text: request.text }));

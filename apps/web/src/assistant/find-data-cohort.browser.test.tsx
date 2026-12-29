@@ -220,7 +220,7 @@ it('rechecks the exact names at acceptance and on Check again without another qu
 });
 
 it('Suggest charts clears the chosen states with the submitted draft', async () => {
-  const { studio, button, request } = await panel(expanded.filter((row) => row[1] === 2024));
+  const { studio, button, request } = await panel();
   await button(trend).click();
   await button('Fill request').click();
   await expect.element(request).toHaveValue(fixed);
