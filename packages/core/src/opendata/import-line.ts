@@ -2,17 +2,11 @@
 import { profileColumns } from '../chart-types/assign';
 import type { ColumnAssignment } from '../chart-types/types';
 import type { StudioProject } from '../project';
-import { isYearHeading, readDate } from '../reading/dates';
+import { calendar, columnYears } from './source-coverage';
 
 interface LineReview {
   assignment?: ColumnAssignment;
   notices: string[];
-}
-
-function periodOf(value: unknown) {
-  if (typeof value !== 'number' && typeof value !== 'string') return null;
-  const text = String(value).trim();
-  return readDate(text, text.length === 4 ? 'YYYY' : text.length === 7 ? 'YYYY-MM' : 'ISO');
 }
 
 function lineFields(project: StudioProject) {
@@ -22,7 +16,9 @@ function lineFields(project: StudioProject) {
   const groups: string[] = [];
   for (const { field, type } of columns) {
     if (project.columns?.[field]?.hidden) continue;
-    if (type === 'date' || isYearHeading(field)) times.push(field);
+    const years = columnYears(project.spec.data, field, type);
+    if (years === 'ambiguous') return;
+    if (years) times.push(field);
     else if (type === 'number') measures.push(field);
     else groups.push(field);
   }
@@ -63,7 +59,7 @@ export function importLine(project: StudioProject): LineReview {
   for (const row of project.spec.data) {
     const name = row[group];
     if (typeof name !== 'string' || !name.trim()) return { notices: [] };
-    const period = periodOf(row[time]);
+    const period = calendar(row[time]);
     if (!period || !Number.isFinite(row[measure])) {
       incomplete = true;
       continue;

@@ -147,3 +147,29 @@ it('uses visible calendar observations on unsupported queries without sharing a 
     )?.observed,
   ).toEqual({ kind: 'unavailable', reason: 'ambiguous' });
 });
+
+it('observes the year alongside a numeric time measure', () => {
+  const project = {
+    ...newProject(tableSpec([{ Runner: 'A', Time: 12.4, year: 2024 }])),
+    dataOrigin: income.dataOrigin,
+  };
+  expect(sourceFacts(project, { accepted: true })).toEqual({
+    ...metadata,
+    filter: year,
+    observed: year,
+    conflict: false,
+  });
+});
+
+it('keeps the period ambiguous when a declared date has an unreadable cell', () => {
+  const spec = tableSpec([{ Finish: 'unknown', year: 2024 }], {
+    fields: { Finish: { type: 'date' } },
+  });
+  const project = { ...newProject(spec), dataOrigin: income.dataOrigin };
+  expect(sourceFacts(project, { accepted: true })).toEqual({
+    ...metadata,
+    filter: year,
+    observed: { kind: 'unavailable', reason: 'ambiguous' },
+    conflict: false,
+  });
+});

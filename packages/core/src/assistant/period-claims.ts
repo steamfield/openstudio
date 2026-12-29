@@ -1,7 +1,7 @@
 /** Separates supported calendar references from quantities in drafted text. */
 import { readAssignment } from '../chart-types/assign';
 import { fieldType } from '../document';
-import { timeField } from '../opendata/source-coverage';
+import { columnYears } from '../opendata/source-coverage';
 import { periodYears, projectPeriod, sourceFacts, verifiedYears } from '../opendata/source-facts';
 import type { OperationName } from '../operations/types';
 import type { StudioProject } from '../project';
@@ -22,7 +22,7 @@ export function periodFields(project: StudioProject): Set<string> {
   for (const rows of [project.source, project.spec.data, mapOf(project.spec)?.points?.data ?? []]) {
     const metadata = rows === project.source ? project.sourceFields : project.spec.fields;
     for (const name of new Set(rows.flatMap(Object.keys))) {
-      if (timeField(name) || fieldType(rows, name, metadata) === 'date') fields.add(name);
+      if (columnYears(rows, name, fieldType(rows, name, metadata))) fields.add(name);
     }
   }
   for (const step of project.recipe) {
@@ -79,7 +79,6 @@ export function periodClaims(text: string, source: FigureSource, draft?: DraftFi
   const years = allowedYears(source);
   const ambiguous = /^(\d{4})\s+sales$/i.exec(label);
   if (ambiguous && years.has(ambiguous[1])) return { text, ambiguous: ambiguous[1] };
-  let unsupported: string | undefined;
   const remaining = text.replace(yearsInText, (match, from, to, start, end, year, index) => {
     if (
       year &&
@@ -90,10 +89,7 @@ export function periodClaims(text: string, source: FigureSource, draft?: DraftFi
     )
       return match;
     const references: string[] = year ? [year] : [from ?? start, to ?? end];
-    const missing = references.find((value) => !years.has(value));
-    if (!missing) return ' ';
-    if (!year || label !== year) unsupported ??= missing;
-    return year ? match : missing;
+    return references.filter((value) => !years.has(value)).join(' ') || ' ';
   });
-  return { text: remaining, unsupported };
+  return { text: remaining };
 }

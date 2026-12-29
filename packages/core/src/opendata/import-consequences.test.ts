@@ -137,3 +137,59 @@ it('asks before discarding custom colors and axis formatting when the new chart 
     removes: true,
   });
 });
+
+it('names the small multiples lost when a grouped line becomes a table', () => {
+  const rows = dataTable([
+    { State: 'Ohio', Year: 2023, Rate: 1 },
+    { State: 'Ohio', Year: 2024, Rate: 2 },
+  ]);
+  const assignment = { labels: ['Year'], values: ['Rate'], groupBy: ['State'] };
+  const line = applied(pastedProject(rows), [
+    { name: 'chartType.choose', input: { type: 'line', assignment } },
+    { name: 'columns.setSmallMultiples', input: { on: true } },
+  ]);
+  const next = applied(line, [{ name: 'chartType.choose', input: { type: 'table' } }]);
+  expect(importConsequences(line, next)).toEqual({
+    keeps: ['Keeps the title'],
+    changes: ['Removes the colors', 'Removes the axes', 'Removes small multiples'],
+    removes: true,
+  });
+});
+
+it('reports a lost chart size while keeping the byline and alt text', () => {
+  const line = applied(table, [
+    { name: 'chartType.choose', input: { type: 'line' } },
+    { name: 'layout.setHeight', input: { height: 400 } },
+    { name: 'text.set', input: { key: 'byline', text: 'Pat' } },
+    { name: 'text.setAltText', input: { text: 'Rates by state' } },
+  ]);
+  const next = applied(line, [{ name: 'chartType.choose', input: { type: 'table' } }]);
+  expect(importConsequences(line, next)).toEqual({
+    keeps: ['Keeps the title', 'Keeps the byline', 'Keeps the alt text'],
+    changes: ['Removes the axes', 'Removes the chart size'],
+    removes: true,
+  });
+});
+
+it('lists the author’s table reading settings when switching to a chart', () => {
+  const formatted = applied(table, [
+    { name: 'table.setStickyFirstColumn', input: { sticky: true } },
+    { name: 'table.setSearch', input: { search: true } },
+    { name: 'table.setRowsPerPage', input: { rowsPerPage: 5 } },
+    { name: 'table.setPhoneLayout', input: { layout: 'cards' } },
+    { name: 'tableColumn.setWidth', input: { ref: 'column:State', width: 120 } },
+  ]);
+  const line = applied(formatted, [{ name: 'chartType.choose', input: { type: 'line' } }]);
+  expect(importConsequences(formatted, line)).toEqual({
+    keeps: ['Keeps the title'],
+    changes: [
+      'Adds axes',
+      'Removes the sticky first column',
+      'Removes table search',
+      'Removes the rows per page setting',
+      'Removes the phone layout',
+      'Removes the cell formatting for “State”',
+    ],
+    removes: true,
+  });
+});
