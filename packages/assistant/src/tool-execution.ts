@@ -18,6 +18,7 @@ import {
 import {
   checkDraftingCall,
   checkFigures,
+  DRAFTING_OPERATIONS,
   type FigureSource,
 } from '@openstudio/core/assistant/figures';
 import {
@@ -28,6 +29,11 @@ import {
 import { toolOperation } from '@openstudio/core/assistant/tools';
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { sequenceRowsRefusal } from '@openstudio/core/assistant/withheld';
+import {
+  type AcceptedPublicSource,
+  matchesAcceptedSource,
+} from '@openstudio/core/opendata/accepted-source';
+import { applyOperation } from '@openstudio/core/operations/apply';
 import { type OperationCall, OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import type { HostTool, HostToolOutcome, ReplyEnding, ReplyOptions } from './loop';
@@ -148,8 +154,37 @@ function runComputeTool(
   }
 }
 
+type DraftOptions = ReplyOptions & { acceptedPublicSource?: AcceptedPublicSource };
+
+/** Replays mapping edits on a disposable copy, up to the next candidate. */
+function figureSource(
+  project: StudioProject,
+  options: DraftOptions,
+  computed: readonly ComputeResult[],
+  upcoming: readonly ToolCallEvent[],
+): FigureSource {
+  let proposed = project;
+  let id = 0;
+  const preview = { newId: () => `preview-${++id}`, now: () => 0 };
+  for (const call of upcoming) {
+    if (call.name === CANDIDATE_TOOL.name) break;
+    const name = toolOperation(call.name, options.tools);
+    if (name !== 'columns.set' && name !== 'chartType.choose') continue;
+    const edit = applyOperation(proposed, { name, input: call.input }, preview);
+    if (edit.ok) proposed = edit.project;
+    else if (edit.reason === 'unexpected') throw new Error(edit.message, { cause: edit.cause });
+  }
+  return {
+    project,
+    proposed,
+    computed,
+    sourceAccepted: matchesAcceptedSource(proposed, options.acceptedPublicSource),
+  };
+}
+
 function runSuggestTool(
   input: unknown,
+  upcoming: readonly ToolCallEvent[],
   options: ReplyOptions,
   computed: readonly ComputeResult[],
 ): ToolExecution {
@@ -160,16 +195,24 @@ function runSuggestTool(
     if (error instanceof OperationInputError) return { ok: false, message: error.message };
     throw error;
   }
-  const source: FigureSource = { project: options.project(), computed };
+  const source = figureSource(options.project(), options, computed, upcoming);
   for (const option of parsed.options) {
-    const figureCheck = checkFigures(option, source);
+    const figureCheck = checkFigures(option, source, {
+      operation: SUGGEST_TOOL.name,
+      field: parsed.field,
+    });
     if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
   }
   options.onEvent({ type: 'suggestions', field: parsed.field, options: parsed.options });
   return { ok: true, content: 'Suggestions shown to the author.' };
 }
 
-function runCandidateTool(input: unknown, options: ReplyOptions, state: LoopState): ToolExecution {
+function runCandidateTool(
+  input: unknown,
+  options: ReplyOptions,
+  state: LoopState,
+  upcoming: readonly ToolCallEvent[],
+): ToolExecution {
   if (state.candidates >= MAX_CANDIDATES) return { ok: false, message: CANDIDATE_LIMIT_MESSAGE };
   let parsed: CandidateInput;
   try {
@@ -178,12 +221,17 @@ function runCandidateTool(input: unknown, options: ReplyOptions, state: LoopStat
     if (error instanceof OperationInputError) return { ok: false, message: error.message };
     throw error;
   }
-  const source: FigureSource = {
-    project: state.requestProject ?? options.project(),
-    computed: state.computed,
-  };
-  for (const text of [parsed.title, parsed.caption]) {
-    const figureCheck = checkFigures(text, source);
+  const source = figureSource(
+    state.requestProject ?? options.project(),
+    options,
+    state.computed,
+    upcoming,
+  );
+  for (const field of ['title', 'caption'] as const) {
+    const figureCheck = checkFigures(parsed[field], source, {
+      operation: CANDIDATE_TOOL.name,
+      field,
+    });
     if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
   }
   state.candidates += 1;
@@ -199,14 +247,17 @@ async function runOperationTool(
   options: ReplyOptions,
   computed: readonly ComputeResult[],
   changes: ReplyChange[],
+  upcoming: readonly ToolCallEvent[],
 ): Promise<ToolExecution> {
   const project = options.project();
   if (!options.sendRows) {
     const message = sequenceRowsRefusal(call, project);
     if (message) return { ok: false, message };
   }
-  const figureCheck = checkDraftingCall(call, { project, computed });
-  if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
+  if (DRAFTING_OPERATIONS.includes(call.name)) {
+    const figureCheck = checkDraftingCall(call, figureSource(project, options, computed, upcoming));
+    if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
+  }
   const outcome = await options.apply(call);
   if (!outcome.ok) return { ok: false, message: outcome.message };
   const change: ReplyChange = {
@@ -225,6 +276,7 @@ function executeChartToolCall(
   toolCall: ToolCallEvent,
   options: ReplyOptions,
   state: LoopState,
+  upcoming: readonly ToolCallEvent[],
 ): ToolExecution | Promise<ToolExecution> {
   const candidates = isCandidates(options);
   if (toolCall.name === COMPUTE_TOOL.name && options.mode !== 'quick-candidates') {
@@ -233,11 +285,11 @@ function executeChartToolCall(
   }
   if (!candidates && toolCall.name === SUGGEST_TOOL.name) {
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
-    return runSuggestTool(toolCall.input, options, state.computed);
+    return runSuggestTool(toolCall.input, upcoming, options, state.computed);
   }
   if (candidates && toolCall.name === CANDIDATE_TOOL.name) {
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
-    return runCandidateTool(toolCall.input, options, state);
+    return runCandidateTool(toolCall.input, options, state, upcoming);
   }
   if (options.mode === 'opendata-edit' && toolCall.name === 'revise_opendata')
     return {
@@ -254,6 +306,7 @@ function executeChartToolCall(
     options,
     state.computed,
     state.changes,
+    upcoming,
   );
 }
 
@@ -301,13 +354,16 @@ function renderToolFor(toolCall: ToolCallEvent, options: ReplyOptions): HostTool
 /**
  * Runs one tool call: a host tool in find-data mode, the render tool where it is offered,
  * otherwise a chart or auxiliary tool.
+ * @param upcoming - The rest of this turn's calls, used to preview the proposed mapping.
+ * @throws {Error} When a mapping operation fails unexpectedly during preview.
  * @throws Whatever a host tool rejects with other than the reply's abort.
  * @throws {InvalidRenderOutputError} When a host tool's success carries an unreadable PNG.
  */
 export async function executeToolCall(
   toolCall: ToolCallEvent,
-  options: ReplyOptions,
+  options: DraftOptions,
   state: LoopState,
+  upcoming: readonly ToolCallEvent[] = [],
 ): Promise<CallOutcome> {
   // Raw strings are the adapters' unparsed JSON arguments; preserve their invalid-JSON refusal.
   const candidate =
@@ -326,7 +382,7 @@ export async function executeToolCall(
     ? await runHostToolCall(hostToolFor(toolCall, options), toolCall, options)
     : renderTool
       ? await runHostToolCall(renderTool, toolCall, options)
-      : await executeChartToolCall(toolCall, options, state);
+      : await executeChartToolCall(toolCall, options, state, upcoming);
   if (key !== undefined && !('stopped' in outcome) && outcome.ok) {
     recordSuccess(state, project, key);
     // Operations return a new project even when nothing changed, so a call that left the

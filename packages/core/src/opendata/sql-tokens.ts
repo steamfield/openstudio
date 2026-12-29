@@ -1,7 +1,6 @@
 /**
- * Cuts SQL into tokens for the query outline, so that strings, quoted names and comments can't be
- * mistaken for keywords. Each token records its parenthesis depth. Display only; it never
- * validates SQL.
+ * Tokenizes SQL for source facts and the query outline. Each token records its parenthesis
+ * depth. Quoted names, strings and comments cannot introduce keywords.
  */
 
 /** What a token is: a word or number, a string literal, a quoted name, punctuation or an operator. */
@@ -40,7 +39,8 @@ export function tokenizeFirstStatement(sql: string): Token[] {
   return end === -1 ? tokens : tokens.slice(0, end);
 }
 
-function tokenize(sql: string): Token[] {
+/** All statements, including semicolons, so a fact cannot ignore a second query. */
+export function tokenize(sql: string): Token[] {
   const tokens: Token[] = [];
   let depth = 0;
   let spaceBefore = false;
@@ -70,10 +70,23 @@ function atComment(sql: string, index: number): boolean {
 
 /** The index after the comment starting at `start`; an unterminated comment runs to the end. */
 function endOfComment(sql: string, start: number): number {
-  const closer = sql.startsWith('--', start) ? '\n' : '*/';
-  const found = sql.indexOf(closer, start + 2);
-  if (found === -1) return sql.length;
-  return found + closer.length;
+  if (sql.startsWith('--', start)) {
+    let end = start + 2;
+    while (end < sql.length && sql[end] !== '\n' && sql[end] !== '\r') end++;
+    return end;
+  }
+  let depth = 1;
+  let index = start + 2;
+  while (index < sql.length && depth) {
+    if (sql.startsWith('/*', index)) {
+      depth++;
+      index += 2;
+    } else if (sql.startsWith('*/', index)) {
+      depth--;
+      index += 2;
+    } else index++;
+  }
+  return index;
 }
 
 /** The index after the quoted text starting at `start`, where a doubled quote is an escaped quote. */
