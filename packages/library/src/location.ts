@@ -10,6 +10,8 @@ export interface ServerTag {
   folder: string;
   version: string;
   mode?: 'accounts';
+  /** Direct accounts pages bind a refreshed credential to the member who opened the tab. */
+  memberId?: string;
 }
 
 /** The location where the chart library persists its projects. */
@@ -57,5 +59,8 @@ export function readServerTag(content: string | null): ServerTag | null {
     folder: value.folder,
     version: value.version,
     ...(value.mode === 'accounts' ? { mode: value.mode } : {}),
+    ...(value.mode === 'accounts' &&
+      typeof value.memberId === 'string' &&
+      value.memberId && { memberId: value.memberId }),
   };
 }

@@ -71,6 +71,7 @@ test.each(['embedded', 'dir', 'devProxy'])(
           folder: deps.site.host,
           version: 'test-version',
           mode: 'accounts',
+          memberId: browser.member.id,
         };
         expect([
           response.status,

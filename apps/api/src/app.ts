@@ -475,6 +475,7 @@ function mountAssetRoutes(
             folder: options.site.host,
             version: options.version,
             mode: 'accounts',
+            memberId: session.member.id,
           };
         }
       : {
