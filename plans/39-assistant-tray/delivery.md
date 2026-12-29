@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phase 1: lane c merged; a, b and d running.
+Progress: phase 1: lanes c and d merged; a and b running.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -199,6 +199,8 @@ Depends on: phase 4
 - Lanes write their own tests from the RFC test lists, because the user asked for the execution work to go to Astra. The orchestrator checks them against `.claude/rules/testing.md` and repeats a sample of mutations.
 
 - 1/c: accepted reporting repeat counts without the operation's “Sum them” advice, no line option when the chart is already that line, and gap notices only at observed dates.
+- 1/d: accepted `color: null` with `preserveOthers: true` as the reset, Highlight refused while individual colors exist, and custom color rules refused. The orchestrator added the chart type change notice (`switch-notice.ts`) and a case for a category with no drawn bar, because removing the both-themes check had failed no test.
+- `social-layout.test.ts` “refuses a note past the 256-note limit” timed out once at 5 s on a host at load 22. It takes 0.55 s alone with and without 1/d.
 
 ## Follow-ups
 

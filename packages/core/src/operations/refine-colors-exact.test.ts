@@ -257,3 +257,20 @@ it('a chart type change names the individual colors it removes', () => {
   expect(notice(custom, 'line')).toBe('Removes the individual color on Acme.');
   expect(notice(both, 'table')).toBe('Removes the individual color on Acme and 1 more.');
 });
+it('refuses a category whose missing value draws no bar', () => {
+  const table = pastedProject(
+    dataTable([
+      { state: 'Hawaii', income: 100745 },
+      { state: 'Guam', income: null },
+    ]),
+  );
+  const bars = applyOk(table, 'chartType.choose', {
+    type: 'bar',
+    assignment: { labels: ['state'], values: ['income'] },
+  }).project;
+  expect(run(bars, operation, exact('Guam'))).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'The Guam bar cannot be recolored on its own in both themes.',
+  });
+});
