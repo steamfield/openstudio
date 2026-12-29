@@ -1,4 +1,5 @@
 /** Runs chart replies and preserves their undo targets, retry context and early-ending history. */
+import { comparisonAnswer, comparisonTranscript } from '@openstudio/assistant/compare-tool';
 import {
   type ReplyEnding,
   type ReplyEvent,
@@ -8,7 +9,11 @@ import {
   SYSTEM_PROMPT,
 } from '@openstudio/assistant/loop';
 import type { ModelClient, NativeMessage } from '@openstudio/assistant/model-client';
-import type { CompareInput } from '@openstudio/core/assistant/compare';
+import {
+  type CompareInput,
+  type Comparison,
+  compareValues,
+} from '@openstudio/core/assistant/compare';
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
 import {
@@ -226,12 +231,27 @@ export function createSessionReply(host: ReplyHost) {
     }
   }
 
+  function showComparison(replyId: string, comparison: Comparison, local: boolean) {
+    comparisons = new Map(comparisons).set(replyId, comparison);
+    state.transcript = {
+      entries: state.transcript.entries.map((entry) => {
+        if (entry.role !== 'assistant' || entry.id !== replyId) return entry;
+        return local
+          ? { ...entry, text: '', comparison: 'local' }
+          : { ...entry, text: comparisonTranscript(comparison) };
+      }),
+    };
+  }
+
   function handleReplyEvent(replyId: string, event: ReplyEvent): void {
     if (state.disposed) return;
     switch (event.type) {
       case 'text':
         progress = 'Writing a reply';
         state.transcript = appendReplyText(state.transcript, replyId, event.delta);
+        break;
+      case 'comparison':
+        showComparison(replyId, event.comparison, event.local);
         break;
       case 'change':
         state.transcript = addReplyChange(state.transcript, replyId, event.change);
@@ -481,6 +501,8 @@ export function createSessionReply(host: ReplyHost) {
       (event) => {
         if (interrupted()) return;
         if (event.type === 'text') answer += event.delta;
+        if (event.type === 'comparison')
+          answer = event.local ? '' : comparisonAnswer(event.comparison);
         handleReplyEvent(replyId, event);
       },
       (name, ok) => {
@@ -506,7 +528,7 @@ export function createSessionReply(host: ReplyHost) {
       signal: controller.signal,
       ...observer,
       onTurnStart(round) {
-        answer = '';
+        if (!comparisons?.has(replyId)) answer = '';
         observer.onTurnStart(round);
         interrupted();
       },
@@ -656,7 +678,29 @@ export function createSessionReply(host: ReplyHost) {
   }
 
   /** Answers from the open chart in this tab, without a model. */
-  function compare(_input: CompareInput): void {}
+  function compare(input: CompareInput): void {
+    const editor = deps.commands.getState();
+    if (state.disposed || state.running || editor.access === 'viewer') return;
+    const id = crypto.randomUUID();
+    state.transcript = startReply(
+      addRequest(state.transcript, crypto.randomUUID(), 'Compare values'),
+      id,
+    );
+    try {
+      const outcome = compareValues(editor.history.present, input);
+      if (outcome.ok) {
+        showComparison(id, outcome.comparison, true);
+        state.transcript = endReply(state.transcript, id, 'done');
+      } else state.transcript = endReply(state.transcript, id, 'failed', outcome.message);
+    } catch (cause) {
+      console.error('Assistant comparison failed unexpectedly.', {
+        errorClass: cause instanceof Error ? cause.name : typeof cause,
+      });
+      state.transcript = endReply(state.transcript, id, 'failed', UNEXPECTED_STOP_COPY);
+    }
+    host.persistRecord();
+    host.notify();
+  }
 
   function read(editorState: EditorState) {
     // A one-time share leaves the saved switch off, so it sees no switch transition on policy loss.
