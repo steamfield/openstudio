@@ -60,13 +60,13 @@ it('accepting public data clears the selected chart part from the composer', asy
   await studio.getByRole('link', { name: 'Visualize', exact: true }).click();
   await preview(studio).getByText(DATASET.name, { exact: true }).click();
   const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
-  await expect.element(composer.getByText('Selected the title', { exact: true })).toBeVisible();
+  await expect.element(composer.getByText('Selected: the title', { exact: true })).toBeVisible();
   await useData.click();
   await expect
     .element(studio.getByRole('link', { name: 'Data', exact: true }))
     .toHaveAttribute('aria-current', 'step');
   await expect
-    .element(composer.getByText('Selected the title', { exact: true }))
+    .element(composer.getByText('Selected: the title', { exact: true }))
     .not.toBeInTheDocument();
   await expect
     .element(composer.getByRole('textbox', { name: 'Request', exact: true }))

@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phase 1 done and tagged `assistant-tray-phase-1` (gate: 18,270 passed). Phase 2 lanes a to d running.
+Progress: phase 1 done and tagged `assistant-tray-phase-1` (gate: 18,270 passed). Phase 2: d merged, a to c running.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -209,6 +209,7 @@ Depends on: phase 4
 - 1/b: accepted rejecting any SQL the reader can't settle, and observed coverage as distinct years. The orchestrator replaced its hand-written SHA-256 with `@noble/hashes` (already in the lockfile), passed the turn's remaining calls and `acceptedPublicSource` through `loop.ts`, and moved the candidate case onto `runReply`. The accepted source reaches `assistant-preview.ts`, `session-reply.ts` and `session-candidates.ts` in the phase 2 scaffold. Observed years go to the model with rows off, so 3/c's disclosure has to name the period.
 - 1/d: accepted `color: null` with `preserveOthers: true` as the reset, Highlight refused while individual colors exist, and custom color rules refused. The orchestrator added the chart type change notice (`switch-notice.ts`) and a case for a category with no drawn bar, because removing the both-themes check had failed no test.
 - `social-layout.test.ts` “refuses a note past the 256-note limit” timed out once at 5 s on a host at load 22. It takes 0.55 s alone with and without 1/d.
+- 2/d: it refused every recipe edit while a column was selected. The orchestrator narrowed that to `data.renameColumn`, so “sort by this column” works. A target that disappears stays visible as unavailable until it is removed or comes back. `tableColumn.setHeading` itself refuses a column that vanished mid-reply, so `targetRefusal` does not take the project.
 
 ## Follow-ups
 
