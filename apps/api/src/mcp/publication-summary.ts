@@ -41,6 +41,7 @@ export function publicationSummary(project: StudioProject): string {
     'Publication (inChart means present in prepared data).',
     `Publish CSV: ${describe({ columns: shipped.columns, rows: shipped.rows.length }, rows)}.`,
   ];
+  const unchecked = embed instanceof Error && embed.message === UNATTACHED_EXPORT_REFUSAL;
   if (embed instanceof EmbedRefusedError) {
     lines.push(
       points.has(embed.column)
@@ -49,9 +50,8 @@ export function publicationSummary(project: StudioProject): string {
     );
   } else if (embed instanceof Error) {
     lines.push(
-      embed.message === UNATTACHED_EXPORT_REFUSAL
-        ? 'Embed: pending map boundaries.' +
-            (shipped.regionKeys ? ' Region matching requires loaded boundaries.' : '')
+      unchecked
+        ? 'Embed: not checked by read_chart. Publish loads the map boundaries and checks the embed.'
         : 'Embed: blocked. Check sequence playback in Publish.',
     );
   } else {
@@ -59,14 +59,21 @@ export function publicationSummary(project: StudioProject): string {
     if (embed.points) lines.push(`Embed points: ${describe(embed.points, points)}.`);
     if (shipped.regionKeys) lines.push('The embed matches rows to regions.');
   }
-  lines.push(downloadLine(offer, embed instanceof Error, rows));
+  const status = unchecked ? 'unchecked' : embed instanceof Error ? 'blocked' : 'ready';
+  lines.push(downloadLine(offer, status, rows));
   lines.push(`Stays in the project: ${names(staying, rows)}.`);
   return lines.join('\n');
 }
 
-function downloadLine(offer: Publication['offer'], blocked: boolean, rows: Set<string>): string {
+function downloadLine(
+  offer: Publication['offer'],
+  status: 'ready' | 'unchecked' | 'blocked',
+  rows: Set<string>,
+): string {
   if (offer === 'off') return 'Get the data: off.';
   if (offer === 'unavailable')
     return 'Get the data: configured with no current columns. No reader link.';
-  return `Get the data${blocked ? ' (configured only, embed unavailable)' : ''}: ${describe(offer, rows)}.`;
+  if (status === 'unchecked')
+    return `Get the data (configured, embed unchecked): ${describe(offer, rows)}.`;
+  return `Get the data${status === 'blocked' ? ' (configured only, embed unavailable)' : ''}: ${describe(offer, rows)}.`;
 }

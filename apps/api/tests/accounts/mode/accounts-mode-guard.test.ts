@@ -1,7 +1,7 @@
 /** Exercises accounts authentication through the assembled app and real session services. */
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createMemoryStore } from '@openstudio/library/memory-store';
-import { createAgentToken } from '../../../src/accounts/agent-tokens';
+import { createAgentToken, revokeAgentToken } from '../../../src/accounts/agent-tokens';
 import { sessionCookieName } from '../../../src/accounts/auth';
 import { createApp } from '../../../src/app';
 import { ErrorEnvelope, errorTable } from '../../../src/errors';
@@ -161,25 +161,43 @@ test('a member passes the guard and the admin route refuses them with forbidden'
   ]);
 });
 
-test.each(['missing', 'bad', 'expired', 'other scheme', 'session cookie', 'shared bearer'])(
-  'MCP refuses %s credentials',
-  async (kind) => {
-    const headers = new Headers({ 'content-type': 'application/json' });
-    if (kind === 'bad') headers.set('authorization', 'Bearer wrong');
-    if (kind === 'other scheme') headers.set('authorization', 'Basic nonsense');
-    if (kind === 'session cookie') headers.set('cookie', browser.cookie);
-    if (kind === 'shared bearer') headers.set('authorization', 'Bearer old-shared-token');
-    if (kind === 'expired') {
-      const issued = createAgentToken(
-        deps.db,
-        { userId: browser.member.id, name: 'expired', expiresAt: 1 },
-        deps.clock,
-      );
-      headers.set('authorization', `Bearer ${issued.token}`);
-    }
-    await refusal(await request('/mcp', { method: 'POST', headers, body: '{}' }), 'signed_out');
-  },
-);
+test.each([
+  'missing',
+  'bad',
+  'expired',
+  'revoked',
+  'other scheme',
+  'session cookie',
+  'shared bearer',
+])('MCP refuses %s credentials', async (kind) => {
+  const headers = new Headers({ 'content-type': 'application/json' });
+  if (kind === 'bad') headers.set('authorization', 'Bearer wrong');
+  if (kind === 'other scheme') headers.set('authorization', 'Basic nonsense');
+  if (kind === 'session cookie') headers.set('cookie', browser.cookie);
+  if (kind === 'shared bearer') headers.set('authorization', 'Bearer old-shared-token');
+  if (kind === 'expired' || kind === 'revoked') {
+    const issued = createAgentToken(
+      deps.db,
+      { userId: browser.member.id, name: kind, expiresAt: kind === 'expired' ? 1 : null },
+      deps.clock,
+    );
+    if (kind === 'revoked')
+      expect(revokeAgentToken(deps.db, browser.member.id, issued.info.id)).toBe(true);
+    headers.set('authorization', `Bearer ${issued.token}`);
+  }
+  const response = await request('/mcp', { method: 'POST', headers, body: '{}' });
+  expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
+    401,
+    {
+      error: {
+        code: 'signed_out',
+        message:
+          'Check the bearer token in your MCP client. You can create a new one under Agent tokens in OpenStudio.',
+        requestId: 'guard-test',
+      },
+    },
+  ]);
+});
 
 test('MCP with a valid agent bearer runs tools/list', async () => {
   const issued = createAgentToken(

@@ -77,7 +77,12 @@ async function browserRequest(deps: AccountsDeps, c: Context<AppEnv>, next: () =
 function agentRequest(deps: AccountsDeps, c: Context<AppEnv>, next: () => Promise<void>) {
   const bearer = c.req.header('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
   const member = bearer ? resolveAgentToken(deps.db, bearer, deps.clock.now()) : null;
-  if (!member) throw new AppError('signed_out');
+  if (!member)
+    throw new AppError(
+      'signed_out',
+      undefined,
+      'Check the bearer token in your MCP client. You can create a new one under Agent tokens in OpenStudio.',
+    );
   c.set('member', member);
   return next();
 }
