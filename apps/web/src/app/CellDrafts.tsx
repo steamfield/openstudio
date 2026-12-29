@@ -1,13 +1,15 @@
 /** Holds unfinished cells across chart switches in this library, without saving them in history. */
 import {
   createContext,
-  type Dispatch,
   type ReactNode,
-  type SetStateAction,
+  useCallback,
   useContext,
+  useEffect,
+  useRef,
   useState,
 } from 'react';
 import { Notice } from '../ui';
+import { guardUnload } from './unload';
 
 interface Draft {
   id: string;
@@ -17,12 +19,19 @@ interface Draft {
 
 const DraftContext = createContext<{
   drafts: Draft[];
-  setDrafts: Dispatch<SetStateAction<Draft[]>>;
+  setDrafts: (update: (all: Draft[]) => Draft[]) => void;
 } | null>(null);
 
-/** Keeps each chart's message until dismissed or the library closes. */
+/** Keeps each chart's message until dismissed or the library closes, and warns before a reload loses any. */
 export function CellDraftsProvider({ children }: { children: ReactNode }) {
-  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [drafts, setShown] = useState<Draft[]>([]);
+  // Holds a draft from the moment a closing editor hands it over, before it renders here.
+  const latest = useRef(drafts);
+  const setDrafts = useCallback((update: (all: Draft[]) => Draft[]) => {
+    latest.current = update(latest.current);
+    setShown(latest.current);
+  }, []);
+  useEffect(() => guardUnload(() => latest.current.length > 0), []);
   return <DraftContext.Provider value={{ drafts, setDrafts }}>{children}</DraftContext.Provider>;
 }
 

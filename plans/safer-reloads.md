@@ -19,13 +19,15 @@ No new public interfaces. Reuse the existing native beforeunload cancellation co
 
 ### Phase 1: Reopen a chart safely and reorder the bars
 
+Scaffold: da064526735d3c89aea30e8429f4c851fbf780c8
+
 Demo: Keep rejected Bus text in the library, cancel reload, dismiss and reload. Load the saved 1,200-row income chart, reach Refine and move District 2 ahead of District 1 with the keyboard, then Undo.
 Test cases: kept text in editor, viewer after lock loss, library and two successive drafts, removal on last dismissal, save handoff, failure download and dismissal, correct owner and pending lifecycle. Keyboard test depends on a confirmed product failure.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/app/CellDrafts.tsx, apps/web/src/app/notices.ts, apps/web/src/app/unload.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/EditorNotice.tsx, apps/web/src/library/useLibraryNotice.ts, apps/web/src/editor/leave-chart.browser.test.tsx, apps/web/src/editor/live-grid.browser.test.tsx | contracts, apps/web/src/app/StoreProvider.tsx | existing guard cases | opus | pending | | Unload protection follows unsaved work |
-| b | M | apps/web/src/ui/ReorderList.tsx, apps/web/src/steps/visualize/refine/SortingSection.tsx, apps/web/src/steps/visualize/refine/SortingSection.browser.test.tsx, plans/keyboard-reload.md | contracts, RFC 38 C | keyboard ordering | opus | pending | | Linux result isolated with evidence |
+| a | M | apps/web/src/app/CellDrafts.tsx, apps/web/src/app/notices.ts, apps/web/src/app/unload.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/EditorNotice.tsx, apps/web/src/library/useLibraryNotice.ts, apps/web/src/editor/leave-chart.browser.test.tsx, apps/web/src/editor/live-grid.browser.test.tsx | contracts, apps/web/src/app/StoreProvider.tsx | existing guard cases | opus | merged | deliver/safer-reloads-1a | Unload protection follows unsaved work |
+| b | M | apps/web/src/ui/ReorderList.tsx, apps/web/src/steps/visualize/refine/SortingSection.tsx, apps/web/src/steps/visualize/refine/SortingSection.browser.test.tsx, plans/keyboard-reload.md | contracts, RFC 38 C | keyboard ordering | opus | running | deliver/safer-reloads-1b | Linux result isolated with evidence |
 
 #### Lane a brief
 
