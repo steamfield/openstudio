@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phase 1 done and tagged `assistant-tray-phase-1` (gate: 18,270 passed). Phase 2: d merged, a to c running.
+Progress: phase 1 done and tagged `assistant-tray-phase-1` (gate: 18,270 passed). Phase 2: b and d merged, a and c running.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -210,6 +210,8 @@ Depends on: phase 4
 - 1/d: accepted `color: null` with `preserveOthers: true` as the reset, Highlight refused while individual colors exist, and custom color rules refused. The orchestrator added the chart type change notice (`switch-notice.ts`) and a case for a category with no drawn bar, because removing the both-themes check had failed no test.
 - `social-layout.test.ts` “refuses a note past the 256-note limit” timed out once at 5 s on a host at load 22. It takes 0.55 s alone with and without 1/d.
 - 2/d: it refused every recipe edit while a column was selected. The orchestrator narrowed that to `data.renameColumn`, so “sort by this column” works. A target that disappears stays visible as unavailable until it is removed or comes back. `tableColumn.setHeading` itself refuses a column that vanished mid-reply, so `targetRefusal` does not take the project.
+- 2/b: any change to the source rows, including the assistant's own cell edit or column rename, stopped a reply with rows on and cleared the chat's memory even with rows off. The orchestrator fixed both, with two cases that failed first: the reply's own edits carry its permission along, and an author's source edit clears only the history of a one-time share. Keep rows off is now saved. Suggest charts shows the same reason without Try again (`session-candidates.ts`). `line-query.ts` never refuses for withheld rows, so it did not change.
+- 2/d also broke `find-data-session-ownership`, which sent `selected: 'title'`, not a valid chart reference. The test now sends `chrome:title`.
 
 ## Follow-ups
 

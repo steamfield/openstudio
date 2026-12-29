@@ -9,7 +9,7 @@ import type { ProviderId } from '@openstudio/assistant/model-client';
 import { pickedCandidateLabel } from '@openstudio/core/assistant/labels';
 import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import { runOperations } from '../editor/commands/run-operation';
-import { endingCopy } from './assistant-copy';
+import { endingCopy, ROWS_BLOCKED, ROWS_NEEDED } from './assistant-copy';
 import { buildTurnMessage } from './assistant-preview';
 import type { AssistantView } from './assistant-session';
 import { type CandidateBuilder, createCandidateBuilder } from './candidate-builder';
@@ -104,6 +104,17 @@ export function createSessionCandidates(host: CandidatesHost) {
     if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
       await host.discardRejectedKey(provider);
       if (!current()) return;
+    }
+    if (ending.kind === 'failed' && ending.code === 'rowsWithheld') {
+      updateCandidates({
+        running: false,
+        building: undefined,
+        error: state.organization?.rows === false ? ROWS_BLOCKED : ROWS_NEEDED,
+        body: CANDIDATES_UNCHANGED_COPY,
+        detail: ending.message,
+        tone: 'warning',
+      });
+      return;
     }
     const error = candidatesEndingCopy(ending, provider);
     updateCandidates({
