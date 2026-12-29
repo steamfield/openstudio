@@ -8,11 +8,13 @@ import { Button, classes, Disclosure, Notice } from '../ui';
 import { UNEXPECTED_STOP_COPY } from './assistant-copy';
 import type { RetryOptions } from './assistant-session';
 import { ComparisonResult } from './ComparisonResult';
+import type { ProposedEdit } from './proposed-edit';
 import { ReplyActivity } from './ReplyActivity';
 import { ReplyChanges } from './ReplyChanges';
 import { ReplyText } from './ReplyText';
 import { RowsNeeded } from './RowsNeeded';
 import type { Activity } from './reply-activity';
+import type { ReplyStatus } from './reply-status';
 
 /** Inputs to the transcript log, with undo availability decided by the session. */
 export interface ConversationProps {
@@ -21,7 +23,13 @@ export interface ConversationProps {
   comparisons?: ReadonlyMap<string, Comparison>;
   undoReplyId?: string;
   continueReplyId?: string;
+  /** What is true of each reply's edits now. */
+  status?: ReadonlyMap<string, ReplyStatus>;
+  proposedEdit?: ProposedEdit;
+  /** Applies or cancels the waiting edit; absent when this tab can't edit. */
+  onResolveEdit?(apply: boolean): void;
   onUndo(id: string): void;
+  onRedo(id: string): void;
   /** Sends Continue with the ended reply’s context; absent when sending is unavailable. */
   onContinue?(): void;
   /** Sends a reply's request again, after undoing its changes when `undo` is true. Absent when read-only. */

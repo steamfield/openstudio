@@ -58,7 +58,7 @@ export interface SessionHost {
   nextConnectAttempt(): { epoch: number; signal: AbortSignal };
   resetConversationForSwitch(provider: ProviderId, model: string, withDivider: boolean): void;
   disconnected(): void;
-  effectiveRows(requested?: boolean): boolean;
+  effectiveRows(grant?: boolean): boolean;
   rowRestriction(): string | undefined;
   /** Whether this member accepted the chart's current query and rows. */
   sourceAccepted(): boolean;

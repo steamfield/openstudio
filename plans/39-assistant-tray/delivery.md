@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phases 1 and 2 done and tagged `assistant-tray-phase-2` (gate: 18,372 passed). Phase 3: scaffold committed, all four lanes and the review fixes merged, second gate running.
+Progress: phases 1 to 3 done and tagged `assistant-tray-phase-3` (gate: 18,479 passed). Phase 4: scaffold in progress.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -167,6 +167,7 @@ Seams the scaffold adds, so lanes don't share `AssistantPanel.tsx` or `session-r
 
 Demo: extend U to 48 months and finish the requested title from an editable draft. Ask R who tied.
 Scaffold: 050c4fb17a79d87a20240f197b5903a1f2fdff0d
+Tag: assistant-tray-phase-3
 Depends on: phase 2
 Test cases: the "Testing" lists in RFCs 39.3 (D1, D2), 39.5 (E3), 39.2 (S1) and 39.4 (G1), one case per rule.
 Seams the scaffold added, already wired, so a lane fills in its own files:
@@ -234,13 +235,57 @@ A stub's types are a starting point; its lane may change them when only its own 
 ### Phase 4: remembered choices, drafts and status
 
 Demo: turn on the public-data default, switch charts without losing a draft, undo from the editor and see the reply marked Undone.
+Scaffold: SCAFFOLD
 Depends on: phase 3
+Test cases: the "Testing" lists in RFCs 39.2 (S3), 39.6 (A2 guard, A3, A4, A5) and 39.4 (G3), one case per rule.
+Seams the scaffold added, already wired, so a lane fills in its own files:
+- `resolveRows` (`row-permission.ts`) decides what a chart may share. The session calls it wherever it used the record's boolean, and puts the result on `view.rowSharing`. It returns today's behavior (lane a). `SentPopover` receives `rowSharing`, `onRowDefault` and `onConfirmRows`; `session.setRowDefault` and `session.confirmRows` are empty.
+- `ReplyStatus` and `replyStatus` (`reply-status.ts`), `view.replyStatus` and `session.redo`, passed to `Conversation` (lane b).
+- `ProposedEdit` (`proposed-edit.ts`), `view.proposedEdit` and `session.resolveProposedEdit`, passed to `Conversation` (lane b).
+- `useAssistantDraft` (`assistant-draft.ts`) holds the panel's ordinary draft as `{ text, cohort?, checks? }` and its size-review text, in memory only (lane c adds the rest).
+A stub's types are a starting point; its lane may change them when only its own files use them.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/assistant/row-permission.ts, apps/web/src/assistant/assistant-session.ts, packages/library/src/assistant-record.ts | RFC 39.2 S3 | | astra | pending | | |
-| b | M | apps/web/src/assistant/session-reply.ts, apps/web/src/assistant/Conversation.tsx, packages/assistant/src/loop.ts, packages/core/src/assistant/transcript.ts, apps/web/src/editor/commands/run-operation.ts | RFC 39.6 A2 guard, A3, A5 | | astra | pending | | |
-| c | M | apps/web/src/assistant/assistant-draft.ts, apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/Composer.tsx, apps/web/src/assistant/session-candidates.ts, apps/web/src/assistant/NewChartSuggest.tsx | RFC 39.6 A4, 39.4 G3 | | astra | pending | | |
+| a | M | apps/web/src/assistant/row-permission.ts, apps/web/src/assistant/row-permission.test.ts, apps/web/src/assistant/row-default.ts, apps/web/src/assistant/row-default.browser.test.tsx, apps/web/src/assistant/row-grant.ts, apps/web/src/assistant/row-grant.test.ts, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/session-host.ts, apps/web/src/assistant/session-connection.ts, apps/web/src/assistant/SentPopover.tsx, apps/web/src/assistant/RowSharing.tsx, apps/web/src/assistant/useAssistant.ts, apps/web/src/assistant/assistant-boundaries.browser.test.tsx, apps/web/src/assistant/assistant-rows-default.browser.test.tsx, apps/web/src/assistant/organization-workspace-key.browser.test.tsx, apps/web/src/opendata/pending-owner.ts, apps/web/src/store/open-store.ts, apps/web/src/app/StoreProvider.tsx, packages/library/src/assistant-record.ts, packages/library/src/assistant-record.test.ts, packages/library/test/, apps/api/src/schemas/charts.ts, apps/api/tests/routes/assistant-routes.test.ts | RFC 39.2 S3 | | astra | pending | | permission tests pass |
+| b | M | apps/web/src/assistant/session-reply.ts, apps/web/src/assistant/reply-status.ts, apps/web/src/assistant/reply-status.test.ts, apps/web/src/assistant/proposed-edit.ts, apps/web/src/assistant/proposed-edit.test.ts, apps/web/src/assistant/ProposedEdit.tsx, apps/web/src/assistant/Conversation.tsx, apps/web/src/assistant/ReplyChanges.tsx, apps/web/src/assistant/ReplyText.tsx, apps/web/src/assistant/ReplyActivity.tsx, apps/web/src/assistant/RowsNeeded.tsx, apps/web/src/assistant/reply-activity.ts, apps/web/src/assistant/reply-history.ts, apps/web/src/assistant/assistant-copy.ts, apps/web/src/assistant/conversation-changes.browser.test.tsx, apps/web/src/assistant/conversation-transcript.browser.test.tsx, apps/web/src/assistant/conversation-status.browser.test.tsx, apps/web/src/assistant/assistant-proposed-edit.browser.test.tsx, apps/web/src/assistant/assistant-endings.browser.test.tsx, apps/web/src/editor/commands/run-operation.ts, packages/assistant/src/, packages/core/src/assistant/transcript.ts, packages/core/src/assistant/transcript.test.ts, packages/core/src/exact-color.ts | RFC 39.6 A2 guard, A3, A5 | | astra | pending | | status and guard tests pass |
+| c | M | apps/web/src/assistant/assistant-draft.ts, apps/web/src/assistant/assistant-draft.test.ts, apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/Composer.tsx, apps/web/src/assistant/ImportReceipt.tsx, apps/web/src/assistant/session-candidates.ts, apps/web/src/assistant/NewChartSuggest.tsx, apps/web/src/assistant/NextStep.tsx, apps/web/src/assistant/ProviderMenu.tsx, apps/web/src/assistant/chart-request.ts, apps/web/src/assistant/session-usage.ts, apps/web/src/assistant/request-disclosure.ts, apps/web/src/assistant/SentDialog.tsx, apps/web/src/assistant/assistant-draft.browser.test.tsx, apps/web/src/assistant/assistant-panel-composer.browser.test.tsx, apps/web/src/assistant/assistant-panel-usage.browser.test.tsx, apps/web/src/assistant/new-chart-suggest-candidates.browser.test.tsx, apps/web/src/assistant/new-chart-suggest-failures.browser.test.tsx, apps/web/src/assistant/next-step.browser.test.tsx, apps/web/src/assistant/one-composer.browser.test.tsx, apps/web/src/test/one-composer.ts, e2e/assistant-continuation.spec.ts | RFC 39.6 A4, 39.4 G3 | | astra | pending | | draft tests pass |
+
+#### Lane a brief
+
+- Goal: S3. An author can say once, on this device, that rows of public OpenData charts may be sent, without that choice ever reaching private rows or an existing chart.
+- Interface: pure `resolveRows({ policy, grant, record, source, destination, default })` in `row-permission.ts`, returning the state shown beside Send and whether rows are sent. `row-default.ts` reads and writes the personal default in local storage under library and stable member id (the accounts page tag's `memberId`, read by `readServerTag`). The record gains optional `rowChoice` as RFC S3 describes, versioned apart from the legacy `sendRows`.
+- Behavior: RFC 39.2 "S3", its "Interface" and "Privacy" sections in full. Precedence is workspace policy, one-reply grant, the chart's saved choice, then off. The default initializes a newly created chart's choice once, at its first eligible acceptance, and is never read as a live fallback. Beside Send show “Rows off”, “Rows on for this chart”, “Rows on for public data” or “Rows blocked by workspace”. Turning the default on asks for confirmation that names the destination. When storage is refused, say the choice lasts until the page closes.
+- Entry points: first acceptance on a new chart; acceptance on an existing chart; a compatible refresh of the same public source; a source edit, paste, upload or enrichment; Undo and Redo across those; Send, Suggest, Continue, Retry and each later round; provider, endpoint and workspace changes; sign-out, member change, a second tab, reload, chart copy, project export, replaceRecord.
+- Invalid inputs: a legacy record with true and no source or destination (keep the preference, ask before sending), a forged `dataOrigin`, same origin with replaced rows, a malformed `rowChoice` (drop it, treat as off, keep the transcript), malformed or refused local storage.
+- Mutations: the default applies to a chart that existed before it; a saved `on` survives a provider change; replaced rows with the same origin still share; the default turns on images; a one-time or inherited grant is written to `sendRows`; a chart copy carries the choice.
+- Decisions already made: the default is personal, on this device, initially off. If the editor can't tell the chart is new for this author, ask at acceptance. Images stay a separate per-chart choice. Never claim the server enforces row policy.
+- Out of scope: server enforcement, defaults for private or mixed data, drafts, reply status.
+- Done when: for every row of precedence the logged request has or lacks row values as the visible state says.
+
+#### Lane b brief
+
+- Goal: A2 guard, A3 and A5. Nothing recolors other bars without the author agreeing, each reply says what is true of its edits now, and reply text reads as separate steps.
+- Interface: pure `replyStatus(...)` in `reply-status.ts` derives the RFC's table from history and the recorded step identities. `proposed-edit.ts` decides whether an assistant color call needs review and holds the paused call; it uses `otherMarksChange`. `applyAssistantCall` stays the only writer.
+- Behavior: RFC 39.6 "A2" from “Guard the alternative” to its end, "A3" in full with its table, "A5" in full. A paused edit shows its effect with Apply and Cancel, applies nothing first, adds no undo step when canceled, and is rechecked on Apply against the chart as it is then. A direct request such as “Highlight South and mute the others” applies at once; an exclusion such as “do not change the other colors” always needs review; anything ambiguous needs review. Decide from the author's words, never from a model-supplied flag. Status is text beside the original answer. Redo shows only when that step is next.
+- Entry points: the reply's Undo and Redo and the editor's; an edit before, during and after a reply; early endings with and without edits; split groups; history eviction and a discarded redo branch; an attached map copy; reload and reopen; highlight and single-category color calls alone and in a batch, `document.replaceSpec` when it changes only colors, a candidate pick (exempt, the author sees it first); a tool-only round, a round with text, the host's OpenData text.
+- Invalid inputs: a paused edit whose chart, target or connection changed, a viewer tab, a reply with no text and changes, a delta that splits a character.
+- Mutations: a repeated label counts as the same step; Undo in the editor leaves “Applied”; a superseded reply keeps Undo; the guard trusts `preserveOthers`; Cancel adds an undo step; a separator is added inside a round.
+- Decisions already made: while an edit waits for Apply or Cancel the reply has ended, so nothing holds a provider connection open. After Apply the reply's status counts that edit. First write the held-stream manual-edit test; change concurrency code only if it fails, and say which. Status is never saved.
+- Out of scope: exact colors on a category palette in dark mode, evaluation cases (phase 5), drafts, row permission wording.
+- Done when: both A2 prompts with a scripted first call to Highlight leave the chart untouched until Apply, and every row of the A3 table has a browser case.
+
+#### Lane c brief
+
+- Goal: A4 and G3. Unsent text survives leaving a chart in this tab, and the two suggest actions say what they do and keep their brief.
+- Interface: `assistant-draft.ts` holds the stored shape, its parser and `useAssistantDraft`. Ownership follows `opendata/pending-request.ts`: a draft of another owner or library is removed unread.
+- Behavior: RFC 39.6 "A4" and RFC 39.4 "G3" in full. Drafts are `ordinary`, `suggestion`, `sizeReview` and one per open data review. A restore never sends. The saved request from an accepted import and a shortcut never overwrite a draft; they appear as “Use saved request” or “Use suggestion”. Next step says “Explore chart ideas”, the composer says “Suggest from this request”, and Send always asks about or edits the open chart. “Suggestions for” shows the brief above the cards with Edit request. The meter is “Usage this session”.
+- Entry points: typing, Send, Suggest, Discard, Clear; leaving through the library, another chart, a new chart, the browser's Back; closing and moving the panel; leaving during a reply or a suggestion run; reload in the same tab; sign-out, member change, chart deletion; a Publish check, Annotate shortcuts and example requests filling the composer; Stop, failure and picking a card.
+- Invalid inputs: malformed, oversized or newer-version storage, refused storage (keep the text while the tab is open and warn before an in-app exit loses it), a draft whose review no longer exists.
+- Mutations: opening a chart sends its draft; another member's draft is shown; a shortcut replaces typed text; Enter in the composer runs Suggest; a cohort outlives its text; a query result or key reaches storage.
+- Decisions already made: tab storage only. A failed Send keeps its text in the transcript with an explicit Edit request. Exploring ideas leaves a typed draft alone.
+- Out of scope: syncing drafts between tabs or devices, saved usage, row permission.
+- Done when: the A4 replay keeps its text, the other chart never sees it, and a reload in Playwright restores it without a request.
 
 ### Phase 5: evidence in view and crossed journeys
 
@@ -283,6 +328,7 @@ Depends on: phase 4
 - Phase 3 gate on the merged lanes: 18,463 passed, 0 failed.
 - Phase 3 review: four blockers (comparison evidence sent without a row cap; a rotated session token wiped the same member's conversation; Continue and Retry after a reload dropped the edit-only limit; a chosen group list outlived its draft) and one follow-up (a resent follow-up entered the brief twice). All five accepted and fixed on `deliver/assistant-tray-3fix`. The accounts page tag now carries the member id, which lane 4/a uses to key the row-sharing default. An unverified member can't send or save, and only a confirmed change clears the conversation.
 - At the merge the orchestrator kept the assistant usable when the library's owner was never known (a server without a token, an insecure origin), and limited the Next step comparison to when its Suggest charts button is shown.
+- Phase 3 gate after the fixes: 18,479 passed, 0 failed.
 
 ## Follow-ups
 

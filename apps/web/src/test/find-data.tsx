@@ -176,6 +176,9 @@ function SessionProbe({ ready }: { ready(value: SessionScreen): void }) {
         onSend={() => session.sendFindData(draft)}
         onStop={session.stop}
         onRows={session.setSendRows}
+        rowSharing={view.rowSharing}
+        onRowDefault={session.setRowDefault}
+        onConfirmRows={session.confirmRows}
         onPreview={() => {}}
       />
     </section>

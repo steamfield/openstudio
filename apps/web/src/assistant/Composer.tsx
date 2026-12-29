@@ -7,6 +7,7 @@ import { AssistantAction } from './AssistantAction';
 import type { Connection } from './assistant-session';
 import { ConnectionModelPicker } from './ConnectionModelPicker';
 import type { RequestDisclosure } from './request-disclosure';
+import type { RowSharing } from './row-permission';
 import { SentPopover } from './SentPopover';
 
 /** Inputs and actions for the request region. */
@@ -40,7 +41,10 @@ export interface ComposerProps {
   openData?: boolean;
   onSend(): void;
   onStop(): void;
+  rowSharing: RowSharing;
   onRows(on: boolean): void;
+  onRowDefault(on: boolean): void;
+  onConfirmRows(): void;
   onPreview(): void;
 }
 
@@ -185,7 +189,10 @@ export function Composer(props: ComposerProps) {
           rowRestriction={props.rowRestriction}
           disabled={props.disabled}
           suggesting={Boolean(props.onSuggest)}
+          rowSharing={props.rowSharing}
           onRows={props.onRows}
+          onRowDefault={props.onRowDefault}
+          onConfirmRows={props.onConfirmRows}
           sendImages={props.sendImages}
           imageRestriction={props.imageRestriction}
           onImages={props.onImages}

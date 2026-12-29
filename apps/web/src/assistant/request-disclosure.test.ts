@@ -15,6 +15,7 @@ const view: AssistantView = {
   running: false,
   readOnly: false,
   sendRows: false,
+  rowSharing: { state: 'off', send: false },
   sendImages: false,
   transcript: { entries: [] },
   recordVersion: 0,

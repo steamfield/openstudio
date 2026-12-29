@@ -4,6 +4,7 @@ import { Button, Popover, Switch } from '../ui';
 import { AssistantAction } from './AssistantAction';
 import { REVISION_PRIVACY_COPY, ROWS_BLOCKED } from './assistant-copy';
 import type { RequestDisclosure } from './request-disclosure';
+import type { RowSharing } from './row-permission';
 
 /** Shows the current row-sharing choice without adding controls under the request. */
 export function SentPopover({
@@ -28,7 +29,13 @@ export function SentPopover({
   openData?: boolean;
   disabled: boolean;
   suggesting: boolean;
+  /** Why rows are or aren't sent. */
+  rowSharing: RowSharing;
   onRows(on: boolean): void;
+  /** Changes the default for new public-data charts on this device. */
+  onRowDefault(on: boolean): void;
+  /** Confirms the saved choice for this destination and source. */
+  onConfirmRows(): void;
   onPreview(): void;
 }) {
   const [open, setOpen] = useState(false);

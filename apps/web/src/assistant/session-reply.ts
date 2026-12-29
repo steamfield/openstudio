@@ -47,7 +47,9 @@ import type {
 } from './assistant-session';
 import { allowsSizeEdit, chartReplyTools } from './chart-render';
 import { replyMode } from './open-data-revision';
+import type { ProposedEdit } from './proposed-edit';
 import { previousRequest, ReplyHistory } from './reply-history';
+import type { ReplyStatus } from './reply-status';
 import { targetProblem, targetRefusal } from './request-target';
 import { type RowGrant, sameRowContext } from './row-grant';
 import type { ReplyHost } from './session-host';
@@ -186,6 +188,8 @@ export function createSessionReply(host: ReplyHost) {
   let suggestions: AssistantView['suggestions'];
   let comparisons: AssistantView['comparisons'];
   let undoTarget: UndoTarget | null = null;
+  let replyStatus: ReadonlyMap<string, ReplyStatus> | undefined;
+  let proposedEdit: ProposedEdit | undefined;
   let earlyEnding: EarlyEndingRecord | null = null;
   let historyContext: RowGrant | undefined;
   let history = new ReplyHistory();
@@ -670,6 +674,8 @@ export function createSessionReply(host: ReplyHost) {
     suggestions = undefined;
     comparisons = undefined;
     undoTarget = null;
+    replyStatus = undefined;
+    proposedEdit = undefined;
   }
 
   /** Answers from the open chart in this tab, without a model. */
@@ -709,11 +715,21 @@ export function createSessionReply(host: ReplyHost) {
       !state.running && isUndoTargetCurrent(undoTarget, editorState)
         ? undoTarget.replyId
         : undefined;
-    return { progress, suggestions, continueReplyId, undoReplyId, comparisons };
+    return {
+      progress,
+      suggestions,
+      continueReplyId,
+      undoReplyId,
+      comparisons,
+      replyStatus,
+      proposedEdit,
+    };
   }
   return {
     send: (request: string, context?: SendContext) => start(request, context),
     undo,
+    redo: (_replyId: string) => false,
+    resolveProposedEdit(_apply: boolean) {},
     retry,
     keepRowsOff,
     rowsRevoked,

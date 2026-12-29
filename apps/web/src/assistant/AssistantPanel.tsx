@@ -14,10 +14,10 @@ import { useEditor } from '../editor/EditorProvider';
 import { partAfterHistory } from '../editor/state/selection';
 import { hasSourceColumns } from '../editor/state/source-data';
 import { DatasetChoice } from '../opendata/DatasetChoice';
-import type { FixedCohort } from '../opendata/request';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { Button, Loading, Notice, useLoadingStage, useLoadingTransition, Working } from '../ui';
 import { AssistantFrame, AssistantPlaceholder } from './AssistantFrame';
+import { useAssistantDraft } from './assistant-draft';
 import { CompareValues } from './CompareValues';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
@@ -121,13 +121,11 @@ export default function AssistantPanel({
   const previousSearch = useRef(search);
   const cancelOpenData = openData.cancel;
   const clearOpenDataStatus = openData.clearStatus;
-  const [ordinary, setDraft] = useState<{ text: string; cohort?: FixedCohort; checks?: string[] }>({
-    text: '',
-  });
+  const drafts = useAssistantDraft();
+  const { ordinary, setOrdinary: setDraft, sizeReview: reviewDraft } = drafts;
+  const setReviewDraft = drafts.setSizeReview;
   const ordinaryDraft = ordinary.text;
   const lastDataRequest = useRef<string | undefined>(undefined);
-  // A size review is a separate request. Keep any half-written chart request and its checks.
-  const [reviewDraft, setReviewDraft] = useState<string>();
   const sizeReview =
     reviewDraft !== undefined &&
     editor.state.routeStep === 'publish' &&
@@ -164,7 +162,7 @@ export default function AssistantPanel({
       else if (request.text) setDraft({ text: request.text, checks: request.checks });
       setRequestFocusKey(request.key);
     }
-  }, [request]);
+  }, [request, setDraft, setReviewDraft]);
   const filledFindRequest = useRef<object | null>(null);
   const waiting = active?.needs === 'send' ? active.request : undefined;
   useEffect(() => {
@@ -177,7 +175,7 @@ export default function AssistantPanel({
     session.editReview(waiting.question);
     setReviewDraft(undefined);
     setRequestFocusKey(crypto.randomUUID());
-  }, [waiting, session]);
+  }, [waiting, session, setReviewDraft]);
   useLayoutEffect(() => {
     const previous = previousSearch.current;
     previousSearch.current = search;
@@ -500,7 +498,11 @@ export default function AssistantPanel({
           bottom={bottom}
           undoReplyId={connecting || view.readOnly ? undefined : view.undoReplyId}
           continueReplyId={view.readOnly ? undefined : view.continueReplyId}
+          status={view.replyStatus}
+          proposedEdit={view.proposedEdit}
+          onResolveEdit={view.readOnly ? undefined : session.resolveProposedEdit}
           onUndo={session.undo}
+          onRedo={session.redo}
           onContinue={
             !connecting && connected?.model && !view.readOnly && !view.running
               ? () => {
@@ -649,7 +651,10 @@ export default function AssistantPanel({
           imageRestriction={view.imageRestriction}
           onSend={send}
           onStop={session.stop}
+          rowSharing={view.rowSharing}
           onRows={session.setSendRows}
+          onRowDefault={session.setRowDefault}
+          onConfirmRows={session.confirmRows}
           sendImages={showingChat && view.sendImages}
           onImages={showingChat ? session.setSendImages : undefined}
           onPreview={() => setShowSent(true)}

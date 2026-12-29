@@ -32,9 +32,12 @@ import {
 } from './import-handoff';
 import type { KeyLine } from './keys/vault';
 import type { MemberUsage, OrganizationTransport } from './organization';
+import type { ProposedEdit } from './proposed-edit';
 import { type Activity, observeReply } from './reply-activity';
+import type { ReplyStatus } from './reply-status';
 import type { RequestOperation } from './request-disclosure';
 import { ROWS_UNAVAILABLE, rowRestriction as workspaceRowRestriction } from './row-grant';
+import { type RowSharing, resolveRows } from './row-permission';
 import { createSessionCandidates } from './session-candidates';
 import { createSessionConnection } from './session-connection';
 import { createSessionFindData } from './session-find-data';
@@ -116,6 +119,8 @@ export interface AssistantView {
   /** While a reply runs, what it is doing, in the author's words: "Thinking", "Retrying"… */
   progress?: ReplyProgress;
   sendRows: boolean;
+  /** The row choice beside Send, and why it holds. */
+  rowSharing: RowSharing;
   /**
    * Whether rendered images and SVG of this chart may go to the model now: the chart's switch is
    * on, the workspace allows rows and this tab can edit.
@@ -124,6 +129,10 @@ export interface AssistantView {
   rowRestriction?: string;
   imageRestriction?: string;
   undoReplyId?: string;
+  /** What is true of each reply's edits now, by reply. Never saved. */
+  replyStatus?: ReadonlyMap<string, ReplyStatus>;
+  /** An edit waiting for the author's Apply or Cancel. */
+  proposedEdit?: ProposedEdit;
   /** Latest limit reply whose early-ending context is still held in this conversation. */
   continueReplyId?: string;
   suggestions?: { replyId: string; field: SuggestInput['field']; options: string[] };
@@ -215,6 +224,10 @@ export interface AssistantSession {
   forget(): Promise<void>;
   chooseModel(id: string): void;
   setSendRows(on: boolean): void;
+  /** Changes this member's default for new public-data charts on this device. */
+  setRowDefault(on: boolean): void;
+  /** Confirms the chart's saved row choice for the current destination and source. */
+  confirmRows(): void;
   /**
    * Sets the chart's image and SVG sharing switch, saved with the chart for this member. Turning
    * it on is ignored while the workspace withholds rows; any change is ignored in a viewer tab.
@@ -233,6 +246,10 @@ export interface AssistantSession {
    * sends then says its changes were undone instead of kept.
    */
   undo(replyId: string): boolean;
+  /** Restores the reply's step when it is the editor's next Redo. */
+  redo(replyId: string): boolean;
+  /** Applies the waiting edit after rechecking it, or drops it without an undo step. */
+  resolveProposedEdit(apply: boolean): void;
   /**
    * Sends a finished reply's request again with the context it was sent with. With `undo`,
    * first reverts that reply's changes, and sends nothing when they can no longer be undone.
@@ -383,8 +400,16 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function view(): AssistantView {
     const editorState = deps.commands.getState();
     const readOnly = editorState.access === 'viewer' || !finding.memberCurrent();
-    const { progress, suggestions, continueReplyId, undoReplyId, comparisons } =
-      reply.read(editorState);
+    const {
+      progress,
+      suggestions,
+      continueReplyId,
+      undoReplyId,
+      comparisons,
+      replyStatus,
+      proposedEdit,
+    } = reply.read(editorState);
+    const rowSharing = rowState();
     const { restoring, connectError } = connectionController.read();
     const candidates = candidatesController.read();
     const findDataView = finding.read();
@@ -398,9 +423,12 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       cachedView.recordVersion === state.recordVersion &&
       cachedView.running === state.running &&
       cachedView.progress === (state.running ? progress : undefined) &&
-      cachedView.sendRows === effectiveRows() &&
+      cachedView.sendRows === rowSharing.send &&
+      cachedView.rowSharing.state === rowSharing.state &&
       cachedView.sendImages === effectiveImages() &&
       cachedView.undoReplyId === undoReplyId &&
+      cachedView.replyStatus === replyStatus &&
+      cachedView.proposedEdit === proposedEdit &&
       cachedView.continueReplyId === continueReplyId &&
       cachedView.suggestions === suggestions &&
       cachedView.comparisons === comparisons &&
@@ -424,11 +452,14 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       recordVersion: state.recordVersion,
       running: state.running,
       ...(state.running ? { progress } : {}),
-      sendRows: effectiveRows(),
+      sendRows: rowSharing.send,
+      rowSharing,
       sendImages: effectiveImages(),
       rowRestriction: rowRestriction(),
       imageRestriction: imageRestriction(),
       ...(undoReplyId === undefined ? {} : { undoReplyId }),
+      ...(replyStatus && { replyStatus }),
+      ...(proposedEdit && { proposedEdit }),
       ...(continueReplyId === undefined ? {} : { continueReplyId }),
       ...(suggestions === undefined ? {} : { suggestions }),
       ...(comparisons === undefined ? {} : { comparisons }),
@@ -596,8 +627,12 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     return workspaceRowRestriction(Boolean(deps.organization), state.organization);
   }
 
-  function effectiveRows(requested = state.sendRows): boolean {
-    return requested && !rowRestriction();
+  function rowState(grant?: boolean) {
+    return resolveRows({ restriction: rowRestriction(), grant, saved: state.sendRows });
+  }
+
+  function effectiveRows(grant?: boolean): boolean {
+    return rowState(grant).send;
   }
 
   function imageRestriction(): string | undefined {
@@ -804,6 +839,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     forget: connectionController.forget,
     chooseModel: connectionController.chooseModel,
     setSendRows,
+    setRowDefault() {},
+    confirmRows() {},
     setSendImages,
     send,
     continueReply() {
@@ -813,6 +850,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     editorChanged,
     replaceRecord,
     undo: reply.undo,
+    redo: reply.redo,
+    resolveProposedEdit: reply.resolveProposedEdit,
     retry,
     keepRowsOff: reply.keepRowsOff,
     applySuggestion: reply.applySuggestion,
