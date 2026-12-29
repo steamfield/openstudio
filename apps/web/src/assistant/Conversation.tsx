@@ -9,6 +9,7 @@ import type { RetryOptions } from './assistant-session';
 import { ReplyActivity } from './ReplyActivity';
 import { ReplyChanges } from './ReplyChanges';
 import { ReplyText } from './ReplyText';
+import { RowsNeeded } from './RowsNeeded';
 import type { Activity } from './reply-activity';
 
 /** Inputs to the transcript log, with undo availability decided by the session. */
@@ -107,6 +108,8 @@ const Entry = memo(function Entry({
   onContinue,
   undoable,
   onRetry,
+  rows,
+  onKeepRowsOff,
   onChange,
   markedChange,
   staleChange,
@@ -119,6 +122,8 @@ const Entry = memo(function Entry({
   onUndo?: () => void;
   onContinue?: () => void;
   undoable: boolean;
+  rows: ConversationProps['rows'];
+  onKeepRowsOff?: ConversationProps['onKeepRowsOff'];
   onRetry?: (options: RetryOptions) => void;
   onChange(replyId: string, index: number, change: ReplyChange): void;
   markedChange?: { replyId: string; changeIndex: number };
@@ -158,8 +163,18 @@ const Entry = memo(function Entry({
           onChange={(index, change) => onChange(entry.id, index, change)}
         />
       )}
-      {entry.status !== 'running' && (
-        <EndingNotice entry={entry} undoable={undoable} onRetry={onRetry} />
+      {entry.status === 'failed' && entry.needs === 'rows' ? (
+        <RowsNeeded
+          entry={entry}
+          rows={rows}
+          undoable={undoable}
+          onRetry={onRetry}
+          onKeepRowsOff={onKeepRowsOff}
+        />
+      ) : (
+        entry.status !== 'running' && (
+          <EndingNotice entry={entry} undoable={undoable} onRetry={onRetry} />
+        )
       )}
       {entry.status === 'running' && (
         <ReplyActivity activity={activity} label={activity?.tool ?? progress ?? 'Thinking'} />
@@ -182,6 +197,8 @@ export function Conversation({
   onUndo,
   onContinue,
   onRetry,
+  rows,
+  onKeepRowsOff,
   onChange,
   markedChange,
   staleChange,
@@ -238,8 +255,10 @@ export function Conversation({
                 undoable={undoable}
                 onUndo={undoable ? () => onUndo(entry.id) : undefined}
                 onContinue={settledLatest && entry.id === continueReplyId ? onContinue : undefined}
+                rows={rows}
+                onKeepRowsOff={onKeepRowsOff}
                 onRetry={
-                  settledLatest && entry.retryable && onRetry
+                  settledLatest && (entry.retryable || entry.needs === 'rows') && onRetry
                     ? (options) => onRetry(entry.id, options)
                     : undefined
                 }
