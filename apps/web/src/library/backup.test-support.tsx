@@ -49,3 +49,9 @@ export async function uploadProjects(studio: Studio, files: File[]) {
   expect(activate).toHaveBeenCalledOnce();
   await studio.userEvent.upload(input, files);
 }
+
+/** Chooses `files` holding a ZIP and accepts the copies a library with content asks about. */
+export async function importCopies(studio: Studio, files: File[]) {
+  await uploadProjects(studio, files);
+  await studio.getByRole('button', { name: 'Import copies', exact: true }).click();
+}

@@ -24,6 +24,7 @@ test('Back up all downloads a zip that Import projects restores as new charts', 
   await importBackupFiles(page, [
     { name: backup.name, mimeType: 'application/zip', buffer: backup.bytes },
   ]);
+  await page.getByRole('button', { name: 'Import copies', exact: true }).click();
 
   await expect(page.getByText('Just imported 2 charts', { exact: true })).toBeVisible();
   await expect(page.getByText('4 charts', { exact: true })).toBeVisible();

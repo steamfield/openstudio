@@ -107,7 +107,7 @@ test('columns scroll on their own and the action stays in view for long and spar
   await expect
     .element(action)
     .toHaveAccessibleDescription(
-      'This saves a draft. The assistant needs OpenData and a model provider. Nothing goes to the model until you press Send. You can also paste a table without connecting.',
+      'This creates an empty draft. To get rows, connect OpenData and a model provider in the assistant, press Send, then choose Use this data. Nothing goes to the model until you press Send. You can also paste a table into the draft without connecting.',
     );
   const actionTop = action.element().getBoundingClientRect().top;
   const last = studio.getByRole('option', { name: datasets[9].name, exact: true });
@@ -153,7 +153,7 @@ test('columns scroll on their own and the action stays in view for long and spar
     .element(detail.getByRole('heading', { name: 'Sparse data', exact: true }))
     .toBeVisible();
   expect(detail.element().textContent).toBe(
-    'Sparse dataFREDView on OpenDataThis saves a draft. The assistant needs OpenData and a model provider. Nothing goes to the model until you press Send. You can also paste a table without connecting.Use this dataset',
+    'Sparse dataFREDView on OpenDataThis creates an empty draft. To get rows, connect OpenData and a model provider in the assistant, press Send, then choose Use this data. Nothing goes to the model until you press Send. You can also paste a table into the draft without connecting.Use this dataset',
   );
   expectInViewport(action.element());
   expect(action.element().getBoundingClientRect().top).toBe(actionTop);
@@ -198,7 +198,7 @@ test('a create-chart failure stays beside the action while the results list is a
   const captionRect = studio
     .getByRole('region', { name: 'Dataset detail' })
     .getByText(
-      'This saves a draft. The assistant needs OpenData and a model provider. Nothing goes to the model until you press Send. You can also paste a table without connecting.',
+      'This creates an empty draft. To get rows, connect OpenData and a model provider in the assistant, press Send, then choose Use this data. Nothing goes to the model until you press Send. You can also paste a table into the draft without connecting.',
       { exact: true },
     )
     .element()

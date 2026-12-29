@@ -19,6 +19,7 @@ import { renderStudio } from '../test/studio';
 import { readThemeFile } from '../themes/theme-library';
 import {
   captureBinaryDownloads,
+  importCopies,
   jsonFile,
   sampleBackupName,
   uploadProjects,
@@ -114,7 +115,7 @@ test('a backup restored into emptied stores imports three charts and one theme a
       .map((face) => ({ weight: face.weight, status: face.status }));
   await expect.poll(loaded).toEqual([]);
 
-  await uploadProjects(studio, [
+  await importCopies(studio, [
     new File([new Uint8Array(bytes)], 'backup.zip', { type: 'application/zip' }),
   ]);
   await expect
@@ -153,7 +154,7 @@ test('theme entries still import when the separate chart store refuses a chart w
     'chart.studio.json': strToU8(serializeProject(titledChart('Refused chart'))),
     'themes/herald.theme.json': strToU8(JSON.stringify(theme)),
   });
-  await uploadProjects(studio, [new File([bytes], 'backup.zip', { type: 'application/zip' })]);
+  await importCopies(studio, [new File([bytes], 'backup.zip', { type: 'application/zip' })]);
   await expect
     .element(studio.getByRole('status').filter({ hasText: 'could not be imported' }))
     .toHaveTextContent(
@@ -306,7 +307,7 @@ test('theme quota failure imports charts but refuses the theme and its default',
       JSON.stringify({ format: 'openstudio-theme-default', version: 1, id: 'herald' }),
     ),
   });
-  await uploadProjects(studio, [new File([bytes], 'backup.zip', { type: 'application/zip' })]);
+  await importCopies(studio, [new File([bytes], 'backup.zip', { type: 'application/zip' })]);
   await expect
     .element(studio.getByRole('status').filter({ hasText: 'could not be imported' }))
     .toHaveTextContent(

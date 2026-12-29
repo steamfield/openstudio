@@ -82,6 +82,12 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
     canManage,
   } = libraryPlace(place, charts, projects, where.kind === 'server', me);
   const first = empty && !projectFailed;
+  // The unfiltered lists, so Trash, Examples and archived projects count. A failed or unfinished
+  // read counts too, since the library may hold what the ZIP would copy.
+  const inventoryKnown = charts !== null && !loadFailed && !projectFailed;
+  // A completed import can be selected again before its charts reach the refreshed list.
+  const mayHoldCopies =
+    !inventoryKnown || charts.length > 0 || projects.length > 0 || recent.addition !== null;
   const projectControls = useProjectActions({
     charts: all,
     projects,
@@ -145,6 +151,7 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
             <BackupStrip
               onBackupAll={() => void backup.backupAll()}
               onImportFiles={(files) => void backup.importFiles(files)}
+              confirmsCopies={mayHoldCopies}
               isBackingUp={backup.isBackingUp}
               isImporting={backup.isImporting}
             />

@@ -151,6 +151,7 @@ it('restores zip themes on the server, words identical themes for its host and k
   await studio.userEvent.upload(picker, [
     new File([zip], 'themes.zip', { type: 'application/zip' }),
   ]);
+  await studio.getByRole('button', { name: 'Import copies', exact: true }).click();
   await expect
     .element(studio.getByRole('status').filter({ hasText: 'Imported 1 theme.' }))
     .toHaveTextContent(`Imported 1 theme.“Ledger” is already on ${server.folder}.`);
