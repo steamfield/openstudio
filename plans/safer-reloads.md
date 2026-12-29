@@ -41,6 +41,10 @@ Investigate the Linux keyboard reorder failure after hard reload in RFC 38 C. Re
 
 First review established two real losses, one performance bottleneck, and no demonstrated MCP or wrong-row defect. The new lock takeover expectation applies only when retained text is at risk. Small OpenChart implementation is handled inline in its own repository.
 
+The initial five cancellation checks all failed on the base version. The lock-loss case needed to select the retained-text notice because a separate refusal is dismissible too. Four native Chromium checks now pass for the built browser and folder apps, including cancel, success and dismissal. The first automation attempt waited for a canceled navigation to complete. The working probe observes the browser dialog and then checks the actual page.
+
+Returning through a fresh link originally kept the file guard without a Download project button. Re-offer the held file on fresh library entries. If another final save fails, the one-file channel offers the latest failed project with its own title. Added a red then green case for each. The history message alone still does not trigger a warning.
+
 ## Follow-ups
 
 Publishing OpenChart and changing the Studio catalog require a released version.

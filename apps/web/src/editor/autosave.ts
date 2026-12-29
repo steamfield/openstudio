@@ -89,6 +89,9 @@ function reportUnsavedLeave(project: StudioProject): void {
   const existing = readAppNotice();
   if (onLibrary && !existing) openLibrary(notice, true);
   else if (!onLibrary) showAppNotice(notice);
+  // A fresh library link can restore a previous failure. The single download
+  // should offer the latest project, even when its title hasn't changed.
+  else if (existing?.download && notice.download) showAppNotice(notice);
   else if (existing && !existing.message.includes('not saved'))
     showAppNotice({
       ...existing,

@@ -277,3 +277,49 @@ test('a deletion that replaces the unsaved file stops asking before refresh', as
   await expect.element(download).not.toBeInTheDocument();
   expect(canLeave()).toBe(true);
 });
+
+test('a fresh link to the library offers the file that is still blocking reload', async () => {
+  const { studio } = await renameWithFailedSave('Unsaved project');
+  const download = studio.getByRole('button', { name: 'Download project', exact: true });
+  await backToAllCharts(studio);
+  await expect.element(download).toBeVisible();
+  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
+  await expect
+    .element(studio.getByRole('heading', { name: 'New chart', exact: true }))
+    .toBeVisible();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
+  expect(canLeave()).toBe(false);
+  await expect.element(download).toBeVisible();
+  const files = captureProjectDownload();
+  await download.click();
+  await expect.poll(() => files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(JSON.parse(await files[0].text).spec.chrome.title).toBe('Unsaved project');
+  await dismissNotice(studio);
+  expect(canLeave()).toBe(true);
+});
+
+test('returning with another failed save offers the latest file and its own title', async () => {
+  const { studio } = await renameWithFailedSave('First attempt');
+  await backToAllCharts(studio);
+  const download = studio.getByRole('button', { name: 'Download project', exact: true });
+  await expect.element(download).toBeVisible();
+  await studio.getByRole('link', { name: SAMPLE_TITLE, exact: true }).click();
+  await expect.element(documentMenu(studio, SAMPLE_TITLE)).toBeVisible();
+  await renameDocument(studio, 'Second attempt');
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
+  await backToAllCharts(studio);
+  await expect
+    .element(
+      studio.getByText('Your latest edits to Second attempt were not saved.', { exact: true }),
+    )
+    .toBeVisible();
+  const files = captureProjectDownload();
+  await download.click();
+  await expect.poll(() => files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(JSON.parse(await files[0].text).spec.chrome.title).toBe('Second attempt');
+  await dismissNotice(studio);
+  expect(canLeave()).toBe(true);
+});

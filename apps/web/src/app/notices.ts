@@ -57,10 +57,10 @@ export function readAppNotice(): AppNotice | null {
 /**
  * The notice for the library to show now. A notice posted and not yet shown wins
  * over whatever an older history entry holds, and is saved on this entry so Back
- * returns it; otherwise the current entry's notice, with its file while held.
+ * returns it. A fresh library link also needs to offer any file still blocking reload.
  */
 export function claimAppNotice(): AppNotice | null {
-  if (held && !held.claimed) {
+  if (held && (!held.claimed || (held.notice.download && !noticeInHistory()))) {
     held.claimed = true;
     writeAppNotice(held.notice);
     return held.notice;
