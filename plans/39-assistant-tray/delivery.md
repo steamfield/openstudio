@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phases 1 to 3 done and tagged `assistant-tray-phase-3` (gate: 18,479 passed). Phase 4: scaffold committed, all lanes merged, gate passed (18,560 tests), review fixes merged, second gate running. Lane 5/a is finished and waits for the phase 4 tag.
+Progress: phases 1 to 4 done and tagged `assistant-tray-phase-4` (gate: 18,571 passed). Phase 5: both lanes merged, gate and final review running. After that, the build goes to staging for a manual QA pass by an Astra agent before the merge to main.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -297,8 +297,8 @@ Lane a shares no file with lane 4/a, so it starts before the phase 4 gate. Lane 
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/steps/data/DataStep.tsx, apps/web/src/steps/data/DataOrigin.tsx, apps/web/src/steps/data/DataOrigin.browser.test.tsx, apps/web/src/opendata/SourceFacts.tsx, apps/web/src/opendata/source-facts-copy.ts, apps/web/src/opendata/source-facts-copy.test.ts, apps/web/src/assistant/DataPlanCard.tsx, apps/web/src/assistant/ReviewResult.tsx, apps/web/src/assistant/find-data-panel-plan.browser.test.tsx, apps/web/src/steps/DraftTextField.tsx, apps/web/src/steps/visualize/annotate/TextSection.tsx, apps/web/src/steps/visualize/annotate/TextSection.browser.test.tsx | RFC 39.5 E1 display, 39.6 A6 | | astra | running | deliver/assistant-tray-5a | |
-| b | S | packages/assistant/eval/, docs/, apps/site/src/content/docs/assistant/, apps/web/src/assistant/author-journey.browser.test.tsx, apps/web/src/assistant/income-journey.browser.test.tsx, apps/web/src/assistant/regional-journey.browser.test.tsx, apps/web/src/assistant/journey.test-support.tsx | product README journeys | | astra | pending | | |
+| a | M | apps/web/src/steps/data/DataStep.tsx, apps/web/src/steps/data/DataOrigin.tsx, apps/web/src/steps/data/DataOrigin.browser.test.tsx, apps/web/src/opendata/SourceFacts.tsx, apps/web/src/opendata/source-facts-copy.ts, apps/web/src/opendata/source-facts-copy.test.ts, apps/web/src/assistant/DataPlanCard.tsx, apps/web/src/assistant/ReviewResult.tsx, apps/web/src/assistant/find-data-panel-plan.browser.test.tsx, apps/web/src/steps/DraftTextField.tsx, apps/web/src/steps/visualize/annotate/TextSection.tsx, apps/web/src/steps/visualize/annotate/TextSection.browser.test.tsx | RFC 39.5 E1 display, 39.6 A6 | | astra | merged | deliver/assistant-tray-5a | |
+| b | S | packages/assistant/eval/, docs/, apps/site/src/content/docs/assistant/, apps/web/src/assistant/author-journey.browser.test.tsx, apps/web/src/assistant/income-journey.browser.test.tsx, apps/web/src/assistant/regional-journey.browser.test.tsx, apps/web/src/assistant/journey.test-support.tsx | product README journeys | | astra | merged | deliver/assistant-tray-5b | |
 
 #### Lane a brief
 
@@ -363,6 +363,8 @@ Lane a shares no file with lane 4/a, so it starts before the phase 4 gate. Lane 
 - The orchestrator looked at the panel rendered: Discard draft is now a small button inside the request field, because its own row moved the panel on the first keystroke. A new chart's first plan shows the request once and leaves out row and edit changes, which puts Use this data on screen. The comparison table's columns no longer touch.
 - 5/a: the alt text problem (A6) did not reproduce for assistant or manual edits, Undo, Redo or reopening, so it adds regression tests only.
 - Phase 4 review: three blockers and one follow-up, all fixed on `deliver/assistant-tray-4fix`. Edit request now restores a failed request's size, data, state, check and selection limits, and a failed local comparison no longer offers it. A failed read of the workspace's sharing settings ends the reply as failed with Try again instead of as stopped. A color review survives closing and reopening the panel. Sign-out clears drafts held only in memory. The orchestrator undid three of the fixes and five of the new tests failed.
+- 5/b: four crossed journeys, six provider evaluation cases and updated guides. The journeys found that “April 2020: 14.8%” was refused as an unsupported figure. The orchestrator now accepts a year after a month, and “2019 to 2022” or “2019-2022”, when the data supports the years. The guides' troubleshooting table and spend-limit advice are back, and the public data guide no longer says a waiting draft's new search makes a separate chart.
+- The user asked for a manual QA pass by an Astra agent on the staging server before the merge, without signing out of OpenData or OpenStudio.
 
 ## Follow-ups
 
