@@ -114,7 +114,7 @@ export async function assertComposerFrame(studio: Studio) {
       .getByRole('button')
       .elements()
       .map((button) => button.getAttribute('aria-label')),
-  ).toEqual(['Model: test-model', 'What is sent: no rows', 'Suggest charts', 'Send']);
+  ).toEqual(['Model: test-model', 'What is sent: no rows', 'Suggest from this request', 'Send']);
   await expect.element(composer).toHaveTextContent('Compare revenue across companiestest-model');
   const field = getComputedStyle(request.element());
   expect([
@@ -137,7 +137,7 @@ export async function assertComposerFrame(studio: Studio) {
   );
   expect(box.outlineStyle).toBe('solid');
   await studio.userEvent.tab();
-  for (const label of ['What is sent', 'Suggest charts', 'Send']) {
+  for (const label of ['What is sent', 'Suggest from this request', 'Send']) {
     await studio.userEvent.tab();
     await expect.element(studio.getByRole('tooltip')).toHaveTextContent(label);
   }
@@ -189,4 +189,12 @@ export async function findDataScenario(
   const studio = await buildFindDataChart();
   if (!state.endsWith('setup') && state !== 'waiting') await sendFindData(studio);
   return { studio, model };
+}
+
+/** Sends a brief through the composer rather than exploring the default ideas. */
+export async function suggestFromRequest(studio: Studio) {
+  await studio
+    .getByRole('textbox', { name: 'Request', exact: true })
+    .fill('Show how revenue compares across companies');
+  await studio.getByRole('button', { name: 'Suggest from this request', exact: true }).click();
 }

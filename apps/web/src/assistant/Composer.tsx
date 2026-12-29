@@ -1,8 +1,16 @@
 /** Renders the request field and the controls for sending, stopping and sharing rows. */
 
-import { type ComponentProps, type RefObject, useCallback, useEffect, useId, useRef } from 'react';
+import {
+  type ComponentProps,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { TextField as AriaTextField, ButtonContext, TextArea } from 'react-aria-components';
-import { Button, type TextAreaProps } from '../ui';
+import { Button, Dialog, type TextAreaProps } from '../ui';
 import { AssistantAction } from './AssistantAction';
 import type { Connection } from './assistant-session';
 import { ConnectionModelPicker } from './ConnectionModelPicker';
@@ -54,6 +62,7 @@ export function Composer(props: ComposerProps) {
   const selectedId = useId();
   const contextId = useId();
   const blockedId = useId();
+  const emptyId = useId();
   const description =
     [
       props.selected ? selectedId : undefined,
@@ -182,6 +191,14 @@ export function Composer(props: ComposerProps) {
           />
         )}
         <span className="flex-1" />
+        {props.running && (
+          <AssistantAction
+            name="Stop"
+            tooltip="Stop (Esc in request)"
+            icon="stop"
+            onPress={props.onStop}
+          />
+        )}
         <SentPopover
           disclosure={props.disclosure}
           openData={props.openData}
@@ -198,27 +215,23 @@ export function Composer(props: ComposerProps) {
           onImages={props.onImages}
           onPreview={props.onPreview}
         />
+        {props.onSuggest && !props.value.trim() && (
+          <span className="sr-only" id={emptyId}>
+            Enter a request to suggest charts.
+          </span>
+        )}
         {props.onSuggest && (
           <ComposerAction
-            descriptionId={props.blocked ? blockedId : undefined}
-            name={props.suggestLabel ?? 'Suggest charts'}
-            tooltip={props.blocked ?? props.suggestLabel ?? 'Suggest charts'}
+            descriptionId={props.blocked ? blockedId : !props.value.trim() ? emptyId : undefined}
+            name={props.suggestLabel ?? 'Suggest from this request'}
+            tooltip={props.blocked ?? props.suggestLabel ?? 'Suggest from this request'}
             icon="suggest"
             disabled={!canSend}
             onPress={() => {
               if (!canSend) return;
-              startedHere.current = true;
               props.onSuggest?.();
               focusRequest();
             }}
-          />
-        )}
-        {props.running && (
-          <AssistantAction
-            name="Stop"
-            tooltip="Stop (Esc in request)"
-            icon="stop"
-            onPress={props.onStop}
           />
         )}
         <ComposerAction
@@ -244,5 +257,86 @@ function ComposerAction({
     <ButtonContext.Provider value={{ 'aria-describedby': descriptionId }}>
       <AssistantAction {...props} />
     </ButtonContext.Provider>
+  );
+}
+
+/** Restores the last brief only on request, checking before replacing a newer draft. */
+export function RequestRecovery({
+  brief,
+  failed,
+  current,
+  onEdit,
+  onClear,
+  disabled,
+  focusAfterStop,
+}: {
+  brief?: string;
+  failed?: string;
+  current: string;
+  onEdit(text: string): void;
+  onClear?(): void;
+  disabled: boolean;
+  focusAfterStop: boolean;
+}) {
+  const [replace, setReplace] = useState<string>();
+  const edit = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusAfterStop && !disabled) edit.current?.focus();
+  }, [focusAfterStop, disabled]);
+  function restore(text: string) {
+    if (current && current !== text) setReplace(text);
+    else onEdit(text);
+  }
+  const text = brief ?? failed;
+  if (!text) return null;
+  return (
+    <section
+      aria-label={brief ? 'Suggestion request' : 'Failed request'}
+      className="type-body mx-3 flex max-h-32 shrink-0 flex-col gap-1 overflow-auto border-t border-line py-2"
+    >
+      {brief && (
+        <>
+          <h3 className="type-label-strong">Suggestions for</h3>
+          <p className="whitespace-pre-wrap wrap-anywhere">{brief}</p>
+        </>
+      )}
+      <div className="flex gap-2">
+        <Button ref={edit} variant="text" isDisabled={disabled} onPress={() => restore(text)}>
+          Edit request
+        </Button>
+        {brief && failed && failed !== brief && (
+          <Button variant="text" isDisabled={disabled} onPress={() => restore(failed)}>
+            Edit failed request
+          </Button>
+        )}
+        {brief && onClear && (
+          <Button variant="text" isDisabled={disabled} onPress={onClear}>
+            Clear brief
+          </Button>
+        )}
+      </div>
+      {replace && (
+        <Dialog
+          title="Replace your draft?"
+          isOpen
+          onOpenChange={() => setReplace(undefined)}
+          actions={
+            <>
+              <Button onPress={() => setReplace(undefined)}>Cancel</Button>
+              <Button
+                onPress={() => {
+                  onEdit(replace);
+                  setReplace(undefined);
+                }}
+              >
+                Replace draft
+              </Button>
+            </>
+          }
+        >
+          Your unsent text will be replaced with this request.
+        </Dialog>
+      )}
+    </section>
   );
 }

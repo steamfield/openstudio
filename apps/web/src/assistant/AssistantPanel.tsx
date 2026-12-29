@@ -17,9 +17,9 @@ import { DatasetChoice } from '../opendata/DatasetChoice';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { Button, Loading, Notice, useLoadingStage, useLoadingTransition, Working } from '../ui';
 import { AssistantFrame, AssistantPlaceholder } from './AssistantFrame';
-import { useAssistantDraft } from './assistant-draft';
+import { type AssistantDraft, changeDraft, useAssistantDraft } from './assistant-draft';
 import { CompareValues } from './CompareValues';
-import { Composer } from './Composer';
+import { Composer, RequestRecovery } from './Composer';
 import { Conversation } from './Conversation';
 import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
 import { connectedBefore, markConnected } from './connected-before';
@@ -121,7 +121,16 @@ export default function AssistantPanel({
   const previousSearch = useRef(search);
   const cancelOpenData = openData.cancel;
   const clearOpenDataStatus = openData.clearStatus;
-  const drafts = useAssistantDraft();
+  const drafts = useAssistantDraft(
+    pendingOwner,
+    editor.chartId,
+    signedOut,
+    view.findData,
+    editor.state.findDataRequest ?? editor.pendingSearch?.request,
+    view.receipt?.request.source,
+  );
+  const [offer, setOffer] = useState<AssistantDraft>();
+  const [stopFocus, setStopFocus] = useState(false);
   const { ordinary, setOrdinary: setDraft, sizeReview: reviewDraft } = drafts;
   const setReviewDraft = drafts.setSizeReview;
   const ordinaryDraft = ordinary.text;
@@ -130,7 +139,7 @@ export default function AssistantPanel({
     reviewDraft !== undefined &&
     editor.state.routeStep === 'publish' &&
     editor.state.social.enabled;
-  const remaining = useRemainingRequest(view.receipt, ordinaryDraft);
+  const remaining = useRemainingRequest(view.receipt, drafts);
   const continuation = active || sizeReview ? undefined : remaining.active;
   const editingRequest = continuation || (!active && !sizeReview && remaining.changeData);
   const draft = active
@@ -145,24 +154,32 @@ export default function AssistantPanel({
   const request = editor.state.assistantRequest;
   useEffect(() => {
     const key = request?.key ?? null;
-    if (key === appliedRequestKey.current) return;
+    if (key === appliedRequestKey.current && !drafts.blocked) return;
     appliedRequestKey.current = key;
-    if (request?.reviewSizes) {
-      setReviewDraft(request.text);
-      setRequestFocusKey(request.key);
+    if (!request || drafts.blocked) {
+      setOffer(undefined);
+      setDraft((current) => (current.checks ? { ...current, checks: undefined } : current));
       return;
     }
-    setReviewDraft(undefined);
-    if (!request) {
-      setDraft((current) => ({ ...current, checks: undefined }));
-    } else {
-      // Empty requests open and focus the panel. Leaving Find data clears its draft below.
-      if (request.text === NEXT_STEP_SUGGEST_REQUEST)
-        setDraft((current) => (current.text ? current : { text: request.text }));
-      else if (request.text) setDraft({ text: request.text, checks: request.checks });
-      setRequestFocusKey(request.key);
+    if (request.reviewSizes) {
+      setReviewDraft((current) => current ?? request.text);
+    } else if (request.text) {
+      const next = { text: request.text, checks: request.checks };
+      if (draft || ordinaryDraft || active || editingRequest || sizeReview) setOffer(next);
+      else setDraft(next);
     }
-  }, [request, setDraft, setReviewDraft]);
+    setRequestFocusKey(request.key);
+  }, [
+    request,
+    drafts.blocked,
+    draft,
+    ordinaryDraft,
+    active,
+    editingRequest,
+    sizeReview,
+    setDraft,
+    setReviewDraft,
+  ]);
   const filledFindRequest = useRef<object | null>(null);
   const waiting = active?.needs === 'send' ? active.request : undefined;
   useEffect(() => {
@@ -172,14 +189,14 @@ export default function AssistantPanel({
     }
     if (filledFindRequest.current === waiting) return;
     filledFindRequest.current = waiting;
-    session.editReview(waiting.question);
-    setReviewDraft(undefined);
+    session.editReview(drafts.review ?? waiting.question);
     setRequestFocusKey(crypto.randomUUID());
-  }, [waiting, session, setReviewDraft]);
+  }, [waiting, session, drafts.review]);
   useLayoutEffect(() => {
     const previous = previousSearch.current;
     previousSearch.current = search;
-    if (!search && !hidden) lastDataRequest.current = undefined;
+    if ((!search && !hidden) || (previous && search && previous !== search))
+      lastDataRequest.current = undefined;
     if (!previous || previous === search) return;
     cancelOpenData();
     clearOpenDataStatus();
@@ -257,10 +274,17 @@ export default function AssistantPanel({
     !view.transcript.entries.some((entry) => entry.role !== 'divider') &&
     editor.hasData &&
     sourceColumns;
-  function suggestCharts(text: string) {
+  function suggestCharts(text: string, explore = false) {
+    if (session.view().running) return;
     session.suggestCharts(text);
-    setDraft({ text: '' });
-    setReviewDraft(undefined);
+    if (!session.view().candidates?.running) return;
+    setStopFocus(false);
+    drafts.setSuggestion(text, !explore);
+    if (!explore) {
+      if (editingRequest) remaining.change('');
+      else setDraft({ text: '' });
+      setOffer(undefined);
+    }
     setRequestFocusKey(crypto.randomUUID());
   }
   useEffect(() => {
@@ -287,26 +311,41 @@ export default function AssistantPanel({
       : undefined,
     cohort: sizeReview || editingRequest ? undefined : ordinary.cohort,
   };
-  const operation = pendingOperation(view, chartRequest);
+  const operation = pendingOperation(view, false);
   const disclose = (kind: RequestOperation, text = draft.trim()) =>
     requestDisclosure({ operation: kind, view, preview: session.preview(text, context, kind) });
-  function changeDraft(text: string) {
-    setDraft((current) => (text.trim() ? { ...current, text } : { text }));
+  const entries = view.transcript.entries;
+  const answer = entries.at(-1);
+  const author = entries.at(-2);
+  const failed =
+    answer?.role === 'assistant' &&
+    ['failed', 'providerError', 'refused'].includes(answer.status) &&
+    author?.role === 'you'
+      ? author.text
+      : undefined;
+  function changeText(text: string) {
+    if (active) session.editReview(text);
+    else if (sizeReview) setReviewDraft(text);
+    else if (editingRequest) remaining.change(text);
+    else setDraft((current) => changeDraft(current, text));
   }
   function send() {
-    if (chartRequest) return suggestCharts(draft.trim());
     if (active) {
       lastDataRequest.current = draft;
       if (active.needs === 'send') session.sendFindData(draft);
       else session.reviseProposal(draft.trim());
     } else {
+      setStopFocus(false);
       session.send(draft.trim(), context);
+      if (session.view().transcript === view.transcript) return;
+      if (!view.candidates) drafts.setSuggestion(undefined);
+      setOffer(undefined);
       if (!sizeReview) {
         if (continuation) remaining.release();
         else if (remaining.changeData) remaining.change('');
         else setDraft({ text: '' });
       }
-      setReviewDraft(undefined);
+      if (sizeReview) setReviewDraft(undefined);
     }
     void bottom.scrollToBottom({ animation: 'instant' });
   }
@@ -360,10 +399,10 @@ export default function AssistantPanel({
           meter && (
             <output
               aria-live="off"
-              aria-label="Conversation usage"
+              aria-label="Usage this session"
               className="type-caption wrap-anywhere text-muted"
             >
-              {meter}
+              Usage this session · {meter}
             </output>
           )
         )
@@ -456,6 +495,21 @@ export default function AssistantPanel({
           />
         </div>
       )}
+      {showingChat && !view.readOnly && !sizeReview && (
+        <RequestRecovery
+          brief={drafts.suggestion ?? view.candidates?.request}
+          failed={failed}
+          current={draft}
+          focusAfterStop={stopFocus}
+          disabled={view.running}
+          onClear={!view.candidates ? () => drafts.setSuggestion(undefined) : undefined}
+          onEdit={(text) => {
+            if (editingRequest) remaining.change(text);
+            else setDraft({ text });
+            setRequestFocusKey(crypto.randomUUID());
+          }}
+        />
+      )}
       {!connecting &&
         !changing &&
         !active &&
@@ -469,7 +523,10 @@ export default function AssistantPanel({
               view,
               session,
               onPicked: () => setRequestFocusKey(crypto.randomUUID()),
-              onClear: () => setRequestFocusKey(crypto.randomUUID()),
+              onClear: () => {
+                drafts.setSuggestion(drafts.suggestion ?? view.candidates?.request, false);
+                setRequestFocusKey(crypto.randomUUID());
+              },
             }}
             fallback={<Loading className="p-3" label="Loading chart suggestions" layout="text" />}
           />
@@ -479,12 +536,13 @@ export default function AssistantPanel({
           suggesting={chartRequest}
           project={editor.state.history.present}
           rows={view.sendRows}
-          onSuggest={canSuggest ? () => suggestCharts(NEXT_STEP_SUGGEST_REQUEST) : undefined}
+          onSuggest={canSuggest ? () => suggestCharts(NEXT_STEP_SUGGEST_REQUEST, true) : undefined}
           blocked={blocked}
           running={view.running || !!view.findData?.running}
           onChoose={() => editor.navigate({ name: 'visualize', tab: 'chart-type' })}
           onRequest={(text, cohort) => {
-            setDraft({ text, cohort });
+            if (draft) setOffer({ text, cohort });
+            else setDraft({ text, cohort });
             setRequestFocusKey(crypto.randomUUID());
           }}
         />
@@ -614,6 +672,43 @@ export default function AssistantPanel({
           }}
         />
       )}
+      {drafts.warning && (
+        <Notice
+          tone="warning"
+          title="This draft is only in memory. Reloading or closing this tab will discard it."
+        />
+      )}
+      {showingComposer && !view.readOnly && (draft || (offer && !active)) && (
+        <div className="type-body mx-3 mb-1 flex flex-wrap gap-2">
+          {offer && !active && (
+            <>
+              <p className="max-h-16 w-full overflow-auto wrap-anywhere">{offer.text}</p>
+              <Button
+                onPress={() => {
+                  if (editingRequest) remaining.change(offer.text);
+                  else if (sizeReview) setReviewDraft(offer.text);
+                  else setDraft(offer);
+                  setOffer(undefined);
+                  setRequestFocusKey(crypto.randomUUID());
+                }}
+              >
+                Use suggestion
+              </Button>
+            </>
+          )}
+          {draft && (
+            <Button
+              variant="text"
+              onPress={() => {
+                changeText('');
+                setRequestFocusKey(crypto.randomUUID());
+              }}
+            >
+              Discard draft
+            </Button>
+          )}
+        </div>
+      )}
       {showingComposer && (
         <Composer
           panelRef={panelRef}
@@ -623,15 +718,7 @@ export default function AssistantPanel({
           value={draft}
           selected={target.label}
           onRemoveSelected={target.remove}
-          onChange={
-            active
-              ? session.editReview
-              : sizeReview
-                ? setReviewDraft
-                : editingRequest
-                  ? remaining.change
-                  : changeDraft
-          }
+          onChange={changeText}
           placeholder={
             active
               ? active.proposal
@@ -639,9 +726,11 @@ export default function AssistantPanel({
                 : 'Describe the data you need'
               : undefined
           }
-          onSuggest={canSuggest ? () => suggestCharts(draft.trim()) : undefined}
+          onSuggest={canSuggest ? () => suggestCharts(draft) : undefined}
           blocked={blocked}
-          disabled={!connected || view.readOnly || Boolean(active?.needs && !waiting)}
+          disabled={
+            drafts.blocked || !connected || view.readOnly || Boolean(active?.needs && !waiting)
+          }
           running={view.running || !!view.findData?.running}
           refocusAfterRun={!view.findData && !view.candidates}
           disclosure={requestDisclosure({ operation, view })}
@@ -650,7 +739,10 @@ export default function AssistantPanel({
           rowRestriction={view.rowRestriction}
           imageRestriction={view.imageRestriction}
           onSend={send}
-          onStop={session.stop}
+          onStop={() => {
+            setStopFocus(Boolean(view.candidates?.running));
+            session.stop();
+          }}
           rowSharing={view.rowSharing}
           onRows={session.setSendRows}
           onRowDefault={session.setRowDefault}
@@ -666,7 +758,7 @@ export default function AssistantPanel({
           disclosure={disclose(operation)}
           suggestion={canSuggest && operation !== 'suggest' ? disclose('suggest') : undefined}
           nextStep={
-            showingNextStep && canSuggest && !chartRequest && tableOf(project.spec)
+            showingNextStep && canSuggest && (chartRequest || tableOf(project.spec))
               ? disclose('suggest', NEXT_STEP_SUGGEST_REQUEST)
               : undefined
           }

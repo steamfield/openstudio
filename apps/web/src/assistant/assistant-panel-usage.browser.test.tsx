@@ -21,8 +21,8 @@ it('shows tokens between rounds and starts the meter over with a new conversatio
   ]);
   await studio.request.fill('Set a title');
   await studio.userEvent.keyboard('{Enter}');
-  const meter = studio.getByRole('status', { name: 'Conversation usage' });
-  await expect.element(meter).toHaveTextContent('143 tokens');
+  const meter = studio.getByRole('status', { name: 'Usage this session' });
+  await expect.element(meter).toHaveTextContent('Usage this session · 143 tokens');
   await expect.element(studio.log.getByText('Round 2', { exact: true })).toBeVisible();
   await studio.request.fill('Draft for later');
   await studio.userEvent.keyboard('{Escape}');
@@ -34,12 +34,12 @@ it('shows tokens between rounds and starts the meter over with a new conversatio
   await expect.element(studio.request).toHaveValue('Draft for later');
   await expect.element(studio.request).toHaveFocus();
   await studio.userEvent.keyboard('{Enter}');
-  await expect.element(meter).toHaveTextContent('170 tokens');
+  await expect.element(meter).toHaveTextContent('Usage this session · 170 tokens');
   const menu = await openProviderMenu(studio);
   await expect
     .element(menu)
     .toHaveTextContent(
-      'Custom endpointCustom endpoint, this tab onlyThis conversation150 input · 20 outputCost unavailableChange providerForget key',
+      'Custom endpointCustom endpoint, this tab onlyUsage this session150 input · 20 outputCost unavailableChange providerForget key',
     );
   await studio.userEvent.keyboard('{Escape}');
   await studio.getByRole('button', { name: 'Assistant options' }).click();
@@ -78,6 +78,6 @@ it('shows reported public data usage in the panel header', async () => {
   await sendFindData(studio);
   await expect.element(studio.getByText('Try another year.', { exact: true })).toBeVisible();
   await expect
-    .element(studio.getByRole('status', { name: 'Conversation usage' }))
-    .toHaveTextContent('804 tokens');
+    .element(studio.getByRole('status', { name: 'Usage this session' }))
+    .toHaveTextContent('Usage this session · 804 tokens');
 });

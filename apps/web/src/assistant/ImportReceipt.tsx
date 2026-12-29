@@ -1,23 +1,23 @@
 /** Shows the data boundary and keeps unfinished chart edits separate from other drafts. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button } from '../ui';
+import type { useAssistantDraft } from './assistant-draft';
 import type { Receipt } from './import-handoff';
 
-/** Edits stay in the panel and belong only to this accepted request. */
-export function useRemainingRequest(receipt: Receipt | undefined, ordinary: string) {
+/** Binds an edited continuation to the accepted source without replacing ordinary chat. */
+export function useRemainingRequest(
+  receipt: Receipt | undefined,
+  drafts: ReturnType<typeof useAssistantDraft>,
+) {
   const request = receipt?.status === 'withdrawn' ? undefined : receipt?.request;
-  const [edit, setEdit] = useState<{
-    request: Receipt['request'];
-    text: string;
-    changeData?: boolean;
-  }>();
-  const selected = request && edit?.request === request ? edit : undefined;
+  const { continuation: selected, setContinuation: setEdit } = drafts;
+  const ordinary = drafts.ordinary.text;
   const previous = request?.brief.join('\n\n') ?? '';
   const changeData = selected?.changeData === true;
   const active =
     request && !changeData && (selected || (!ordinary && !receipt?.sent)) ? request : undefined;
   const text = selected?.text ?? previous;
-  const differs = !!active && !text.includes(previous);
+  const differs = !!active && text !== previous;
   return {
     active,
     previous,
@@ -25,10 +25,10 @@ export function useRemainingRequest(receipt: Receipt | undefined, ordinary: stri
     changeData,
     differs,
     change(next: string) {
-      if (request) setEdit({ request, text: next, changeData });
+      if (request) setEdit({ id: request.source, text: next, changeData });
     },
     select(changeData: boolean) {
-      if (request) setEdit({ request, text: changeData ? text : previous, changeData });
+      if (request) setEdit({ id: request.source, text: changeData ? text : previous, changeData });
     },
     release() {
       setEdit(undefined);
@@ -83,7 +83,7 @@ export function ImportReceipt({
       )}
       {receipt.status === 'changed' && <p>The chart changed since this request.</p>}
       {receipt.status === 'restored' && <p>This request may include work already done.</p>}
-      {draft.differs && (
+      {draft.differs && !draft.text.includes(draft.previous) && (
         <Button
           isDisabled={disabled}
           onPress={() => {
@@ -100,8 +100,14 @@ export function ImportReceipt({
         <p className="type-caption whitespace-pre-wrap text-ink-2">{draft.previous}</p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button isDisabled={disabled} onPress={onEdit}>
-          {draft.active ? 'Edit' : 'Use previous request'}
+        <Button
+          isDisabled={disabled}
+          onPress={() => {
+            if (draft.differs) draft.select(false);
+            onEdit();
+          }}
+        >
+          {draft.active && !draft.differs ? 'Edit' : 'Use saved request'}
         </Button>
         <Button variant="text" isDisabled={disabled} onPress={onClear}>
           Clear

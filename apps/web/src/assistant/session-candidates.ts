@@ -15,6 +15,7 @@ import type { AssistantView, SentPreview } from './assistant-session';
 import { type CandidateBuilder, createCandidateBuilder } from './candidate-builder';
 import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
 import type { CandidatesHost } from './session-host';
+import { addUsage, type SessionUsage } from './session-usage';
 /** Shown when a suggestion run hits any of its limits; candidates never enter history, so there is nothing to undo or continue. */
 export const CANDIDATES_LIMIT_COPY =
   'The assistant reached its limit before finishing. Only the charts it finished are shown.';
@@ -42,12 +43,19 @@ function candidateTools(request: string) {
   };
 }
 
+type CandidateRun = NonNullable<AssistantView['candidates']> & { usage?: SessionUsage };
+
+/** Reads this run's totals independently of the session meter. */
+export function candidateUsage(run: CandidateRun) {
+  return run.usage;
+}
+
 /** Creates the chart-candidate controller for a chart session. */
 export function createSessionCandidates(host: CandidatesHost) {
   const { state, deps } = host;
-  let candidates: AssistantView['candidates'];
+  let candidates: CandidateRun | undefined;
   /** Replaces the given candidates fields and drops any earlier error unless `next` sets one. */
-  function updateCandidates(next: Partial<NonNullable<AssistantView['candidates']>>): void {
+  function updateCandidates(next: Partial<CandidateRun>): void {
     if (!candidates) return;
     const {
       error: _error,
@@ -178,6 +186,14 @@ export function createSessionCandidates(host: CandidatesHost) {
 
     const { mode, tools } = candidateTools(trimmed);
     let heading: { title: string; caption: string } | undefined;
+    const observed = host.observe(controller, (event) => {
+      if (!current() || controller.signal.aborted) return;
+      if (event.type === 'candidate') {
+        heading = event;
+        builder.open(event.title, event.caption);
+        updateCandidates({ building: event.title });
+      }
+    });
     void runReply({
       mode,
       client,
@@ -210,14 +226,12 @@ export function createSessionCandidates(host: CandidatesHost) {
       sendRows,
       acceptedPublicSource: state.acceptedPublicSource,
       signal: controller.signal,
-      ...host.observe(controller, (event) => {
-        if (!current() || controller.signal.aborted) return;
-        if (event.type === 'candidate') {
-          heading = event;
-          builder.open(event.title, event.caption);
-          updateCandidates({ building: event.title });
-        }
-      }),
+      ...observed,
+      onEvent(event) {
+        observed.onEvent(event);
+        if (event.type === 'usage' && current() && !controller.signal.aborted && candidates)
+          updateCandidates({ usage: addUsage(candidates.usage, event) });
+      },
     })
       .then(
         (result) => {

@@ -12,18 +12,12 @@ import { openStore } from '../store/open-store';
 import { forgetProvider, openSentOptions } from '../test/assistant';
 import { assistantChart, assistantTable } from '../test/assistant-projects';
 import { holdChartLock } from '../test/chart-lock';
+import { suggestFromRequest } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
 import { readDocument } from '../test/visualize-step';
 import { announceKeyChange } from './key-present';
 import { forgetKey } from './keys/vault';
-import {
-  CAPTIONS,
-  connect,
-  HEADING,
-  provider,
-  suggest,
-  TITLES,
-} from './new-chart-suggest.test-support';
+import { CAPTIONS, connect, HEADING, provider, TITLES } from './new-chart-suggest.test-support';
 
 const FIRST_CALLS: OperationCall[] = [
   { name: 'text.set', input: { key: 'title', text: TITLES[0] } },
@@ -49,9 +43,16 @@ it('shows the entry only with a connection, rows and an editable Data step, and 
   await connect(studio);
   const entry = studio.getByRole('region', { name: 'Assistant request' });
   await expect.element(entry).toBeVisible();
-  await expect.element(entry.getByRole('button', { name: 'Suggest charts' })).toBeDisabled();
+  await expect
+    .element(entry.getByRole('button', { name: 'Suggest from this request' }))
+    .toBeDisabled();
+  await expect
+    .element(entry.getByRole('button', { name: 'Suggest from this request' }))
+    .toHaveAccessibleDescription('Enter a request to suggest charts.');
   await studio.getByRole('textbox', { name: HEADING }).fill('   ');
-  await expect.element(entry.getByRole('button', { name: 'Suggest charts' })).toBeDisabled();
+  await expect
+    .element(entry.getByRole('button', { name: 'Suggest from this request' }))
+    .toBeDisabled();
   const options = await openSentOptions(studio);
   await expect
     .element(
@@ -72,15 +73,17 @@ it('shows the entry only with a connection, rows and an editable Data step, and 
   for (const step of ['Visualize', 'Publish']) {
     await studio.getByRole('link', { name: step, exact: true }).click();
     await expect
-      .element(studio.getByRole('button', { name: 'Suggest charts', exact: true }))
+      .element(studio.getByRole('button', { name: 'Suggest from this request', exact: true }))
       .not.toBeInTheDocument();
     await studio.getByRole('link', { name: 'Data', exact: true }).click();
-    await expect.element(entry.getByRole('button', { name: 'Suggest charts' })).toBeVisible();
+    await expect
+      .element(entry.getByRole('button', { name: 'Suggest from this request' }))
+      .toBeVisible();
   }
   await forgetProvider(studio);
   await expect.element(studio.getByRole('button', { name: 'Use an endpoint' })).toBeVisible();
   await expect
-    .element(studio.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .element(studio.getByRole('button', { name: 'Suggest from this request', exact: true }))
     .not.toBeInTheDocument();
   await connect(studio);
   await expect.element(entry).toBeVisible();
@@ -91,7 +94,7 @@ it('shows the entry only with a connection, rows and an editable Data step, and 
     .element(studio.getByText('This chart is open in another tab.', { exact: true }))
     .toBeVisible();
   await expect
-    .element(studio.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .element(studio.getByRole('button', { name: 'Suggest from this request', exact: true }))
     .not.toBeInTheDocument();
 });
 
@@ -132,7 +135,7 @@ it('removes the entry after importing a points-only map with no rows', async () 
     )
     .toBeVisible();
   await expect
-    .element(studio.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .element(studio.getByRole('button', { name: 'Suggest from this request', exact: true }))
     .not.toBeInTheDocument();
 });
 
@@ -145,7 +148,7 @@ it.each(['chart', 'table'])(
     const before = await readDocument(studio);
     await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
     await connect(studio);
-    await suggest(studio);
+    await suggestFromRequest(studio);
     const group = studio.getByRole('group', { name: 'Suggested charts' });
     await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
     expect(
@@ -203,8 +206,15 @@ it('Picks a finished suggestion while the next is still building', async () => {
   const studio = await renderStudio({ hash: '#/data', project });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  await suggest(studio);
+  await suggestFromRequest(studio);
   await network.held;
+  await expect
+    .element(studio.getByText('1 chart suggestion ready.', { exact: true }))
+    .toBeInTheDocument();
+  await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
+  await expect
+    .element(studio.getByText('This run · 390 tokens · $0.002', { exact: true }))
+    .toBeVisible();
   await expect
     .element(studio.getByRole('status', { name: 'Building Revenue trend', exact: true }))
     .toHaveTextContent('Building Revenue trend');
@@ -234,7 +244,7 @@ it('Picking mid-run stops the run', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  await suggest(studio);
+  await suggestFromRequest(studio);
   await network.held;
   const beforePick = structuredClone(network.requests);
   await studio
@@ -248,6 +258,8 @@ it('Picking mid-run stops the run', async () => {
     .not.toBeInTheDocument();
   expect(network.requests).toEqual(beforePick);
   expect(network.aborted()).toBe(true);
+  await studio.getByRole('button', { name: 'Edit request', exact: true }).click();
+  await expect.element(request).toHaveValue('Show how revenue compares across companies');
   await request.fill('Update the title');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
@@ -280,7 +292,7 @@ it('shows finished candidates during a run, stops through the composer and clear
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  await suggest(studio);
+  await suggestFromRequest(studio);
   const group = studio.getByRole('group', { name: 'Suggested charts' });
   await expect.element(group.getByRole('button', { name: TITLES[0], exact: true })).toBeEnabled();
   await expect
@@ -289,6 +301,13 @@ it('shows finished candidates during a run, stops through the composer and clear
   await expect.element(studio.getByRole('button', { name: 'Clear suggestions' })).toBeDisabled();
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
   network.release();
+  const edit = studio.getByRole('button', { name: 'Edit request', exact: true });
+  await expect.element(edit).toHaveFocus();
+  await edit.click();
+  await expect
+    .element(studio.getByRole('textbox', { name: HEADING }))
+    .toHaveValue('Show how revenue compares across companies');
+  await studio.getByRole('button', { name: 'Discard draft', exact: true }).click();
   await expect.element(group.getByRole('button', { name: TITLES[0], exact: true })).toBeEnabled();
   await expect
     .element(studio.getByRole('status', { name: 'Building Revenue trend', exact: true }))
@@ -310,7 +329,7 @@ it('shows finished candidates during a run, stops through the composer and clear
     .element(
       studio
         .getByRole('region', { name: 'Assistant request', exact: true })
-        .getByRole('button', { name: 'Suggest charts' }),
+        .getByRole('button', { name: 'Suggest from this request' }),
     )
     .toBeDisabled();
 });

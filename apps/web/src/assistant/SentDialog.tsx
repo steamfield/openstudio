@@ -18,8 +18,10 @@ export function SentDialog({
   const [action, setAction] = useState('send');
   const choices = [
     { value: 'send', label: 'Send', request: disclosure },
-    ...(suggestion ? [{ value: 'suggest', label: 'Suggest charts', request: suggestion }] : []),
-    ...(nextStep ? [{ value: 'quick', label: 'Next step', request: nextStep }] : []),
+    ...(suggestion
+      ? [{ value: 'suggest', label: 'Suggest from this request', request: suggestion }]
+      : []),
+    ...(nextStep ? [{ value: 'quick', label: 'Explore chart ideas', request: nextStep }] : []),
   ];
   const selected = choices.find((choice) => choice.value === action) ?? choices[0];
   const { provider } = selected.request;
