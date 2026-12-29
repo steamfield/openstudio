@@ -141,7 +141,8 @@ test('the process migrates with WAL and removes member credentials and agent tok
     {
       error: {
         code: 'signed_out',
-        message: 'Signed out. Sign in again to save.',
+        message:
+          'Check the bearer token in your MCP client. You can create a new one under Agent tokens in OpenStudio.',
         requestId: 'removed-agent',
       },
     },

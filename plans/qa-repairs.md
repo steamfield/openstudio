@@ -102,6 +102,8 @@ Fix review. The publish test and the project refresh guard held. Both new draft 
 
 Large-list checks. Linux reproduced an initial render stall even with one worker. A Chromium CPU profile spent 17.9 seconds in OpenChart's shapedWidth, measuring numeric SVG labels again after a restyle. Keep the 1,200 distinct bars and the full order, dialog, focus and Undo assertions. Use letter-coded districts and a rate with a bounded number of labels to separate sorting from numeric text shaping. Forcing the hidden panel to mount and ignoring the reordered list each failed its case. Both cases passed separately and five times together on Linux.
 
+The full gate passed ten of twelve jobs on 4cf75659. Four assertions exposed an extra unsaved-cell warning alongside the existing repeat-category recovery. Let an operation that already holds the refused edit for retry keep it. The accounts process test for removed credentials also needed the MCP sentence. The 70 affected browser cases and the process test then passed, as did lint and both typechecks.
+
 ## Follow-ups
 
 Explicitly choosing Bar for a very large table of unique numeric labels can still be slow in OpenChart 10.0.0. The automatic suggestion already chooses Table above 50 categories. The sorting fixture change does not speed up the renderer.

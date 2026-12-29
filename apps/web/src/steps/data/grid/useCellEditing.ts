@@ -142,8 +142,10 @@ export function useCellEditing(props: DataGridProps, leaveGrid: () => void) {
       return false;
     }
     if (!result.ok) {
-      keepDraft(edit, commandDeps);
       reportOperationFailure(commandDeps, call, result);
+      // A repeat fix or a layout reset already holds the edit and can apply it in one step.
+      const { notice } = commandDeps.getState();
+      if (!notice?.repeats?.retry && !notice?.socialLoss) keepDraft(edit, commandDeps);
     }
     setDraft(null);
     return true;
