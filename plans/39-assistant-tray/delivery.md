@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phases 1 and 2 done and tagged `assistant-tray-phase-2` (gate: 18,372 passed). Phase 3: scaffold committed, four lanes running.
+Progress: phases 1 and 2 done and tagged `assistant-tray-phase-2` (gate: 18,372 passed). Phase 3: scaffold committed, 3/d merged, three lanes running.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -275,6 +275,8 @@ Depends on: phase 4
 - Phase 2 review: four blockers (Suggest charts sends rows when the workspace policy can't be read; discarding a new draft's first data request leaves the draft waiting; turning rows off restores an outdated reply to the model's history; a request sent from a review with a changed source does nothing) and one follow-up (Share once is offered when the policy is unavailable). All five accepted and sent back on `deliver/assistant-tray-2fix`.
 - Phase 2 fixes merged. A source-cell edit removes the chart's OpenData query, so sending from that review states the reason instead of offering a replacement; the replacement applies when an Undo brings an earlier query back. Losing workspace access or leaving the chart keeps a resumable search; Discard, New conversation, sign-out and a changed account clear it. `reply-history.ts` now owns both model histories.
 - Phase 2 gate after the fixes: 18,372 passed, 0 failed.
+- Phase 3 scaffold: `050c4fb1`. The record parser drops a malformed continuation and keeps the transcript.
+- 3/d: the choice preselects the same groups and needs Fill request, so nothing is sent or replaced by opening it. When the groups can't be listed, it asks the author to describe the scope. For lane 3/a's merge: keep `scope` and `changedCohort` when acceptance finds drift, and drop the chosen cohort when the draft is emptied.
 
 ## Follow-ups
 

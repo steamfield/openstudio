@@ -490,6 +490,13 @@ it('a revision missing a mapped column explains the refusal and keeps the origin
     status: 'refused',
     reason: 'Map the replacement fields: Rent.',
     options: [],
+    scope: [
+      '9 states now, 1 in this result.',
+      '9 rows now, 1 in this result.',
+      'No dates now, 2024 in this result.',
+      'Measure changed from Rent to none.',
+      'Units not reported.',
+    ],
   });
   expect(editor.commandDeps.getState().history).toEqual(before);
 });
