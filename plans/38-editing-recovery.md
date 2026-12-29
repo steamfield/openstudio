@@ -1,14 +1,14 @@
 # 38 · Editing recovery and large charts
 
-Draft for review, 29 December 2026. [Technical RFC and reproduction steps](technical/38-editing-recovery.md) · [Original QA repairs](archive/qa-repairs.md)
+Independently reviewed 29 December 2026. [Technical RFC and reproduction steps](technical/38-editing-recovery.md) · [Original QA repairs](archive/qa-repairs.md)
 
-An author should be able to recover an interrupted edit without replacing someone else's work. An author who deliberately chooses Bar for a large table should still be able to interact with the editor.
+## Two independent changes
 
-Before building anything, measure how often the reported failure can be triggered, what the author stands to lose, and which workaround already works. Start with the smallest intervention that addresses a reproduced problem. An isolated fix that reuses an existing path can earn its place with a concrete reproduction, a regression check and evidence that its ongoing cost is low. A new copy of user data needs a stronger case.
+1. **Make saved numeric Bar charts responsive on reload.** A 1,200-row income chart took about 86 seconds before Refine responded on Linux. Reusing the SVG that measures labels brought that down to about five seconds in a diagnostic build. Fix this in OpenChart, verify correct widths and cleanup, then upgrade OpenStudio. Investigate keyboard drag after reload on Linux separately.
+2. **Keep warning while unsaved work is still at risk.** An interrupted cell can leave its text in a notice after the input closes. A final chart save can still be pending after the library opens. A failed save can leave a project download held only in this tab. In each case a reload can discard work without warning. Canceling reload should let the author copy, download or finish saving. Stop prompting when there is nothing left to lose.
 
-- For rejected cell text, test whether a warning survives a reload and whether a warning before leaving would be enough.
-- For a committed change, distinguish losing an acknowledged save from leaving during an outage or a pending save. The [first-edit experiment](technical/38-editing-recovery.md#what-does-changing-save-timing-cost) preserved six isolated edits with one extra write per rapid burst, using the existing writer. Require evidence of additional recovery value before keeping a second copy.
-- For a slow chart, measure the real editor with numeric labels as well as the rendering engine. Preserve typography and keyboard ordering.
-- For the grid timing question and MCP results, establish whether any user operation actually fails. Scope changes to demonstrated failures.
+## What the evidence rules out for now
 
-This proposal leaves the assistant, publishing, the saved chart format and the default chart suggestion alone. The earlier three-to-five-day estimate is withdrawn. The [decision criteria](technical/38-editing-recovery.md#when-would-a-second-copy-pay-for-itself) require separate evidence for each deployment before estimating a recovery feature.
+No edit observed as Saved was lost. Keep the existing save delay. The [timing experiments](technical/38-editing-recovery.md#what-does-changing-save-timing-cost) reduced risk for isolated edits but increased writes and did not address the library handoff. Reconsider [persistent recovery](technical/38-editing-recovery.md#when-would-a-second-copy-pay-for-itself) only if it recovers meaningful work beyond the simpler safeguards.
+
+Keep both wrong-row protections. The reviewer could only trigger the wrong value with a guard removed and synthetic events. No MCP baseline failure involved an actual OpenStudio tool. Clarify the test coverage without changing the protocol.

@@ -281,6 +281,15 @@ new failures and resolved entries. The suite includes fixture tools and optional
 capabilities this application does not implement, so a matched baseline means no
 change from the recorded failures. It does not mean full protocol conformance.
 
+The December 2026 review classified all 70 checks on 2026-07-28 and 26 on
+2025-11-25. Some require fixture tools such as `test_simple_text` or
+`slow_compute`. Others exercise optional features such as prompts, resources,
+logging or tasks, or report that a fixture was missing. None exercised a
+real OpenStudio tool. For evidence that a client can list and call tools,
+run [the transport cases](../tests/mcp/stateless-transport.test.ts) and
+[the chart read cases](../tests/mcp/chart-tools-read.test.ts) alongside
+conformance. Investigate changes to either list before updating the baseline.
+
 Keep formatted reports under 6,000 characters, writes under 8,000 characters
 plus at most one image, and errors under 2,000 characters on the fixture set.
 PNG pictures always have a long edge of at most 1,568 px, including when
