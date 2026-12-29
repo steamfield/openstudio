@@ -3,7 +3,9 @@
 import { chartOf } from '@openstudio/core/spec-kind';
 import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { describe, expect, test } from 'vitest';
-import { choose, goToStep, goToTab, importData } from '../../../test/data-step';
+import { parseAppRoute } from '../../../app/routes';
+import { holdChartLock } from '../../../test/chart-lock';
+import { choose, columnButton, goToStep, goToTab, importData } from '../../../test/data-step';
 import { recipeSteps } from '../../../test/recipe-controls';
 import { renderStudio } from '../../../test/studio';
 import { companies, values, wide } from '../../../test/values-picker';
@@ -39,6 +41,163 @@ test('Refine names the plotted value and offers the other year for comparison', 
       'Utah, 2024: 93.4k',
     ]);
   await expect.element(single).not.toBeInTheDocument();
+});
+
+const rides = 'Month,Bus,Rail\nJan,120,80\nFeb,140,95';
+const compareRides = 'Compare Bus and Rail in Grouped column';
+
+/** Reads every plotted month, including each series name when grouped. */
+function monthBars(studio: Studio) {
+  return preview(studio)
+    .getByLabelText(/^(Jan|Feb)[,:]/)
+    .elements()
+    .map((bar) => bar.getAttribute('aria-label'))
+    .sort();
+}
+
+/** Imports `rows`, which open as columns, and goes to Refine through the step link. */
+async function refineColumns(rows: string) {
+  const studio = await renderStudio();
+  await importData(studio, rows);
+  await goToTab(studio, 'Chart type');
+  await studio
+    .getByRole('grid', { name: 'Columns', exact: true })
+    .getByRole('row', { name: 'Column', exact: true })
+    .click();
+  await goToTab(studio, 'Refine');
+  await expect
+    .element(studio.getByRole('heading').getByRole('button', { name: /^Bars Spacing/ }))
+    .toBeVisible();
+  return studio;
+}
+
+/** Refine's line naming a plotted column, whichever one it names. */
+function showing(studio: Studio) {
+  return studio.getByRole('tabpanel').getByText(/^Showing /);
+}
+
+describe('the plotted value in Refine', () => {
+  test('the Visualize step link reaches the plotted value on both tabs, following a change from Bus to Rail', async () => {
+    const studio = await renderStudio();
+    await importData(studio, rides);
+    await goToStep(studio, 'Visualize');
+    // A new chart opens on Chart type, where Values and the comparison say the same thing.
+    await expect.element(values(studio)).toHaveTextContent('Bus');
+    await expect
+      .element(studio.getByRole('button', { name: /^Compare Bus and Rail in / }))
+      .toBeVisible();
+    await goToTab(studio, 'Refine');
+    await expect.element(showing(studio)).toMatchTextContent(/^Showing Bus$/);
+    await goToTab(studio, 'Chart type');
+    await choose(studio, 'Values', 'Rail');
+    await goToTab(studio, 'Refine');
+    await expect.element(showing(studio)).toMatchTextContent(/^Showing Rail$/);
+    // The step link returns to the tab the author left, Refine.
+    await goToStep(studio, 'Data');
+    await goToStep(studio, 'Visualize');
+    await expect.element(showing(studio)).toMatchTextContent(/^Showing Rail$/);
+  });
+
+  test('comparing Bus with Rail from Refine draws both as columns and Undo names Bus again', async () => {
+    const studio = await refineColumns(rides);
+    const before = await readDocument(studio);
+    await expect.element(showing(studio)).toMatchTextContent(/^Showing Bus$/);
+    await studio.getByRole('button', { name: compareRides, exact: true }).click();
+    await expect
+      .poll(() => monthBars(studio))
+      .toEqual(['Feb, Bus: 140', 'Feb, Rail: 95', 'Jan, Bus: 120', 'Jan, Rail: 80']);
+    await expect.element(showing(studio)).not.toBeInTheDocument();
+    await expect.element(studio.getByRole('button', { name: /^Compare / })).not.toBeInTheDocument();
+    const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+    await expect.element(undo).toHaveAccessibleDescription('Change chart type to Grouped column');
+    await undo.click();
+    await expect.element(showing(studio)).toMatchTextContent(/^Showing Bus$/);
+    expect(await readDocument(studio)).toEqual(before);
+  });
+
+  test('with three measures Refine lets the author pick the one to compare', async () => {
+    const studio = await refineColumns('Month,Bus,Rail,Ferry\nJan,120,80,7\nFeb,140,95,9');
+    await expect.element(showing(studio)).toMatchTextContent(/^Showing Bus$/);
+    await expect
+      .element(studio.getByRole('button', { name: /^Compare .+ in / }))
+      .not.toBeInTheDocument();
+    await studio.getByRole('button', { name: /Compare with$/ }).click();
+    const options = studio.getByRole('listbox').getByRole('option');
+    await expect.element(options).toHaveLength(2);
+    expect(options.elements().map((option) => option.textContent)).toEqual(['Rail', 'Ferry']);
+    await options.nth(1).click();
+    await expect
+      .poll(() => monthBars(studio))
+      .toEqual(['Feb, Bus: 140', 'Feb, Ferry: 9', 'Jan, Bus: 120', 'Jan, Ferry: 7']);
+  });
+
+  test('one measure beside a text column gets no plotted value line or comparison', async () => {
+    const studio = await refineColumns('Month,Bus,Note\nJan,120,snow\nFeb,140,clear');
+    await expect.poll(() => monthBars(studio)).toEqual(['Feb: 140', 'Jan: 120']);
+    await expect.element(showing(studio)).not.toBeInTheDocument();
+    await expect
+      .element(studio.getByRole('button', { name: /^Compare |Compare with$/ }))
+      .not.toBeInTheDocument();
+  });
+
+  test('hiding Rail in Data removes the comparison from Refine', async () => {
+    const studio = await refineColumns(rides);
+    const button = studio.getByRole('button', { name: compareRides, exact: true });
+    await expect.element(button).toBeVisible();
+    await goToStep(studio, 'Data');
+    await columnButton(studio.getByRole('region', { name: 'Data editor' }), 'Rail').click();
+    await studio.getByRole('menuitem', { name: 'Hide', exact: true }).click();
+    await goToTab(studio, 'Refine');
+    await expect
+      .element(studio.getByRole('heading').getByRole('button', { name: /^Bars Spacing/ }))
+      .toBeVisible();
+    await expect.element(button).not.toBeInTheDocument();
+    await expect.element(showing(studio)).not.toBeInTheDocument();
+  });
+
+  test('switching to Line removes the plotted value line and comparison', async () => {
+    const studio = await refineColumns(rides);
+    await expect.element(showing(studio)).toMatchTextContent(/^Showing Bus$/);
+    await goToTab(studio, 'Chart type');
+    await studio
+      .getByRole('grid', { name: 'Lines and areas', exact: true })
+      .getByRole('row', { name: 'Line', exact: true })
+      .click();
+    await goToTab(studio, 'Refine');
+    await expect
+      .element(studio.getByRole('heading').getByRole('button', { name: /^Lines / }))
+      .toBeVisible();
+    await expect.element(showing(studio)).not.toBeInTheDocument();
+    await expect.element(studio.getByRole('button', { name: /^Compare / })).not.toBeInTheDocument();
+  });
+
+  test('confirming a comparison after another tab took over changes nothing and says why', async () => {
+    const studio = await refineColumns(rides);
+    await studio
+      .getByRole('radiogroup', { name: 'Color by', exact: true })
+      .getByText('Highlight', { exact: true })
+      .click();
+    await choose(studio, 'Highlighted bar', 'Feb');
+    await studio.getByRole('button', { name: compareRides, exact: true }).click();
+    const dialog = studio.getByRole('dialog', { name: 'Switch to Grouped column?' });
+    await expect.element(dialog).toBeVisible();
+    const route = parseAppRoute(location.hash);
+    if (route.name !== 'chart') throw new Error('Expected an open chart.');
+    await holdChartLock(route.id, true);
+    await expect
+      .element(studio.getByText('This chart is open in another tab.', { exact: true }))
+      .toBeInTheDocument();
+    await dialog.getByRole('button', { name: 'Use Grouped column', exact: true }).click();
+    await expect
+      .element(
+        studio.getByText('This chart is open in another tab. Take over to edit here.', {
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    // A highlight colors by month, so each bar also names its month as the series.
+    await expect.poll(() => monthBars(studio)).toEqual(['Feb, Feb: 140', 'Jan, Jan: 120']);
+  });
 });
 
 test('comparing two years draws both values by State and Undo restores the chosen Bar value', async () => {
