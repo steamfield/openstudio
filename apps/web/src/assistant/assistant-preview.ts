@@ -28,7 +28,7 @@ import { optionalChartRef } from '../shared/optional-chart-ref';
 import { REVISION_PRIVACY_COPY } from './assistant-copy';
 import type { Connection, SendContext, SentPreview } from './assistant-session';
 import { outputCeiling } from './model-choice';
-import { chatMode } from './open-data-revision';
+import { replyMode } from './open-data-revision';
 
 /** Inputs needed to build the "See what is sent" preview without any API key. */
 export interface PreviewRequest {
@@ -63,8 +63,13 @@ export function buildTurnMessage(
     ...(context?.checks === undefined ? {} : { checks: context.checks }),
   });
   const rendered = renderContext(built);
+  const accepted = context?.continuation
+    ? `\n\nThe data change is complete: ${context.continuation.rows} rows and ${context.continuation.columns} columns are in the chart. Edit the chart with them.`
+    : '';
   const trimmed = request.trim();
-  const text = trimmed ? `${rendered}\n\nAuthor request:\n${trimmed}` : rendered;
+  const text = trimmed
+    ? `${rendered}${accepted}\n\nAuthor request:\n${trimmed}`
+    : rendered + accepted;
   return { built, text };
 }
 
@@ -84,7 +89,7 @@ function wireBody(
   model: string,
   nativeMessages: readonly NativeMessage[],
   text: string,
-  mode: ReturnType<typeof chatMode>,
+  mode: ReturnType<typeof replyMode>,
   { tools = editorAssistantTools(), renderChart }: PreviewRequest,
   maxOutputTokens?: number,
 ): Record<string, unknown> {
@@ -182,7 +187,7 @@ export function buildSentPreview(input: PreviewRequest): SentPreview {
       label: 'Chart images',
       text: 'The model can request a PNG or SVG during this reply, including visible labels and values.',
     });
-  const mode = chatMode(input.project);
+  const mode = replyMode(input.project, input.context);
   if (mode === 'opendata-edit')
     parts.push({
       label: 'OpenData',

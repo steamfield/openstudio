@@ -36,6 +36,8 @@ export type TranscriptEntry =
       retryable?: boolean;
       /** What the request needs from the author before it can be finished. */
       needs?: 'rows';
+      /** Marks an answer calculated in the browser and never sent. Its values are not saved. */
+      comparison?: 'local';
     }
   | { role: 'divider'; id: string; text: string };
 

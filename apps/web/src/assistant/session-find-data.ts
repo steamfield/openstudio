@@ -29,7 +29,7 @@ import { reviewCopy, reviewSummary } from './data-review-copy';
 import { createFindDataRun } from './find-data-run';
 import { forgetOpenDataKey, getOpenDataKey, KeyStorageError } from './keys/vault';
 import { loadReviewMap, reviewProposal, revisionRequest } from './open-data-revision';
-import type { FindDataHost } from './session-host';
+import type { DataRevision, FindDataHost } from './session-host';
 
 type ReviewMessage = (text: string) => void;
 
@@ -77,14 +77,29 @@ export function createSessionFindData(host: FindDataHost) {
     }
     reviewMessage?.(reviewCopy.discarded);
     reset();
-    if (next.revision) reviseData(next.question, undefined, message);
+    if (next.revision) reviseData(next.question, undefined, message, next);
     else findData(next);
     host.notify();
   }
 
-  function reviseData(question: string, resume?: FindDataRequest, message?: ReviewMessage) {
+  function startRevision({ question, brief, cohort }: DataRevision, message: ReviewMessage) {
+    reviseData(question, undefined, message, { brief, cohort });
+  }
+
+  function reviseData(
+    question: string,
+    resume?: FindDataRequest,
+    message?: ReviewMessage,
+    author: Pick<FindDataRequest, 'brief' | 'cohort'> = {},
+  ) {
     const { history, access } = deps.commands.getState();
-    const request = revisionRequest(history.present, question);
+    const revised = revisionRequest(history.present, question);
+    const { brief, cohort } = resume ?? author;
+    const request = revised && {
+      ...revised,
+      ...(brief && { brief }),
+      ...(cohort && { cohort }),
+    };
     if (state.disposed || state.running) return;
     if (!request) {
       message?.(reviewCopy.noQuery);
@@ -262,7 +277,7 @@ export function createSessionFindData(host: FindDataHost) {
     )
       return;
     if (base && !sameChart(base, project()) && !sameSource(base, project())) {
-      if (revision) reviseData(revision);
+      if (revision) reviseData(revision, undefined, undefined, findDataView.request);
       return;
     }
     const started = project();
@@ -444,7 +459,12 @@ export function createSessionFindData(host: FindDataHost) {
     plannedFor = target();
     plan = failure
       ? { status: 'refused', reason: failure, options: [], recheck: true }
-      : reviewProposal(base, proposal, !!findDataView.request.revision);
+      : reviewProposal(
+          base,
+          proposal,
+          !!findDataView.request.revision,
+          findDataView.request.cohort,
+        );
     reviewMessage?.(reviewSummary(plan));
     updateFindData({
       proposal,
@@ -511,7 +531,12 @@ export function createSessionFindData(host: FindDataHost) {
     }
     const choice = approvedOption(pending.review, option, approved);
     if (!choice) return false;
-    const fresh = reviewProposal(project(), pending.proposal, !!pending.request.revision);
+    const fresh = reviewProposal(
+      project(),
+      pending.proposal,
+      !!pending.request.revision,
+      pending.request.cohort,
+    );
     const match = fresh.options.find((item) => item.route === choice.route);
     if (!match || match.signature !== choice.signature || fresh.reason !== pending.review.reason)
       return refuse(!match && fresh.reason ? fresh.reason : reviewCopy.changed);
@@ -523,6 +548,18 @@ export function createSessionFindData(host: FindDataHost) {
     if (!applied.ok) return refuse(applied.message);
     host.proposalImported();
     return true;
+  }
+
+  /** What Send would transmit from the open search or review. */
+  function preview(text: string) {
+    if (!findDataView) return { parts: [] };
+    const { request, needs } = findDataView;
+    const fresh = needs === 'send';
+    const run =
+      !fresh && findDataRun && runDestination === target()
+        ? findDataRun
+        : createFindDataRun(fresh ? { ...request, question: text.trim() } : request);
+    return run.preview(state.connection, project(), fresh ? undefined : text.trim());
   }
 
   function reset() {
@@ -590,7 +627,8 @@ export function createSessionFindData(host: FindDataHost) {
     openDataDisconnected,
     stopPending,
     editorChanged,
-    reviseData,
+    startRevision,
+    preview,
     cancelRevision,
     reviewContextChanged,
     hideReview,

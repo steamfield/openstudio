@@ -1,15 +1,17 @@
 /** Shows the session's next request preview without credentials. */
 
 import { Button, CodeBlock, Dialog } from '../ui';
-import type { SentPreview } from './assistant-session';
+import type { RequestDisclosure } from './request-disclosure';
 
 /** Renders the human-readable context and exact provider body when one is available. */
 export function SentDialog({
-  preview,
+  disclosure,
   provider,
   onClose,
 }: {
-  preview: SentPreview;
+  disclosure: RequestDisclosure;
+  /** The other request on offer, when Suggest is available beside Send. */
+  suggestion?: RequestDisclosure;
   provider?: string;
   onClose(): void;
 }) {
@@ -25,7 +27,7 @@ export function SentDialog({
         .
       </p>
       <dl className="border-b border-line">
-        {preview.parts.map((part) => (
+        {disclosure.parts.map((part) => (
           <div
             key={part.label}
             className="grid grid-cols-[--spacing(20)_minmax(0,1fr)] gap-3 border-t border-line py-2"
@@ -35,10 +37,10 @@ export function SentDialog({
           </div>
         ))}
       </dl>
-      {preview.body === undefined ? (
+      {disclosure.body === undefined ? (
         <p>Connect a provider to see the request body.</p>
       ) : (
-        <CodeBlock title="Request body" code={preview.body} language="json" />
+        <CodeBlock title="Request body" code={disclosure.body} language="json" />
       )}
     </Dialog>
   );

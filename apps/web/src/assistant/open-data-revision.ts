@@ -13,8 +13,10 @@ import { replacementTargets } from '@openstudio/core/replace-source';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { ensureGeography } from '../charts/geography';
 import { OPERATION_CONTEXT } from '../editor/commands/run-operation';
-import type { FindDataRequest } from '../opendata/request';
+import type { FindDataRequest, FixedCohort } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
+import type { SendContext } from './assistant-session';
+import { cohortProblem, scopeNotes } from './cohort';
 import { type DataReview, reviewedPlan } from './data-review';
 
 /** A view or a join can have a different first table from the dataset credited by the plan. */
@@ -28,6 +30,11 @@ function revisionDataset(project: StudioProject) {
 /** Only charts backed by a public dataset offer a handoff to the data assistant. */
 export function chatMode(project: StudioProject) {
   return revisionDataset(project) ? 'opendata-edit' : 'edit';
+}
+
+/** A continuation finishes accepted data, so its reply can't ask for more. */
+export function replyMode(project: StudioProject, context?: SendContext) {
+  return context?.continuation ? 'edit' : chatMode(project);
 }
 
 /** Rebuilds the selected dataset from the current project, including after reopening a chart. */
@@ -115,10 +122,16 @@ export function reviewProposal(
   project: StudioProject,
   proposal: ProposedData,
   revision: boolean,
+  cohort?: FixedCohort,
 ): DataReview {
   try {
+    const scope = scopeNotes(project, proposal.imported);
+    const problem = cohortProblem(project, proposal.imported, cohort);
+    if (problem)
+      return { status: 'refused', reason: problem, options: [], scope, changedCohort: true };
     const plan = planImport(project, proposalCall(project, proposal, revision), OPERATION_CONTEXT);
-    return reviewedPlan(plan, previewImport);
+    const review = reviewedPlan(plan, previewImport);
+    return scope.length ? { ...review, scope } : review;
   } catch (cause) {
     console.error('Could not review the import.', {
       errorClass: cause instanceof Error ? cause.name : typeof cause,

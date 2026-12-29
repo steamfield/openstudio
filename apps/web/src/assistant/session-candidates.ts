@@ -11,7 +11,7 @@ import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import { runOperations } from '../editor/commands/run-operation';
 import { endingCopy, ROWS_NEEDED } from './assistant-copy';
 import { buildTurnMessage } from './assistant-preview';
-import type { AssistantView } from './assistant-session';
+import type { AssistantView, SentPreview } from './assistant-session';
 import { type CandidateBuilder, createCandidateBuilder } from './candidate-builder';
 import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
 import type { CandidatesHost } from './session-host';
@@ -284,8 +284,14 @@ export function createSessionCandidates(host: CandidatesHost) {
     updateCandidates({});
   }
 
+  /** The first request a suggestion run would send for `request`. */
+  function preview(_request: string): SentPreview {
+    return { parts: [] };
+  }
+
   return {
     suggestCharts,
+    preview,
     pickCandidate,
     dismissCandidateError,
     clearCandidates,

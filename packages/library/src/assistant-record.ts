@@ -10,6 +10,21 @@ import type { AcceptedPublicSource } from '@openstudio/core/opendata/accepted-so
 import type { OperationName } from '@openstudio/core/operations/types';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 
+/** Most author messages one unfinished request keeps. */
+export const CONTINUATION_MESSAGES = 20;
+/** Most characters those messages hold together. */
+export const CONTINUATION_CHARACTERS = 20_000;
+
+/** The part of a request still to do after its data was accepted. */
+export interface AssistantContinuation {
+  /** The author's submitted or confirmed messages, oldest first. */
+  brief: string[];
+  /** Fingerprint of the source the request was accepted for. */
+  source: string;
+  rows: number;
+  columns: number;
+}
+
 /** A chart's sharing permissions and conversation, excluded from portable project output. */
 export interface AssistantRecord {
   /** The chart's "Send rows for this chart" switch. */
@@ -22,6 +37,8 @@ export interface AssistantRecord {
   sendImages?: boolean;
   /** The OpenData source this member accepted. It stays in their record and is never sent. */
   acceptedPublicSource?: AcceptedPublicSource;
+  /** The request to finish after a data change. */
+  continuation?: AssistantContinuation;
   /** The conversation shown in the assistant panel. */
   transcript: Transcript;
 }
@@ -73,6 +90,28 @@ function acceptedPublicSource(value: unknown): AcceptedPublicSource {
   };
 }
 
+/** An unreadable continuation is dropped, so it never costs the author the conversation. */
+function continuation(value: unknown): AssistantContinuation | undefined {
+  if (!isPlainObject(value) || !Array.isArray(value.brief)) return;
+  const { source, rows, columns } = value;
+  const brief = value.brief.filter((message) => typeof message === 'string');
+  if (
+    brief.length !== value.brief.length ||
+    brief.length === 0 ||
+    brief.length > CONTINUATION_MESSAGES ||
+    brief.join('').length > CONTINUATION_CHARACTERS ||
+    typeof source !== 'string' ||
+    !isCount(rows) ||
+    !isCount(columns)
+  )
+    return;
+  return { brief, source, rows, columns };
+}
+
+function isCount(value: unknown): value is number {
+  return Number.isSafeInteger(value) && Number(value) >= 0;
+}
+
 function isOperationName(value: string): value is OperationName {
   return /^[^.\s]+\.[^.\s]+$/.test(value);
 }
@@ -116,6 +155,8 @@ function entry(value: unknown, index: number): TranscriptEntry {
     );
   if (item.needs !== undefined && item.needs !== 'rows')
     throw new AssistantRecordError(`The assistant "${field}.needs" field must be rows.`);
+  if (item.comparison !== undefined && item.comparison !== 'local')
+    throw new AssistantRecordError(`The assistant "${field}.comparison" field must be local.`);
   return {
     role: item.role,
     id,
@@ -126,6 +167,7 @@ function entry(value: unknown, index: number): TranscriptEntry {
     ...(detail === undefined ? {} : { detail }),
     ...(item.retryable === true ? { retryable: true } : {}),
     ...(item.needs === undefined ? {} : { needs: item.needs }),
+    ...(item.comparison === undefined ? {} : { comparison: item.comparison }),
   };
 }
 
@@ -143,12 +185,14 @@ export function parseAssistantRecord(value: unknown): AssistantRecord {
   const transcript = object(record.transcript, 'transcript');
   if (!Array.isArray(transcript.entries))
     throw new AssistantRecordError('The assistant "transcript.entries" field must be a list.');
+  const unfinished = continuation(record.continuation);
   return {
     sendRows: record.sendRows,
     ...(record.sendImages === true ? { sendImages: true } : {}),
     ...(record.acceptedPublicSource === undefined
       ? {}
       : { acceptedPublicSource: acceptedPublicSource(record.acceptedPublicSource) }),
+    ...(unfinished ? { continuation: unfinished } : {}),
     transcript: settleTranscript({ entries: Array.from(transcript.entries, entry) }),
   };
 }

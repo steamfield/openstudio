@@ -18,6 +18,10 @@ export interface DataReview {
   reason?: string;
   options: ReviewedOption[];
   recheck?: boolean;
+  /** How the result's groups, dates, rows and units differ from the chart. */
+  scope?: string[];
+  /** The result dropped or added groups the author chose to keep. */
+  changedCohort?: true;
 }
 
 /** The provider and policy under which a query may run. Usage updates do not change it. */
@@ -83,6 +87,8 @@ export function reviewState(
     reason,
     recheck,
     options: plan.options,
+    ...(plan.scope && { scope: plan.scope }),
+    ...(plan.changedCohort && { changedCohort: true }),
   });
   if (editRefusal) return blocked('readOnly', editRefusal);
   if (!current) return blocked('readOnly', reviewCopy.unavailable);

@@ -5,6 +5,7 @@ import { Button, Checkbox } from '../ui';
 import type { AssistantSession } from './assistant-session';
 import type { DataReview, ReviewedOption } from './data-review';
 import { reviewCopy } from './data-review-copy';
+import { ScopeReview } from './ScopeReview';
 
 const actions = {
   direct: 'Use this data',
@@ -55,7 +56,7 @@ export function ImportOptions({
   busy: boolean;
   primary: boolean;
   draft?: string;
-  onEdit(): void;
+  onEdit(text?: string): void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<ReviewedOption>();
@@ -82,6 +83,7 @@ export function ImportOptions({
         Chart fit
       </h4>
       <p aria-live="polite">{review.reason ?? 'Fits the current chart.'}</p>
+      <ScopeReview review={review} onEdit={onEdit} />
       {changed && (
         <>
           <p>{reviewCopy.draft}</p>
@@ -140,7 +142,7 @@ export function ImportOptions({
         <Button
           variant={primary && !review.options.length ? 'primary' : 'secondary'}
           isDisabled={busy}
-          onPress={onEdit}
+          onPress={() => onEdit()}
         >
           Edit request
         </Button>

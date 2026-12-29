@@ -13,9 +13,11 @@ import { useEditor } from '../editor/EditorProvider';
 import { partAfterHistory } from '../editor/state/selection';
 import { hasSourceColumns } from '../editor/state/source-data';
 import { DatasetChoice } from '../opendata/DatasetChoice';
+import type { FixedCohort } from '../opendata/request';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { Button, Loading, Notice, useLoadingStage, useLoadingTransition, Working } from '../ui';
 import { AssistantFrame, AssistantPlaceholder } from './AssistantFrame';
+import { CompareValues } from './CompareValues';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
 import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
@@ -26,6 +28,7 @@ import { NextStep } from './NextStep';
 import { chatMode } from './open-data-revision';
 import { ProviderMenu } from './ProviderMenu';
 import { ReplaceReview, ReviewLeaveGuard, ReviewResult } from './ReviewResult';
+import { pendingOperation, type RequestOperation, requestDisclosure } from './request-disclosure';
 import { useRequestTarget } from './request-target';
 import { SentDialog } from './SentDialog';
 import { ImagePermission } from './SentPopover';
@@ -125,6 +128,7 @@ export default function AssistantPanel({
     editor.state.social.enabled;
   const draft = active ? (active.draft ?? '') : sizeReview ? reviewDraft : ordinaryDraft;
   const [checks, setChecks] = useState<string[]>();
+  const [cohort, setCohort] = useState<FixedCohort>();
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const appliedRequestKey = useRef<string | null>(null);
   const request = editor.state.assistantRequest;
@@ -263,7 +267,15 @@ export default function AssistantPanel({
     reviewSizes: sizeReview,
     selected: target.selected,
     checks: sizeReview ? undefined : checks,
+    cohort: sizeReview ? undefined : cohort,
   };
+  const operation = pendingOperation(view, chartRequest);
+  const disclose = (kind: RequestOperation) =>
+    requestDisclosure({
+      operation: kind,
+      view,
+      preview: session.preview(draft.trim(), context, kind),
+    });
   function send() {
     if (chartRequest) return suggestCharts(draft.trim());
     if (active) {
@@ -275,6 +287,7 @@ export default function AssistantPanel({
       if (!sizeReview) {
         setDraft('');
         setChecks(undefined);
+        setCohort(undefined);
       }
       setReviewDraft(undefined);
     }
@@ -453,8 +466,9 @@ export default function AssistantPanel({
           blocked={blocked}
           running={view.running || !!view.findData?.running}
           onChoose={() => editor.navigate({ name: 'visualize', tab: 'chart-type' })}
-          onRequest={(text) => {
+          onRequest={(text, cohort) => {
             setDraft(text);
+            setCohort(cohort);
             setRequestFocusKey(crypto.randomUUID());
           }}
         />
@@ -464,6 +478,7 @@ export default function AssistantPanel({
           // A replaced transcript mounts fresh, so its entries show at once instead of fading in.
           key={view.recordVersion}
           entries={view.transcript.entries}
+          comparisons={view.comparisons}
           bottom={bottom}
           undoReplyId={connecting || view.readOnly ? undefined : view.undoReplyId}
           continueReplyId={view.readOnly ? undefined : view.continueReplyId}
@@ -549,6 +564,13 @@ export default function AssistantPanel({
           />
         </div>
       )}
+      {showingChat && !reviewingSizes && editor.hasData && (
+        <CompareValues
+          project={project}
+          disabled={view.running || view.readOnly}
+          onCompare={session.compare}
+        />
+      )}
       {hidden && view.findData && !changing && !connecting && (
         <ReviewResult search={view.findData} session={session} />
       )}
@@ -574,6 +596,7 @@ export default function AssistantPanel({
           disabled={!connected || view.readOnly || Boolean(active?.needs && !waiting)}
           running={view.running || !!view.findData?.running}
           refocusAfterRun={!view.findData && !view.candidates}
+          operation={operation}
           openData={chatMode(project) === 'opendata-edit'}
           sendRows={view.sendRows}
           rowRestriction={view.rowRestriction}
@@ -589,7 +612,8 @@ export default function AssistantPanel({
 
       {showSent && (
         <SentDialog
-          preview={session.preview(draft.trim(), context)}
+          disclosure={disclose(operation)}
+          suggestion={canSuggest && operation !== 'suggest' ? disclose('suggest') : undefined}
           provider={connected ? PROVIDERS[connected.key.provider].label : undefined}
           onClose={() => setShowSent(false)}
         />

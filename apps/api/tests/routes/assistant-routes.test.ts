@@ -85,6 +85,42 @@ it('keeps the accepted source and a reply that needs rows', async () => {
   expect(await (await app.request(path)).json()).toEqual(record);
 });
 
+it('keeps an unfinished request and the marker on a local comparison', async () => {
+  const { app, store } = testApp();
+  await store.put(chartFixture());
+  const record = {
+    sendRows: false,
+    continuation: {
+      brief: ['Extend this to 48 months', 'Title it “Four years of rent”'],
+      source: 'b'.repeat(64),
+      rows: 48,
+      columns: 2,
+    },
+    transcript: {
+      entries: [
+        { role: 'assistant', id: 'a', text: '', status: 'done', changes: [], comparison: 'local' },
+      ],
+    },
+  };
+  expect((await app.request(path, put(record))).status).toBe(204);
+  expect(await (await app.request(path)).json()).toEqual(record);
+});
+
+it.each([
+  ['no messages', { brief: [] }],
+  ['a message that is not text', { brief: ['Add 2022', 1] }],
+  ['more than 20 messages', { brief: Array(21).fill('Again') }],
+  ['more than 20,000 characters', { brief: ['a'.repeat(20_001)] }],
+  ['a negative row count', { rows: -1 }],
+  ['no source', { source: undefined }],
+])('drops an unfinished request with %s and keeps the conversation', async (_, change) => {
+  const { app, store } = testApp();
+  await store.put(chartFixture());
+  const continuation = { brief: ['Add 2022'], source: 'b', rows: 48, columns: 2, ...change };
+  expect((await app.request(path, put({ ...assistant, continuation }))).status).toBe(204);
+  expect(await (await app.request(path)).json()).toEqual(assistant);
+});
+
 const malformedRecords: [unknown, string][] = [
   [
     { sendRows: true, acceptedPublicSource: [], transcript: { entries: [] } },

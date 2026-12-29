@@ -1,6 +1,7 @@
 /** Coordinates shared conversation state, controller resets and cached views for one chart. */
 import type { ModelInfo, ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
+import type { CompareInput, Comparison } from '@openstudio/core/assistant/compare';
 import type { QueryParam } from '@openstudio/core/assistant/find-data';
 import type { SuggestInput } from '@openstudio/core/assistant/suggest';
 import {
@@ -14,7 +15,7 @@ import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/
 import type { CommandDeps } from '../editor/commands/commands';
 import type { ImageRender } from '../editor/commands/image-export';
 import type { SessionOwner } from '../opendata/pending-owner';
-import type { FindDataRequest } from '../opendata/request';
+import type { FindDataRequest, FixedCohort } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
 import { endingCopy, ROWS_BLOCKED } from './assistant-copy';
 import type { ChartCandidate } from './candidate-builder';
@@ -22,11 +23,12 @@ import type { DataReview, ReviewedOption } from './data-review';
 import type { KeyLine } from './keys/vault';
 import type { MemberUsage, OrganizationTransport } from './organization';
 import { type Activity, observeReply } from './reply-activity';
+import type { RequestOperation } from './request-disclosure';
 import { ROWS_UNAVAILABLE, rowRestriction as workspaceRowRestriction } from './row-grant';
 import { createSessionCandidates } from './session-candidates';
 import { createSessionConnection } from './session-connection';
 import { createSessionFindData } from './session-find-data';
-import type { SessionHost } from './session-host';
+import type { DataRevision, SessionHost } from './session-host';
 import { assistantGroup, createSessionReply } from './session-reply';
 import type { SessionUsage } from './session-usage';
 
@@ -116,6 +118,8 @@ export interface AssistantView {
   activity?: Activity;
   readOnly: boolean;
   /** The latest suggestion run's finished candidates, kept until picked, cleared or the chart's record is replaced. */
+  /** Comparisons calculated in this tab, by reply. Local ones are never saved. */
+  comparisons?: ReadonlyMap<string, Comparison>;
   candidates?: {
     request: string;
     items: ChartCandidate[];
@@ -148,6 +152,10 @@ export interface SendContext {
   reviewSizes?: boolean;
   selected?: string;
   checks?: readonly string[];
+  /** The request finishes an accepted data change, so the reply only edits the chart. */
+  continuation?: { rows: number; columns: number };
+  /** Groups to keep if this request leads to a data change. */
+  cohort?: FixedCohort;
 }
 
 /** How a finished reply's request is sent again. */
@@ -219,7 +227,10 @@ export interface AssistantSession {
   /** Dismisses a reply's offer to share rows, without a request, an edit or a saved change. */
   keepRowsOff(replyId: string): void;
   applySuggestion(option: string): void;
-  preview(request: string, context?: SendContext): SentPreview;
+  /** What a press would send now, without the key. */
+  preview(request: string, context?: SendContext, operation?: RequestOperation): SentPreview;
+  /** Compares values of the open chart in this tab, without a model. */
+  compare(input: CompareInput): void;
   /**
    * Runs a candidates-mode reply against scratch copies of the present project; never touches
    * history. Ignored while running, read-only, not connected, or for an empty request.
@@ -282,6 +293,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     sendRows: initial.sendRows,
     sendImages: initial.sendImages === true,
     acceptedPublicSource: initial.acceptedPublicSource,
+    continuation: initial.continuation,
     running: false,
     usage: undefined,
     activity: undefined,
@@ -343,7 +355,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function view(): AssistantView {
     const editorState = deps.commands.getState();
     const readOnly = editorState.access === 'viewer';
-    const { progress, suggestions, continueReplyId, undoReplyId } = reply.read(editorState);
+    const { progress, suggestions, continueReplyId, undoReplyId, comparisons } =
+      reply.read(editorState);
     const { restoring, connectError } = connectionController.read();
     const candidates = candidatesController.read();
     const findDataView = finding.read();
@@ -362,6 +375,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       cachedView.undoReplyId === undoReplyId &&
       cachedView.continueReplyId === continueReplyId &&
       cachedView.suggestions === suggestions &&
+      cachedView.comparisons === comparisons &&
       cachedView.usage === state.usage &&
       cachedView.activity === (state.running ? state.activity : undefined) &&
       cachedView.readOnly === readOnly &&
@@ -387,6 +401,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       ...(undoReplyId === undefined ? {} : { undoReplyId }),
       ...(continueReplyId === undefined ? {} : { continueReplyId }),
       ...(suggestions === undefined ? {} : { suggestions }),
+      ...(comparisons === undefined ? {} : { comparisons }),
       ...(state.usage && { usage: state.usage }),
       ...(state.running && state.activity && { activity: state.activity }),
       readOnly,
@@ -421,6 +436,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         sendRows: state.sendRows,
         ...(state.sendImages ? { sendImages: true } : {}),
         ...(state.acceptedPublicSource ? { acceptedPublicSource: state.acceptedPublicSource } : {}),
+        ...(state.continuation ? { continuation: state.continuation } : {}),
         transcript: state.transcript,
       });
   }
@@ -502,6 +518,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.sendRows = replacement.sendRows;
     state.sendImages = replacement.sendImages === true;
     state.acceptedPublicSource = replacement.acceptedPublicSource;
+    state.continuation = replacement.continuation;
     state.transcript = replacement.transcript;
     notify();
   }
@@ -612,7 +629,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (requested && requested !== state.openingRequest) finding.findData(requested);
   }
 
-  function replyFinished(replyId: string, recordVersion: number, dataQuestion?: string): void {
+  function replyFinished(replyId: string, recordVersion: number, revision?: DataRevision): void {
     deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
     state.checkInterruption = null;
     state.activeAbort = null;
@@ -625,8 +642,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       return;
     }
     persistRecord();
-    if (dataQuestion)
-      finding.reviseData(dataQuestion, undefined, (text) => reply.reviewMessage(replyId, text));
+    if (revision) finding.startRevision(revision, (text) => reply.reviewMessage(replyId, text));
     notify();
   }
 
@@ -685,7 +701,12 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     retry: reply.retry,
     keepRowsOff: reply.keepRowsOff,
     applySuggestion: reply.applySuggestion,
-    preview: reply.preview,
+    preview(request, context, operation = 'edit') {
+      if (operation === 'edit') return reply.preview(request, context);
+      if (operation === 'suggest') return candidatesController.preview(request);
+      return finding.preview(request);
+    },
+    compare: reply.compare,
     suggestCharts: candidatesController.suggestCharts,
     pickCandidate: candidatesController.pickCandidate,
     dismissCandidateError: candidatesController.dismissCandidateError,

@@ -2,6 +2,7 @@
 import type { StudioProject } from '@openstudio/core/project';
 import { tableOf } from '@openstudio/core/spec-kind';
 import { useId, useMemo } from 'react';
+import type { FixedCohort } from '../opendata/request';
 import { Button } from '../ui';
 import {
   NEXT_STEP_CHOOSE_SENTENCE,
@@ -9,6 +10,7 @@ import {
   NEXT_STEP_HEADING,
   NEXT_STEP_SENTENCE,
 } from './assistant-copy';
+import { CohortChoice } from './CohortChoice';
 import { nextStepExamples } from './next-step-examples';
 
 export function NextStep({
@@ -28,7 +30,7 @@ export function NextStep({
   blocked?: string;
   running: boolean;
   onChoose(): void;
-  onRequest(text: string): void;
+  onRequest(text: string, cohort?: FixedCohort): void;
 }) {
   const blockedId = useId();
   const examples = useMemo(() => nextStepExamples(project, { rows }), [project, rows]);
@@ -64,6 +66,7 @@ export function NextStep({
           {blocked}
         </p>
       )}
+      <CohortChoice project={project} disabled={running} onChoose={onRequest} />
       {examples.length > 0 && (
         <>
           <p className="type-caption text-muted">{NEXT_STEP_EXAMPLES_LABEL}</p>

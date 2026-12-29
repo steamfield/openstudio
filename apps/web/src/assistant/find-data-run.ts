@@ -1,10 +1,11 @@
 /** A public-data conversation, separate from the chart's edit transcript and candidates. */
 import { type ReplyOptions, runReply } from '@openstudio/assistant/loop';
 import type { NativeMessage } from '@openstudio/assistant/model-client';
+import type { StudioProject } from '@openstudio/core/project';
 import { createOpenDataClient, type DatasetSummary } from '../opendata/client';
 import type { FindDataRequest } from '../opendata/request';
 import { openDataTools, type ProposedData } from '../opendata/tools';
-import type { FindDataStep } from './assistant-session';
+import type { Connection, FindDataStep, SentPreview } from './assistant-session';
 import { dataQuestion } from './open-data-revision';
 
 /** Keeps native history and discovered summaries for revisions of one data plan. */
@@ -12,6 +13,10 @@ export function createFindDataRun(request: FindDataRequest) {
   let messages: NativeMessage[] = [];
   const summaries = new Map<string, DatasetSummary>([[request.summary.ref, request.summary]]);
   return {
+    /** The next request of this run. `revision` is a follow-up in the same search. */
+    preview(_connection: Connection, _project: StudioProject, _revision?: string): SentPreview {
+      return { parts: [] };
+    },
     async reply(
       options: Pick<
         ReplyOptions,

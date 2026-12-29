@@ -318,7 +318,7 @@ export function FindDataPanel({
             busy={view.running || data.running || view.readOnly || setup || !!data.checking}
             draft={data.draft}
             primary={!setup && !data.draft?.trim()}
-            onEdit={() => onRequest(data.draft || undefined)}
+            onEdit={(text) => onRequest(text ?? (data.draft || undefined))}
           />
         </DataPlanCard>
       )}

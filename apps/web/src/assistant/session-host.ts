@@ -3,10 +3,19 @@ import type { ModelClient, ProviderId } from '@openstudio/assistant/model-client
 import type { Transcript } from '@openstudio/core/assistant/transcript';
 import type { AcceptedPublicSource } from '@openstudio/core/opendata/accepted-source';
 import type { StudioProject } from '@openstudio/core/project';
-import type { FindDataRequest } from '../opendata/request';
+import type { AssistantContinuation } from '@openstudio/library/assistant-record';
+import type { FindDataRequest, FixedCohort } from '../opendata/request';
 import type { Connection, OrganizationView, SessionDeps } from './assistant-session';
 import type { Activity, observeReply } from './reply-activity';
 import type { SessionUsage } from './session-usage';
+
+/** A chart reply's request for different rows, with what the author sent to ask for them. */
+export interface DataRevision {
+  /** The model's wording, which the search receives. */
+  question: string;
+  brief: string[];
+  cohort?: FixedCohort;
+}
 
 /** The coordinator's shared state, persistence boundary and cross-controller actions. */
 export interface SessionHost {
@@ -19,6 +28,7 @@ export interface SessionHost {
     sendImages: boolean;
     /** The OpenData source this member accepted for the chart. */
     acceptedPublicSource: AcceptedPublicSource | undefined;
+    continuation: AssistantContinuation | undefined;
     running: boolean;
     usage: SessionUsage | undefined;
     activity: Activity | undefined;
@@ -63,7 +73,7 @@ export interface SessionHost {
   resumeFindData(): void;
   startRequestedFindData(): void;
   proposalImported(): void;
-  replyFinished(replyId: string, recordVersion: number, dataQuestion?: string): void;
+  replyFinished(replyId: string, recordVersion: number, revision?: DataRevision): void;
 }
 
 /** The shared state and coordinator actions used by the connection controller. */

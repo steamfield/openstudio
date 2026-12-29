@@ -1,11 +1,13 @@
 /** Renders transcript entries in reading order and follows replies until the reader scrolls away. */
 
+import type { Comparison } from '@openstudio/core/assistant/compare';
 import type { ReplyChange, TranscriptEntry } from '@openstudio/core/assistant/transcript';
 import { memo, useRef, useState } from 'react';
 import type { useStickToBottom } from 'use-stick-to-bottom';
 import { Button, classes, Disclosure, Notice } from '../ui';
 import { UNEXPECTED_STOP_COPY } from './assistant-copy';
 import type { RetryOptions } from './assistant-session';
+import { ComparisonResult } from './ComparisonResult';
 import { ReplyActivity } from './ReplyActivity';
 import { ReplyChanges } from './ReplyChanges';
 import { ReplyText } from './ReplyText';
@@ -15,6 +17,8 @@ import type { Activity } from './reply-activity';
 /** Inputs to the transcript log, with undo availability decided by the session. */
 export interface ConversationProps {
   entries: TranscriptEntry[];
+  /** Comparisons this tab calculated, by reply. */
+  comparisons?: ReadonlyMap<string, Comparison>;
   undoReplyId?: string;
   continueReplyId?: string;
   onUndo(id: string): void;
@@ -101,6 +105,7 @@ function EndingNotice({
 // Pure transcript updates preserve settled entries, so only the live entry rerenders per delta.
 const Entry = memo(function Entry({
   entry,
+  comparison,
   fresh,
   progress,
   activity,
@@ -115,6 +120,7 @@ const Entry = memo(function Entry({
   staleChange,
 }: {
   entry: TranscriptEntry;
+  comparison?: Comparison;
   /** Added during this session, so it fades in; entries restored with the chart appear at once. */
   fresh: boolean;
   progress?: string;
@@ -155,6 +161,9 @@ const Entry = memo(function Entry({
       className={classes('flex flex-col gap-2', fresh && 'fade-in')}
     >
       <ReplyText text={entry.text} />
+      {(comparison || entry.comparison) && (
+        <ComparisonResult comparison={comparison} local={entry.comparison === 'local'} />
+      )}
       {entry.changes.length > 0 && (
         <ReplyChanges
           changes={entry.changes}
@@ -192,6 +201,7 @@ const Entry = memo(function Entry({
 /** Shows the log and an in-flow control for returning to the latest entry. */
 export function Conversation({
   entries,
+  comparisons,
   undoReplyId,
   continueReplyId,
   onUndo,
@@ -242,6 +252,7 @@ export function Conversation({
               <Entry
                 key={entry.id}
                 entry={entry}
+                comparison={comparisons?.get(entry.id)}
                 fresh={!restored.has(entry.id)}
                 activity={
                   entry.role === 'assistant' && entry.status === 'running' ? activity : undefined

@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { Button, Popover, Switch } from '../ui';
 import { AssistantAction } from './AssistantAction';
 import { REVISION_PRIVACY_COPY, ROWS_BLOCKED } from './assistant-copy';
+import type { RequestOperation } from './request-disclosure';
 
 /** Shows the current row-sharing choice without adding controls under the request. */
 export function SentPopover({
@@ -22,6 +23,7 @@ export function SentPopover({
   imageRestriction?: string;
   onImages?(on: boolean): void;
   rowRestriction?: string;
+  operation?: RequestOperation;
   openData?: boolean;
   disabled: boolean;
   suggesting: boolean;

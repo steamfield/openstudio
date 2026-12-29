@@ -580,3 +580,29 @@ it.each(['before', 'after'])(
     ]);
   },
 );
+
+it('a continuation tells the model the data is in place and offers no data revision', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([...proposalAnswers(), () => modelText('Done.')]);
+  const studio = await readyPlan();
+  const { session } = studio.read();
+  expect(await session.useProposal()).toBe(true);
+  const request = 'Title it “Rent by state”';
+  const context = { continuation: { rows: 48, columns: 2 } };
+  const ordinary = sentBody(session.preview(request));
+  const preview = sentBody(session.preview(request, context));
+  session.send(request, context);
+  await expect.poll(() => session.view().running).toBe(false);
+  expect(model.bodies.slice(3)).toEqual([preview]);
+  const names = (body: (typeof model.bodies)[number]) =>
+    body.tools.map((tool) => tool.function.name);
+  const all = names(JSON.parse(session.preview(request).body ?? '{}'));
+  expect(all).toContain('revise_opendata');
+  expect(names(model.bodies[3])).toEqual(all.filter((name) => name !== 'revise_opendata'));
+  expect(JSON.stringify(preview.messages.at(-1))).toBe(
+    JSON.stringify(ordinary.messages.at(-1)).replace(
+      '\\n\\nAuthor request:',
+      '\\n\\nThe data change is complete: 48 rows and 2 columns are in the chart. Edit the chart with them.\\n\\nAuthor request:',
+    ),
+  );
+});

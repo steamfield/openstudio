@@ -8,6 +8,7 @@ import {
   SYSTEM_PROMPT,
 } from '@openstudio/assistant/loop';
 import type { ModelClient, NativeMessage } from '@openstudio/assistant/model-client';
+import type { CompareInput } from '@openstudio/core/assistant/compare';
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
 import {
@@ -29,6 +30,7 @@ import {
   loadBoundariesForAssistant,
 } from '../editor/commands/run-operation';
 import type { EditorState } from '../editor/state/state';
+import type { FixedCohort } from '../opendata/request';
 import { endingCopy, endingDetail, ROWS_NEEDED, UNEXPECTED_STOP_COPY } from './assistant-copy';
 import { buildSentPreview, buildTurnMessage } from './assistant-preview';
 import type {
@@ -39,7 +41,7 @@ import type {
   SentPreview,
 } from './assistant-session';
 import { allowsSizeEdit, chartReplyTools } from './chart-render';
-import { chatMode } from './open-data-revision';
+import { replyMode } from './open-data-revision';
 import { ReplyHistory } from './reply-history';
 import { targetProblem, targetRefusal } from './request-target';
 import { type RowGrant, sameRowContext } from './row-grant';
@@ -72,6 +74,7 @@ interface ReplyTurn {
   client: ModelClient;
   request: string;
   author: string;
+  cohort?: FixedCohort;
   shareOnce: boolean;
   sendRows: boolean;
   beforeProject: StudioProject;
@@ -176,6 +179,7 @@ export function createSessionReply(host: ReplyHost) {
   const { state, deps } = host;
   let progress: ReplyProgress = 'Thinking';
   let suggestions: AssistantView['suggestions'];
+  let comparisons: AssistantView['comparisons'];
   let undoTarget: UndoTarget | null = null;
   let earlyEnding: EarlyEndingRecord | null = null;
   let historyContext: RowGrant | undefined;
@@ -390,6 +394,7 @@ export function createSessionReply(host: ReplyHost) {
         model,
         request: userMessageText,
         author: trimmed,
+        cohort: context?.cohort,
         shareOnce,
         sendRows,
         beforeProject: beforeReplyProject,
@@ -483,7 +488,7 @@ export function createSessionReply(host: ReplyHost) {
       },
     );
     const pending = runReply({
-      mode: chatMode(turn.beforeProject),
+      mode: replyMode(turn.beforeProject, context),
       client: turn.client,
       model: turn.model,
       system: SYSTEM_PROMPT,
@@ -534,7 +539,9 @@ export function createSessionReply(host: ReplyHost) {
         host.replyFinished(
           turn.reply.id,
           turn.recordVersion,
-          interrupted() ? undefined : dataQuestion,
+          interrupted() || !dataQuestion
+            ? undefined
+            : { question: dataQuestion, brief: [turn.author], cohort: turn.cohort },
         );
       });
   }
@@ -644,8 +651,13 @@ export function createSessionReply(host: ReplyHost) {
     clearHistory();
     earlyEnding = null;
     suggestions = undefined;
+    comparisons = undefined;
     undoTarget = null;
   }
+
+  /** Answers from the open chart in this tab, without a model. */
+  function compare(_input: CompareInput): void {}
+
   function read(editorState: EditorState) {
     // A one-time share leaves the saved switch off, so it sees no switch transition on policy loss.
     if (hasSharedRows && host.rowRestriction()) rowsRevoked();
@@ -658,7 +670,7 @@ export function createSessionReply(host: ReplyHost) {
       !state.running && isUndoTargetCurrent(undoTarget, editorState)
         ? undoTarget.replyId
         : undefined;
-    return { progress, suggestions, continueReplyId, undoReplyId };
+    return { progress, suggestions, continueReplyId, undoReplyId, comparisons };
   }
   return {
     send: (request: string, context?: SendContext) => start(request, context),
@@ -672,6 +684,7 @@ export function createSessionReply(host: ReplyHost) {
       host.persistRecord();
     },
     applySuggestion,
+    compare,
     preview,
     followEarlyEndingStep,
     reset,
