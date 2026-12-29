@@ -40,6 +40,7 @@ import type {
 } from './assistant-session';
 import { allowsSizeEdit, chartReplyTools } from './chart-render';
 import { chatMode } from './open-data-revision';
+import { ReplyHistory } from './reply-history';
 import { targetProblem, targetRefusal } from './request-target';
 import { type RowGrant, sameRowContext } from './row-grant';
 import type { ReplyHost } from './session-host';
@@ -178,7 +179,7 @@ export function createSessionReply(host: ReplyHost) {
   let undoTarget: UndoTarget | null = null;
   let earlyEnding: EarlyEndingRecord | null = null;
   let historyContext: RowGrant | undefined;
-  let textHistory: NativeMessage[] = [];
+  let history = new ReplyHistory();
   let hasSharedRows = false;
   /** A one-time answer may quote the rows it read, so it can't outlive the source it came from. */
   let sharedOnce = false;
@@ -201,8 +202,7 @@ export function createSessionReply(host: ReplyHost) {
   }
 
   function clearHistory() {
-    state.nativeMessages = [];
-    textHistory = [];
+    history = new ReplyHistory();
     historyContext = undefined;
     hasSharedRows = false;
     sharedOnce = false;
@@ -258,11 +258,7 @@ export function createSessionReply(host: ReplyHost) {
       outcome: 'kept',
       step: undoTarget?.replyId === turn.reply.id ? undoTarget : null,
     };
-    state.nativeMessages = [
-      ...state.nativeMessages,
-      turn.client.userMessage(turn.request),
-      message,
-    ];
+    history.native = [...history.native, turn.client.userMessage(turn.request), message];
   }
 
   /** Keeps the model history in step with the changes the author kept. */
@@ -272,14 +268,12 @@ export function createSessionReply(host: ReplyHost) {
     const message = record.client.assistantMessage(
       earlyEndingNote(record.reason, record.changes, outcome),
     );
-    state.nativeMessages = state.nativeMessages.map((entry) =>
-      entry === record.message ? message : entry,
-    );
+    history.native = history.native.map((entry) => (entry === record.message ? message : entry));
     earlyEnding = { ...record, message, outcome };
   }
 
   /** Keep only text delivered in the final round, never intermediate text, tools or images. */
-  function rememberText(turn: ReplyTurn, answer: string) {
+  function rememberText(turn: ReplyTurn, answer: string, reviewId?: string) {
     if (
       state.disposed ||
       state.recordVersion !== turn.recordVersion ||
@@ -290,10 +284,9 @@ export function createSessionReply(host: ReplyHost) {
       clearHistory();
       return;
     }
-    textHistory.push(turn.client.userMessage(turn.author));
-    if (answer) textHistory.push(turn.client.assistantMessage(answer));
+    history.remember(turn.client, turn.author, answer, reviewId);
     if (turn.shareOnce || (turn.sendRows && !hasSharedRows)) {
-      state.nativeMessages = [...textHistory];
+      history.restoreText();
       hasSharedRows = false;
     }
   }
@@ -303,7 +296,7 @@ export function createSessionReply(host: ReplyHost) {
     const provider = turn.client.provider;
     // Every ending keeps the changes that applied, as one step the reply's Undo reverts.
     undoTarget = undoTargetForReply(deps.commands.getState(), turn.reply, turn.beforeProject);
-    if (state.conversation === turn.conversation) state.nativeMessages = result.messages;
+    if (state.conversation === turn.conversation) history.native = result.messages;
     // A finished reply's history carries no note of its own, so no older note follows the editor.
     if (ending.kind === 'done' && state.conversation === turn.conversation) earlyEnding = null;
     if (ending.kind !== 'done') recordEarlyEnding(turn, endingReason(ending), result.changes);
@@ -316,7 +309,11 @@ export function createSessionReply(host: ReplyHost) {
         : endingCopy(ending, provider),
       endingDetail(ending),
     );
-    rememberText(turn, ending.kind === 'done' ? answer : '');
+    rememberText(
+      turn,
+      ending.kind === 'done' ? answer : '',
+      result.dataQuestion ? turn.reply.id : undefined,
+    );
     if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
       await host.discardRejectedKey(provider);
     }
@@ -490,7 +487,7 @@ export function createSessionReply(host: ReplyHost) {
       client: turn.client,
       model: turn.model,
       system: SYSTEM_PROMPT,
-      messages: state.nativeMessages,
+      messages: history.native,
       request: turn.request,
       tools,
       renderChart,
@@ -608,10 +605,9 @@ export function createSessionReply(host: ReplyHost) {
   /** Runs when the chart's rows may no longer be sent, by the author's choice or by policy. */
   function rowsRevoked(): void {
     hasSharedRows = false;
-    state.activeAbort?.abort();
-    state.nativeMessages = currentHistory(deps.commands.getState().history.present)
-      ? [...textHistory]
-      : [];
+    if (state.activeReplyId) state.activeAbort?.abort();
+    if (currentHistory(deps.commands.getState().history.present)) history.restoreText();
+    else clearHistory();
   }
 
   function applySuggestion(option: string): void {
@@ -639,7 +635,7 @@ export function createSessionReply(host: ReplyHost) {
       sendRows: canSend && host.effectiveRows(),
       sourceAccepted: host.sourceAccepted(),
       connection: state.connection,
-      nativeMessages: canSend && !outdatedShare(project) ? state.nativeMessages : [],
+      nativeMessages: canSend && !outdatedShare(project) ? history.native : [],
       request,
       context,
     });
@@ -670,6 +666,11 @@ export function createSessionReply(host: ReplyHost) {
     retry,
     keepRowsOff,
     rowsRevoked,
+    reviewMessage(id: string, text: string) {
+      if (state.disposed) return;
+      state.transcript = history.reviewMessage(state.transcript, id, text, state.activeClient);
+      host.persistRecord();
+    },
     applySuggestion,
     preview,
     followEarlyEndingStep,

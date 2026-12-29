@@ -1,5 +1,5 @@
 /** Defines the shared state and coordinator actions available to session controllers. */
-import type { ModelClient, NativeMessage, ProviderId } from '@openstudio/assistant/model-client';
+import type { ModelClient, ProviderId } from '@openstudio/assistant/model-client';
 import type { Transcript } from '@openstudio/core/assistant/transcript';
 import type { AcceptedPublicSource } from '@openstudio/core/opendata/accepted-source';
 import type { StudioProject } from '@openstudio/core/project';
@@ -23,7 +23,6 @@ export interface SessionHost {
     usage: SessionUsage | undefined;
     activity: Activity | undefined;
     activeClient: ModelClient | null;
-    nativeMessages: NativeMessage[];
     activeAbort: AbortController | null;
     activeReplyId: string | null;
     connectAbort: AbortController | null;
@@ -117,7 +116,7 @@ export interface ReplyHost
     | 'connection'
     | 'conversation'
     | 'disposed'
-    | 'nativeMessages'
+    | 'activeClient'
     | 'recordVersion'
     | 'running'
     | 'transcript'

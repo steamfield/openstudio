@@ -1,5 +1,5 @@
 /** Coordinates shared conversation state, controller resets and cached views for one chart. */
-import type { ModelInfo, NativeMessage, ProviderId } from '@openstudio/assistant/model-client';
+import type { ModelInfo, ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { QueryParam } from '@openstudio/core/assistant/find-data';
 import type { SuggestInput } from '@openstudio/core/assistant/suggest';
@@ -286,7 +286,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     usage: undefined,
     activity: undefined,
     activeClient: null,
-    nativeMessages: [],
     activeAbort: null,
     activeReplyId: null,
     connectAbort: null,
@@ -403,7 +402,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (imagesGranted && !sharing) stop();
     imagesGranted = sharing;
     const rows = effectiveRows();
-    if (rowsAllowed && !rows) reply.rowsRevoked();
+    if (rowsAllowed && !rows) {
+      if (candidatesController.read()?.running) stop();
+      reply.rowsRevoked();
+    }
     rowsAllowed = rows;
     if (candidatesController.read()?.running) state.checkInterruption?.();
     finding.sync();
@@ -467,7 +469,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function resetConversation(): void {
     state.conversation += 1;
-    state.nativeMessages = [];
     reply.reset();
     state.usage = undefined;
     state.activity = undefined;
@@ -624,31 +625,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       return;
     }
     persistRecord();
-    if (dataQuestion) {
-      const reply = { id: replyId, native: state.nativeMessages.at(-1) };
-      finding.reviseData(dataQuestion, undefined, (text) => reviewMessage(reply, text));
-    }
+    if (dataQuestion)
+      finding.reviseData(dataQuestion, undefined, (text) => reply.reviewMessage(replyId, text));
     notify();
-  }
-
-  function reviewMessage(reply: { id: string; native?: NativeMessage }, text: string) {
-    if (state.disposed) return;
-    const entries = state.transcript.entries.map((entry) => {
-      if (entry.id !== reply.id || entry.role !== 'assistant') return entry;
-      const deferred = entry.text.endsWith('I haven’t applied the other chart edits.')
-        ? ' I haven’t applied the other chart edits.'
-        : '';
-      return { ...entry, text: text + deferred };
-    });
-    state.transcript = { entries };
-    if (state.activeClient && reply.native && state.nativeMessages.includes(reply.native)) {
-      const next = state.activeClient.assistantMessage(text);
-      state.nativeMessages = state.nativeMessages.map((message) =>
-        message === reply.native ? next : message,
-      );
-      reply.native = next;
-    }
-    persistRecord();
   }
 
   function proposalImported(): void {
