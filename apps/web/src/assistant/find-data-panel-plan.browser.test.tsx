@@ -533,3 +533,102 @@ it('cancelling replacement keeps the stale review and its typed request', async 
   await expect.element(studio.getByRole('heading', { name: 'Rent by state' })).toBeVisible();
   expect([model.bodies, network.requests]).toEqual(before);
 });
+
+const census = {
+  provider: 'census',
+  slug: 'median-household-income',
+  name: 'State Median Household Income (ACS)',
+};
+const incomeRows = [
+  ['Massachusetts', 104828],
+  ['New Jersey', 104294],
+  ['Maryland', 102905],
+  ['Hawaii', 100745],
+  ['California', 100149],
+];
+
+function incomePlan(year: number) {
+  const dataset = 'census/median-household-income';
+  const sql = `SELECT state_name, median_household_income FROM "${dataset}" WHERE year = ${year} AND state_name NOT IN ('District of Columbia', 'Puerto Rico') ORDER BY median_household_income DESC LIMIT 5`;
+  const input = {
+    dataset,
+    sql,
+    params: [],
+    title: 'State incomes',
+    description: 'Five highest incomes.',
+  };
+  return [() => modelTools([{ name: 'propose_data', input }]), () => modelText()];
+}
+
+async function reviewIncome() {
+  await findDataKeys();
+  const model = stubFindDataModel([
+    ...incomePlan(2024),
+    () => modelTools([{ name: 'revise_opendata', input: { question: 'Use 2023 instead' } }]),
+    ...incomePlan(2023),
+  ]);
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([census]),
+    '/v1/query': () =>
+      Response.json({
+        columns: ['state_name', 'median_household_income'],
+        types: ['VARCHAR', 'INTEGER'],
+        rows: incomeRows,
+        row_count: 5,
+        truncated: false,
+        warnings: [],
+      }),
+  });
+  const studio = await renderStudio({ hash: '#/new/find' });
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  await studio.getByRole('textbox', { name: 'Search public data' }).fill('Household income');
+  await button('Search').click();
+  await button('Use this dataset').click();
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toHaveValue('Household income');
+  await request.fill(
+    'Top 5 US states for median household income in 2024, excluding DC and territories, highest first. Make a horizontal bar chart with dollar labels.',
+  );
+  await button('Send').click();
+  await expect.element(button('Use this data')).toBeEnabled();
+  return {
+    studio,
+    button,
+    request,
+    model,
+    plan: studio.getByRole('region', { name: 'Data plan' }),
+  };
+}
+
+it('shows the Census year without a year column before and after acceptance', async () => {
+  const { studio, button, plan } = await reviewIncome();
+  await expect.element(plan.getByText('Year: 2024', { exact: true })).toBeVisible();
+  await expect.element(plan.getByText('Median household income', { exact: true })).toBeVisible();
+  await expect.element(plan.getByText('year = 2024', { exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(plan.getByRole('region', { name: 'Query', exact: true }))
+    .not.toBeInTheDocument();
+  await button('Use this data').click();
+  await expect.element(button('Undo')).toHaveAccessibleDescription('Use OpenData data');
+  await button('Data source').click();
+  const aside = studio.getByRole('complementary', { name: 'Recipe and samples' });
+  await expect.element(aside.getByText('Year: 2024', { exact: true })).toBeVisible();
+  await expect.element(aside.getByText('Median household income', { exact: true })).toBeVisible();
+});
+
+it('a reopened revision keeps its proposed period apart from the current chart', async () => {
+  const { button, plan, request, model } = await reviewIncome();
+  await button('Use this data').click();
+  await button('Change data').click();
+  await request.fill('Use 2023 instead');
+  await button('Send').click();
+  await expect.element(button('Use this data')).toBeEnabled();
+  const period = plan.getByText('Year: 2023', { exact: true });
+  await expect.element(period).toBeVisible();
+  const sent = structuredClone(model.bodies);
+  await button('Back to chat').click();
+  await expect.element(period).not.toBeInTheDocument();
+  await button('Review result').click();
+  await expect.element(period).toBeVisible();
+  expect(model.bodies).toEqual(sent);
+});

@@ -170,7 +170,7 @@ export function DataStep(): JSX.Element {
           )}
           {!waiting && project.dataOrigin && (
             <Section title="Data source" defaultExpanded={false}>
-              <DataOrigin origin={project.dataOrigin} />
+              <DataOrigin project={project} accepted={state.assistant?.acceptedPublicSource} />
             </Section>
           )}
           <Section
