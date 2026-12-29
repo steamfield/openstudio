@@ -69,7 +69,17 @@ it('keeps a data plan when the saved chart changes outside the editor', async ()
   };
   studio.read().editor.dispatch({ type: 'outsideChartChanged', base, project: updated });
   await expect.poll(() => studio.read().editor.state.history.present).toEqual(updated);
-  expect(studio.read().view.findData).toEqual(plan);
+  await expect
+    .poll(() => studio.read().view.findData)
+    .toEqual({
+      ...plan,
+      review: {
+        ...plan?.review,
+        status: 'stale',
+        reason: 'The chart changed. Check this result again.',
+        recheck: true,
+      },
+    });
   expect(model.bodies).toEqual(requests);
 });
 

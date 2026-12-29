@@ -1,6 +1,8 @@
 /** Exercises the find-data plan after a run: Stop, imported rows, same-tab model sign-in, sign-up refusals and no-match replies. */
 
+import { outlineQuery } from '@openstudio/core/opendata/query-outline';
 import { beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+import { cleanup, render } from 'vitest-browser-react/pure';
 import { App } from '../app/App';
 import { parseAppRoute } from '../app/routes';
 import { FIND_DATA_RESUME_KEY } from '../opendata/request';
@@ -12,14 +14,17 @@ import {
   FIND_REQUEST,
   findDataKeys,
   proposalAnswers,
+  proposedData,
   QUESTION,
   RESULT,
+  SQL,
   sendFindData,
 } from '../test/find-data';
 import { answerHosts, hostIn, modelText, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import { tokenColor } from '../test/token-color';
 import { USE_DATA_COPY } from './assistant-copy';
+import { DataPlanCard } from './DataPlanCard';
 import { openDataNetwork as network } from './find-data-panel.test-support';
 import { OPENROUTER_CALLBACK_KEY, OPENROUTER_SESSION_KEY } from './keys/openrouter-names';
 import { forgetKey } from './keys/vault';
@@ -354,4 +359,16 @@ it('a no-match reply keeps OpenData connected and continues with a rephrased que
     { role: 'user', content: rephrase },
   ]);
   await expect.element(panel.getByText(reply, { exact: true })).not.toBeInTheDocument();
+});
+
+it('a partial preview labels completeness separately from chart fit', async () => {
+  onTestFinished(cleanup);
+  const proposed = { ...proposedData(), result: { ...RESULT, truncated: true } };
+  const screen = await render(
+    <DataPlanCard proposed={proposed} outline={outlineQuery(SQL)} busy={false}>
+      <p>Fits the current chart.</p>
+    </DataPlanCard>,
+  );
+  await expect.element(screen.getByText('Partial result', { exact: true })).toBeVisible();
+  await expect.element(screen.getByText('Fits the current chart.', { exact: true })).toBeVisible();
 });

@@ -98,8 +98,8 @@ function assistantGroup(replyId: string): string {
   return `${ASSISTANT_GROUP_PREFIX}${replyId}`;
 }
 
-/** The refusal for an edit from a viewer tab, or null while this tab owns the chart. */
-function editRefusal(
+/** The current viewer or size-scope refusal, or null if these edits can run. */
+export function editRefusal(
   deps: CommandDeps,
   calls: readonly OperationCall[],
 ): Extract<OperationResult, { ok: false }> | null {
@@ -427,6 +427,9 @@ export function applyBatchResult(
     refusal ??
     applyWithBoundaries(project, () => applyOperations(project, calls, OPERATION_CONTEXT, label));
   logUnexpected(calls.map(({ name }) => name).join(', '), applied);
-  commit(deps, applied, project, { acknowledgedNotice });
-  return applied;
+  const result = calls.some((call) => call.name === 'data.importOpenData')
+    ? withMapReplacementNotice(applied)
+    : applied;
+  commit(deps, result, project, { acknowledgedNotice });
+  return result;
 }

@@ -6,6 +6,7 @@ import { parseRef } from '@openstudio/core/chart-ref';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
+import { useChartStore } from '../app/StoreProvider';
 import { changeSection } from '../editor/change-section';
 import { useEditor } from '../editor/EditorProvider';
 import { partAfterHistory } from '../editor/state/selection';
@@ -23,6 +24,7 @@ import type { KeyLine } from './keys/vault';
 import { NextStep } from './NextStep';
 import { chatMode } from './open-data-revision';
 import { ProviderMenu } from './ProviderMenu';
+import { ReplaceReview, ReviewLeaveGuard, ReviewResult } from './ReviewResult';
 import { useRequestTarget } from './request-target';
 import { SentDialog } from './SentDialog';
 import { ImagePermission } from './SentPopover';
@@ -59,6 +61,15 @@ export default function AssistantPanel({
   const { view, session } = useAssistant(isOpen);
   useRevealChanges(view.transcript.entries, isOpen && inspectorShown);
   const editor = useEditor();
+  const { pendingOwner } = useChartStore();
+  const { signedOut, routeStep, social } = editor.state;
+  useLayoutEffect(() => {
+    void signedOut;
+    void routeStep;
+    void social.scope;
+    void social.enabled;
+    session.reviewContextChanged(pendingOwner);
+  }, [session, pendingOwner, signedOut, routeStep, social.scope, social.enabled]);
   const meter = usageSummary(view.usage);
   const openData = useConnectOpenData({
     resume: view.findData
@@ -86,23 +97,20 @@ export default function AssistantPanel({
         session.resumeFindData();
     },
   });
-  const [openDataDisconnected, setOpenDataDisconnected] = useState(false);
   function disconnectOpenData() {
     void openData.disconnect().then((forgot) => {
-      if (forgot && session.view().findData) {
-        session.stop();
-        setOpenDataDisconnected(true);
-      }
+      if (forgot) session.openDataDisconnected();
     });
   }
-  useEffect(() => {
-    if (openDataDisconnected && !view.running) {
-      setOpenDataDisconnected(false);
-      if (view.findData) session.findData(view.findData.request);
-    }
-  }, [openDataDisconnected, view.running, view.findData, session]);
-  const search = view.findData?.request;
-  const findingData = Boolean(search);
+  const hidden = view.findData?.visibility === 'hidden';
+  const active = hidden ? undefined : view.findData;
+  const wasHidden = useRef(hidden);
+  const focusReview = wasHidden.current && !hidden;
+  useLayoutEffect(() => {
+    wasHidden.current = hidden;
+  }, [hidden]);
+  const search = active?.request;
+
   const previousSearch = useRef(search);
   const cancelOpenData = openData.cancel;
   const clearOpenDataStatus = openData.clearStatus;
@@ -114,7 +122,7 @@ export default function AssistantPanel({
     reviewDraft !== undefined &&
     editor.state.routeStep === 'publish' &&
     editor.state.social.enabled;
-  const draft = sizeReview ? reviewDraft : ordinaryDraft;
+  const draft = active ? (active.draft ?? '') : sizeReview ? reviewDraft : ordinaryDraft;
   const [checks, setChecks] = useState<string[]>();
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const appliedRequestKey = useRef<string | null>(null);
@@ -139,7 +147,7 @@ export default function AssistantPanel({
     }
   }, [request]);
   const filledFindRequest = useRef<object | null>(null);
-  const waiting = view.findData?.needs === 'send' ? view.findData.request : undefined;
+  const waiting = active?.needs === 'send' ? active.request : undefined;
   useEffect(() => {
     if (!waiting) {
       filledFindRequest.current = null;
@@ -147,24 +155,19 @@ export default function AssistantPanel({
     }
     if (filledFindRequest.current === waiting) return;
     filledFindRequest.current = waiting;
-    setDraft(waiting.question);
+    session.editReview(waiting.question);
     setChecks(undefined);
     setReviewDraft(undefined);
     setRequestFocusKey(crypto.randomUUID());
-  }, [waiting]);
+  }, [waiting, session]);
   useLayoutEffect(() => {
     const previous = previousSearch.current;
     previousSearch.current = search;
+    if (!search && !hidden) lastDataRequest.current = undefined;
     if (!previous || previous === search) return;
     cancelOpenData();
     clearOpenDataStatus();
-    if (!search) {
-      setDraft('');
-      setChecks(undefined);
-      setReviewDraft(undefined);
-      lastDataRequest.current = undefined;
-    }
-  }, [search, cancelOpenData, clearOpenDataStatus]);
+  }, [search, hidden, cancelOpenData, clearOpenDataStatus]);
   const [showSent, setShowSent] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   const bottom = useStickToBottom({ initial: 'instant', resize: 'instant' });
@@ -203,18 +206,14 @@ export default function AssistantPanel({
     setChangeFrom(undefined);
   }
   const datasetChoice = useDatasetChoice();
-  const choosingDataset = !connecting && !view.findData && datasetChoice !== undefined;
-  const showingSetup =
-    !connecting && !view.findData && !choosingDataset && (!connected || changing);
+  const choosingDataset = !connecting && !active && datasetChoice !== undefined;
+  const showingSetup = !connecting && !active && !choosingDataset && (!connected || changing);
   const showingComposer =
-    !connecting &&
-    !changing &&
-    !choosingDataset &&
-    Boolean(connected || hasTranscript || view.findData);
-  const showingHistory = connecting && hasTranscript && !view.findData && !changing;
-  const showingChat = showingComposer && !view.findData;
+    !connecting && !changing && !choosingDataset && Boolean(connected || hasTranscript || active);
+  const showingHistory = connecting && hasTranscript && !active && !changing;
+  const showingChat = showingComposer && !active;
   const canSuggest = Boolean(
-    connected && !view.readOnly && !view.findData && editor.route.name === 'data' && editor.hasData,
+    connected && !view.readOnly && !active && editor.route.name === 'data' && editor.hasData,
   );
   const chartRequest =
     canSuggest && request?.text === NEXT_STEP_SUGGEST_REQUEST && draft.trim() === request.text;
@@ -228,6 +227,7 @@ export default function AssistantPanel({
     editor.state.social.scope === 'size';
   const reviewingSizes = editingSize || sizeReview;
   const showingNextStep =
+    !hidden &&
     !reviewingSizes &&
     showingChat &&
     connected &&
@@ -249,12 +249,10 @@ export default function AssistantPanel({
   const dispatch = editor.dispatch;
   useEffect(() => {
     const visible =
-      isOpen &&
-      (showingSetup ||
-        Boolean(view.findData && (view.findData.needs || view.findData.proposal || changing)));
+      isOpen && (showingSetup || Boolean(active && (active.needs || active.proposal || changing)));
     if (editor.state.assistantSetupVisible !== visible)
       dispatch({ type: 'assistantSetupVisibilityChanged', visible });
-  }, [dispatch, isOpen, showingSetup, view.findData, changing, editor.state.assistantSetupVisible]);
+  }, [dispatch, isOpen, showingSetup, active, changing, editor.state.assistantSetupVisible]);
   useEffect(
     () => () => dispatch({ type: 'assistantSetupVisibilityChanged', visible: false }),
     [dispatch],
@@ -267,15 +265,18 @@ export default function AssistantPanel({
   };
   function send() {
     if (chartRequest) return suggestCharts(draft.trim());
-    if (view.findData) lastDataRequest.current = draft;
-    if (view.findData?.needs === 'send') session.sendFindData(draft);
-    else if (view.findData) session.reviseProposal(draft.trim());
-    else session.send(draft.trim(), context);
-    if (!sizeReview) {
-      setDraft('');
-      setChecks(undefined);
+    if (active) {
+      lastDataRequest.current = draft;
+      if (active.needs === 'send') session.sendFindData(draft);
+      else session.reviseProposal(draft.trim());
+    } else {
+      session.send(draft.trim(), context);
+      if (!sizeReview) {
+        setDraft('');
+        setChecks(undefined);
+      }
+      setReviewDraft(undefined);
     }
-    setReviewDraft(undefined);
     void bottom.scrollToBottom({ animation: 'instant' });
   }
   const openChange = useCallback(
@@ -337,7 +338,13 @@ export default function AssistantPanel({
         )
       }
       onNewConversation={
-        !connecting && connected && hasTranscript && !changing && !view.readOnly && !view.running
+        !connecting &&
+        connected &&
+        (hasTranscript || view.findData?.proposal) &&
+        !changing &&
+        !view.readOnly &&
+        !view.running &&
+        !view.findData?.running
           ? () => {
               session.newConversation();
               setRequestFocusKey(crypto.randomUUID());
@@ -353,7 +360,7 @@ export default function AssistantPanel({
             connected={connected}
             session={session}
             openData={
-              view.findData && openData.line
+              active && openData.line
                 ? { line: openData.line, disconnect: disconnectOpenData }
                 : undefined
             }
@@ -362,10 +369,12 @@ export default function AssistantPanel({
         )
       }
     >
+      {view.findData?.proposal && <ReviewLeaveGuard session={session} chartId={editor.chartId} />}
+      {view.findData?.replacement && <ReplaceReview session={session} />}
       {view.organization?.error && <Notice tone="danger" title={view.organization.error} />}
       {connecting && !showingHistory && <AssistantPlaceholder leaving={!pendingConnection} />}
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
-      {(connecting || !view.findData) && (
+      {(connecting || !active) && (
         <>
           {openData.error && <Notice tone="danger" title={openData.error} />}
           {openData.notice && <p className="type-body p-3 text-muted">{openData.notice}</p>}
@@ -376,8 +385,9 @@ export default function AssistantPanel({
           )}
         </>
       )}
-      {!connecting && view.findData && (
+      {!connecting && active && (
         <FindDataPanel
+          focusReview={focusReview}
           openData={openData}
           view={view}
           session={session}
@@ -385,7 +395,7 @@ export default function AssistantPanel({
           onDisconnect={disconnectOpenData}
           onModelChosen={() => setRequestFocusKey(crypto.randomUUID())}
           onRequest={(text) => {
-            setDraft(text ?? lastDataRequest.current ?? view.findData?.request.question ?? '');
+            session.editReview(text ?? lastDataRequest.current ?? active?.request.question ?? '');
             setRequestFocusKey(crypto.randomUUID());
           }}
           onCancel={cancelChange}
@@ -417,7 +427,7 @@ export default function AssistantPanel({
       )}
       {!connecting &&
         !changing &&
-        !view.findData &&
+        !active &&
         Boolean(view.candidates) &&
         !view.readOnly &&
         editor.route.name === 'data' &&
@@ -440,7 +450,7 @@ export default function AssistantPanel({
           rows={view.sendRows}
           onSuggest={canSuggest ? () => suggestCharts(NEXT_STEP_SUGGEST_REQUEST) : undefined}
           blocked={blocked}
-          running={view.running}
+          running={view.running || !!view.findData?.running}
           onChoose={() => editor.navigate({ name: 'visualize', tab: 'chart-type' })}
           onRequest={(text) => {
             setDraft(text);
@@ -485,7 +495,7 @@ export default function AssistantPanel({
           activity={view.activity}
         />
       )}
-      {!connecting && !changing && !view.findData && view.suggestions && (
+      {!connecting && !changing && !active && view.suggestions && (
         <div className="flex flex-col gap-2 px-3 py-2">
           {view.suggestions.options.map((option, index) => (
             <div key={`${index}:${option}`} className="flex items-start gap-2">
@@ -538,6 +548,9 @@ export default function AssistantPanel({
           />
         </div>
       )}
+      {hidden && view.findData && !changing && !connecting && (
+        <ReviewResult search={view.findData} session={session} />
+      )}
       {showingComposer && (
         <Composer
           panelRef={panelRef}
@@ -547,19 +560,19 @@ export default function AssistantPanel({
           value={draft}
           selected={target.label}
           onRemoveSelected={target.remove}
-          onChange={sizeReview ? setReviewDraft : setDraft}
+          onChange={active ? session.editReview : sizeReview ? setReviewDraft : setDraft}
           placeholder={
-            view.findData
-              ? view.findData.proposal
+            active
+              ? active.proposal
                 ? 'Change something'
                 : 'Describe the data you need'
               : undefined
           }
           onSuggest={canSuggest ? () => suggestCharts(draft.trim()) : undefined}
           blocked={blocked}
-          disabled={!connected || view.readOnly || Boolean(view.findData?.needs && !waiting)}
-          running={view.running}
-          refocusAfterRun={!findingData && !view.candidates}
+          disabled={!connected || view.readOnly || Boolean(active?.needs && !waiting)}
+          running={view.running || !!view.findData?.running}
+          refocusAfterRun={!view.findData && !view.candidates}
           openData={chatMode(project) === 'opendata-edit'}
           sendRows={view.sendRows}
           rowsBlocked={view.organization?.rows === false}
