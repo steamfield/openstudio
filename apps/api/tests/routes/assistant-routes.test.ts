@@ -100,6 +100,7 @@ it('keeps an unfinished request and the marker on a local comparison', async () 
   await store.put(chartFixture());
   const record = {
     sendRows: false,
+    requestMode: { replyId: 'a', kind: 'continuation' },
     continuation: {
       brief: ['Extend this to 48 months', 'Title it “Four years of rent”'],
       source: 'b'.repeat(64),
@@ -131,19 +132,31 @@ it.each([
   expect(await (await app.request(path)).json()).toEqual(assistant);
 });
 
+it.each([
+  ['an accepted source that is a list', { acceptedPublicSource: [] }],
+  [
+    'an accepted source with a dataset that is not text',
+    { acceptedPublicSource: { datasets: [1], retrievedAt: '', fingerprint: '' } },
+  ],
+  ['a request mode of no known kind', { requestMode: { replyId: 'a', kind: 'other' } }],
+])('drops %s and keeps the conversation', async (_, damaged) => {
+  const { app, store } = testApp();
+  await store.put(chartFixture());
+  expect((await app.request(path, put({ ...assistant, ...damaged }))).status).toBe(204);
+  expect(await (await app.request(path)).json()).toEqual(assistant);
+});
+
+it('keeps a failed reply without a row offer it cannot read', async () => {
+  const { app, store } = testApp();
+  await store.put(chartFixture());
+  const reply = { role: 'assistant', id: 'a', text: '', status: 'failed', changes: [] };
+  const record = (entry: object) => ({ sendRows: true, transcript: { entries: [entry] } });
+  const response = await app.request(path, put(record({ ...reply, needs: 'images' })));
+  expect(response.status).toBe(204);
+  expect(await (await app.request(path)).json()).toEqual(record(reply));
+});
+
 const malformedRecords: [unknown, string][] = [
-  [
-    { sendRows: true, acceptedPublicSource: [], transcript: { entries: [] } },
-    'The assistant "acceptedPublicSource" field must be an object.',
-  ],
-  [
-    {
-      sendRows: true,
-      acceptedPublicSource: { datasets: [1], retrievedAt: '', fingerprint: '' },
-      transcript: { entries: [] },
-    },
-    'The assistant "acceptedPublicSource.datasets.0" field must be text.',
-  ],
   [[], 'The assistant "record" field must be an object.'],
   [{}, 'The assistant "sendRows" field must be true or false.'],
   [
@@ -172,11 +185,6 @@ const malformedRecords: [unknown, string][] = [
       { role: 'assistant', id: 'a', text: '', status: 'unknown', changes: [] },
       'status',
       'is not a reply status.',
-    ],
-    [
-      { role: 'assistant', id: 'a', text: '', status: 'failed', changes: [], needs: 'images' },
-      'needs',
-      'must be rows.',
     ],
     [
       { role: 'assistant', id: 'a', text: '', status: 'done', changes: {} },
