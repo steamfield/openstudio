@@ -2,7 +2,7 @@
 
 import { type ChartSpec, type DataRow, getRepresentativeColor } from '@opendata-ai/openchart-core';
 import { compileChart } from '@opendata-ai/openchart-engine';
-import { markOf } from './chart-type';
+import { deriveChartType, markOf } from './chart-type';
 import { encodingRows } from './composition';
 import { OperationRefusedError } from './operations/types';
 import { colorTargetNoun } from './refine/orientation';
@@ -19,10 +19,17 @@ export function seriesNames(chart: ChartSpec, rows: DataRow[]): string[] {
  * @throws {Error} When OpenChart cannot compile the chart.
  */
 export function seriesColors(chart: ChartSpec): Map<string, string> {
+  const individual = exactColors(chart);
+  if (individual)
+    return new Map(individual.map(({ test, value }) => [String(test.equal ?? ''), value]));
   const colors = new Map<string, string>();
   const color = chart.encoding.color;
   if (!color || !('field' in color)) return colors;
-  const layout = compileChart(chart, { width: 1280, height: 720, onWarn: () => {} });
+  const layout = compileChart(structuredClone(chart), {
+    width: 1280,
+    height: 720,
+    onWarn: () => {},
+  });
   for (const mark of layout.marks) {
     const datum = Array.isArray(mark.data) ? mark.data[0] : mark.data;
     const value = mark.type === 'line' ? mark.stroke : 'fill' in mark ? mark.fill : undefined;
@@ -98,11 +105,44 @@ export function singleColorOf(chart: ChartSpec): string {
     const paint = chart.mark.type === 'line' ? chart.mark.stroke : chart.mark.fill;
     if (paint) return getRepresentativeColor(paint).toLowerCase();
   }
-  const marks = compileChart(chart, { width: 1280, height: 720, onWarn: () => {} }).marks;
+  const base = structuredClone(chart);
+  if (exactColors(base)) delete base.encoding.color;
+  const marks = compileChart(base, {
+    width: 1280,
+    height: 720,
+    onWarn: () => {},
+  }).marks;
   const mark = ['point', 'circle', 'lollipop'].includes(markOf(chart))
     ? marks.find((candidate) => candidate.type === 'point')
     : marks[0];
   const paint = mark && ('fill' in mark ? mark.fill : 'stroke' in mark ? mark.stroke : undefined);
   if (!paint) throw new Error('There is no rendered color in this chart.');
   return getRepresentativeColor(paint).toLowerCase();
+}
+
+/** Reads only editable equality conditions on the category axis. @throws Never. */
+export function exactColors(chart: ChartSpec) {
+  const color = chart.encoding.color;
+  if (!color || !('condition' in color) || !['bar', 'column'].includes(deriveChartType(chart)))
+    return;
+  const field = categoryField(chart);
+  const conditions = Array.isArray(color.condition) ? color.condition : [color.condition];
+  const colors = [];
+  const names = new Set<string>();
+  for (const { test, value } of conditions) {
+    if (
+      !('field' in test) ||
+      test.field !== field ||
+      !('equal' in test) ||
+      Object.keys(test).length !== 2 ||
+      typeof value !== 'string' ||
+      !/^#[0-9a-f]{6}$/i.test(value)
+    )
+      return;
+    const name = String(test.equal ?? '');
+    if (names.has(name)) return;
+    names.add(name);
+    colors.push({ test: { field: test.field, equal: test.equal }, value });
+  }
+  return colors;
 }
