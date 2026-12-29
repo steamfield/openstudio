@@ -60,8 +60,17 @@ it('keeps an image sharing switch that is on and saves one that is off as absent
 it('keeps the accepted source and a reply that needs rows', async () => {
   const { app, store } = testApp();
   await store.put(chartFixture());
-  const record = {
+  const record: AssistantRecord = {
     sendRows: false,
+    rowChoice: 'on',
+    rowScope: {
+      version: 1,
+      owner: 'member',
+      chart: 'chart-1',
+      destination: 'openai',
+      source: 'snapshot',
+      via: 'public',
+    },
     acceptedPublicSource: {
       datasets: ['census/income'],
       retrievedAt: '2026-12-01T00:00:00.000Z',
@@ -81,6 +90,7 @@ it('keeps the accepted source and a reply that needs rows', async () => {
       ],
     },
   };
+  expect(AssistantRecordSchema.parse(record)).toEqual(record);
   expect((await app.request(path, put(record))).status).toBe(204);
   expect(await (await app.request(path)).json()).toEqual(record);
 });

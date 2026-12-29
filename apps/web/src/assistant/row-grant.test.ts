@@ -1,6 +1,7 @@
 /** Checks permission and identity separately from the provider transport. */
-import { expect, it } from 'vitest';
+import { expect, expectTypeOf, it } from 'vitest';
 import { assistantChart } from '../test/assistant-projects';
+import type { RetryOptions } from './assistant-session';
 import { rowsPermitted, sameRowContext } from './row-grant';
 
 it('binds a grant to its session, destination, model and source across presentation edits', () => {
@@ -38,4 +39,8 @@ it('requires an affirmative current policy in a workspace only', () => {
     rowsPermitted(true, { ...allowed, status: 'unavailable' }),
     rowsPermitted(true, { ...allowed, error: 'Unavailable.' }),
   ]).toEqual([true, false, true, false, false, false]);
+});
+
+it('offers undo and one-time sharing as separate retries', () => {
+  expectTypeOf<{ undo: true; shareRows: true }>().not.toExtend<RetryOptions>();
 });
