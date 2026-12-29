@@ -17,8 +17,6 @@ export interface AppNotice {
   undoChartId?: string;
   /** A file held for the notice's "Download project" action. */
   download?: AppDownload;
-  /** Unsaved cell contents stay in memory, out of the browser history entry. */
-  cellDraft?: string;
 }
 
 /** The event name a library on screen listens for. */
@@ -41,7 +39,7 @@ function noticeInHistory(): AppNotice | null {
 export function readAppNotice(): AppNotice | null {
   const notice = noticeInHistory();
   if (notice && held?.notice.message === notice.message)
-    return { ...notice, download: held.notice.download, cellDraft: held.notice.cellDraft };
+    return { ...notice, download: held.notice.download };
   return notice;
 }
 

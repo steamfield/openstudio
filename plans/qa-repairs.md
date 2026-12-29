@@ -98,6 +98,8 @@ Chrome confirmed Visualize opens Refine after creating a chart from the library.
 
 Final review. Accepted all three findings. The Publish conflict test holds the events stream and verifies that keeping revision 2 leaves the whole stored revision 3 intact. Dropping the approved revision from autosave failed that test. Both rejected and interrupted cell text now travel to the library in memory, outside browser history. A projects-only ZIP bypassed confirmation until inventory counted as unknown during refresh. The new cases failed without the changes. All 61 affected tests and rr check passed. Review also confirmed the MCP response changes only its static text, preserving the authentication checks, status and error code.
 
+Fix review. The publish test and the project refresh guard held. Both new draft issues reproduced in tests. The library’s single notice could mix names and values on two successive chart exits and show a dismissed draft again. Kept unfinished cells per library in memory, independent of history and other notices. Both tests passed alone, and 42 cases passed together. In Chrome, MCP opened District trips while First preview had rejected 18x. Rejecting 54z on the new chart produced two separate warnings on return to the library. Each dismissed independently and neither returned on the next visit.
+
 ## Follow-ups
 
 Deploying a new Docker image is outside this change.

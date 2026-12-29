@@ -21,6 +21,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useCellDrafts } from '../app/CellDrafts';
 import { installLeaveGuard } from '../app/leave-guard';
 import { type AppDownload, type AppNotice, readAppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
@@ -86,7 +87,7 @@ function reportUnsavedLeave(project: StudioProject): void {
   const onLibrary = parseAppRoute(location.hash).name === 'library';
   const existing = readAppNotice();
   if (onLibrary && !existing) openLibrary(notice, true);
-  else if (!onLibrary) showAppNotice({ ...notice, cellDraft: existing?.cellDraft });
+  else if (!onLibrary) showAppNotice(notice);
   else if (existing && !existing.message.includes('not saved'))
     showAppNotice({
       ...existing,
@@ -346,6 +347,7 @@ function useLeaveSave(
   write: () => Promise<boolean>,
   hasUnsavedEdits: () => boolean,
 ): void {
+  const { setDrafts } = useCellDrafts();
   // A reload can tear down the page before the pagehide write finishes.
   useLayoutEffect(() => {
     if (!session) return;
@@ -373,15 +375,12 @@ function useLeaveSave(
     return () => {
       const next = parseAppRoute(location.hash);
       if (next.name === 'chart' && next.id === session.id) return;
-      // The grid's layout cleanup has already handed any unfinished text to the editor.
+      // The grid's layout cleanup has already handed unfinished text to the editor.
       const { cellDraftNotice, history } = latestState.current;
       if (cellDraftNotice) {
-        const existing = readAppNotice();
-        showAppNotice({
-          ...existing,
-          message: existing?.message ?? `Unsaved cell edits in ${chartTitle(history.present.spec)}`,
-          cellDraft: cellDraftNotice.message,
-        });
+        const title = chartTitle(history.present.spec);
+        const id = crypto.randomUUID();
+        setDrafts((all) => [...all, { id, title, message: cellDraftNotice.message }]);
       }
       // A viewer's dropped edits were reported when the lock was lost.
       if (latestState.current.access !== 'owner' || !hasUnsavedEdits()) return;
@@ -390,7 +389,7 @@ function useLeaveSave(
         if (!saved) reportUnsavedLeave(project);
       });
     };
-  }, [session, latestState, write, hasUnsavedEdits]);
+  }, [session, latestState, write, hasUnsavedEdits, setDrafts]);
 }
 
 /** What {@link useAutosave} returns. */

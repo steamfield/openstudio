@@ -3,6 +3,7 @@ import { StoreFolderChangedError } from '@openstudio/library/errors';
 import type { ChartMeta } from '@openstudio/library/types';
 import { useEffect, useState } from 'react';
 import { useAccount, useAccountsApi } from '../accounts/use-account';
+import { CellDraftNotices } from '../app/CellDrafts';
 import { useOpeningStep } from '../app/Opening';
 import { formatAppRoute } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
@@ -170,6 +171,7 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
                 <LibraryLoading place={place} />
               </div>
             )}
+            <CellDraftNotices />
             <FolderSettingsNotice />
             {charts && <FolderProblemsNotice />}
             {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}

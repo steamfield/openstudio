@@ -309,3 +309,59 @@ test.each(['rejected', 'interrupted'])(
     expect(JSON.stringify(history.state)).not.toContain('17x');
   },
 );
+
+test('an agent opening another chart keeps both rejected drafts with their own chart names', async () => {
+  const studio = await typing(retitled(transit(JAN_FIRST), 'City trips'), '17x');
+  if (!studio.local) throw new Error('Expected a local server.');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(busEditor(studio)).toHaveValue('17x');
+  await studio.local.mcp('create_chart', {
+    title: 'County trips',
+    csv: 'Month,Bus\nJan,19\nMay,11',
+    image: false,
+  });
+  await expect
+    .element(studio.getByRole('button', { name: 'County trips, document menu' }))
+    .toBeVisible();
+  await goToStep(studio, 'Data');
+  await cell(studio, 'Bus', 1).dblClick();
+  await busEditor(studio).fill('83x');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(busEditor(studio)).toHaveValue('83x');
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
+  await expect
+    .poll(() =>
+      studio
+        .getByRole('status')
+        .filter({ hasText: 'Unsaved cell edits' })
+        .elements()
+        .map((e) => e.textContent),
+    )
+    .toEqual([
+      "Unsaved cell edits in City trips“17x” in Bus wasn't saved.",
+      "Unsaved cell edits in County trips“83x” in Bus wasn't saved.",
+    ]);
+});
+
+test('dismissing unsaved cell text keeps it out of the next library visit', async () => {
+  const studio = await typing(transit(JAN_FIRST), '17x');
+  await studio.userEvent.keyboard('{Enter}');
+  const home = studio.getByRole('link', { name: 'OpenStudio', exact: true });
+  await home.click();
+  const draft = studio.getByText("“17x” in Bus wasn't saved.", { exact: true });
+  await expect.element(draft).toBeVisible();
+  await studio.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
+  await expect.element(draft).not.toBeInTheDocument();
+  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
+  await expect
+    .element(studio.getByRole('heading', { name: 'New chart', exact: true }))
+    .toBeVisible();
+  await home.click();
+  await expect
+    .element(studio.getByRole('heading', { name: 'All charts', exact: true }))
+    .toBeVisible();
+  await expect.element(draft).not.toBeInTheDocument();
+});

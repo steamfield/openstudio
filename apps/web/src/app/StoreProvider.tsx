@@ -13,6 +13,7 @@ import { forgetMember } from '../store/demo-mode';
 import { DemoSessionUnavailableError } from '../store/demo-session';
 import { enterLibrary } from '../store/library-scope';
 import { Button, Notice } from '../ui';
+import { CellDraftsProvider } from './CellDrafts';
 import { type FolderLibrary, openFolderLibrary } from './folder-library';
 import { OpeningFrame, useOpeningStep } from './Opening';
 
@@ -185,7 +186,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }}
     />
   ) : !library ? null : (
-    <StoreContext.Provider value={library}>{children}</StoreContext.Provider>
+    <StoreContext.Provider value={library}>
+      <CellDraftsProvider>{children}</CellDraftsProvider>
+    </StoreContext.Provider>
   );
   return (
     <div className="flex h-screen min-w-0 flex-col bg-canvas type-body text-ink">
