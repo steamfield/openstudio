@@ -334,7 +334,7 @@ it('ends a fresh data search when the same refusal repeats, discloses the last d
 const original = 'Unemployment Rate, 2019 to 2021';
 const corrected = 'US unemployment, 2019–2022';
 const extend = `Extend this same monthly series through December 2022 and change the title to ‘${corrected}’. Keep my annotation.`;
-const note = 'April (2020): 14.8%';
+const note = 'April 2020: 14.8%';
 const dataset = 'fred/unemployment-rate';
 const sql = `SELECT date, unemployment_rate FROM "${dataset}" WHERE date >= '2019-01-01' AND date < '2023-01-01' ORDER BY date`;
 const proposal = { dataset, sql, params: [], title: 'Unemployment', description: 'Monthly rates.' };

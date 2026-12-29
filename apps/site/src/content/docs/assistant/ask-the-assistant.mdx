@@ -27,7 +27,7 @@ Open the [editor](/app/) and press **Assistant** in the top bar. Connect a provi
 | **Paste a key** | Choose **Provider**: OpenRouter, OpenAI, Anthropic or Google Gemini. Paste a key you made with that provider and press **Connect** |
 | **Use an endpoint** | Enter **Base URL** and **Model** for a server that speaks the OpenAI chat API, such as Ollama, LM Studio or a company gateway. Fill in **Key, if it needs one**, then press **Connect** |
 
-Choose a model that supports tool calls so it can edit charts. For a model on your computer, add this site's address to `OLLAMA_ORIGINS` for Ollama or turn on CORS in LM Studio.
+Use a key with a spend limit to limit what requests can cost. Choose a model that supports tool calls so it can edit charts. For a model on your computer, add this site's address to `OLLAMA_ORIGINS` for Ollama or turn on CORS in LM Studio.
 
 **Remember on this device** keeps the key encrypted in this browser until you press **Forget key**. Leave it off to keep the key in this tab. Check [what the model receives](/docs/assistant/what-is-sent-where/) before sharing sensitive data.
 
@@ -66,6 +66,13 @@ Open **Compare values**, choose the label and the start and end values, then cho
 Press **Stop** or press **Escape** in **Request**. **Stopped** tells you how many changes the assistant made. For **Partially applied**, check the changes before trying again. **Details** gives the reason for a failure. **Edit request** lets you reword a failed request within its original limits.
 
 If the editor can't read workspace settings, the reply fails. Press **Try again** when settings are available. Use **Continue** when offered after a reply reaches a limit. A reply can make up to 600 tool calls over 200 rounds, with up to 65,536 tokens per round. Your provider can stop it sooner.
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| “The model declined this request. Rephrase it, or make the change by hand.” | The model refused the request | Ask for a more specific change, or use the editor's controls |
+| “This request is too large for the model. Turn off rows, or choose a larger model.” | The request exceeds the model's limit | Open **What is sent** and turn off **Send rows for this chart**, or choose another model |
+| “OpenRouter declined the request: out of credit. Add credit or choose another model.” | The provider has no credit available for this request | Add credit with the provider or choose another model |
+| “OpenRouter no longer accepts this key. Sign in again or paste a new key.” | The key expired or was revoked | Reconnect with **Sign in with OpenRouter** or **Paste a key** |
 
 ## Next
 

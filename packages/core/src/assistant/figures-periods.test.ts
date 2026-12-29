@@ -74,12 +74,18 @@ it('recognizes only the supported calendar syntax, without signs, units or separ
     'Sales during 2024',
     'Sales since 2024',
     'Sales, 2024, by region',
+    'April 2024: 100',
+    'Peak, Sept. 2024',
   ]) {
     expect(checkFigures(text, wide), text).toEqual({ ok: true });
   }
   for (const figure of ['+2024', '-2024', '2024%', '2024.0', '2,024', '$2024']) {
     expect(checkFigures(`Sales in ${figure}`, wide)).toEqual(refusal(figure.replace('$', '')));
   }
+  for (const text of ['April 2022: 100', 'Region may 2022', 'Sales may 2024'])
+    expect(checkFigures(text, wide), text).toEqual(
+      refusal(text.includes('2022') ? '2022' : '2024'),
+    );
   expect(checkFigures('2024 sales', wide)).toEqual({
     ok: false,
     figure: '2024',
@@ -95,7 +101,12 @@ it('requires both endpoints of a range from the proposed start and end roles', (
     type: 'range',
     assignment: { ...assignment, values: ['2023'], end: ['2024'] },
   }).project;
-  for (const text of ['Sales from 2023 to 2024', 'Sales, 2023–2024']) {
+  for (const text of [
+    'Sales from 2023 to 2024',
+    'Sales, 2023 to 2024',
+    'Sales, 2023–2024',
+    'Sales, 2023-2024',
+  ]) {
     expect(checkFigures(text, { ...wide, proposed: range })).toEqual({ ok: true });
     expect(checkFigures(text, wide)).toEqual(refusal('2023'));
     expect(checkFigures(text.replace('2024', '2025').replace('2023', '2024'), wide)).toEqual(
