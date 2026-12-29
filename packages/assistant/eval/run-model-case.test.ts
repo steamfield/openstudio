@@ -85,7 +85,7 @@ it.each(['named', 'area', 'patch'] as const)(
         : shape === 'patch'
           ? ['patch_spec']
           : [...new Set(assistantTools().map((tool) => tool.operation.split('.')[0]))];
-    expect(names).toEqual([...expectedNames, 'compute_rows', 'suggest_text']);
+    expect(names).toEqual([...expectedNames, 'compute_rows', 'suggest_text', 'compare_values']);
     expect(client.requests[1].messages.at(-1)).toEqual({
       provider: 'openai',
       message: {

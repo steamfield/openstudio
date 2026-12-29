@@ -19,11 +19,11 @@ function choices(project: StudioProject) {
   const hidden = withheldColumns(project).rows;
   const columns = [...new Set(data.flatMap(Object.keys))].filter((name) => !hidden.has(name));
   const numbers = columns.filter((name) => fieldType(data, name, fields) === 'number');
-  const label = columns.find((name) => !numbers.includes(name)) ?? columns[0];
-  const time =
-    columns.find((name) => /^(year|month|date|time|period)$/i.test(name)) ??
-    columns.find((name) => name !== label);
-  return { columns, numbers, label, time };
+  const period = columns.find((name) => /^(year|month|date|time|period)$/i.test(name));
+  const label = columns.find((name) => name !== period && !numbers.includes(name)) ?? columns[0];
+  const time = period ?? columns.find((name) => name !== label);
+  const layout: CompareInput['shape'] = period ? 'long' : 'wide';
+  return { columns, numbers, label, time, layout };
 }
 
 function periods(project: StudioProject, time: string) {
@@ -140,7 +140,7 @@ function rankingPickers(input: CompareInput, setInput: (input: CompareInput) => 
 
 function ComparisonFields({ project, onCompare, disabled }: CompareValuesProps) {
   const fields = useMemo(() => choices(project), [project]);
-  const [input, setInput] = useState(() => initialFields(fields, 'wide'));
+  const [input, setInput] = useState(() => initialFields(fields, fields.layout));
   const time = input.shape === 'long' ? input.time : undefined;
   const options = useMemo(
     () =>

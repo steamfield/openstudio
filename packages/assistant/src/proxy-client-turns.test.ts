@@ -2,6 +2,7 @@
 
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute';
 import { SUGGEST_TOOL } from '@openstudio/core/assistant/suggest';
+import { COMPARE_TOOL } from '@openstudio/core/assistant/tool-specs/compare';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { applyOperations } from '@openstudio/core/operations/apply';
 import { fixture } from '@openstudio/core/test/assistant-fixtures';
@@ -393,6 +394,7 @@ it.each([false, true])(
             ...tools.map(({ name, description, input }) => ({ name, description, input })),
             COMPUTE_TOOL,
             SUGGEST_TOOL,
+            COMPARE_TOOL,
           ],
           maxTokens: 65536,
         },

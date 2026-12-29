@@ -159,7 +159,7 @@ it('example buttons wrap long requests and become unavailable in a viewer', asyn
   await studio.userEvent.keyboard('{Home}');
   await expect.element(edge).toHaveAttribute('aria-valuenow', '280');
   const example = studio.getByRole('region', { name: 'Data request' }).getByRole('button', {
-    name: 'Change in median_monthly_housing_cost from 2005 to 2025 for each county_group',
+    name: 'Change in Median monthly housing cost from 2005 to 2025 for each County group',
     exact: true,
   });
   await expect.element(example).toBeVisible();

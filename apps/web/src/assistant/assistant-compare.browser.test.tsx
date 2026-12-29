@@ -110,25 +110,30 @@ it('compares editable fields without any provider call', async () => {
   expect(bodies).toEqual([]);
 });
 
-it('lets the author choose periods in a long table', async () => {
+it('starts from the time column of a long table', async () => {
   const { bodies } = stubCustomModel([]);
   const project = newProject(
     tableSpec(
       rows.flatMap((row) => [
-        { Region: row.Region, Year: 2023, Sales: row[2023] },
-        { Region: row.Region, Year: 2024, Sales: row[2024] },
+        { Date: '2023-01-01', Region: row.Region, Sales: row[2023] },
+        { Date: '2024-01-01', Region: row.Region, Sales: row[2024] },
       ]),
     ),
   );
   const studio = await renderStudio({ project });
   await connectEndpoint(studio);
   await studio.getByRole('button', { name: 'Compare values', exact: true }).click();
-  await studio.getByRole('button', { name: 'Separate columns Layout', exact: true }).click();
-  await studio.getByRole('option', { name: 'One time column', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'One time column Layout', exact: true }))
+    .toBeVisible();
   await studio.getByRole('button', { name: 'Calculate', exact: true }).click();
   const log = studio.getByRole('log');
   await expect
-    .element(log.getByRole('table', { name: 'Sales by Region (Year) from 2023 to 2024.' }))
+    .element(
+      log.getByRole('table', {
+        name: 'Sales by Region (Date) from 2023-01-01 to 2024-01-01.',
+      }),
+    )
     .toBeVisible();
   await expect.element(log.getByText(answer, { exact: true })).toBeVisible();
   expect(bodies).toEqual([]);
