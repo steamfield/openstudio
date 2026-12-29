@@ -107,8 +107,10 @@ export const colorsToolSpecs: ToolSpecs = {
     },
     examples: {
       accepted: [
-        { ref: 'series:Acme', color: '#abc', preserveOthers: true },
+        { ref: 'series:Acme', color: '#abc' },
         { ref: 'series:', color: '#123456' },
+        { ref: 'series:Acme', color: '#abc', preserveOthers: true },
+        { ref: 'series:Acme', color: null, preserveOthers: true },
       ],
       rejected: [
         { ref: 'series:Acme', color: '#abc', preserveOthers: 'true' },
