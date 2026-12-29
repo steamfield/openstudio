@@ -24,6 +24,8 @@ export interface ComposerProps {
   suggestLabel?: string;
   value: string;
   selected?: string;
+  /** Drops the selected target from this request. */
+  onRemoveSelected?(): void;
   onChange(value: string): void;
   disabled: boolean;
   running: boolean;

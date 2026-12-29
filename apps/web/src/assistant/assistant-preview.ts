@@ -36,6 +36,8 @@ export interface PreviewRequest {
   renderChart?: HostTool;
   project: StudioProject;
   sendRows: boolean;
+  /** Whether this member accepted the chart's current OpenData source. */
+  sourceAccepted?: boolean;
   connection: Connection;
   nativeMessages: readonly NativeMessage[];
   request: string;
@@ -51,10 +53,12 @@ export function buildTurnMessage(
   sendRows: boolean,
   request: string,
   context?: SendContext,
+  sourceAccepted = false,
 ): { built: AssistantContext; text: string } {
   const selected = optionalChartRef(context?.selected) ?? undefined;
   const built = buildAssistantContext(project, {
     sendRows,
+    sourceAccepted,
     ...(selected === undefined ? {} : { selected }),
     ...(context?.checks === undefined ? {} : { checks: context.checks }),
   });
@@ -152,6 +156,7 @@ export function buildSentPreview(input: PreviewRequest): SentPreview {
     input.sendRows,
     input.request,
     input.context,
+    input.sourceAccepted,
   );
   const target = previewTarget(input.connection);
   const parts = [

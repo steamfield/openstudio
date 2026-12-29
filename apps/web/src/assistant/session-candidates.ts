@@ -166,6 +166,8 @@ export function createSessionCandidates(host: CandidatesHost) {
         requestProject,
         withRows && state.organization?.rows !== false,
         trimmed,
+        undefined,
+        host.sourceAccepted(),
       ).text,
       tools: quick
         ? tools.filter(
@@ -187,6 +189,7 @@ export function createSessionCandidates(host: CandidatesHost) {
         return choice;
       },
       sendRows: withRows && state.organization?.rows !== false,
+      acceptedPublicSource: state.acceptedPublicSource,
       signal: controller.signal,
       ...host.observe(controller, (event) => {
         if (!current() || controller.signal.aborted) return;

@@ -30,9 +30,16 @@ import {
 import type { EditorState } from '../editor/state/state';
 import { endingCopy, endingDetail, UNEXPECTED_STOP_COPY } from './assistant-copy';
 import { buildSentPreview, buildTurnMessage } from './assistant-preview';
-import type { AssistantView, ReplyProgress, SendContext, SentPreview } from './assistant-session';
+import type {
+  AssistantView,
+  ReplyProgress,
+  RetryOptions,
+  SendContext,
+  SentPreview,
+} from './assistant-session';
 import { allowsSizeEdit, chartReplyTools } from './chart-render';
 import { chatMode } from './open-data-revision';
+import { targetProblem, targetRefusal } from './request-target';
 import type { ReplyHost } from './session-host';
 
 interface UndoTarget {
@@ -273,12 +280,34 @@ export function createSessionReply(host: ReplyHost) {
     });
   }
 
+  /** Answers a request that can't be sent, so the reason stays in the conversation. */
+  function refuseRequest(request: string, problem: string, context?: SendContext): void {
+    const replyId = crypto.randomUUID();
+    sentContexts.set(replyId, context);
+    state.transcript = endReply(
+      startReply(
+        addRequest(state.transcript, crypto.randomUUID(), request, context?.selected),
+        replyId,
+      ),
+      replyId,
+      'failed',
+      problem,
+    );
+    host.persistRecord();
+    host.notify();
+  }
+
   function send(request: string, context?: SendContext): void {
     const trimmed = request.trim();
     if (!trimmed) return;
     const target = host.replyTarget();
     if (!target) return;
     const { client, model, project: beforeReplyProject } = target;
+    const problem = targetProblem(context, beforeReplyProject);
+    if (problem) {
+      refuseRequest(trimmed, problem, context);
+      return;
+    }
     const replyId = crypto.randomUUID();
     const reply: AssistantReply = { id: replyId, recorded: false };
     sentContexts.set(replyId, context);
@@ -288,6 +317,7 @@ export function createSessionReply(host: ReplyHost) {
       host.effectiveRows(),
       trimmed,
       context,
+      host.sourceAccepted(),
     );
     const turn: ReplyTurn = {
       reply,
@@ -340,6 +370,8 @@ export function createSessionReply(host: ReplyHost) {
         if (interrupted()) return { ok: false, message: 'Stopped.' };
         if (!allowsSizeEdit(host, call, targets))
           return { ok: false, message: 'Choose a selected size and its exact target definition.' };
+        const refusal = targetRefusal(call, context);
+        if (refusal) return { ok: false, message: refusal };
         const unloaded = await loadBoundariesForAssistant(deps.commands, call);
         if (unloaded) return unloaded;
         if (interrupted()) return { ok: false, message: 'Stopped.' };
@@ -350,6 +382,7 @@ export function createSessionReply(host: ReplyHost) {
         return outcome;
       },
       sendRows: host.effectiveRows(),
+      acceptedPublicSource: state.acceptedPublicSource,
       signal: controller.signal,
       ...host.observe(
         controller,
@@ -400,7 +433,7 @@ export function createSessionReply(host: ReplyHost) {
     return true;
   }
 
-  function retry(replyId: string, options: { undo?: boolean } = {}): void {
+  function retry(replyId: string, options: RetryOptions = {}): void {
     // Checked before the undo below, so a retry that could not send never reverts the reply.
     if (!host.replyTarget()) return;
     const index = state.transcript.entries.findIndex((entry) => entry.id === replyId);
@@ -414,6 +447,13 @@ export function createSessionReply(host: ReplyHost) {
         : { selected: request.context };
     send(request.text, context);
   }
+
+  function keepRowsOff(_replyId: string): void {
+    throw new Error('not implemented');
+  }
+
+  /** Runs when the chart's rows may no longer be sent, by the author's choice or by policy. */
+  function rowsRevoked(): void {}
 
   function applySuggestion(option: string): void {
     if (
@@ -435,6 +475,7 @@ export function createSessionReply(host: ReplyHost) {
       ...chartReplyTools(host, context),
       project: deps.commands.getState().history.present,
       sendRows: host.effectiveRows(),
+      sourceAccepted: host.sourceAccepted(),
       connection: state.connection,
       nativeMessages: state.nativeMessages,
       request,
@@ -462,6 +503,8 @@ export function createSessionReply(host: ReplyHost) {
     send,
     undo,
     retry,
+    keepRowsOff,
+    rowsRevoked,
     applySuggestion,
     preview,
     followEarlyEndingStep,

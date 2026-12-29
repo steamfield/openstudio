@@ -5,6 +5,7 @@ import { memo, useRef, useState } from 'react';
 import type { useStickToBottom } from 'use-stick-to-bottom';
 import { Button, classes, Disclosure, Notice } from '../ui';
 import { UNEXPECTED_STOP_COPY } from './assistant-copy';
+import type { RetryOptions } from './assistant-session';
 import { ReplyActivity } from './ReplyActivity';
 import { ReplyChanges } from './ReplyChanges';
 import { ReplyText } from './ReplyText';
@@ -19,7 +20,10 @@ export interface ConversationProps {
   /** Sends Continue with the current selection; absent when sending is unavailable. */
   onContinue?(): void;
   /** Sends a reply's request again, after undoing its changes when `undo` is true. Absent when read-only. */
-  onRetry?(id: string, undo: boolean): void;
+  onRetry?(id: string, options: RetryOptions): void;
+  /** Where shared rows would go, and whether the workspace withholds them. */
+  rows: { blocked: boolean; provider?: string };
+  onKeepRowsOff?(id: string): void;
   onChange(replyId: string, index: number, change: ReplyChange): void;
   markedChange?: { replyId: string; changeIndex: number };
   staleChange?: { replyId: string; changeIndex: number };
@@ -48,7 +52,7 @@ function EndingNotice({
 }: {
   entry: AssistantEntry;
   undoable: boolean;
-  onRetry?: (undo: boolean) => void;
+  onRetry?: (options: RetryOptions) => void;
 }) {
   if (!entry.error) return null;
   // These endings carry a short title and body in the saved transcript's single error string.
@@ -75,8 +79,10 @@ function EndingNotice({
       actions={
         onRetry && (
           <>
-            <Button onPress={() => onRetry(false)}>Try again</Button>
-            {undoable && <Button onPress={() => onRetry(true)}>Undo and try again</Button>}
+            <Button onPress={() => onRetry({})}>Try again</Button>
+            {undoable && (
+              <Button onPress={() => onRetry({ undo: true })}>Undo and try again</Button>
+            )}
           </>
         )
       }
@@ -113,7 +119,7 @@ const Entry = memo(function Entry({
   onUndo?: () => void;
   onContinue?: () => void;
   undoable: boolean;
-  onRetry?: (undo: boolean) => void;
+  onRetry?: (options: RetryOptions) => void;
   onChange(replyId: string, index: number, change: ReplyChange): void;
   markedChange?: { replyId: string; changeIndex: number };
   staleChange?: { replyId: string; changeIndex: number };
@@ -234,7 +240,7 @@ export function Conversation({
                 onContinue={settledLatest && entry.id === continueReplyId ? onContinue : undefined}
                 onRetry={
                   settledLatest && entry.retryable && onRetry
-                    ? (undo) => onRetry(entry.id, undo)
+                    ? (options) => onRetry(entry.id, options)
                     : undefined
                 }
               />

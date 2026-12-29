@@ -1,6 +1,7 @@
 /** Defines the shared state and coordinator actions available to session controllers. */
 import type { ModelClient, NativeMessage, ProviderId } from '@openstudio/assistant/model-client';
 import type { Transcript } from '@openstudio/core/assistant/transcript';
+import type { AcceptedPublicSource } from '@openstudio/core/opendata/accepted-source';
 import type { StudioProject } from '@openstudio/core/project';
 import type { FindDataRequest } from '../opendata/request';
 import type { Connection, OrganizationView, SessionDeps } from './assistant-session';
@@ -16,6 +17,8 @@ export interface SessionHost {
     sendRows: boolean;
     /** The chart's saved image and SVG sharing switch, before workspace and access checks. */
     sendImages: boolean;
+    /** The OpenData source this member accepted for the chart. */
+    acceptedPublicSource: AcceptedPublicSource | undefined;
     running: boolean;
     usage: SessionUsage | undefined;
     activity: Activity | undefined;
@@ -47,6 +50,8 @@ export interface SessionHost {
   resetConversationForSwitch(provider: ProviderId, model: string, withDivider: boolean): void;
   disconnected(): void;
   effectiveRows(): boolean;
+  /** Whether this member accepted the chart's current query and rows. */
+  sourceAccepted(): boolean;
   /**
    * Whether a rendered image or SVG may be sent now: the chart's switch is on, the workspace
    * allows rows, this tab can edit and the session is live. Check it before and after a render.
@@ -95,6 +100,7 @@ export interface ReplyHost
     | 'observe'
     | 'persistRecord'
     | 'effectiveRows'
+    | 'sourceAccepted'
     | 'effectiveImages'
     | 'replyTarget'
     | 'discardRejectedKey'
@@ -102,6 +108,7 @@ export interface ReplyHost
   > {
   state: Pick<
     SessionHost['state'],
+    | 'acceptedPublicSource'
     | 'activeAbort'
     | 'activeReplyId'
     | 'checkInterruption'
@@ -124,6 +131,7 @@ export interface CandidatesHost
     | 'observe'
     | 'stop'
     | 'effectiveRows'
+    | 'sourceAccepted'
     | 'replyTarget'
     | 'refreshUsage'
     | 'discardRejectedKey'
@@ -131,6 +139,7 @@ export interface CandidatesHost
   > {
   state: Pick<
     SessionHost['state'],
+    | 'acceptedPublicSource'
     | 'activeAbort'
     | 'checkInterruption'
     | 'connection'

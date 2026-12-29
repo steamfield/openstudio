@@ -57,7 +57,47 @@ it('keeps an image sharing switch that is on and saves one that is off as absent
   expect([off, 'sendImages' in off]).toEqual([assistant, false]);
 });
 
+it('keeps the accepted source and a reply that needs rows', async () => {
+  const { app, store } = testApp();
+  await store.put(chartFixture());
+  const record = {
+    sendRows: false,
+    acceptedPublicSource: {
+      datasets: ['census/income'],
+      retrievedAt: '2026-12-01T00:00:00.000Z',
+      fingerprint: 'a'.repeat(64),
+    },
+    transcript: {
+      entries: [
+        {
+          role: 'assistant',
+          id: 'a',
+          text: '',
+          status: 'failed',
+          changes: [],
+          error: 'This needs individual chart rows. They are off.',
+          needs: 'rows',
+        },
+      ],
+    },
+  };
+  expect((await app.request(path, put(record))).status).toBe(204);
+  expect(await (await app.request(path)).json()).toEqual(record);
+});
+
 const malformedRecords: [unknown, string][] = [
+  [
+    { sendRows: true, acceptedPublicSource: [], transcript: { entries: [] } },
+    'The assistant "acceptedPublicSource" field must be an object.',
+  ],
+  [
+    {
+      sendRows: true,
+      acceptedPublicSource: { datasets: [1], retrievedAt: '', fingerprint: '' },
+      transcript: { entries: [] },
+    },
+    'The assistant "acceptedPublicSource.datasets.0" field must be text.',
+  ],
   [[], 'The assistant "record" field must be an object.'],
   [{}, 'The assistant "sendRows" field must be true or false.'],
   [
@@ -86,6 +126,11 @@ const malformedRecords: [unknown, string][] = [
       { role: 'assistant', id: 'a', text: '', status: 'unknown', changes: [] },
       'status',
       'is not a reply status.',
+    ],
+    [
+      { role: 'assistant', id: 'a', text: '', status: 'failed', changes: [], needs: 'images' },
+      'needs',
+      'must be rows.',
     ],
     [
       { role: 'assistant', id: 'a', text: '', status: 'done', changes: {} },

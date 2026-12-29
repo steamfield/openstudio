@@ -6,6 +6,7 @@ import {
   type TranscriptEntry,
 } from '@openstudio/core/assistant/transcript';
 import { ProjectFormatError } from '@openstudio/core/errors';
+import type { AcceptedPublicSource } from '@openstudio/core/opendata/accepted-source';
 import type { OperationName } from '@openstudio/core/operations/types';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 
@@ -19,6 +20,8 @@ export interface AssistantRecord {
    * Never holds image bytes.
    */
   sendImages?: boolean;
+  /** The OpenData source this member accepted. It stays in their record and is never sent. */
+  acceptedPublicSource?: AcceptedPublicSource;
   /** The conversation shown in the assistant panel. */
   transcript: Transcript;
 }
@@ -54,6 +57,20 @@ function change(value: unknown, field: string) {
     );
   const ref = optionalText(item.ref, `${field}.ref`);
   return { label, operation, ...(ref === undefined ? {} : { ref }) };
+}
+
+function acceptedPublicSource(value: unknown): AcceptedPublicSource {
+  const field = 'acceptedPublicSource';
+  const item = object(value, field);
+  if (!Array.isArray(item.datasets))
+    throw new AssistantRecordError(`The assistant "${field}.datasets" field must be a list.`);
+  return {
+    datasets: Array.from(item.datasets, (dataset, index) =>
+      text(dataset, `${field}.datasets.${index}`),
+    ),
+    retrievedAt: text(item.retrievedAt, `${field}.retrievedAt`),
+    fingerprint: text(item.fingerprint, `${field}.fingerprint`),
+  };
 }
 
 function isOperationName(value: string): value is OperationName {
@@ -97,6 +114,8 @@ function entry(value: unknown, index: number): TranscriptEntry {
     throw new AssistantRecordError(
       `The assistant "${field}.retryable" field must be true or false.`,
     );
+  if (item.needs !== undefined && item.needs !== 'rows')
+    throw new AssistantRecordError(`The assistant "${field}.needs" field must be rows.`);
   return {
     role: item.role,
     id,
@@ -106,6 +125,7 @@ function entry(value: unknown, index: number): TranscriptEntry {
     ...(error === undefined ? {} : { error }),
     ...(detail === undefined ? {} : { detail }),
     ...(item.retryable === true ? { retryable: true } : {}),
+    ...(item.needs === undefined ? {} : { needs: item.needs }),
   };
 }
 
@@ -126,6 +146,9 @@ export function parseAssistantRecord(value: unknown): AssistantRecord {
   return {
     sendRows: record.sendRows,
     ...(record.sendImages === true ? { sendImages: true } : {}),
+    ...(record.acceptedPublicSource === undefined
+      ? {}
+      : { acceptedPublicSource: acceptedPublicSource(record.acceptedPublicSource) }),
     transcript: settleTranscript({ entries: Array.from(transcript.entries, entry) }),
   };
 }

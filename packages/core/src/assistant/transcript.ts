@@ -34,6 +34,8 @@ export type TranscriptEntry =
       detail?: string;
       /** Whether sending the same request again may succeed. */
       retryable?: boolean;
+      /** What the request needs from the author before it can be finished. */
+      needs?: 'rows';
     }
   | { role: 'divider'; id: string; text: string };
 
@@ -109,11 +111,12 @@ export function addReplyChange(
 export interface EndingDetail {
   detail?: string;
   retryable?: boolean;
+  needs?: 'rows';
 }
 
 /**
  * Returns a new transcript with the assistant reply matching `id` marked finished.
- * Omitting `error` clears any earlier error, detail and retry flag on that reply.
+ * Omitting `error` clears any earlier error, detail, retry flag and need on that reply.
  * @throws {Error} Never.
  */
 export function endReply(
@@ -121,17 +124,18 @@ export function endReply(
   id: string,
   status: ReplyEndingKind,
   error?: string,
-  { detail, retryable }: EndingDetail = {},
+  { detail, retryable, needs }: EndingDetail = {},
 ): Transcript {
   return updateReply(
     transcript,
     id,
-    ({ error: _error, detail: _detail, retryable: _retryable, ...reply }) => ({
+    ({ error: _error, detail: _detail, retryable: _retryable, needs: _needs, ...reply }) => ({
       ...reply,
       status,
       ...(error === undefined ? {} : { error }),
       ...(error === undefined || detail === undefined ? {} : { detail }),
       ...(error === undefined || !retryable ? {} : { retryable: true }),
+      ...(error === undefined || needs === undefined ? {} : { needs }),
     }),
   );
 }

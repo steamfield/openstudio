@@ -55,6 +55,9 @@ export const AssistantRecordSchema = z
   .object({
     sendRows: z.boolean(),
     sendImages: z.boolean().optional(),
+    acceptedPublicSource: z
+      .object({ datasets: z.array(z.string()), retrievedAt: z.string(), fingerprint: z.string() })
+      .optional(),
     transcript: z.object({
       entries: z.array(
         z.discriminatedUnion('role', [
@@ -89,6 +92,7 @@ export const AssistantRecordSchema = z
             error: z.string().optional(),
             detail: z.string().optional(),
             retryable: z.boolean().optional(),
+            needs: z.literal('rows').optional(),
           }),
         ]),
       ),

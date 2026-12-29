@@ -9,6 +9,7 @@ import {
   endReply,
   type Transcript,
 } from '@openstudio/core/assistant/transcript';
+import { matchesAcceptedSource } from '@openstudio/core/opendata/accepted-source';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import type { CommandDeps } from '../editor/commands/commands';
 import type { ImageRender } from '../editor/commands/image-export';
@@ -140,6 +141,14 @@ export interface SendContext {
   checks?: readonly string[];
 }
 
+/** How a finished reply's request is sent again. */
+export interface RetryOptions {
+  /** Reverts the reply's changes first. */
+  undo?: boolean;
+  /** Lets this one reply read chart rows. */
+  shareRows?: boolean;
+}
+
 /** The session's commands, used by the panel through `useAssistant`. */
 export interface AssistantSession {
   findData(request: FindDataRequest): void;
@@ -184,9 +193,12 @@ export interface AssistantSession {
   /**
    * Sends a finished reply's request again with the context it was sent with. With `undo`,
    * first reverts that reply's changes, and sends nothing when they can no longer be undone.
-   * Does nothing, and undoes nothing, unless a reply could be sent now.
+   * Does nothing, and undoes nothing, unless a reply could be sent now. With `shareRows`, that one
+   * reply may read chart rows; the chart's saved choice doesn't change.
    */
-  retry(replyId: string, options?: { undo?: boolean }): void;
+  retry(replyId: string, options?: RetryOptions): void;
+  /** Dismisses a reply's offer to share rows, without a request, an edit or a saved change. */
+  keepRowsOff(replyId: string): void;
   applySuggestion(option: string): void;
   preview(request: string, context?: SendContext): SentPreview;
   /**
@@ -250,6 +262,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     transcript: initial.transcript,
     sendRows: initial.sendRows,
     sendImages: initial.sendImages === true,
+    acceptedPublicSource: initial.acceptedPublicSource,
     running: false,
     usage: undefined,
     activity: undefined,
@@ -269,6 +282,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   };
   let cachedView: AssistantView | null = null;
   let imagesGranted = effectiveImages();
+  let rowsAllowed = effectiveRows();
   const listeners = new Set<() => void>();
   const host: SessionHost = {
     state,
@@ -281,6 +295,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     observe: (controller, deliver, settled) => observeReply(host, controller, deliver, settled),
     resetConversationForSwitch,
     effectiveRows,
+    sourceAccepted: () =>
+      matchesAcceptedSource(deps.commands.getState().history.present, state.acceptedPublicSource),
     effectiveImages,
     replyTarget,
     refreshUsage: () => connectionController.refreshUsage(),
@@ -365,6 +381,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const sharing = effectiveImages();
     if (imagesGranted && !sharing) stop();
     imagesGranted = sharing;
+    const rows = effectiveRows();
+    if (rowsAllowed && !rows) reply.rowsRevoked();
+    rowsAllowed = rows;
     const previous = cachedView;
     const next = view();
     if (previous === next) return;
@@ -376,6 +395,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       deps.saveRecord({
         sendRows: state.sendRows,
         ...(state.sendImages ? { sendImages: true } : {}),
+        ...(state.acceptedPublicSource ? { acceptedPublicSource: state.acceptedPublicSource } : {}),
         transcript: state.transcript,
       });
   }
@@ -456,6 +476,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const replacement = readInitialRecord(record);
     state.sendRows = replacement.sendRows;
     state.sendImages = replacement.sendImages === true;
+    state.acceptedPublicSource = replacement.acceptedPublicSource;
     state.transcript = replacement.transcript;
     notify();
   }
@@ -615,6 +636,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     replaceRecord,
     undo: reply.undo,
     retry: reply.retry,
+    keepRowsOff: reply.keepRowsOff,
     applySuggestion: reply.applySuggestion,
     preview: reply.preview,
     suggestCharts: candidatesController.suggestCharts,

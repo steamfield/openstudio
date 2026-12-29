@@ -2,7 +2,7 @@
 
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { ReplyChange, TranscriptEntry } from '@openstudio/core/assistant/transcript';
-import { formatRef, parseRef, refLabel } from '@openstudio/core/chart-ref';
+import { parseRef } from '@openstudio/core/chart-ref';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
@@ -10,6 +10,7 @@ import { changeSection } from '../editor/change-section';
 import { useEditor } from '../editor/EditorProvider';
 import { partAfterHistory } from '../editor/state/selection';
 import { hasSourceColumns } from '../editor/state/source-data';
+import { useDatasetChoice } from '../opendata/DatasetChoice';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { Button, Loading, Notice, useLoadingStage, useLoadingTransition, Working } from '../ui';
 import { AssistantFrame, AssistantPlaceholder } from './AssistantFrame';
@@ -22,6 +23,7 @@ import type { KeyLine } from './keys/vault';
 import { NextStep } from './NextStep';
 import { chatMode } from './open-data-revision';
 import { ProviderMenu } from './ProviderMenu';
+import { useRequestTarget } from './request-target';
 import { SentDialog } from './SentDialog';
 import { ImagePermission } from './SentPopover';
 import { SetupCard } from './SetupCard';
@@ -200,9 +202,15 @@ export default function AssistantPanel({
     session.clearConnectError();
     setChangeFrom(undefined);
   }
-  const showingSetup = !connecting && !view.findData && (!connected || changing);
+  const datasetChoice = useDatasetChoice();
+  const choosingDataset = !connecting && !view.findData && datasetChoice !== undefined;
+  const showingSetup =
+    !connecting && !view.findData && !choosingDataset && (!connected || changing);
   const showingComposer =
-    !connecting && !changing && Boolean(connected || hasTranscript || view.findData);
+    !connecting &&
+    !changing &&
+    !choosingDataset &&
+    Boolean(connected || hasTranscript || view.findData);
   const showingHistory = connecting && hasTranscript && !view.findData && !changing;
   const showingChat = showingComposer && !view.findData;
   const canSuggest = Boolean(
@@ -251,9 +259,10 @@ export default function AssistantPanel({
     () => () => dispatch({ type: 'assistantSetupVisibilityChanged', visible: false }),
     [dispatch],
   );
+  const target = useRequestTarget();
   const context = {
     reviewSizes: sizeReview,
-    selected: editor.state.selectedPart ? formatRef(editor.state.selectedPart) : undefined,
+    selected: target.selected,
     checks: sizeReview ? undefined : checks,
   };
   function send() {
@@ -385,6 +394,7 @@ export default function AssistantPanel({
           save={() => editor.commandDeps.chart?.flush() ?? Promise.resolve(true)}
         />
       )}
+      {choosingDataset && datasetChoice}
       {showingSetup && (
         // Above a kept conversation, setup takes only the room it needs and the conversation the rest.
         <div
@@ -458,11 +468,16 @@ export default function AssistantPanel({
           onRetry={
             connecting || !connected || view.readOnly
               ? undefined
-              : (replyId, undo) => {
-                  session.retry(replyId, { undo });
+              : (replyId, options) => {
+                  session.retry(replyId, options);
                   void bottom.scrollToBottom({ animation: 'instant' });
                 }
           }
+          rows={{
+            blocked: view.organization?.rows === false,
+            provider: connected ? PROVIDERS[connected.key.provider].label : undefined,
+          }}
+          onKeepRowsOff={view.readOnly ? undefined : session.keepRowsOff}
           onChange={openChange}
           markedChange={editor.state.markedChange ?? undefined}
           staleChange={currentStaleChange}
@@ -530,11 +545,8 @@ export default function AssistantPanel({
           onModel={session.chooseModel}
           requestKey={isOpen ? requestFocusKey : undefined}
           value={draft}
-          selected={
-            editor.state.selectedPart
-              ? refLabel(editor.state.selectedPart, editor.state.history.present)
-              : undefined
-          }
+          selected={target.label}
+          onRemoveSelected={target.remove}
           onChange={sizeReview ? setReviewDraft : setDraft}
           placeholder={
             view.findData
