@@ -260,8 +260,9 @@ export function createSessionFindData(host: FindDataHost) {
       deps.commands.getState().access === 'viewer'
     )
       return;
-    findDataRun = undefined;
-    void runFindData(undefined, true);
+    const followUp = findDataView.pendingFollowUp;
+    if (!followUp) findDataRun = undefined;
+    void runFindData(followUp, true);
   }
 
   function readyToSearch(pressed: boolean, key: string | undefined) {
@@ -381,10 +382,7 @@ export function createSessionFindData(host: FindDataHost) {
       unchanged();
     const run = beginSearch(controller, live);
     if (!run) return;
-    if (revision && findDataView) {
-      const request = findDataView.request;
-      updateFindData({ request: { ...request, brief: reviewBrief(request, revision) } });
-    }
+    if (revision) updateFindData({ pendingFollowUp: revision });
     let proposed: ProposedData | undefined;
     try {
       const { ending } = await run.reply(
@@ -407,6 +405,13 @@ export function createSessionFindData(host: FindDataHost) {
         },
         revision,
       );
+      if (live() && revision && ending.kind === 'done' && findDataView) {
+        const { request } = findDataView;
+        updateFindData({
+          request: { ...request, brief: reviewBrief(request, revision) },
+          pendingFollowUp: undefined,
+        });
+      }
       // Stop preserves the previous review even if the new tool has already returned rows.
       if (proposed && live()) {
         const failure = needsGeography(project()) ? await loadReviewMap(project()) : undefined;

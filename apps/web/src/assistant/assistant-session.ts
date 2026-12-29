@@ -77,6 +77,7 @@ export interface FindDataView {
   review?: DataReview;
   replacement?: FindDataRequest;
   draft?: string;
+  pendingFollowUp?: string;
   checking?: boolean;
   reply?: string;
   /** A successful reply ended without a data plan, so the author can ask again. */
