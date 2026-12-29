@@ -12,12 +12,18 @@ import { openStore } from '../store/open-store';
 import { forgetProvider, openSentOptions } from '../test/assistant';
 import { assistantChart, assistantTable } from '../test/assistant-projects';
 import { holdChartLock } from '../test/chart-lock';
-import { suggestFromRequest } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
 import { readDocument } from '../test/visualize-step';
 import { announceKeyChange } from './key-present';
 import { forgetKey } from './keys/vault';
-import { CAPTIONS, connect, HEADING, provider, TITLES } from './new-chart-suggest.test-support';
+import {
+  CAPTIONS,
+  connect,
+  HEADING,
+  provider,
+  suggest,
+  TITLES,
+} from './new-chart-suggest.test-support';
 
 const FIRST_CALLS: OperationCall[] = [
   { name: 'text.set', input: { key: 'title', text: TITLES[0] } },
@@ -148,7 +154,7 @@ it.each(['chart', 'table'])(
     const before = await readDocument(studio);
     await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
     await connect(studio);
-    await suggestFromRequest(studio);
+    await suggest(studio);
     const group = studio.getByRole('group', { name: 'Suggested charts' });
     await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
     expect(
@@ -206,7 +212,7 @@ it('Picks a finished suggestion while the next is still building', async () => {
   const studio = await renderStudio({ hash: '#/data', project });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  await suggestFromRequest(studio);
+  await suggest(studio);
   await network.held;
   await expect
     .element(studio.getByText('1 chart suggestion ready.', { exact: true }))
@@ -244,7 +250,7 @@ it('Picking mid-run stops the run', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  await suggestFromRequest(studio);
+  await suggest(studio);
   await network.held;
   const beforePick = structuredClone(network.requests);
   await studio
@@ -292,7 +298,7 @@ it('shows finished candidates during a run, stops through the composer and clear
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  await suggestFromRequest(studio);
+  await suggest(studio);
   const group = studio.getByRole('group', { name: 'Suggested charts' });
   await expect.element(group.getByRole('button', { name: TITLES[0], exact: true })).toBeEnabled();
   await expect

@@ -190,11 +190,3 @@ export async function findDataScenario(
   if (!state.endsWith('setup') && state !== 'waiting') await sendFindData(studio);
   return { studio, model };
 }
-
-/** Sends a brief through the composer rather than exploring the default ideas. */
-export async function suggestFromRequest(studio: Studio) {
-  await studio
-    .getByRole('textbox', { name: 'Request', exact: true })
-    .fill('Show how revenue compares across companies');
-  await studio.getByRole('button', { name: 'Suggest from this request', exact: true }).click();
-}

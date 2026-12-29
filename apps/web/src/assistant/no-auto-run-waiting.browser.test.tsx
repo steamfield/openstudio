@@ -104,7 +104,7 @@ it('Use this data keeps the question to edit without running suggestions until t
   await panel.getByRole('button', { name: 'Clear', exact: true }).click();
   await panel
     .getByRole('region', { name: 'Next step', exact: true })
-    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .getByRole('button', { name: 'Explore chart ideas', exact: true })
     .click();
   await expect
     .poll(() => model.bodies.map(({ messages }) => messages))
@@ -237,7 +237,7 @@ it('an unchosen model describes blocked actions to assistive technology but not 
   const request = composer.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(request).toHaveValue('');
   await expect.element(request).toHaveAccessibleDescription('Choose a model to send');
-  for (const name of ['Send', 'Suggest charts']) {
+  for (const name of ['Send', 'Suggest from this request']) {
     await expect
       .element(composer.getByRole('button', { name, exact: true }))
       .toHaveAccessibleDescription('Choose a model to send');
@@ -252,7 +252,7 @@ it('an unchosen model describes blocked actions to assistive technology but not 
     .element(composer.getByRole('button', { name: 'Send', exact: true }))
     .toHaveAccessibleDescription('');
   await expect
-    .element(composer.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .element(composer.getByRole('button', { name: 'Suggest from this request', exact: true }))
     .not.toBeInTheDocument();
   expect(model.bodies).toEqual([]);
 });

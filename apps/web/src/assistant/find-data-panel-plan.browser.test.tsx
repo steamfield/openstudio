@@ -231,7 +231,7 @@ it('Use this data keeps the request in the open panel and waits before suggestin
   await panel.getByRole('button', { name: 'Clear', exact: true }).click();
   await panel
     .getByRole('region', { name: 'Next step', exact: true })
-    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .getByRole('button', { name: 'Explore chart ideas', exact: true })
     .click();
   await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
   await expect

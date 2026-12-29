@@ -47,6 +47,7 @@ describe('assistant candidates', () => {
       request: REQUEST,
       items: expectedItems(initial),
       running: false,
+      usage: { inputTokens: 1200, outputTokens: 136, costUsd: 0.0035, rounds: 3, pricedRounds: 3 },
     });
     expect(harness.state().history).toBe(historyBefore);
     expect(session.view().transcript.entries).toEqual([]);
@@ -145,6 +146,7 @@ describe('assistant candidates', () => {
       request: REQUEST,
       items: expectedItems(initial),
       running: false,
+      usage: { inputTokens: 1200, outputTokens: 136, costUsd: 0.0035, rounds: 3, pricedRounds: 3 },
     });
     expect(session.pickCandidate(1)).toBe(true);
     expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
@@ -193,6 +195,7 @@ describe('assistant candidates', () => {
       request: REQUEST,
       items: expectedItems(initial, [0]),
       running: false,
+      usage: { inputTokens: 300, outputTokens: 90, costUsd: 0.002, rounds: 1, pricedRounds: 1 },
     });
     expect(session.pickCandidate(0)).toBe(false);
     expect(harness.state().history.present).toBe(initial);

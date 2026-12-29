@@ -7,7 +7,7 @@ import { bootstrapLibrary } from '../charts/bootstrap';
 import { startEventsStream } from '../charts/events-stream';
 import { announceFolderChanged, onFolderChanged, onLibraryChange } from '../charts/library-events';
 import { openSessionOwner, type SessionOwner } from '../opendata/pending-owner';
-import { forgetPendingRequest, forgetPendingSearches } from '../opendata/pending-request';
+import { forgetPendingRequest, forgetTabRequests } from '../opendata/pending-request';
 import { Brand, StudioActivity } from '../shared/Brand';
 import { forgetMember } from '../store/demo-mode';
 import { DemoSessionUnavailableError } from '../store/demo-session';
@@ -94,7 +94,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       onFolderChanged(() => {
-        forgetPendingSearches();
+        forgetTabRequests();
         setFolderChanged(true);
       }),
     [],
@@ -119,7 +119,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const navigation = performance.getEntriesByType('navigation')[0] as
       | PerformanceNavigationTiming
       | undefined;
-    if (window.opener && navigation?.type === 'navigate') forgetPendingSearches();
+    if (window.opener && navigation?.type === 'navigate') forgetTabRequests();
     void bootstrapLibrary({
       onFolderChange: () => {
         if (active) announceFolderChanged();

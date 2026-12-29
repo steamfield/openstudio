@@ -67,10 +67,11 @@ export async function waiting(
   studio: Studio,
   model: { bodies: unknown[] },
   selected = 'test-model',
+  question = QUESTION,
 ) {
   const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
   const request = composer.getByRole('textbox', { name: 'Request', exact: true });
-  await expect.element(request).toHaveValue(QUESTION);
+  await expect.element(request).toHaveValue(question);
   await expect.element(request).toBeEnabled();
   await expect.element(request).toHaveFocus();
   await expect

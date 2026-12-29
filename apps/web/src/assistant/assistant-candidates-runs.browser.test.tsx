@@ -164,6 +164,7 @@ describe('assistant candidates', () => {
       request: REQUEST,
       items: expectedItems(initial, [1]),
       running: false,
+      usage: { inputTokens: 0, outputTokens: 0, missingRounds: 1, rounds: 1, pricedRounds: 0 },
     });
   });
 
@@ -188,6 +189,14 @@ describe('assistant candidates', () => {
       request: REQUEST,
       items: expectedItems(initial, [1]),
       running: false,
+      usage: {
+        inputTokens: 480,
+        outputTokens: 6,
+        costUsd: 0.0005,
+        missingRounds: 1,
+        rounds: 2,
+        pricedRounds: 1,
+      },
     });
   });
 
@@ -254,6 +263,10 @@ describe('assistant candidates', () => {
         request: REQUEST,
         items: [],
         running: false,
+        usage:
+          error === FAILED_COPY
+            ? { inputTokens: 0, outputTokens: 0, missingRounds: 1, rounds: 1, pricedRounds: 0 }
+            : { inputTokens: 52, outputTokens: 16, missingRounds: 1, rounds: 2, pricedRounds: 0 },
         error,
         ...(error === FAILED_COPY
           ? {

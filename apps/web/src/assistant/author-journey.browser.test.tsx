@@ -173,7 +173,7 @@ it('Use this data imports the plan’s rows, keeps the request to edit and offer
   await expect
     .poll(() => panel.getByRole('region', { name: 'Next step', exact: true }).element().textContent)
     .toBe(
-      'Next stepThe assistant can suggest charts with a title and description, or you can choose a chart type in Visualize.Suggest chartsChoose a chart typeOr ask for something specificShow Rent by State as a bar chartWrite a title and description that say what the data shows',
+      'Next stepThe assistant can suggest charts with a title and description, or you can choose a chart type in Visualize.Explore chart ideasChoose a chart typeOr ask for something specificShow Rent by State as a bar chartWrite a title and description that say what the data shows',
     );
 });
 

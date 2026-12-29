@@ -227,7 +227,7 @@ it('Suggest charts clears the chosen states with the submitted draft', async () 
   const suggestions = stubFindDataModel([() => modelText()]);
   await studio
     .getByRole('region', { name: 'Assistant request' })
-    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .getByRole('button', { name: 'Suggest from this request', exact: true })
     .click();
   await expect.element(request).toHaveValue('');
   await expect.poll(() => suggestions.bodies.length).toBe(1);

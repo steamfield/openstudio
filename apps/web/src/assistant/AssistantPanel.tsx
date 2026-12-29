@@ -131,6 +131,8 @@ export default function AssistantPanel({
   );
   const [offer, setOffer] = useState<AssistantDraft>();
   const [stopFocus, setStopFocus] = useState(false);
+  /** What a shortcut last filled in. Unedited, it isn't the author's text, so the next one replaces it. */
+  const filled = useRef<string | undefined>(undefined);
   const { ordinary, setOrdinary: setDraft, sizeReview: reviewDraft } = drafts;
   const setReviewDraft = drafts.setSizeReview;
   const ordinaryDraft = ordinary.text;
@@ -152,6 +154,14 @@ export default function AssistantPanel({
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const appliedRequestKey = useRef<string | null>(null);
   const request = editor.state.assistantRequest;
+  const fill = useCallback(
+    (next: AssistantDraft) => {
+      filled.current = next.text;
+      setDraft(next);
+      setOffer(undefined);
+    },
+    [setDraft],
+  );
   useEffect(() => {
     const key = request?.key ?? null;
     if (key === appliedRequestKey.current && !drafts.blocked) return;
@@ -164,15 +174,16 @@ export default function AssistantPanel({
     if (request.reviewSizes) {
       setReviewDraft((current) => current ?? request.text);
     } else if (request.text) {
-      const next = { text: request.text, checks: request.checks };
-      if (draft || ordinaryDraft || active || editingRequest || sizeReview) setOffer(next);
-      else setDraft(next);
+      const written = ordinaryDraft && ordinaryDraft !== filled.current;
+      if (written || active || editingRequest || sizeReview)
+        setOffer({ text: request.text, checks: request.checks });
+      else fill({ text: request.text, checks: request.checks });
     }
     setRequestFocusKey(request.key);
   }, [
     request,
     drafts.blocked,
-    draft,
+    fill,
     ordinaryDraft,
     active,
     editingRequest,
@@ -195,8 +206,11 @@ export default function AssistantPanel({
   useLayoutEffect(() => {
     const previous = previousSearch.current;
     previousSearch.current = search;
-    if ((!search && !hidden) || (previous && search && previous !== search))
-      lastDataRequest.current = undefined;
+    const another =
+      previous && search
+        ? previous.question !== search.question || previous.dataset !== search.dataset
+        : !search && !hidden;
+    if (another) lastDataRequest.current = undefined;
     if (!previous || previous === search) return;
     cancelOpenData();
     clearOpenDataStatus();
@@ -311,7 +325,7 @@ export default function AssistantPanel({
       : undefined,
     cohort: sizeReview || editingRequest ? undefined : ordinary.cohort,
   };
-  const operation = pendingOperation(view, false);
+  const operation = pendingOperation(view);
   const disclose = (kind: RequestOperation, text = draft.trim()) =>
     requestDisclosure({ operation: kind, view, preview: session.preview(text, context, kind) });
   const entries = view.transcript.entries;
@@ -541,8 +555,8 @@ export default function AssistantPanel({
           running={view.running || !!view.findData?.running}
           onChoose={() => editor.navigate({ name: 'visualize', tab: 'chart-type' })}
           onRequest={(text, cohort) => {
-            if (draft) setOffer({ text, cohort });
-            else setDraft({ text, cohort });
+            if (draft && draft !== filled.current) setOffer({ text, cohort });
+            else fill({ text, cohort });
             setRequestFocusKey(crypto.randomUUID());
           }}
         />
@@ -687,7 +701,7 @@ export default function AssistantPanel({
                 onPress={() => {
                   if (editingRequest) remaining.change(offer.text);
                   else if (sizeReview) setReviewDraft(offer.text);
-                  else setDraft(offer);
+                  else fill(offer);
                   setOffer(undefined);
                   setRequestFocusKey(crypto.randomUUID());
                 }}

@@ -270,7 +270,7 @@ export function FindDataPanel({
       {ready && (data.needs === 'send' || noPlan) && (
         <DescribeData
           summary={data.request.summary}
-          privacy={requestDisclosure({ operation: pendingOperation(view, false), view }).summary}
+          privacy={requestDisclosure({ operation: pendingOperation(view), view }).summary}
           disabled={view.readOnly}
           onRequest={onRequest}
         />

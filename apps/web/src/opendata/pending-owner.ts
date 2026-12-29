@@ -11,7 +11,7 @@ import type { StoreLocation } from '@openstudio/library/location';
 import type { StoreToken } from '@openstudio/library/served-request';
 import {
   claimPendingSearches,
-  forgetPendingSearches,
+  forgetTabRequests,
   keepPendingRequest,
   LOCAL_OWNER,
   type PendingOwner,
@@ -75,7 +75,7 @@ export async function openSessionOwner(library: {
     });
   }
   if (!owner) {
-    forgetPendingSearches();
+    forgetTabRequests();
     return null;
   }
   claimPendingSearches(owner);

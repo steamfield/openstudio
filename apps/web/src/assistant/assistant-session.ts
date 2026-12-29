@@ -152,6 +152,8 @@ export interface AssistantView {
     detail?: string;
     tone?: 'warning' | 'danger';
     retry?: 'tryAgain' | 'suggestAgain';
+    /** This run's tokens and cost, apart from the session's. */
+    usage?: SessionUsage;
   };
 }
 

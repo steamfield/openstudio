@@ -1,12 +1,17 @@
 /** Exercises private draft ownership, navigation and recovery through the editor. */
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { render } from 'vitest-browser-react/pure';
 import { parseAppRoute } from '../app/routes';
 import { announceFolderChanged, announceLibraryChange } from '../charts/library-events';
+import { openSessionOwner, type SessionOwner } from '../opendata/pending-owner';
+import { claimPendingSearches, forgetTabRequests } from '../opendata/pending-request';
+import { createServedToken } from '../store/served-token';
 import { findDataKeys } from '../test/find-data';
 import { modelText, stubFindDataModel } from '../test/network/models';
 import { candidates, findDataScenario } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
 import { goToStep, openSample, type Studio } from '../test/visualize-step';
+import { useAssistantDraft } from './assistant-draft';
 import { held, panel } from './assistant-panel.test-support';
 import { forgetKey } from './keys/vault';
 
@@ -298,4 +303,56 @@ it('clearing the suggestions leaves their brief available only until leaving the
   await library(studio);
   await expect.element(await reopen(studio)).toHaveValue('');
   await expect.element(button(studio, 'Edit request')).not.toBeInTheDocument();
+});
+
+function DraftField({ owner }: { owner: SessionOwner }) {
+  const { ordinary, setOrdinary } = useAssistantDraft(owner, 'rent', false, undefined, undefined);
+  return (
+    <textarea
+      aria-label="Draft"
+      value={ordinary.text}
+      onChange={(event) => setOrdinary({ text: event.target.value })}
+    />
+  );
+}
+
+it.each([
+  ['keeps the text when the server renews this member’s session', 'ready', 'Keep this too'],
+  ['clears the text when the session now belongs to someone else', 'changed', ''],
+] as const)('%s', async (_name, status, text) => {
+  const token = createServedToken('initial', async () =>
+    status === 'ready' ? { status, token: 'renewed' } : { status },
+  );
+  const owner = await openSessionOwner({ location: { kind: 'server', host: 'a.example' }, token });
+  if (!owner) throw Error('Expected a member');
+  const screen = await render(<DraftField owner={owner} />);
+  onTestFinished(async () => {
+    await screen.unmount();
+    forgetTabRequests();
+  });
+  const field = screen.getByRole('textbox', { name: 'Draft' });
+  await field.fill('Keep this');
+  await token.refreshToken('initial').catch(() => null);
+  await screen.rerender(<DraftField owner={owner} />);
+  if (text) await field.fill(text);
+  await expect.element(field).toHaveValue(text);
+  await expect
+    .poll(() => JSON.parse(sessionStorage.getItem(key('rent')) ?? '{}').ordinary ?? '')
+    .toBe(text);
+});
+
+it('opening the library drops other members’ drafts before the assistant loads, and signing out drops all', () => {
+  const mine = { library: 'server:a.example', owner: 'me' };
+  const save = (id: string, owner: string) =>
+    sessionStorage.setItem(key(id), JSON.stringify({ ...mine, owner, ordinary: id }));
+  const kept = () => ['mine', 'theirs', 'broken'].map((id) => sessionStorage.getItem(key(id)));
+  onTestFinished(forgetTabRequests);
+  save('mine', 'me');
+  save('theirs', 'them');
+  sessionStorage.setItem(key('broken'), '{');
+  const own = sessionStorage.getItem(key('mine'));
+  claimPendingSearches(mine);
+  expect(kept()).toEqual([own, null, null]);
+  forgetTabRequests();
+  expect(kept()).toEqual([null, null, null]);
 });

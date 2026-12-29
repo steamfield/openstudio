@@ -37,15 +37,14 @@ const FIND_REQUEST = {
 const search = { request: FIND_REQUEST, steps: [], running: false };
 const preview = { parts: [{ label: 'Question', text: 'Find rent' }], body: '{}' };
 
-it('keeps a hidden review out of Send and gives Suggest its own operation', () => {
+it('keeps a hidden review out of Send', () => {
   const revision = { ...search, request: { ...FIND_REQUEST, revision: true as const } };
   const hidden = { ...view, findData: { ...revision, visibility: 'hidden' as const } };
   expect([
-    pendingOperation({ ...view, findData: search }, false),
-    pendingOperation({ ...view, findData: revision }, false),
-    pendingOperation(hidden, false),
-    pendingOperation(hidden, true),
-  ]).toEqual(['findData', 'reviseData', 'edit', 'suggest']);
+    pendingOperation({ ...view, findData: search }),
+    pendingOperation({ ...view, findData: revision }),
+    pendingOperation(hidden),
+  ]).toEqual(['findData', 'reviseData', 'edit']);
 });
 
 it('withholds the body but keeps the content list when Send is unavailable', () => {
@@ -62,7 +61,7 @@ it('withholds the body but keeps the content list when Send is unavailable', () 
   expect(
     blocked.map((current) => {
       const { parts, body, blocked } = requestDisclosure({
-        operation: pendingOperation(current, false),
+        operation: pendingOperation(current),
         view: current,
         preview,
       });

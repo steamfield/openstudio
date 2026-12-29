@@ -115,6 +115,7 @@ it('acceptance builds three complete candidates without adding edits to the impo
     .toEqual({
       request: QUESTION,
       running: false,
+      usage: { inputTokens: 0, outputTokens: 0, missingRounds: 2, rounds: 2, pricedRounds: 0 },
       items: titles.map((title, index) => ({
         title,
         caption: captions[index],

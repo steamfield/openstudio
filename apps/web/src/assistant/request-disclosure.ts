@@ -26,8 +26,7 @@ export interface RequestDisclosure extends SentPreview {
 }
 
 /** The operation Send performs. A hidden review leaves Send an ordinary chart request. */
-export function pendingOperation(view: AssistantView, suggesting: boolean): RequestOperation {
-  if (suggesting) return 'suggest';
+export function pendingOperation(view: AssistantView): RequestOperation {
   if (!view.findData || view.findData.visibility === 'hidden') return 'edit';
   return view.findData.request.revision ? 'reviseData' : 'findData';
 }

@@ -15,7 +15,7 @@ import type { AssistantView, SentPreview } from './assistant-session';
 import { type CandidateBuilder, createCandidateBuilder } from './candidate-builder';
 import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
 import type { CandidatesHost } from './session-host';
-import { addUsage, type SessionUsage } from './session-usage';
+import { addUsage } from './session-usage';
 /** Shown when a suggestion run hits any of its limits; candidates never enter history, so there is nothing to undo or continue. */
 export const CANDIDATES_LIMIT_COPY =
   'The assistant reached its limit before finishing. Only the charts it finished are shown.';
@@ -43,19 +43,12 @@ function candidateTools(request: string) {
   };
 }
 
-type CandidateRun = NonNullable<AssistantView['candidates']> & { usage?: SessionUsage };
-
-/** Reads this run's totals independently of the session meter. */
-export function candidateUsage(run: CandidateRun) {
-  return run.usage;
-}
-
 /** Creates the chart-candidate controller for a chart session. */
 export function createSessionCandidates(host: CandidatesHost) {
   const { state, deps } = host;
-  let candidates: CandidateRun | undefined;
+  let candidates: AssistantView['candidates'];
   /** Replaces the given candidates fields and drops any earlier error unless `next` sets one. */
-  function updateCandidates(next: Partial<CandidateRun>): void {
+  function updateCandidates(next: Partial<NonNullable<AssistantView['candidates']>>): void {
     if (!candidates) return;
     const {
       error: _error,

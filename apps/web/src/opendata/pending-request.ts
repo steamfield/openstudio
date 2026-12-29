@@ -8,6 +8,8 @@ import { CONNECT_RESUME } from './connect-names';
 import { FIND_DATA_RESUME_KEY, type FindDataRequest, isFindDataRequest } from './request';
 
 const PREFIX = 'openstudio-opendata-pending:';
+/** Unsent assistant text, written by `assistant-draft.ts` with the same owner fields. */
+export const DRAFT_PREFIX = 'openstudio-assistant-draft:';
 /** The served library's owner the tab last opened for, to check the sign-in return paths. */
 const OWNER_KEY = 'openstudio-opendata-pending-owner';
 /** The owner of a library without a session token. */
@@ -94,7 +96,7 @@ export function forgetPendingRequest(chartId: string): void {
 }
 
 /**
- * Removes every search this tab holds for another owner or library, and entries it cannot read.
+ * Removes every search and unsent request this tab holds for another owner or library, and entries it cannot read.
  * The two sign-in return paths name no owner, so a served library may only keep them
  * for a known, matching owner. Only a served library leaves a note of its owner: a browser library
  * has one owner. Never throws for refused storage.
@@ -104,6 +106,10 @@ export function claimPendingSearches(owner: PendingOwner): void {
     for (const key of pendingKeys()) {
       const entry = parseEntry(sessionStorage.getItem(key));
       if (!entry || !sameOwner(entry, owner)) sessionStorage.removeItem(key);
+    }
+    for (const key of keysUnder(DRAFT_PREFIX)) {
+      const draft = ownerOf(parseJson(sessionStorage.getItem(key)));
+      if (!draft || !sameOwner(draft, owner)) sessionStorage.removeItem(key);
     }
     const marker = sessionStorage.getItem(OWNER_KEY);
     const last = marker === null ? null : ownerOf(parseJson(marker));
@@ -132,11 +138,25 @@ export function forgetPendingSearches(): void {
   }
 }
 
+/** Removes everything the member typed that only this tab holds: searches and unsent requests. */
+export function forgetTabRequests(): void {
+  forgetPendingSearches();
+  try {
+    for (const key of keysUnder(DRAFT_PREFIX)) sessionStorage.removeItem(key);
+  } catch (cause) {
+    if (!(cause instanceof DOMException)) throw cause;
+  }
+}
+
 function pendingKeys(): string[] {
+  return keysUnder(PREFIX);
+}
+
+function keysUnder(prefix: string): string[] {
   const keys: string[] = [];
   for (let index = 0; index < sessionStorage.length; index += 1) {
     const key = sessionStorage.key(index);
-    if (key?.startsWith(PREFIX)) keys.push(key);
+    if (key?.startsWith(prefix)) keys.push(key);
   }
   return keys;
 }

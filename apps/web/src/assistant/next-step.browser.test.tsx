@@ -112,17 +112,28 @@ async function rentGuidance() {
 it('an example request fills and focuses the composer without sending', async () => {
   await findDataKeys();
   const model = stubFindDataModel([]);
-  const { studio, request, next } = await rentGuidance();
-  for (const [index, example] of EXAMPLES.entries()) {
+  const { request, next } = await rentGuidance();
+  for (const example of EXAMPLES) {
     await next.getByRole('button', { name: example, exact: true }).click();
-    if (index) {
-      await expect.element(request).toHaveValue(EXAMPLES[0]);
-      await studio.getByRole('button', { name: 'Use suggestion', exact: true }).click();
-    }
     await expect.element(request).toHaveValue(example);
     await expect.element(request).toHaveFocus();
   }
   expect(model.bodies).toEqual([]);
+});
+
+it('an example request waits beside a draft the author has edited', async () => {
+  await findDataKeys();
+  stubFindDataModel([]);
+  const { studio, request, next } = await rentGuidance();
+  await next.getByRole('button', { name: EXAMPLES[0], exact: true }).click();
+  await request.fill(`${EXAMPLES[0]}, highest first`);
+  await next.getByRole('button', { name: EXAMPLES[1], exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Use suggestion', exact: true }))
+    .toBeVisible();
+  await expect.element(request).toHaveValue(`${EXAMPLES[0]}, highest first`);
+  await studio.getByRole('button', { name: 'Use suggestion', exact: true }).click();
+  await expect.element(request).toHaveValue(EXAMPLES[1]);
 });
 
 it('What is sent previews the exact request behind the Next step’s Explore chart ideas', async () => {

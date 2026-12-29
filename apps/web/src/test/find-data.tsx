@@ -166,7 +166,7 @@ function SessionProbe({ ready }: { ready(value: SessionScreen): void }) {
         context={waiting ? `Dataset: ${waiting.summary.name}` : undefined}
         disabled={view.readOnly || !waiting}
         running={view.running}
-        disclosure={requestDisclosure({ operation: pendingOperation(view, false), view })}
+        disclosure={requestDisclosure({ operation: pendingOperation(view), view })}
         sendRows={view.sendRows}
         blocked={
           !view.readOnly && (view.connection.state !== 'connected' || !view.connection.model)

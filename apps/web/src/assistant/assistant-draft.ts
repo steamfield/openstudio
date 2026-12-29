@@ -5,11 +5,10 @@ import { useEffectEvent, useLayoutEffect, useMemo, useState } from 'react';
 import { guardUnload } from '../app/unload';
 import { onFolderChanged, onLibraryChange } from '../charts/library-events';
 import type { SessionOwner } from '../opendata/pending-owner';
-import type { PendingScope } from '../opendata/pending-request';
+import { DRAFT_PREFIX, type PendingScope } from '../opendata/pending-request';
 import type { FindDataRequest, FixedCohort } from '../opendata/request';
 import type { FindDataView } from './assistant-session';
 
-const PREFIX = 'openstudio-assistant-draft:';
 const SAVE_DELAY = 200;
 const MAX_ENTRY = 256_000;
 
@@ -115,7 +114,7 @@ const mounted = new Set<(id?: string) => void>();
 function remove(chartId: string) {
   memory.delete(chartId);
   try {
-    sessionStorage.removeItem(PREFIX + chartId);
+    sessionStorage.removeItem(DRAFT_PREFIX + chartId);
   } catch (cause) {
     if (!(cause instanceof DOMException)) throw cause;
   }
@@ -127,7 +126,7 @@ export function forgetAssistantDrafts() {
   memory.clear();
   try {
     for (const key of Object.keys(sessionStorage))
-      if (key.startsWith(PREFIX)) sessionStorage.removeItem(key);
+      if (key.startsWith(DRAFT_PREFIX)) sessionStorage.removeItem(key);
   } catch (cause) {
     if (!(cause instanceof DOMException)) throw cause;
   }
@@ -140,8 +139,8 @@ function restore(scope: PendingScope, reviewId?: string): Drafts | undefined {
   try {
     let found: Drafts | undefined;
     for (const key of Object.keys(sessionStorage)) {
-      if (!key.startsWith(PREFIX)) continue;
-      const chartId = key.slice(PREFIX.length);
+      if (!key.startsWith(DRAFT_PREFIX)) continue;
+      const chartId = key.slice(DRAFT_PREFIX.length);
       const saved = parseDraft(sessionStorage.getItem(key) ?? '', { ...scope, chartId }, reviewId);
       if (!saved || !scope.owner) sessionStorage.removeItem(key);
       else if (chartId === scope.chartId) found = saved;
@@ -162,7 +161,7 @@ function write(draft: Drafts) {
   const raw = storedDraft(draft);
   try {
     if (draft.owner && parseDraft(raw, draft, review?.id)) {
-      sessionStorage.setItem(PREFIX + chartId, raw);
+      sessionStorage.setItem(DRAFT_PREFIX + chartId, raw);
       memory.delete(chartId);
       return true;
     }
@@ -198,7 +197,7 @@ function useDraftStorage(owner: SessionOwner | null, draft: Drafts, blocked: boo
   const [warning, setWarning] = useState(false);
   const save = useEffectEvent((current = draft) => {
     if (blocked) return;
-    if (owner && !owner.current()) return forgetAssistantDrafts();
+    if (owner?.access() === 'changed') return forgetAssistantDrafts();
     setWarning(!write(current));
   });
   useLayoutEffect(() => {
@@ -250,7 +249,7 @@ export function useAssistantDraft(
   pending: FindDataRequest | null | undefined,
   source?: string,
 ) {
-  const blocked = useInvalidation(chartId, signedOut || Boolean(owner && !owner.current()));
+  const blocked = useInvalidation(chartId, signedOut || owner?.access() === 'changed');
   const scope = useMemo(
     () => ({ chartId, owner: owner?.owner ?? '', library: owner?.library ?? '' }),
     [chartId, owner],
@@ -317,9 +316,7 @@ function useReviewDraft(
   const live = search?.proposal ?? search?.request;
   const id = useMemo(() => (live ? crypto.randomUUID() : undefined), [live]);
   const reviewId =
-    search && !search.proposal && search.needs === 'send'
-      ? (searchId(search.request) ?? id)
-      : (id ?? opening);
+    search && !search.proposal && search.needs ? (searchId(search.request) ?? id) : (id ?? opening);
   const text =
     search?.needs === 'send' && search.draft === search.request.question
       ? undefined

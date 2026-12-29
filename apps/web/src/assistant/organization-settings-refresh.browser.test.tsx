@@ -118,7 +118,7 @@ it('keeps the last token usage after a signed-out refresh and reports no-model p
   await expect
     .element(menu)
     .toHaveTextContent(
-      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 0 tokens. The week starts again Monday 00:00 UTC.This conversation1 input · 1 output<$0.001Change provider`,
+      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 0 tokens. The week starts again Monday 00:00 UTC.Usage this session1 input · 1 output<$0.001Change provider`,
     );
   await expect.poll(() => warnings).toEqual([['Could not read assistant usage.', { status: 401 }]]);
   expect((await ada.request('/admin/assistant/usage')).body).toEqual(
@@ -215,7 +215,7 @@ it('refreshes usage after a chart suggestion settles on the workspace key', asyn
   await studio.getByRole('textbox', { name: 'Request', exact: true }).fill('Suggest a chart');
   await studio
     .getByRole('region', { name: 'Assistant request', exact: true })
-    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .getByRole('button', { name: 'Suggest from this request', exact: true })
     .click();
   await expect
     .element(studio.getByRole('button', { name: 'Stop', exact: true }))

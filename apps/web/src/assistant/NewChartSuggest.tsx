@@ -10,7 +10,6 @@ import { svgDataUrl } from '../shared/svg-data-url';
 import { Button, Disclosure, Notice } from '../ui';
 import type { AssistantSession, AssistantView, ChartCandidate } from './assistant-session';
 import { ReplyActivity } from './ReplyActivity';
-import { candidateUsage } from './session-candidates';
 import { usageSummary } from './session-usage';
 
 /** The panel's existing session and its current view, shared with the conversation. */
@@ -121,7 +120,7 @@ export default function NewChartSuggest({
   }
   if (!candidates) return null;
   const count = candidates.items.length;
-  const usage = usageSummary(candidateUsage(candidates));
+  const usage = usageSummary(candidates.usage);
   return (
     <section
       aria-label="Chart suggestions"

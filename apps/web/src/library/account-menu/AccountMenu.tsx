@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { type AccountState, useAccountsApi } from '../../accounts/use-account';
 import { ADMIN_TAB_LABELS, ADMIN_TABS } from '../../app/routes';
-import { forgetPendingSearches } from '../../opendata/pending-request';
+import { forgetTabRequests } from '../../opendata/pending-request';
 import { demoEnabled, forgetMember } from '../../store/demo-mode';
 import { Button, Icon, Menu, type MenuItem, type MenuSection, Notice, Skeleton } from '../../ui';
 import { AssistantUsage } from './AssistantUsage';
@@ -43,7 +43,7 @@ export function AccountMenu({ account }: { account: AccountState }) {
       setSigningOut(false);
       return;
     }
-    forgetPendingSearches();
+    forgetTabRequests();
     if (demoEnabled()) {
       forgetMember();
       window.location.assign('/app/');

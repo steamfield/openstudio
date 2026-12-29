@@ -139,7 +139,7 @@ it('compares Send with Suggest charts and copies the selected candidate request'
   await options.getByRole('button', { name: 'See exactly what is sent' }).click();
   const actions = studio.getByRole('radiogroup', { name: 'Preview action' });
   await expect.element(actions.getByRole('radio', { name: 'Send', exact: true })).toBeChecked();
-  await actions.getByText('Suggest charts', { exact: true }).click();
+  await actions.getByText('Suggest from this request', { exact: true }).click();
   await expect
     .element(
       studio.getByText(
@@ -151,7 +151,7 @@ it('compares Send with Suggest charts and copies the selected candidate request'
   const expected = await copyPreview(studio);
   await studio
     .getByRole('region', { name: 'Assistant request' })
-    .getByRole('button', { name: 'Suggest charts' })
+    .getByRole('button', { name: 'Suggest from this request' })
     .click();
   await expect.poll(() => bodies).toEqual([expected]);
 });

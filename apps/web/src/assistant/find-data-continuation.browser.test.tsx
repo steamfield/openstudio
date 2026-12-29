@@ -303,16 +303,16 @@ it('keeps an unsent chat draft separate when a rows-only request is accepted', a
   await button('Review result').click();
   await button('Use this data').click();
   await expect.element(request).toHaveValue('Keep these words');
-  await button('Use previous request').click();
+  await button('Use saved request').click();
   await expect.element(request).toHaveValue(QUESTION);
   await request.fill('Find the next year');
   await button('Change data').click();
   await expect.element(request).toHaveValue('Find the next year');
-  await button('Use previous request').click();
+  await button('Use saved request').click();
   await expect.element(request).toHaveValue(QUESTION);
   await button('Clear').click();
   await expect.element(request).toHaveValue('Keep these words');
-  await expect.element(button('Use previous request')).not.toBeInTheDocument();
+  await expect.element(button('Use saved request')).not.toBeInTheDocument();
   expect(model.bodies).toEqual(before);
 });
 
@@ -381,7 +381,7 @@ it('I2 to I3 carries only the confirmed proposed title and keeps it after an unr
   await expect.element(request).toHaveValue(confirmed);
   await ask('What columns are available?');
   await expect.element(panel.getByText('No chart changes.', { exact: true })).toBeVisible();
-  await button('Use previous request').click();
+  await button('Use saved request').click();
   await expect.element(request).toHaveValue(confirmed);
   expect(model.bodies[6].messages.map((m) => m.role)).toEqual(['system', 'user']);
   expect(JSON.stringify(model.bodies[6])).not.toContain('Private detail');
@@ -602,7 +602,7 @@ it('Continue after a limited continuation stays edit-only and completes the rece
   await expect.element(request).toHaveValue(QUESTION);
   await button('Send').click();
   await expect.element(button('Continue')).toBeVisible();
-  await expect.element(button('Use previous request')).toBeVisible();
+  await expect.element(button('Use saved request')).toBeVisible();
   const { store } = await openStore();
   await expect
     .poll(async () => (await store.getAssistant(openedChartId()))?.continuation?.brief)
@@ -620,7 +620,7 @@ it('Continue after a limited continuation stays edit-only and completes the rece
   await expect
     .poll(async () => (await store.getAssistant(openedChartId()))?.continuation)
     .toBeUndefined();
-  await expect.element(button('Use previous request')).not.toBeInTheDocument();
+  await expect.element(button('Use saved request')).not.toBeInTheDocument();
 });
 
 it('Retry after reopening a failed receipt stays edit-only and resolves it', async () => {

@@ -40,7 +40,7 @@ export function SetupCard({
   /** Leaves `change` setup with the current provider still connected. */
   onCancel?(): void;
 }) {
-  const disclosure = requestDisclosure({ operation: pendingOperation(view, false), view });
+  const disclosure = requestDisclosure({ operation: pendingOperation(view), view });
   const WaitingHeading = intro === 'findData' ? 'h4' : 'h3';
   const [page, setPage] = useState<'first' | 'paste' | 'endpoint'>('first');
   const [remember, setRemember] = useState(false);

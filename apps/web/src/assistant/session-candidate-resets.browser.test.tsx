@@ -101,7 +101,7 @@ it('disconnect keeps only candidates finished before the late provider response'
   const studio = await renderStudio({ hash: '#/data' });
   await connectEndpoint(studio);
   await studio.getByRole('textbox', { name: 'Request', exact: true }).fill('Compare revenue');
-  await studio.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await studio.getByRole('button', { name: 'Suggest from this request', exact: true }).click();
   await held.promise;
   const choices = studio.getByRole('group', { name: 'Suggested charts', exact: true });
   const labels = () =>
