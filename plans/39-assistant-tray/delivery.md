@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phase 1: lanes and review fixes merged; the full gate is running before the tag.
+Progress: phase 1 done and tagged `assistant-tray-phase-1` (gate: 18,270 passed). Phase 2 scaffold next.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -41,6 +41,7 @@ Assumptions, which the user can override:
 
 Demo: an accounts deployment returns from a cross-site consent to the same waiting draft. Core tests show the I2, R and U cases.
 Scaffold: fcba110938d999bbc3c6bfd24270eccd2c306a13
+Tag: assistant-tray-phase-1
 Test cases: the "Testing" lists in RFCs 39.1 (C1, C2), 39.4 (import-plan), 39.5 (E1, E2) and 39.6 (A2 core), one case per rule.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
