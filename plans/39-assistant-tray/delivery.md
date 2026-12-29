@@ -166,13 +166,62 @@ Seams the scaffold adds, so lanes don't share `AssistantPanel.tsx` or `session-r
 
 Demo: extend U to 48 months and finish the requested title from an editable draft. Ask R who tied.
 Depends on: phase 2
+Test cases: the "Testing" lists in RFCs 39.3 (D1, D2), 39.5 (E3), 39.2 (S1) and 39.4 (G1), one case per rule.
+Seams the scaffold adds: `FindDataRequest.brief` and `cohort`; `SendContext.continuation`, which makes a reply run in `edit` mode with the host's receipt facts (lane a supplies it, `session-reply.ts` already honors it); the record's `continuation` and the transcript's `comparison` marker; `cohortProblem` and `CohortChoice` (lane d) called from the review (lane a); `requestDisclosure` (lane c) called by the panel; `CompareValues` and `ComparisonResult` (lane b) mounted by the panel and conversation.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/assistant/import-handoff.ts, apps/web/src/assistant/session-find-data.ts, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/FindDataPanel.tsx | RFC 39.3 D1, D2 | | astra | pending | | |
-| b | M | packages/core/src/assistant/compare.ts, packages/assistant/src/loop.ts, packages/assistant/src/tool-execution.ts, apps/web/src/assistant/session-reply.ts, apps/web/src/assistant/Conversation.tsx | RFC 39.5 E3 | | astra | pending | | |
-| c | M | apps/web/src/assistant/request-disclosure.ts, apps/web/src/assistant/SentPopover.tsx, apps/web/src/assistant/SentDialog.tsx, apps/web/src/assistant/assistant-preview.ts, apps/web/src/assistant/find-data-run.ts | RFC 39.2 S1 | | astra | pending | | |
-| d | S | apps/web/src/assistant/next-step-examples.ts, apps/web/src/assistant/NextStep.tsx, apps/web/src/assistant/example-requests.ts | RFC 39.4 G1 | | astra | pending | | |
+| a | M | apps/web/src/assistant/import-handoff.ts, apps/web/src/assistant/import-handoff.test.ts, apps/web/src/assistant/ImportReceipt.tsx, apps/web/src/assistant/session-find-data.ts, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/session-host.ts, apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/FindDataPanel.tsx, apps/web/src/assistant/ReviewResult.tsx, apps/web/src/assistant/data-review-copy.ts, apps/web/src/assistant/find-data-import-handoff.browser.test.tsx, apps/web/src/assistant/find-data-continuation.browser.test.tsx, apps/web/src/assistant/find-data-session-plan.browser.test.tsx, apps/web/src/assistant/find-data-session-ownership.browser.test.tsx, apps/web/src/editor/state/, apps/web/src/opendata/request.ts, apps/web/src/opendata/pending-request.ts, packages/library/src/assistant-record.ts, packages/library/src/assistant-record.test.ts, apps/api/src/schemas/charts.ts, apps/api/tests/routes/assistant-routes.test.ts, e2e/assistant-continuation.spec.ts | RFC 39.3 D1, D2 | | astra | pending | | handoff tests pass |
+| b | M | packages/core/src/assistant/compare.ts, packages/core/src/assistant/compare.test.ts, packages/core/src/assistant/tool-specs/, packages/assistant/src/loop.ts, packages/assistant/src/tool-execution.ts, packages/assistant/src/compare-tool.ts, packages/assistant/src/loop-compare.test.ts, apps/web/src/assistant/session-reply.ts, apps/web/src/assistant/Conversation.tsx, apps/web/src/assistant/CompareValues.tsx, apps/web/src/assistant/ComparisonResult.tsx, apps/web/src/assistant/assistant-compare.browser.test.tsx | RFC 39.5 E3 | | astra | pending | | comparison tests pass |
+| c | M | apps/web/src/assistant/request-disclosure.ts, apps/web/src/assistant/request-disclosure.test.ts, apps/web/src/assistant/SentPopover.tsx, apps/web/src/assistant/SentDialog.tsx, apps/web/src/assistant/SetupCard.tsx, apps/web/src/assistant/assistant-preview.ts, apps/web/src/assistant/assistant-preview.test.ts, apps/web/src/assistant/find-data-run.ts, apps/web/src/assistant/assistant-copy.ts, apps/web/src/assistant/Composer.tsx, apps/web/src/assistant/assistant-session-requests.browser.test.tsx, apps/web/src/assistant/request-disclosure.browser.test.tsx | RFC 39.2 S1 | | astra | pending | | disclosure tests pass |
+| d | S | apps/web/src/assistant/next-step-examples.ts, apps/web/src/assistant/next-step-examples.test.ts, apps/web/src/assistant/NextStep.tsx, apps/web/src/assistant/next-step.browser.test.tsx, apps/web/src/assistant/example-requests.ts, apps/web/src/assistant/example-requests.test.ts, apps/web/src/assistant/cohort.ts, apps/web/src/assistant/cohort.test.ts, apps/web/src/assistant/CohortChoice.tsx, apps/web/src/assistant/ImportOptions.tsx, apps/web/src/assistant/find-data-cohort.browser.test.tsx | RFC 39.4 G1 | | astra | pending | | suggestion tests pass |
+
+#### Lane a brief
+
+- Goal: D1 and D2. The author's own words survive a data change, the conversation stays, and the unfinished part becomes an editable draft.
+- Interface: `import-handoff.ts` holds the pure rules: build and bound the brief, derive the receipt, decide the continuation on each event in the RFC table. A new `proposalAccepted` editor action applies the per-chart reset and clears the find request but keeps the assistant record. File and manual imports keep `imported`.
+- Behavior: RFC 39.3 "D1" and "D2" in full, with both tables. Review groups Rows, Chart edits, Check these labels, Still to do. The receipt has Send, Edit, Clear and Choose a chart type, plus Change data to leave edit mode. The boundary line reads “Data changed: 36 rows to 48 rows.” The announcement is “Data replaced. Your remaining request is ready to edit.” Use `sourceFacts` for old and new periods and `figures.ts` period matching for stale labels.
+- Entry points: first request and revision; a follow-up sent in review; the edit message behind `revise_opendata`; “yes” after a proposed title; accept by direct and batch path; Undo, Redo, another import, chart edit, attached map copy; reload, reopen, second tab, New conversation, replaceRecord, provider or policy change; a request that was only about rows.
+- Invalid inputs: more than 20 messages or 20,000 characters, a malformed saved continuation (drop that field, keep the transcript), a digest that does not match, acceptance that fails, a record that fails to save.
+- Mutations: the model's rewritten question enters the brief; acceptance sends the draft; `nativeMessages` survives acceptance; Undo leaves the continuation; the continuation reply offers `revise_opendata`; a headline is truncated silently.
+- Decisions already made: when the composer already has text, offer “Use previous request” and never overwrite. Rows permission after acceptance stays off until phase 4. The Playwright case is only the reload boundary.
+- Out of scope: cohort rules, disclosure wording, reply status, drafts across charts.
+- Done when: the U and I2 journeys pass in the browser with exact transcripts, undo labels and request bodies.
+
+#### Lane b brief
+
+- Goal: E3. Change and ranking questions get one calculated answer the model cannot contradict.
+- Interface: pure `compareValues(project, input, { withheld })` in `compare.ts` and a read-only `compare_values` tool. The host formats the table and conclusion from the same result.
+- Behavior: RFC 39.5 "E3" in full. In a read-only reply a successful comparison ends the reply with the host's answer, with no further model round and with that round's model text discarded. In a mixed edit with rows allowed, the result goes back as evidence. With rows off nothing calculated is sent: “Calculated in this browser. The comparison was not sent to the model.” Local values stay in tab memory and the transcript keeps only the `comparison: 'local'` marker. `CompareValues.tsx` is the visible action with editable fields.
+- Entry points: wide and long data; follow-up comparison; the visible action; rows on, off, once and blocked; Stop, Retry, Continue, reload, New conversation; suggestion runs, where the tool is not offered.
+- Invalid inputs: unknown, withheld or non-numeric fields, duplicate label and time pairs, zero, negative and missing baselines, one period, a broken recipe.
+- Mutations: ranking on rounded values; the first of a tie wins; a zero baseline gives infinity; the local result appears in the next request; streamed text before the call survives.
+- Decisions already made: a year used by a successful comparison supports “from 2023 to 2024” in the same reply through the upcoming-calls path phase 1 added.
+- Out of scope: evaluation cases (phase 5), refused-edit display (phase 4).
+- Done when: the R table in the RFC passes in core, loop and browser tests.
+
+#### Lane c brief
+
+- Goal: S1. The card, popover and dialog all describe the request Send will make.
+- Interface: pure `requestDisclosure(state)` returning `findData`, `reviseData`, `edit` or `suggest` with provider, route and content list. Extract the find-data request assembly that `find-data-run.ts` sends so the preview shares it.
+- Behavior: RFC 39.2 "S1" in full with its table. Name the source and verified period, including observed years, because they are sent with rows off. When Send and Suggest are both available, label which one is shown and allow comparing. If a body can't be built exactly, show the content list and no Request body.
+- Entry points: setup card, popover, dialog; empty draft, first request, revision, follow-up, hidden review, one-time share, continuation, Suggest from the composer and from Next step; own key, custom endpoint, workspace proxy.
+- Invalid inputs: no model chosen, no OpenData key, policy unavailable, viewer.
+- Mutations: a find-data Send shows the edit body; credentials or headers appear in a copied body; a hidden review is disclosed as a data request; the period is missing with rows off.
+- Out of scope: the row permission wording beside Send (phase 4), starting requests.
+- Done when: for every operation and adapter the disclosed body equals the first request in the log.
+
+#### Lane d brief
+
+- Goal: G1. Suggestions match the periods in the data, and “see this over time” keeps the author's chosen states.
+- Interface: `cohort.ts` has the fixed-cohort type and `cohortProblem(project, proposed, cohort)`, called on each new result and at acceptance. `CohortChoice.tsx` shows the three choices. `ImportOptions.tsx` shows the scope comparison and the block.
+- Behavior: RFC 39.4 "G1" in full with its table. Choices make no request and only fill an editable question. A mismatch disables acceptance with “Request the same states again” and “Edit request”. The scope line, such as “5 states now, 50 in this result”, sits above the preview. Missing unit metadata says “Units not reported.”
+- Entry points: Next step on every row shape in the table; typed and generated requests; text revisions of a fixed cohort; Check again; acceptance.
+- Invalid inputs: 1 group, more than 20, blank and duplicate names, names that differ only in case, a result without the group column.
+- Mutations: rows are counted instead of distinct times; the cohort is dropped by a text revision; acceptance skips the cohort check; a label edits the saved field.
+- Decisions already made: offer it only for an accepted public source. Compare names after trimming, and keep case.
+- Out of scope: G3 names, disclosure, proving inflation adjustment.
+- Done when: the example tests cover each table row and a drifted cohort cannot be accepted.
 
 ### Phase 4: remembered choices, drafts and status
 
