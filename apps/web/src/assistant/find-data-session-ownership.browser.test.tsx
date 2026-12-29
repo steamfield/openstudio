@@ -103,7 +103,7 @@ it('starts the accepted plan in a new record version after earlier edit requests
   ]);
   queryNetwork();
   const studio = await renderFindDataSession({ flagged: false });
-  studio.read().session.send('Explain this chart', { selected: 'title' });
+  studio.read().session.send('Explain this chart', { selected: 'chrome:title' });
   await expect.poll(() => studio.read().view.running).toBe(false);
   const version = studio.read().view.recordVersion;
   studio.read().session.findData(FIND_REQUEST);
