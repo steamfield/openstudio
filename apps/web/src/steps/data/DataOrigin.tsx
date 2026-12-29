@@ -42,9 +42,11 @@ export function DataOrigin({ project, accepted }: DataOriginProps) {
           ))}
         </ul>
         {linkSafe ? (
-          <Button variant="text" href={url} target="_blank" rel="noopener noreferrer">
-            {VIEW_OPENDATA_COPY}
-          </Button>
+          <div>
+            <Button variant="text" href={url} target="_blank" rel="noopener noreferrer">
+              {VIEW_OPENDATA_COPY}
+            </Button>
+          </div>
         ) : (
           <span className="break-all font-mono">{url}</span>
         )}
