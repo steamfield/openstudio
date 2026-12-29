@@ -19,6 +19,8 @@ export interface AppDownload {
 export interface AppNotice {
   message: string;
   undoChartId?: string;
+  /** The editor deleted this chart after a refused save and already explained the loss. */
+  deletedUnsaved?: boolean;
   /** A file held for the notice's "Download project" action. */
   download?: AppDownload;
 }
@@ -30,7 +32,6 @@ const channel = new EventTarget();
 let pending: AppNotice | null = null;
 // A later open error or deletion can replace the history message without dismissing a file.
 let recovery: {
-  reportedBy?: string;
   message: string;
   download: AppDownload;
   release: () => void;
@@ -43,7 +44,8 @@ export function readAppNotice(): AppNotice | null {
   if (typeof state.message !== 'string') return null;
   const undoChartId =
     'undoChartId' in state && typeof state.undoChartId === 'string' ? state.undoChartId : undefined;
-  return { message: state.message, undoChartId };
+  const deletedUnsaved = 'deletedUnsaved' in state && state.deletedUnsaved === true;
+  return { message: state.message, undoChartId, deletedUnsaved };
 }
 
 // Earlier builds stored only the sentence on the history entry, even after the file was lost.
@@ -55,8 +57,9 @@ function isSaveWarning(notice: AppNotice): boolean {
 export function withRecovery(notice: AppNotice | null): AppNotice | null {
   if (!recovery) return notice;
   const { message, download } = recovery;
-  if (!notice || notice.message === message || isSaveWarning(notice)) return { message, download };
-  if (notice.message === recovery.reportedBy) return { ...notice, download };
+  if (!notice || notice.message === message) return { message, download };
+  if (notice.deletedUnsaved && notice.undoChartId === download.chartId)
+    return { ...notice, download };
   return { ...notice, message: `${notice.message} ${message}`, download };
 }
 
@@ -71,7 +74,14 @@ export function claimAppNotice(): AppNotice | null {
 
 /** Saves only the message and Undo target in history. */
 export function writeAppNotice(notice: AppNotice | null): void {
-  history.replaceState(notice && { message: notice.message, undoChartId: notice.undoChartId }, '');
+  history.replaceState(
+    notice && {
+      message: notice.message,
+      undoChartId: notice.undoChartId,
+      ...(notice.deletedUnsaved && { deletedUnsaved: true }),
+    },
+    '',
+  );
 }
 
 /** Explicit dismissal releases the guarded file as well as the visible message. */
@@ -87,11 +97,6 @@ export function showAppNotice(notice: AppNotice, alongside?: AppNotice): void {
   if (notice.download) {
     recovery?.release();
     recovery = {
-      // Deleting the open chart after a refused save already explains which version Undo restores.
-      reportedBy:
-        alongside?.undoChartId && alongside.undoChartId === notice.download.chartId
-          ? alongside.message
-          : undefined,
       message: notice.message,
       download: notice.download,
       release: guardUnload(() => true),

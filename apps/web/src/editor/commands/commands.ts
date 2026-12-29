@@ -14,6 +14,7 @@ import type { StoreLocation } from '@openstudio/library/location';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import type { ChartStore } from '@openstudio/library/types';
 import type { Dispatch } from 'react';
+import type { AppNotice } from '../../app/notices';
 import type { EditorRoute } from '../../app/routes';
 import { deleteChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
@@ -76,7 +77,7 @@ export interface CommandDeps {
     isOpen: boolean;
     currentHash(): string;
     openHash(hash: string, options: { showChartType: boolean; firstSuggestion: boolean }): void;
-    openLibrary(notice: { message: string; undoChartId?: string }): void;
+    openLibrary(notice: AppNotice): void;
     reload(): Promise<void>;
     save(overwrite?: boolean): Promise<boolean>;
     flush(): Promise<boolean>;
@@ -235,7 +236,7 @@ async function deleteOpenChart(deps: CommandDeps): Promise<void> {
     const message = saved
       ? deleted
       : `${deleted} Your latest edits were not saved. Undo restores the last saved version.`;
-    chart.openLibrary({ message, undoChartId: chart.id });
+    chart.openLibrary({ message, undoChartId: chart.id, deletedUnsaved: !saved });
   }
 }
 

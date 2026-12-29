@@ -402,3 +402,30 @@ test('returning with another failed save offers the latest file and its own titl
   await dismissNotice(studio);
   expect(canLeave()).toBe(true);
 });
+
+test('a save that fails after library deletion explains what the download preserves', async () => {
+  const studio = await renderStudio({
+    store: 'local',
+    project: chartProject('column', { title: 'Pending deletion' }),
+  });
+  await expect.element(documentMenu(studio, 'Pending deletion')).toBeVisible();
+  const release = holdOpenChartWrites();
+  await renameDocument(studio, 'Unsaved title');
+  await backToAllCharts(studio);
+  await studio.getByRole('button', { name: 'Actions for Pending deletion', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
+  await expect
+    .element(studio.getByText('Deleted Pending deletion.', { exact: true }))
+    .toBeVisible();
+  release();
+  await expect
+    .element(
+      studio.getByText(
+        'Deleted Pending deletion. Your latest edits to Unsaved title were not saved.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  await expectRecovery(studio, 'Unsaved title');
+});

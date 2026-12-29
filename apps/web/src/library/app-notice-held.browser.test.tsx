@@ -51,3 +51,15 @@ test('a notice posted after an older entry showed another one replaces it on Bac
   await expect.element(studio.getByText(MESSAGE, { exact: true })).toBeVisible();
   await expect.element(studio.getByText('An old notice.')).not.toBeInTheDocument();
 });
+
+test('a new failure without a file stays visible alongside the earlier recovery download', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  showAppNotice({ message: MESSAGE, download: { name: 'revenue.json', contents: '{}' } });
+  await expect.element(studio.getByText(MESSAGE, { exact: true })).toBeVisible();
+  const other = 'Your latest edits to Expenses were not saved.';
+  showAppNotice({ message: other });
+  await expect.element(studio.getByText(`${other} ${MESSAGE}`, { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Download project', exact: true }))
+    .toBeVisible();
+});

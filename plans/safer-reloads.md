@@ -65,6 +65,8 @@ Keeping the same steps and changing only how focus entered the list, Tab to Dist
 
 The final review found that an open error could replace a failed save, and that a history message without its file could suppress the next failed save. It also found that Back could hide Download and Delete could clear a file without dismissal. All four reproduced in the browser suite. The file now lives independently from the history message. Undo and a concurrent failure can share the notice. The latest failed project replaces an earlier file. Only dismissal releases it. Each of the four regression cases passed in isolation.
 
+The fix review confirmed all four changes and found two lost warnings. A second failed save without a file now keeps its warning next to the earlier download. A library deletion while the final write is pending now explains the failure too. Only Delete in the editor records that it already warned about unsaved edits. Both new cases failed before the fix and passed alone afterward.
+
 ## Follow-ups
 
 Check direct focus with a screen reader if an author reports this path. The keyboard investigation was completed inline in Linux Chromium because the dedicated runner was unavailable. No app change was justified by these runs.
