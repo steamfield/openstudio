@@ -167,6 +167,7 @@ export interface AssistantSession {
   retryFindData(): void;
   /** Leaves a revision without applying any of its data. */
   cancelDataRevision(): void;
+  leaveReview(): void;
   useProposal(option?: ReviewedOption, approved?: boolean): Promise<boolean>;
   /** Rechecks the library owner and editor scope before a review can be applied. */
   reviewContextChanged(owner: SessionOwner | null): void;
@@ -495,8 +496,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.activeReplyId = null;
     resetConversation();
     candidatesController.reset();
-    finding.reset();
-    state.findingEpoch += 1;
+    finding.endReview(true);
     const replacement = readInitialRecord(record);
     state.sendRows = replacement.sendRows;
     state.sendImages = replacement.sendImages === true;
@@ -671,7 +671,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     findData: finding.findData,
     sendFindData: finding.sendFindData,
     retryFindData: finding.retryFindData,
-    cancelDataRevision: finding.cancelRevision,
+    cancelDataRevision: () => finding.cancelRevision(),
+    leaveReview: () => finding.cancelRevision(true),
     useProposal: finding.useProposal,
     reviewContextChanged: finding.reviewContextChanged,
     hideReview: finding.hideReview,
