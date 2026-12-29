@@ -180,12 +180,7 @@ it('rows and request preview stay with both composer actions', async () => {
     .element(options.getByRole('switch', { name: 'Send rows for this chart' }))
     .toBeChecked();
   await expect
-    .element(
-      options.getByText(
-        'Rows are sent for this chart. A suggestion sends the column names and types and rows.',
-        { exact: true },
-      ),
-    )
+    .element(options.getByText('Rows are sent for this chart.', { exact: true }))
     .toBeVisible();
   await studio.userEvent.keyboard('{Escape}');
   await singleRequest(studio, true, false);
@@ -331,7 +326,7 @@ it('What is sent exposes row sharing, exact preview and Escape returns focus to 
   await expect
     .element(options)
     .toHaveTextContent(
-      'Send rows for this chartNo rows are sent. A suggestion sends the column names and types.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.See exactly what is sent',
+      'Send routes your chart request directly to Custom endpoint.Send rows for this chartCurrent chart rows: off.Chart settings, field names, types, ranges and up to 50 category values per field can be sent even with rows off. Suggest charts uses the same row setting.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.See exactly what is sent',
     );
   await options.getByText('Send rows for this chart', { exact: true }).click();
   await expect
@@ -340,7 +335,7 @@ it('What is sent exposes row sharing, exact preview and Escape returns focus to 
   await expect
     .element(options)
     .toHaveTextContent(
-      'Send rows for this chartRows are sent for this chart. A suggestion sends the column names and types and rows.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.See exactly what is sent',
+      'Send routes your chart request directly to Custom endpoint.Send rows for this chartRows are sent for this chart.Chart settings, field names, types, ranges and up to 50 category values per field can be sent even with rows off. Suggest charts uses the same row setting.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.See exactly what is sent',
     );
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(options).not.toBeInTheDocument();

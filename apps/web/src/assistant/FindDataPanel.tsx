@@ -13,6 +13,7 @@ import { FindDataSteps } from './FindDataSteps';
 import { ImportOptions } from './ImportOptions';
 import { OpenDataKeyForm, OpenDataWait } from './keys/OpenDataKeyForm';
 import { ReplyText } from './ReplyText';
+import { pendingOperation, requestDisclosure } from './request-disclosure';
 import { SetupCard } from './SetupCard';
 import { SetupStep } from './SetupStep';
 
@@ -269,7 +270,7 @@ export function FindDataPanel({
       {ready && (data.needs === 'send' || noPlan) && (
         <DescribeData
           summary={data.request.summary}
-          provider={provider}
+          privacy={requestDisclosure({ operation: pendingOperation(view, false), view }).summary}
           disabled={view.readOnly}
           onRequest={onRequest}
         />

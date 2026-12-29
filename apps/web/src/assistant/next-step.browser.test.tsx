@@ -6,7 +6,12 @@ import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { beforeAll, expect, it, onTestFinished } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
-import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import {
+  openSentOptions,
+  seeSentPreview,
+  WARM_ASSISTANT_TIMEOUT,
+  warmAssistantPanel,
+} from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import {
   buildFindDataChart,
@@ -114,6 +119,24 @@ it('an example request fills and focuses the composer without sending', async ()
     await expect.element(request).toHaveFocus();
   }
   expect(model.bodies).toEqual([]);
+});
+
+it('What is sent previews the exact request behind the Next step’s Suggest charts', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([() => modelText('Done.')]);
+  const { studio, next } = await rentGuidance();
+  await seeSentPreview(studio);
+  await studio
+    .getByRole('radiogroup', { name: 'Preview action' })
+    .getByText('Next step', { exact: true })
+    .click();
+  const body = studio.getByRole('region', { name: 'Request body', exact: true });
+  await expect.element(body).toBeVisible();
+  const preview = JSON.parse(body.element().textContent ?? '');
+  expect(model.bodies).toEqual([]);
+  await studio.getByRole('button', { name: 'Close', exact: true }).click();
+  await next.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await expect.poll(() => model.bodies).toEqual([preview]);
 });
 
 it('Choose a chart type opens the Chart type tab and drops Suggest charts from the guidance', async () => {

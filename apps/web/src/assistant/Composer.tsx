@@ -6,11 +6,7 @@ import { Button, type TextAreaProps } from '../ui';
 import { AssistantAction } from './AssistantAction';
 import type { Connection } from './assistant-session';
 import { ConnectionModelPicker } from './ConnectionModelPicker';
-import {
-  type RequestDisclosure,
-  type RequestOperation,
-  requestDisclosure,
-} from './request-disclosure';
+import type { RequestDisclosure } from './request-disclosure';
 import { SentPopover } from './SentPopover';
 
 /** Inputs and actions for the request region. */
@@ -40,8 +36,7 @@ export interface ComposerProps {
   onImages?(on: boolean): void;
   rowRestriction?: string;
   /** What Send would do now. */
-  operation?: RequestOperation;
-  disclosure?: RequestDisclosure;
+  disclosure: RequestDisclosure;
   openData?: boolean;
   onSend(): void;
   onStop(): void;
@@ -184,13 +179,7 @@ export function Composer(props: ComposerProps) {
         )}
         <span className="flex-1" />
         <SentPopover
-          disclosure={
-            props.disclosure ??
-            requestDisclosure({
-              operation: props.operation ?? 'edit',
-              view: { connection: props.connected ?? { state: 'none' } },
-            })
-          }
+          disclosure={props.disclosure}
           openData={props.openData}
           sendRows={props.sendRows}
           rowRestriction={props.rowRestriction}

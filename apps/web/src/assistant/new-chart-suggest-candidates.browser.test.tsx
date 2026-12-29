@@ -55,24 +55,19 @@ it('shows the entry only with a connection, rows and an editable Data step, and 
   const options = await openSentOptions(studio);
   await expect
     .element(
-      options.getByText('No rows are sent. A suggestion sends the column names and types.', {
+      options.getByText('Current chart rows: off.', {
         exact: true,
       }),
     )
-    .toHaveTextContent('No rows are sent. A suggestion sends the column names and types.');
+    .toHaveTextContent('Current chart rows: off.');
   await options.getByText('Send rows for this chart', { exact: true }).click();
   await expect
     .element(
-      options.getByText(
-        'Rows are sent for this chart. A suggestion sends the column names and types and rows.',
-        {
-          exact: true,
-        },
-      ),
+      options.getByText('Rows are sent for this chart.', {
+        exact: true,
+      }),
     )
-    .toHaveTextContent(
-      'Rows are sent for this chart. A suggestion sends the column names and types and rows.',
-    );
+    .toHaveTextContent('Rows are sent for this chart.');
   await studio.userEvent.keyboard('{Escape}');
   for (const step of ['Visualize', 'Publish']) {
     await studio.getByRole('link', { name: step, exact: true }).click();

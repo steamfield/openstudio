@@ -433,7 +433,7 @@ it('the sharing options distinguish the current chart from new OpenData previews
   await expect
     .element(
       options.getByText(
-        'For data changes, the model can review the saved query and up to 50 public preview rows. OpenData receives searches and queries.',
+        'A data change can send saved SQL and parameters to the model. OpenData may receive searches and SQL. The model may see up to 50 public preview rows.',
         { exact: true },
       ),
     )

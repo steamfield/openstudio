@@ -90,6 +90,7 @@ it('a checked find-data query opens in OpenData and offers no Copy, while Sent k
   await expect
     .element(step.getByRole('button', { name: 'Copy', exact: true }))
     .not.toBeInTheDocument();
+  await studio.getByRole('textbox', { name: 'Request', exact: true }).fill('Only Illinois');
   await seeSentPreview(studio);
   const sent = studio.getByRole('dialog', { name: 'What is sent to Custom endpoint', exact: true });
   await expect.element(sent.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
@@ -124,6 +125,7 @@ it('highlights JSON values in the Sent request body and keeps property names in 
   stubFindDataModel([]);
   const studio = await renderStudio();
   await connectEndpoint(studio);
+  await studio.getByRole('textbox', { name: 'Request', exact: true }).fill('Explain the data');
   await seeSentPreview(studio);
   const code = studio.getByRole('region', { name: 'Request body', exact: true });
   await expect.element(code).toBeVisible();

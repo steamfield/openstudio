@@ -64,7 +64,7 @@ it('announces the whole setup sequence and keeps the completed OpenData action o
   await expect
     .element(steps.getByRole('listitem').nth(1))
     .toMatchTextContent(
-      /^2Model, current step, Spend limitUSDKey expiresIn 30 days In 1 daysIn 7 daysIn 30 daysIn 90 daysIn 180 daysIn 365 daysSign in with OpenRouterOpenRouter opens in a new window and makes a key with this limit and expiry\. You can change both there\.Remember on this deviceOff, the key is gone when this tab closes\. On, it stays in this browser, encrypted, until you forget it\.Already have an OpenRouter, OpenAI, Anthropic or Gemini key, or a model running on this computer\?Paste a keyUse an endpoint$/,
+      /^2Model, current step, Find data sends your question, dataset facts, column names and types directly to the provider you connect\. OpenData may receive searches and SQL\. The model may then see metadata, up to 5 samples per column and up to 50 public preview rows\.Spend limitUSDKey expiresIn 30 days In 1 daysIn 7 daysIn 30 daysIn 90 daysIn 180 daysIn 365 daysSign in with OpenRouterOpenRouter opens in a new window and makes a key with this limit and expiry\. You can change both there\.Remember on this deviceOff, the key is gone when this tab closes\. On, it stays in this browser, encrypted, until you forget it\.Already have an OpenRouter, OpenAI, Anthropic or Gemini key, or a model running on this computer\?Paste a keyUse an endpoint$/,
     );
   await expect
     .element(steps.getByRole('button', { name: 'Disconnect', exact: true }))

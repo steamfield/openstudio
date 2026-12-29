@@ -15,6 +15,7 @@ import type { AssistantSession, AssistantView, FindDataStep } from '../assistant
 import { Composer } from '../assistant/Composer';
 import { forgetKey, forgetOpenDataKey, keepKey, keepOpenDataKey } from '../assistant/keys/vault';
 import { writeModelChoice } from '../assistant/model-choice';
+import { pendingOperation, requestDisclosure } from '../assistant/request-disclosure';
 import { useAssistant } from '../assistant/useAssistant';
 import { type EditorApi, EditorProvider, useEditor } from '../editor/EditorProvider';
 import type { DatasetSummary, QueryResult } from '../opendata/client';
@@ -165,6 +166,7 @@ function SessionProbe({ ready }: { ready(value: SessionScreen): void }) {
         context={waiting ? `Dataset: ${waiting.summary.name}` : undefined}
         disabled={view.readOnly || !waiting}
         running={view.running}
+        disclosure={requestDisclosure({ operation: pendingOperation(view, false), view })}
         sendRows={view.sendRows}
         blocked={
           !view.readOnly && (view.connection.state !== 'connected' || !view.connection.model)

@@ -289,12 +289,8 @@ export default function AssistantPanel({
     cohort: sizeReview ? undefined : cohort,
   };
   const operation = pendingOperation(view, chartRequest);
-  const disclose = (kind: RequestOperation) =>
-    requestDisclosure({
-      operation: kind,
-      view,
-      preview: session.preview(draft.trim(), context, kind),
-    });
+  const disclose = (kind: RequestOperation, text = draft.trim()) =>
+    requestDisclosure({ operation: kind, view, preview: session.preview(text, context, kind) });
   function changeDraft(text: string) {
     setDraft(text);
     // A cohort belongs to the example that chose it, not to the next thing typed.
@@ -650,7 +646,7 @@ export default function AssistantPanel({
           disabled={!connected || view.readOnly || Boolean(active?.needs && !waiting)}
           running={view.running || !!view.findData?.running}
           refocusAfterRun={!view.findData && !view.candidates}
-          operation={operation}
+          disclosure={requestDisclosure({ operation, view })}
           openData={!continuation && chatMode(project) === 'opendata-edit'}
           sendRows={view.sendRows}
           rowRestriction={view.rowRestriction}
@@ -668,7 +664,11 @@ export default function AssistantPanel({
         <SentDialog
           disclosure={disclose(operation)}
           suggestion={canSuggest && operation !== 'suggest' ? disclose('suggest') : undefined}
-          provider={connected ? PROVIDERS[connected.key.provider].label : undefined}
+          nextStep={
+            showingNextStep && canSuggest && !chartRequest
+              ? disclose('suggest', NEXT_STEP_SUGGEST_REQUEST)
+              : undefined
+          }
           onClose={() => setShowSent(false)}
         />
       )}

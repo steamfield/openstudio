@@ -23,11 +23,7 @@ import { FIND_REQUEST, findDataKeys, OD_KEY, QUESTION } from '../test/find-data'
 import { accountsServer } from '../test/local-server';
 import { enableAssistant, textFrames } from '../test/organization-assistant';
 import { UNEXPECTED_STOP_COPY } from './assistant-copy';
-import {
-  type AssistantSession,
-  createAssistantSession,
-  type SendContext,
-} from './assistant-session';
+import { type AssistantSession, createAssistantSession } from './assistant-session';
 import {
   ANNOTATION_TEXT_REFUSAL,
   CUSTOM_BASE_URL,
@@ -419,19 +415,19 @@ async function previewJourney(
   posted: () => unknown[],
 ) {
   const previews: unknown[] = [];
-  async function press(operation: RequestOperation, text: string, context?: SendContext) {
+  async function press(operation: RequestOperation, text: string) {
     const view = session.view();
     const disclosure = requestDisclosure({
       operation,
       view,
-      preview: session.preview(text, context, operation),
+      preview: session.preview(text, undefined, operation),
     });
     expect(disclosure.body).toBeDefined();
     expect(disclosure.body).not.toContain(TEST_KEY);
     expect(disclosure.body).not.toContain(OD_KEY);
     previews.push(sentBody(disclosure));
     if (operation === 'suggest') session.suggestCharts(text);
-    else if (operation === 'edit') session.send(text, context);
+    else if (operation === 'edit') session.send(text);
     else session.sendFindData(text);
     await expect
       .poll(() => session.view().running || !!session.view().findData?.running)
@@ -454,7 +450,7 @@ async function previewJourney(
   await expect.poll(() => session.view().findData?.needs).toBe('send');
   await press('reviseData', 'Include 2022');
   session.hideReview();
-  await press('edit', 'Retitle the chart', { continuation: { rows: 4, columns: 3 } });
+  await press('edit', 'Retitle the chart');
   session.setSendRows(true);
   await press('suggest', 'Compare companies');
   await press('suggest', NEXT_STEP_SUGGEST_REQUEST);

@@ -13,7 +13,6 @@ export function SentDialog({
   disclosure: RequestDisclosure;
   suggestion?: RequestDisclosure;
   nextStep?: RequestDisclosure;
-  provider?: string;
   onClose(): void;
 }) {
   const [action, setAction] = useState('send');
