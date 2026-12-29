@@ -137,8 +137,14 @@ test('a marked column replaces the open column and manual selection and close st
   await expect.element(rows.nth(0)).toHaveAttribute('aria-selected', 'false');
   await expect.element(rows.nth(1)).toHaveAccessibleName('Rate');
   await expect.element(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
+  const composer = studio.getByRole('region', { name: 'Assistant request' });
+  const target = composer.getByText('Selected: Rate', { exact: true });
+  await expect.element(target).toBeVisible();
+  await composer.getByRole('button', { name: 'Remove Rate from request' }).click();
+  await expect.element(target).not.toBeInTheDocument();
   await sectionHead(studio, 'Rate').click();
   await change.click();
+  await expect.element(target).toBeVisible();
   await expect.element(studio.getByRole('textbox', { name: 'Width', exact: true })).toBeVisible();
   await columns.getByRole('button', { name: 'Year', exact: true }).click();
   await expect

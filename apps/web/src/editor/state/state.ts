@@ -42,7 +42,7 @@ import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
 import { perChartReset } from './per-chart';
 import { markAfterEdit, type SelectedMark } from './selected-mark';
-import { partAfterHistory, partReducers } from './selection';
+import { partAfterHistory, partReducers, targetAfterEdit } from './selection';
 import { changeSocial, initialSocial, reconcileSocial, type SocialSelection } from './social';
 import { hasSourceColumns } from './source-data';
 import { selectionAfterHistory } from './table-column-selection';
@@ -196,6 +196,8 @@ export interface EditorState {
   tableColumn: TableColumnSelection | null;
   /** The chart part selected on the canvas, or null. */
   selectedPart: ChartRef | null;
+  /** Last explicit choice for the draft. Keep a missing ref so Send can explain it. */
+  requestTarget: ChartRef | { kind: 'missing'; ref: ChartRef } | null;
   /**
    * The bar or column clicked inside the selected series, by category. Transient: never saved,
    * cleared by any other selection, and kept through an edit only while it names one mark.
@@ -285,6 +287,7 @@ export function initialEditorState(width: number = DEFAULT_CHART_WIDTH): EditorS
     diagnostics: [],
     tableColumn: null,
     selectedPart: null,
+    requestTarget: null,
     selectedMark: null,
     assistantSetupVisible: false,
     markedChange: null,
@@ -348,6 +351,7 @@ export type EditorAction =
       } | null;
     }
   | { type: 'partSelected'; part: ChartRef; field?: string }
+  | { type: 'requestTargetRemoved' }
   | { type: 'titleReviewRequested' }
   | { type: 'mapReviewRequested'; group: 'Several rows' | 'Not matched' | 'Matches two regions' }
   | { type: 'focusRequestHandled'; key: string }
@@ -422,6 +426,7 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
     autosaveArmed: true,
     unsavedSince: state.unsavedSince ?? Date.now(),
     notice: state.notice?.refusal ? null : state.notice,
+    requestTarget: targetAfterEdit(state.requestTarget, history.present.spec),
     selectedMark: markAfterEdit(state.selectedMark, history.present.spec),
   };
 }
@@ -498,6 +503,7 @@ const documentReducers = {
       autosaveArmed: false,
       tableColumn: selectionAfterHistory(state.tableColumn, project.spec),
       selectedPart: partAfterHistory(state.selectedPart, project.spec),
+      requestTarget: targetAfterEdit(state.requestTarget, project.spec),
       selectedMark: markAfterEdit(state.selectedMark, project.spec),
     };
   },
@@ -563,6 +569,7 @@ const inspectorReducers = {
   }),
   assistantSetupVisibilityChanged: (state, { visible }) =>
     state.assistantSetupVisible === visible ? state : { ...state, assistantSetupVisible: visible },
+  requestTargetRemoved: (state) => ({ ...state, requestTarget: null }),
   // A reveal replaces an earlier pressed mark, which would otherwise shadow it.
   changeRevealed: (state, { reveal }) =>
     withChangedColumn(
@@ -576,6 +583,7 @@ const inspectorReducers = {
       {
         ...state,
         markedChange: change,
+        requestTarget: partAfterHistory(optionalChartRef(change?.ref), state.history.present.spec),
         changeReveal: null,
         focusRequest: null,
         selectedPart: null,
@@ -588,6 +596,7 @@ const inspectorReducers = {
   titleReviewRequested: (state) => ({
     ...state,
     selectedPart: null,
+    requestTarget: state.requestTarget?.kind === 'column' ? state.requestTarget : null,
     markedChange: null,
     changeReveal: null,
     focusRequest: { key: crypto.randomUUID(), field: 'Title' },
@@ -601,6 +610,11 @@ const inspectorReducers = {
   tableColumnSelected: (state, { selection, field }) => ({
     ...state,
     tableColumn: selection,
+    requestTarget: selection
+      ? { kind: 'column', field: selection.field }
+      : state.requestTarget?.kind === 'column'
+        ? null
+        : state.requestTarget,
     markedChange: null,
     changeReveal: null,
     focusRequest: field ? { key: crypto.randomUUID(), field } : null,
