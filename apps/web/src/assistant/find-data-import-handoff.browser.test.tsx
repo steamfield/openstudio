@@ -25,6 +25,7 @@ import {
 import { renderFindDataImportSession } from '../test/find-data-import';
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
+import { pasteSessionKey } from '../test/opendata-connect';
 import AssistantPanel from './AssistantPanel';
 import { forgetOpenDataKey, keepOpenDataKey } from './keys/vault';
 
@@ -421,7 +422,7 @@ it('an OpenData follow-up waits for Send after reconnect and cannot replace an e
   await forgetOpenDataKey();
   session.send(TREND);
   await expect.poll(() => studio.read().view.findData?.needs).toBe('opendata');
-  await session.connectOpenData(OD_KEY, false);
+  await pasteSessionKey(session);
   await expect.poll(() => studio.read().view.findData?.needs).toBe('send');
   expect(model.bodies.map(({ messages }) => messages.at(-1)?.role)).toEqual([
     'user',

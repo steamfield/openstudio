@@ -1,11 +1,17 @@
 /** The external connect window, without navigating a Vitest test page away. */
+import { createElement } from 'react';
 import { expect, onTestFinished, vi } from 'vitest';
+import { render } from 'vitest-browser-react/pure';
+import { StoreProvider } from '../app/StoreProvider';
+import type { AssistantSession } from '../assistant/assistant-session';
+import { OpenDataKeyForm } from '../assistant/keys/OpenDataKeyForm';
 import {
   CONNECT_CALLBACK,
   CONNECT_CHANNEL,
   CONNECT_RESUME,
   CONNECT_SESSION,
 } from '../opendata/connect-names';
+import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { FIND_REQUEST, OD_KEY } from './find-data';
 
 export const CONNECT_EMAIL = 'author@example.com';
@@ -58,7 +64,18 @@ export function savedOpenDataReturn(
 ) {
   sessionStorage.setItem(
     CONNECT_SESSION,
-    JSON.stringify({ verifier: 'a'.repeat(43), state: 'saved-state', returnTo: location.href }),
+    JSON.stringify({
+      verifier: 'a'.repeat(43),
+      state: 'saved-state',
+      returnTo: location.href,
+      attempt: {
+        id: 'saved-state',
+        library: 'browser',
+        owner: 'local',
+        chartId: chartId ?? null,
+        startedAt: Date.now(),
+      },
+    }),
   );
   sessionStorage.setItem(CONNECT_CALLBACK, JSON.stringify(callback));
   sessionStorage.setItem(
@@ -92,4 +109,16 @@ export function watchConnectConsole() {
         }
     },
   };
+}
+
+/** Mounts the panel's key form beside the session harness, which only renders the composer. */
+export async function pasteSessionKey(session: AssistantSession) {
+  function PasteForm() {
+    const connect = useConnectOpenData({ onConnected: session.resumeFindData });
+    return createElement(OpenDataKeyForm, { connect, defaultRemember: true });
+  }
+  const form = await render(createElement(StoreProvider, { children: createElement(PasteForm) }));
+  await form.getByLabelText('OpenData key', { exact: true }).fill(OD_KEY);
+  await form.getByText('Remember on this device', { exact: true }).click();
+  await form.getByRole('button', { name: 'Use this key' }).click();
 }

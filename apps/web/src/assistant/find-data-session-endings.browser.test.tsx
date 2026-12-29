@@ -22,6 +22,7 @@ import {
 } from '../test/find-data';
 import { MODEL_BASE, modelText, stubFindDataModel } from '../test/network/models';
 import { signupRequiredResponse, stubOpenData, untilAborted } from '../test/opendata';
+import { pasteSessionKey } from '../test/opendata-connect';
 import { findDataEndingCopy } from './assistant-copy';
 import { planReady, queryNetwork } from './find-data-session.test-support';
 import { getOpenDataKey } from './keys/vault';
@@ -331,7 +332,7 @@ it('shows expiry even if the browser refuses to delete the rejected key, then re
   studio.read().session.reviseProposal('Only use 2025');
   expect(studio.read().view.findData?.running).toBe(false);
   rejected = false;
-  await studio.read().session.connectOpenData(OD_KEY, false);
+  await pasteSessionKey(studio.read().session);
   await sendSessionFindData(studio);
   await planReady(studio);
   expect(studio.read().view.findData?.steps).toEqual([PREVIEW_STEP, PROPOSAL_STEP]);

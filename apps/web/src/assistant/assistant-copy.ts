@@ -159,7 +159,7 @@ export {
   OPENDATA_KEY_COPY,
   OPENDATA_PASTE_COPY,
   REMEMBER_DEVICE_COPY,
-} from './keys/OpenDataKeyForm';
+} from './keys/opendata-copy';
 export const FIND_DATA_MODEL_COPY = 'Model';
 export const USE_DATA_COPY = 'Use this data';
 export const DATA_SHAPING_COPY = 'How it was shaped';

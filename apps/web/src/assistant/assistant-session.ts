@@ -151,7 +151,8 @@ export interface AssistantSession {
   cancelDataRevision(): void;
   useProposal(): Promise<boolean>;
   reviseProposal(text: string): void;
-  connectOpenData(key: string, remember: boolean): Promise<void>;
+  /** Rechecks setup for the current request without replacing its plan or sending it. */
+  resumeFindData(): void;
   view(): AssistantView;
   subscribe(listener: () => void): () => void;
   restore(): Promise<void>;
@@ -592,7 +593,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     cancelDataRevision: finding.cancelRevision,
     useProposal: finding.useProposal,
     reviseProposal: finding.reviseProposal,
-    connectOpenData: finding.connectOpenData,
+    resumeFindData: finding.resumeFindData,
     view,
     subscribe(listener) {
       listeners.add(listener);

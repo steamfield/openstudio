@@ -77,7 +77,12 @@ export function FindDataPanel({
   const setup = Boolean(data.needs && data.needs !== 'send') || changing;
   const stepOneReadOnly =
     !ready && (!done || data.needs === 'opendata') && !openData.finishing && view.readOnly;
-  const keyFormVisible = pasting && !view.readOnly && !openData.finishing && !openData.waiting;
+  const keyFormVisible =
+    data.needs === 'opendata' &&
+    pasting &&
+    !view.readOnly &&
+    !openData.finishing &&
+    !openData.waiting;
   return (
     <div className="min-h-0 flex-1 overflow-auto border-b border-line">
       {data.request.revision && (
@@ -159,7 +164,11 @@ export function FindDataPanel({
                             setPasting(expanded);
                           }}
                         >
-                          <OpenDataKeyForm connect={openData} defaultRemember error={data.error} />
+                          <OpenDataKeyForm
+                            connect={openData}
+                            defaultRemember
+                            error={keyFormVisible ? (openData.error ?? data.error) : undefined}
+                          />
                         </Disclosure>
                       )}
                     </>
@@ -174,7 +183,7 @@ export function FindDataPanel({
                   {openData.notice}
                 </p>
               )}
-              {openData.error && <Notice tone="danger" title={openData.error} />}
+              {openData.error && !keyFormVisible && <Notice tone="danger" title={openData.error} />}
             </SetupStep>
             <SetupStep
               number={2}

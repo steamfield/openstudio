@@ -8,7 +8,7 @@ import type { FindDataRequest } from '../opendata/request';
 import { endingDetail, findDataEndingCopy, UNEXPECTED_REPLY_COPY } from './assistant-copy';
 import type { FindDataView } from './assistant-session';
 import { createFindDataRun } from './find-data-run';
-import { forgetOpenDataKey, getOpenDataKey, KeyStorageError, keepOpenDataKey } from './keys/vault';
+import { forgetOpenDataKey, getOpenDataKey, KeyStorageError } from './keys/vault';
 import { proposalCall, revisionRequest } from './open-data-revision';
 import type { FindDataHost } from './session-host';
 /** Creates the public-data controller for a chart session. */
@@ -258,25 +258,6 @@ export function createSessionFindData(host: FindDataHost) {
     }
   }
 
-  async function connectOpenData(key: string, remember: boolean): Promise<void> {
-    if (state.disposed) return;
-    try {
-      await keepOpenDataKey(key, { remember, hostname: deps.hostname });
-      if (state.disposed) return;
-      updateFindData({ error: undefined });
-      resumeFindData();
-    } catch (error) {
-      if (!(error instanceof KeyStorageError))
-        console.error('OpenData connect failed unexpectedly.', {
-          provider: 'opendata',
-          errorClass: error instanceof Error ? error.name : typeof error,
-        });
-      updateFindData({
-        error: error instanceof KeyStorageError ? error.message : UNEXPECTED_REPLY_COPY,
-      });
-    }
-  }
-
   function reviseProposal(text: string): void {
     const trimmed = text.trim();
     if (
@@ -327,7 +308,6 @@ export function createSessionFindData(host: FindDataHost) {
     retryFindData,
     useProposal,
     reviseProposal,
-    connectOpenData,
     resumeFindData,
     reset,
     modelDisconnected,

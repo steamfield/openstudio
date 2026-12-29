@@ -91,13 +91,17 @@ export function FindDataScreen({ projectId, query, cache }: FindDataScreenProps)
       if (resume.surface !== 'search') return;
       lastQuestion.current = resume.question;
       setText(resume.question);
+      return resume;
     },
   });
   const runQuery = useEffectEvent((value: string | undefined) => {
     setText(value ?? '');
     clearFailure();
     connect.clearStatus();
-    if (connect.finishing) return;
+    if (connect.finishing) {
+      lastQuestion.current = value ?? '';
+      return;
+    }
     connect.cancel();
     if (value) void restore(value);
     else reset();

@@ -24,6 +24,7 @@ import {
 } from '../test/find-data';
 import { MODEL_BASE, modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
+import { pasteSessionKey } from '../test/opendata-connect';
 import { renderStudio } from '../test/studio';
 import { buildTurnMessage } from './assistant-preview';
 import { planReady, queryNetwork } from './find-data-session.test-support';
@@ -139,7 +140,7 @@ it('requests OpenData before the model and waits for Send with the original ques
       needs: 'opendata',
     });
   expect(model.bodies).toEqual([]);
-  await studio.read().session.connectOpenData(OD_KEY, false);
+  await pasteSessionKey(studio.read().session);
   await expect
     .poll(() => studio.read().session.view().findData)
     .toEqual({

@@ -6,6 +6,7 @@ import { OPENDATA_EXPIRED_COPY } from '../opendata/copy';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import {
+  buildFindDataChart,
   FIND_REQUEST,
   findDataKeys,
   OD_KEY,
@@ -17,7 +18,7 @@ import {
   sendSessionFindData,
 } from '../test/find-data';
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
-import { stubOpenData, untilAborted } from '../test/opendata';
+import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import { planReady, queryNetwork } from './find-data-session.test-support';
 import { getOpenDataKey, keepOpenDataKey } from './keys/vault';
 
@@ -194,8 +195,14 @@ it('reports a failed OpenData connection without logging key or encryption detai
   await findDataKeys({ openData: false });
   // Opening the session lists the custom model's models; this test sends no turn.
   stubFindDataModel([]);
-  const studio = await renderFindDataSession();
-  await expect.poll(() => studio.read().view.findData?.needs).toBe('opendata');
+  stubOpenData({ '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]) });
+  const studio = await buildFindDataChart();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect
+    .element(panel.getByRole('button', { name: 'Connect OpenData', exact: true }))
+    .toBeVisible();
+  await panel.getByRole('button', { name: 'Paste a key instead' }).click();
+  await panel.getByLabelText('OpenData key', { exact: true }).fill(OD_KEY);
   const encryption = vi
     .spyOn(crypto.subtle, 'encrypt')
     .mockRejectedValue(new TypeError('Private key contents'));
@@ -204,12 +211,12 @@ it('reports a failed OpenData connection without logging key or encryption detai
     encryption.mockRestore();
     log.mockRestore();
   });
-  await studio.read().session.connectOpenData(OD_KEY, true);
-  expect(studio.read().session.view().findData?.error).toBe(
-    'The assistant stopped unexpectedly. Your chart is as it was before this reply.',
-  );
+  await panel.getByRole('button', { name: 'Use this key' }).click();
+  await expect
+    .element(panel.getByRole('alert'))
+    .toHaveTextContent('OpenData could not connect. Try again.');
   expect(log.mock.calls).toEqual([
-    ['OpenData connect failed unexpectedly.', { provider: 'opendata', errorClass: 'TypeError' }],
+    ['OpenData connection failed unexpectedly.', { errorClass: 'TypeError' }],
   ]);
   expect(await getOpenDataKey()).toBeNull();
 });

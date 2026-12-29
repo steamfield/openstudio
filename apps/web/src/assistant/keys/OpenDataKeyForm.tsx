@@ -2,16 +2,13 @@
 import { useState } from 'react';
 import type { useConnectOpenData } from '../../opendata/useConnectOpenData';
 import { Button, Checkbox, Field, TextField } from '../../ui';
+import {
+  OPENDATA_GET_KEY_COPY,
+  OPENDATA_KEY_COPY,
+  OPENDATA_PASTE_COPY,
+  REMEMBER_DEVICE_COPY,
+} from './opendata-copy';
 import { rememberAllowed } from './vault-names';
-
-/** Introduces the key form. */
-export const OPENDATA_PASTE_COPY = 'Paste an OpenData key';
-/** Labels the password field. */
-export const OPENDATA_KEY_COPY = 'OpenData key';
-/** Labels the device storage choice. */
-export const REMEMBER_DEVICE_COPY = 'Remember on this device';
-/** Names the link to OpenData settings. */
-export const OPENDATA_GET_KEY_COPY = 'Get a key';
 
 type Connection = ReturnType<typeof useConnectOpenData>;
 

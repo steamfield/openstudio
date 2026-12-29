@@ -1,42 +1,29 @@
 /** Owns cancellable OpenData connections and finishes redirects on their original surface. */
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useKeyScope } from '../assistant/keys/use-key-scope';
-import type { OpenDataKeyLine } from '../assistant/keys/vault';
-import { readSessionItem, removeSessionItem } from '../shared/session-storage';
+import { removeSessionItem } from '../shared/session-storage';
 import {
-  ConnectDeniedError,
   ConnectError,
   type ConnectedOpenData,
   ConnectPopupBlockedError,
   connectInPopup,
   connectInThisTab,
-  finishConnectInThisTab,
   token,
 } from './connect';
-import {
-  beginAttempt,
-  type ConnectAttempt,
-  type ConnectResume,
-  readResume,
-  resumeAttempt,
-} from './connect-attempt';
-import { CONNECT_CALLBACK, CONNECT_RESUME, CONNECT_SESSION } from './connect-names';
+import { beginAttempt, type ConnectAttempt, type ConnectResume } from './connect-attempt';
+import { CONNECT_RESUME, CONNECT_SESSION } from './connect-names';
+import { useConnectReturn } from './useConnectReturn';
+import { useConnectStatus } from './useConnectStatus';
 
 /** The question retained during a connection. */
 export type { ConnectResume } from './connect-attempt';
-
-function metadataFor(kept: OpenDataKeyLine | null): OpenDataKeyLine | null {
-  if (!kept) return null;
-  const { label, remembered, email } = kept;
-  return { label, remembered, ...(email === undefined ? {} : { email }) };
-}
 
 interface ConnectOptions {
   resume?: ConnectResume;
   returnHash?: string;
   save?(): Promise<boolean>;
   onConnected(resume?: ConnectResume): void | Promise<void>;
-  onReturn?(resume: ConnectResume): void;
+  onReturn?(resume: ConnectResume): ConnectResume | undefined;
 }
 
 /** Connects a key for the current draft and exposes only its masked metadata.
@@ -47,35 +34,18 @@ export function useConnectOpenData(options: ConnectOptions) {
   const mounted = useRef(true);
   const latest = useRef(options);
   latest.current = options;
-  const [line, setLine] = useState<OpenDataKeyLine | null>(null);
-  const [error, setError] = useState<string>();
-  const [notice, setNotice] = useState<string>();
-  const [success, setSuccess] = useState<string>();
-  const [finishing, setFinishing] = useState(() => readSessionItem(CONNECT_CALLBACK) !== null);
-  const [blocked, setBlocked] = useState(false);
-  const [waiting, setWaiting] = useState(false);
   const active = useRef<ConnectAttempt | null>(null);
-  const showError = useCallback(async (cause: unknown, attempt?: ConnectAttempt) => {
-    if (cause instanceof DOMException && cause.name === 'AbortError') return;
-    const refusal =
-      cause instanceof ConnectError
-        ? undefined
-        : (await import('./connect-keys')).storageRefusal(cause);
-    if (!mounted.current || attempt?.signal.aborted) return;
-    if (cause instanceof ConnectDeniedError) {
-      setNotice(cause.message);
-      return;
-    }
-    if (!(cause instanceof ConnectError) && !refusal)
-      console.error('OpenData connection failed unexpectedly.', {
-        errorClass: cause instanceof Error ? cause.name : typeof cause,
-      });
-    setError(
-      cause instanceof ConnectError
-        ? cause.message
-        : (refusal ?? 'OpenData could not connect. Try again.'),
-    );
-  }, []);
+  const {
+    status,
+    updateLine,
+    setWaiting,
+    setError,
+    setNotice,
+    setBlocked,
+    setSuccess,
+    clearStatus,
+    showError,
+  } = useConnectStatus(mounted);
 
   async function accept(
     attempt: ConnectAttempt,
@@ -89,7 +59,7 @@ export function useConnectOpenData(options: ConnectOptions) {
     const saved = await keepConnectedKey(connection.key, connection.email, attempt, remember);
     if (!attempt.current()) return;
     setWaiting(false);
-    setLine(metadataFor(saved.kept));
+    updateLine(saved.kept);
     setNotice(saved.notice);
     if (saved.refusal) setError(saved.refusal.message);
     if (!saved.notice)
@@ -102,43 +72,20 @@ export function useConnectOpenData(options: ConnectOptions) {
   const refresh = useCallback(async () => {
     try {
       const kept = await (await import('./connect-keys')).readConnectedKey();
-      if (mounted.current && !active.current) setLine(metadataFor(kept));
+      if (mounted.current && !active.current) updateLine(kept);
     } catch (cause) {
       await showError(cause);
     }
-  }, [showError]);
+  }, [showError, updateLine]);
 
-  const finish = useEffectEvent(async () => {
-    const saved = readSessionItem(CONNECT_RESUME);
-    removeSessionItem(CONNECT_RESUME);
-    if (!finishing) {
-      removeSessionItem(CONNECT_SESSION);
-      return refresh();
-    }
-    let resume: ConnectResume | undefined;
-    let resumeError: unknown;
-    try {
-      const connection = await finishConnectInThisTab(async (identity, state) => {
-        const attempt = resumeAttempt(scope, identity, state);
-        active.current = attempt;
-        await attempt.verify();
-        try {
-          if (saved) resume = readResume(saved, attempt.identity.chartId);
-        } catch (cause) {
-          resumeError = cause;
-        }
-        if (resume) latest.current.onReturn?.(resume);
-        return attempt.signal;
-      });
-      const attempt = active.current;
-      if (connection && attempt) await accept(attempt, connection, resume);
-      if (resumeError && attempt?.current()) await showError(resumeError, attempt);
-    } catch (cause) {
-      await showError(cause, active.current ?? undefined);
-    } finally {
-      active.current = null;
-      if (mounted.current) setFinishing(false);
-    }
+  const finishing = useConnectReturn({
+    scope,
+    mounted,
+    active,
+    refresh,
+    accept,
+    onReturn: options.onReturn,
+    showError,
   });
   useLayoutEffect(() => {
     mounted.current = true;
@@ -147,21 +94,11 @@ export function useConnectOpenData(options: ConnectOptions) {
       active.current?.controller.abort();
     };
   }, []);
-  useEffect(() => {
-    void finish();
-  }, []);
-
-  const clearStatus = useCallback(() => {
-    setError(undefined);
-    setNotice(undefined);
-    setSuccess(undefined);
-    setBlocked(false);
-  }, []);
   const cancel = useCallback(() => {
     active.current?.controller.abort();
     active.current = null;
     setWaiting(false);
-  }, []);
+  }, [setWaiting]);
   async function run(action: (attempt: ConnectAttempt) => Promise<void>, popup = false) {
     if (finishing) return;
     cancel();
@@ -216,7 +153,7 @@ export function useConnectOpenData(options: ConnectOptions) {
     const { forgetConnectedKey, storageRefusal } = await import('./connect-keys');
     try {
       await forgetConnectedKey();
-      if (mounted.current) setLine(null);
+      if (mounted.current) updateLine(null);
       return true;
     } catch (cause) {
       if (storageRefusal(cause) === undefined)
@@ -231,13 +168,8 @@ export function useConnectOpenData(options: ConnectOptions) {
     }
   }
   return {
-    line,
-    error,
-    notice,
-    success,
+    ...status,
     finishing,
-    waiting,
-    blocked,
     start,
     cancel,
     sameTab,

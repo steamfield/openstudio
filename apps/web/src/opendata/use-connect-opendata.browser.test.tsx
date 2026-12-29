@@ -72,14 +72,7 @@ test('returning without a callback removes abandoned verifier and resume state',
 function savedSearch(overrides = {}) {
   savedOpenDataReturn();
   const saved = JSON.parse(sessionStorage.getItem(CONNECT_SESSION) ?? '{}');
-  saved.attempt = {
-    id: 'saved-state',
-    library: 'browser',
-    owner: 'local',
-    chartId: null,
-    startedAt: Date.now(),
-    ...overrides,
-  };
+  Object.assign(saved.attempt, overrides);
   sessionStorage.setItem(CONNECT_SESSION, JSON.stringify(saved));
 }
 
@@ -252,4 +245,35 @@ test('a signed-out popup cannot start an exchange', async () => {
     .toBeVisible();
   expect(requests.map((r) => r.path)).toEqual(['/v1/discover/batch']);
   expect(await getOpenDataKey()).toBeNull();
+});
+
+test('Connect again after a failed session check uses the search in the address', async () => {
+  await forgetOpenDataKey();
+  onTestFinished(forgetOpenDataKey);
+  savedSearch({ owner: 'other' });
+  const popup = fakeOpenDataPopup();
+  const { requests } = stubOpenData({
+    '/v1/auth/app-keys': connectedResponse,
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+  });
+  const studio = await renderStudio({ hash: '#/new/find?q=rent%20by%20state' });
+  const alert = studio.getByRole('alert');
+  await alert.getByRole('button', { name: 'Details' }).click();
+  await expect
+    .element(
+      alert.getByText('OpenData connection did not match this tab. Connect again.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await alert.getByRole('button', { name: 'Connect again' }).click();
+  await popup.reply();
+  await expect.element(studio.getByRole('option', { name: FAIR_MARKET_RENTS.name })).toBeVisible();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Search public data' }))
+    .toHaveValue('rent by state');
+  expect(requests.map((r) => r.body)).toEqual([
+    { code: 'returned-code', code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) },
+    { queries: ['rent by state'], limit_per_query: 10 },
+  ]);
 });
