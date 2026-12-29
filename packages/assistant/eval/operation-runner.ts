@@ -16,8 +16,12 @@ import type { ToolShape } from './tool-shapes';
 
 type ToolCall = Extract<TurnEvent, { type: 'toolCall' }>;
 
-function changedStrings(before: unknown, after: unknown): string[] {
-  if (typeof after === 'string') return before === after ? [] : [after];
+function changedStrings(
+  before: unknown,
+  after: unknown,
+  field = '',
+): { field: string; text: string }[] {
+  if (typeof after === 'string') return before === after ? [] : [{ field, text: after }];
   if (!Array.isArray(after) && !isPlainObject(after)) return [];
   return Object.entries(after).flatMap(([key, value]) =>
     changedStrings(
@@ -25,6 +29,7 @@ function changedStrings(before: unknown, after: unknown): string[] {
         ? Object.getOwnPropertyDescriptor(before, key)?.value
         : undefined,
       value,
+      key,
     ),
   );
 }
@@ -53,8 +58,12 @@ function patchCall(
   computed: readonly ComputeResult[],
 ): OperationCall {
   const spec = patchSpec(project, input).spec;
-  for (const text of changedStrings(project.spec, spec)) {
-    const checked = checkFigures(text, { project, computed });
+  for (const { text, field } of changedStrings(project.spec, spec)) {
+    const checked = checkFigures(
+      text,
+      { project, computed, proposed: { ...project, spec } },
+      { operation: 'document.replaceSpec', field },
+    );
     if (!checked.ok) throw new OperationInputError(checked.message);
   }
   return { name: 'document.replaceSpec', input: { spec } };
