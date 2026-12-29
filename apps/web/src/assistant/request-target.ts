@@ -72,7 +72,7 @@ export function targetRefusal(
 ): string | undefined {
   const part = optionalChartRef(context?.selected);
   if (part?.kind !== 'column') return;
-  if (call.name === 'data.renameColumn' || call.name.startsWith('recipe.'))
+  if (call.name === 'data.renameColumn')
     return 'Change only the selected column heading. Remove the selection to edit the data.';
   if (call.name !== 'tableColumn.setHeading') return;
   try {

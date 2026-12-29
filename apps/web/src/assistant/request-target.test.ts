@@ -32,18 +32,21 @@ it('requires a single shown field even if another heading still reads Year', () 
   ]);
 });
 
-it('refuses a source rename or recipe rewrite with a column target', () => {
+it('refuses a source rename with a column target but lets the request sort by it', () => {
   const rename = {
     name: 'data.renameColumn',
     input: { column: 'Year', name: 'Survey year' },
   } as const;
-  const recipe = { name: 'recipe.removeStep', input: { index: 0 } } as const;
+  const sort = {
+    name: 'recipe.setSort',
+    input: { by: [{ column: 'Year', direction: 'descending' }] },
+  } as const;
   const refusal = 'Change only the selected column heading. Remove the selection to edit the data.';
   expect([
     targetRefusal(rename, selected),
-    targetRefusal(recipe, selected),
+    targetRefusal(sort, selected),
     targetRefusal(rename, undefined),
-  ]).toEqual([refusal, refusal, undefined]);
+  ]).toEqual([refusal, undefined, undefined]);
 });
 
 it('matches a heading edit by field for both reference formats', () => {
