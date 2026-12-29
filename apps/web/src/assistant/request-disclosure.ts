@@ -57,7 +57,9 @@ function summary({ operation, view }: DisclosureState, provider: string, workspa
     });
   }
   const action =
-    operation === 'suggest' ? 'Suggest charts sends your brief' : 'Send routes your chart request';
+    operation === 'suggest'
+      ? 'This action sends the suggestion request'
+      : 'Send routes your chart request';
   return workspace
     ? `${action} to ${provider} through this workspace’s server.`
     : `${action} directly to ${provider}.`;

@@ -6,6 +6,7 @@ import candidates from '@openstudio/assistant/test/recordings/openai/session-can
 import type { RecordedExchange } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, vi } from 'vitest';
 import { modelTools, stubCustomModel } from '../test/network/models';
+import { suggestFromRequest } from '../test/one-composer';
 import { renderStudio } from '../test/studio';
 import { readDocument } from '../test/visualize-step';
 import { announceKeyChange } from './key-present';
@@ -16,7 +17,6 @@ import {
   HEADING,
   provider,
   REQUEST,
-  suggest,
   TITLES,
 } from './new-chart-suggest.test-support';
 
@@ -69,7 +69,7 @@ it('A refused pick explains the mismatch and offers Suggest again', async () => 
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  await suggest(studio);
+  await suggestFromRequest(studio);
   const group = studio.getByRole('group', { name: 'Suggested charts' });
   await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
   await studio
@@ -107,7 +107,7 @@ it('A failed suggestion run offers Try again above the list', async () => {
   const before = await readDocument(studio);
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  await suggest(studio);
+  await suggestFromRequest(studio);
   const region = studio.getByRole('region', { name: 'Chart suggestions' });
   const notice = region.getByRole('alert');
   await expect.element(notice.getByText("Couldn't suggest charts", { exact: true })).toBeVisible();
@@ -125,6 +125,8 @@ it('A failed suggestion run offers Try again above the list', async () => {
     group.element().getBoundingClientRect().top,
   );
   expect(await readDocument(studio)).toEqual(before);
+  await studio.getByRole('button', { name: 'Edit request', exact: true }).click();
+  await expect.element(studio.getByRole('textbox', { name: HEADING })).toHaveValue(REQUEST);
   await retry.click();
   await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
   await expect.element(notice).not.toBeInTheDocument();
@@ -135,7 +137,7 @@ it("A failed run's model text is under Details", async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  await suggest(studio);
+  await suggestFromRequest(studio);
   const notice = studio.getByRole('region', { name: 'Chart suggestions' }).getByRole('alert');
   await expect.element(notice.getByText("Couldn't suggest charts", { exact: true })).toBeVisible();
   await expect.element(notice.getByText('Your chart is unchanged.', { exact: true })).toBeVisible();
@@ -155,7 +157,7 @@ it('shows the session limit message and allows a new suggestion run', async () =
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  await suggest(studio);
+  await suggestFromRequest(studio);
   const message = studio.getByText(
     'The assistant reached its limit before finishing. Only the charts it finished are shown.',
     { exact: true },
@@ -176,7 +178,7 @@ it('shows the session limit message and allows a new suggestion run', async () =
   await studio.getByRole('textbox', { name: HEADING, exact: true }).fill(REQUEST);
   await studio
     .getByRole('region', { name: 'Assistant request', exact: true })
-    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .getByRole('button', { name: 'Suggest from this request', exact: true })
     .click();
   await expect
     .element(
@@ -193,7 +195,7 @@ it('keeps finished candidates pickable after an auth error and explains that new
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio, true);
-  await suggest(studio);
+  await suggestFromRequest(studio);
   const entry = studio.getByRole('region', { name: 'Chart suggestions' });
   await expect.poll(() => getKey('custom')).toBeNull();
   await expect
@@ -203,7 +205,7 @@ it('keeps finished candidates pickable after an auth error and explains that new
     .element(entry.getByText('Connect a provider to suggest charts.', { exact: true }))
     .toBeVisible();
   await expect
-    .element(entry.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .element(entry.getByRole('button', { name: 'Suggest from this request', exact: true }))
     .not.toBeInTheDocument();
   await expect
     .element(entry.getByRole('alert'))
@@ -256,12 +258,12 @@ it('Shift+Enter and IME composition keep the shared suggestion draft editable', 
     .element(
       studio
         .getByRole('region', { name: 'Assistant request', exact: true })
-        .getByRole('button', { name: 'Suggest charts', exact: true }),
+        .getByRole('button', { name: 'Suggest from this request', exact: true }),
     )
     .toBeEnabled();
   await studio
     .getByRole('region', { name: 'Assistant request', exact: true })
-    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .getByRole('button', { name: 'Suggest from this request', exact: true })
     .click();
   const group = studio.getByRole('group', { name: 'Suggested charts' });
   await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
@@ -279,7 +281,7 @@ it('dismissing a warning keeps the finished suggestions pickable', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  await suggest(studio);
+  await suggestFromRequest(studio);
   const section = studio.getByRole('region', { name: 'Chart suggestions' });
   const warning = section.getByRole('status');
   await expect.element(warning.getByText(/reached its limit/)).toBeVisible();
@@ -304,7 +306,7 @@ it('A suggestion that needs withheld rows says so and offers no retry', async ()
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await connect(studio);
-  await suggest(studio);
+  await suggestFromRequest(studio);
   const notice = studio.getByRole('region', { name: 'Chart suggestions' }).getByRole('status');
   await expect
     .element(notice)

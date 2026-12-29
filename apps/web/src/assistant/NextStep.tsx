@@ -60,7 +60,7 @@ export function NextStep({
               aria-describedby={blocked ? blockedId : undefined}
               onPress={onSuggest}
             >
-              Suggest charts
+              Explore chart ideas
             </Button>
           )}
           <Button onPress={onChoose}>Choose a chart type</Button>

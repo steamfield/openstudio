@@ -1,4 +1,4 @@
-/** Presents the assistant's provider, key and conversation cost in the panel header. */
+/** Presents the assistant's provider, key and session cost in the panel header. */
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import { useState } from 'react';
 import type { useConnectOpenData } from '../opendata/useConnectOpenData';
@@ -79,7 +79,7 @@ export function ProviderMenu({
         )}
         {view.usage && (
           <div className="flex flex-col gap-1 border-t border-line pt-2">
-            <p className="type-body-strong">This conversation</p>
+            <p className="type-body-strong">Usage this session</p>
             {usageDetails(view.usage).map((line) => (
               <p className="type-caption text-muted" key={line}>
                 {line}

@@ -1,7 +1,7 @@
-/** A finished review warns before reload. Only accepted instructions survive the new page. */
+/** A finished review warns before reload. Edited instructions take precedence on the new page. */
 import { expect, test } from '@playwright/test';
 
-test('reload restores the accepted request without replaying the search or unsent edits', async ({
+test('reload restores unsent edits ahead of the accepted request without sending', async ({
   page,
 }) => {
   const dataset = { provider: 'hud', slug: 'fair-market-rents', name: 'HUD Fair Market Rents' };
@@ -62,10 +62,13 @@ test('reload restores the accepted request without replaying the search or unsen
   await button('Paste a key instead').click();
   await page.getByLabel('OpenData key', { exact: true }).fill('od_live_' + 'a1B2c3D4'.repeat(4));
   await button('Use this key').click();
-  await button('Use an endpoint').click();
-  await page.getByRole('textbox', { name: 'Base URL' }).fill('http://localhost:11434/v1');
-  await page.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
-  await button('Connect').click();
+  async function connect() {
+    await button('Use an endpoint').click();
+    await page.getByRole('textbox', { name: 'Base URL' }).fill('http://localhost:11434/v1');
+    await page.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
+    await button('Connect').click();
+  }
+  await connect();
   const request = page.getByRole('textbox', { name: 'Request', exact: true });
   await expect(request).toHaveValue(question);
   await button('Send').click();
@@ -85,9 +88,19 @@ test('reload restores the accepted request without replaying the search or unsen
   await expect(
     page.getByText('This request may include work already done.', { exact: true }),
   ).toBeVisible();
+  await expect(request).toHaveValue('An unsent change');
+  await button('Use saved request').click();
   await expect(request).toHaveValue(question);
   await expect(
     page.getByRole('log').getByText('Data changed: 0 rows to 2 rows.', { exact: true }),
   ).toBeVisible();
+  expect(turns).toBe(2);
+  await button('Clear').click();
+  await expect(request).toHaveValue('');
+  await connect();
+  await request.fill('An ordinary draft');
+  await page.reload();
+  await button('Assistant').click();
+  await expect(request).toHaveValue('An ordinary draft');
   expect(turns).toBe(2);
 });
