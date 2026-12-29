@@ -94,13 +94,16 @@ function acceptedPublicSource(value: unknown): AcceptedPublicSource {
 function continuation(value: unknown): AssistantContinuation | undefined {
   if (!isPlainObject(value) || !Array.isArray(value.brief)) return;
   const { source, rows, columns } = value;
-  const brief = value.brief.filter((message) => typeof message === 'string');
+  const brief = value.brief.filter(
+    (message) => typeof message === 'string' && message.trim().length > 0,
+  );
   if (
     brief.length !== value.brief.length ||
     brief.length === 0 ||
     brief.length > CONTINUATION_MESSAGES ||
     brief.join('').length > CONTINUATION_CHARACTERS ||
     typeof source !== 'string' ||
+    !source.trim() ||
     !isCount(rows) ||
     !isCount(columns)
   )

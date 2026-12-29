@@ -10,7 +10,8 @@ import {
   endReply,
   type Transcript,
 } from '@openstudio/core/assistant/transcript';
-import { acceptedSource, matchesAcceptedSource } from '@openstudio/core/opendata/accepted-source';
+import { matchesAcceptedSource } from '@openstudio/core/opendata/accepted-source';
+import type { StudioProject } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import type { CommandDeps } from '../editor/commands/commands';
 import type { ImageRender } from '../editor/commands/image-export';
@@ -20,6 +21,15 @@ import type { ProposedData } from '../opendata/tools';
 import { endingCopy, ROWS_BLOCKED } from './assistant-copy';
 import type { ChartCandidate } from './candidate-builder';
 import type { DataReview, ReviewedOption } from './data-review';
+import { destination } from './data-review';
+import {
+  acceptedReceipt,
+  afterChartChange,
+  completedEdit,
+  type Receipt,
+  restoreReceipt,
+  rowCount,
+} from './import-handoff';
 import type { KeyLine } from './keys/vault';
 import type { MemberUsage, OrganizationTransport } from './organization';
 import { type Activity, observeReply } from './reply-activity';
@@ -58,6 +68,7 @@ export interface FindDataStep {
 /** A pending public-data request, its progress and the plan the author can accept. */
 export interface FindDataView {
   request: FindDataRequest;
+  previous?: string[];
   steps: FindDataStep[];
   running: boolean;
   proposal?: ProposedData;
@@ -92,6 +103,7 @@ export interface OrganizationView {
 export interface AssistantView {
   organization?: OrganizationView;
   findData?: FindDataView;
+  receipt?: Receipt;
   /** True while the kept connection is being restored. */
   restoring: boolean;
   connection: Connection;
@@ -182,6 +194,8 @@ export interface AssistantSession {
   hideReview(): void;
   openReview(): void;
   editReview(text: string): void;
+  confirmBrief(brief: string[]): void;
+  clearContinuation(): void;
   checkReview(): Promise<void>;
   resolveReplacement(discard: boolean): void;
   reviseProposal(text: string): void;
@@ -286,6 +300,9 @@ function dividerText(provider: ProviderId, model: string): string {
 /** Creates the framework-free assistant session for one open chart. @throws Never. */
 export function createAssistantSession(deps: SessionDeps): AssistantSession {
   const initial = readInitialRecord(deps.record);
+  const project = () => deps.commands.getState().history.present;
+  let receipt = restoreReceipt(project(), initial.continuation);
+  let continuationReply: string | null = null;
   const state: SessionHost['state'] = {
     organization: undefined,
     connection: NONE_CONNECTION,
@@ -293,7 +310,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     sendRows: initial.sendRows,
     sendImages: initial.sendImages === true,
     acceptedPublicSource: initial.acceptedPublicSource,
-    continuation: initial.continuation,
+    continuation: receipt?.request,
     running: false,
     usage: undefined,
     activity: undefined,
@@ -344,6 +361,15 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       resetConversation();
       finding.modelDisconnected();
     },
+    memberLeft() {
+      if (!receipt) return;
+      state.activeAbort?.abort();
+      state.activeReplyId = null;
+      clearConversation();
+      state.sendRows = false;
+      state.sendImages = false;
+      state.acceptedPublicSource = undefined;
+    },
     proposalImported,
     replyFinished,
   };
@@ -379,6 +405,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       cachedView.usage === state.usage &&
       cachedView.activity === (state.running ? state.activity : undefined) &&
       cachedView.readOnly === readOnly &&
+      cachedView.receipt === receipt &&
       cachedView.findData === findDataView &&
       cachedView.candidates === candidates
     ) {
@@ -386,6 +413,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     }
     cachedView = {
       ...(state.organization ? { organization: state.organization } : {}),
+      ...(receipt && { receipt }),
       ...(findDataView === undefined ? {} : { findData: findDataView }),
       restoring,
       connection: state.connection,
@@ -518,7 +546,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.sendRows = replacement.sendRows;
     state.sendImages = replacement.sendImages === true;
     state.acceptedPublicSource = replacement.acceptedPublicSource;
-    state.continuation = replacement.continuation;
+    reply.clearContexts();
+    setReceipt(restoreReceipt(project(), replacement.continuation));
     state.transcript = replacement.transcript;
     notify();
   }
@@ -526,6 +555,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function clearConversation(): void {
     resetConversation();
     reply.clearContexts();
+    setReceipt(undefined);
     state.transcript = emptyTranscript();
     state.recordVersion += 1;
   }
@@ -555,6 +585,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     }
     state.checkInterruption?.();
     finding.editorChanged();
+    checkReceipt();
     if (!state.running) reply.followEarlyEndingStep(deps.commands.getState());
     notify();
   }
@@ -641,24 +672,91 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       if (!state.disposed) notify();
       return;
     }
+    if (continuationReply === replyId) {
+      const answer = state.transcript.entries.find((entry) => entry.id === replyId);
+      if (completedEdit(answer)) setReceipt(undefined);
+    }
     persistRecord();
     if (revision) finding.startRevision(revision, (text) => reply.reviewMessage(replyId, text));
     notify();
   }
 
-  function proposalImported(): void {
-    state.acceptedPublicSource = acceptedSource(deps.commands.getState().history.present);
+  function setReceipt(next?: Receipt) {
+    if (receipt?.request !== next?.request || next?.status === 'withdrawn')
+      continuationReply = null;
+    receipt = next;
+    state.continuation = next?.status === 'withdrawn' ? undefined : next?.request;
+  }
+
+  function checkReceipt() {
+    if (!receipt) return;
+    const next = afterChartChange(receipt, project());
+    if (next === receipt) return;
+    const previous = state.continuation;
+    if (next?.status === 'withdrawn') {
+      resetConversation();
+      reply.clearContexts();
+    }
+    setReceipt(next);
+    // A new record from another tab is adopted by replaceRecord immediately after editorChanged.
+    if (previous !== state.continuation)
+      queueMicrotask(() => {
+        if (receipt === next && deps.commands.getState().access !== 'viewer') persistRecord();
+      });
+  }
+
+  function clearContinuation() {
+    if (state.disposed || state.running || deps.commands.getState().access === 'viewer') return;
+    setReceipt(undefined);
+    persistRecord();
+    notify();
+  }
+
+  function canContinue() {
+    finding.sync();
+    checkReceipt();
+    return state.continuation && destination(state.connection, state.organization);
+  }
+
+  function retry(replyId: string, options?: RetryOptions) {
+    const continuing = continuationReply === replyId;
+    if (state.disposed || state.running || (continuing && !canContinue())) return;
+    reply.retry(replyId, options);
+    if (continuing && state.activeReplyId) continuationReply = state.activeReplyId;
+  }
+
+  function send(request: string, context?: SendContext) {
+    if (state.disposed || state.running) return;
+    if (context?.continuation && !canContinue()) return;
+    reply.send(request, context);
+    if (context?.continuation && receipt && state.activeReplyId) {
+      continuationReply = state.activeReplyId;
+      setReceipt({ ...receipt, sent: true });
+      notify();
+    }
+  }
+
+  function proposalImported(before: StudioProject, brief: string[], columns: number): void {
+    const current = project();
+    const accepted = acceptedReceipt(current, brief, columns);
+    state.acceptedPublicSource = accepted.source;
     candidatesController.reset();
     finding.reset();
     state.openingRequest = null;
     state.findingEpoch += 1;
-    clearConversation();
-    deps.commands.dispatch({ type: 'imported' });
+    resetConversation();
+    reply.clearContexts();
+    state.transcript = addDivider(
+      state.transcript,
+      crypto.randomUUID(),
+      `Data changed: ${rowCount(before)} to ${rowCount(current)}.`,
+    );
+    setReceipt(accepted.receipt);
+    deps.commands.dispatch({ type: 'proposalAccepted' });
     deps.commands.navigate({ name: 'data' });
     state.sendRows = false;
     state.sendImages = false;
     persistRecord();
-    deps.commands.dispatch({ type: 'assistantRequested', text: '', checks: [] });
     notify();
   }
 
@@ -673,6 +771,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     hideReview: finding.hideReview,
     openReview: finding.openReview,
     editReview: finding.editReview,
+    confirmBrief: finding.confirmBrief,
+    clearContinuation,
     resolveReplacement: finding.resolveReplacement,
     checkReview: finding.checkReview,
     reviseProposal: finding.reviseProposal,
@@ -693,12 +793,12 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     chooseModel: connectionController.chooseModel,
     setSendRows,
     setSendImages,
-    send: reply.send,
+    send,
     stop,
     editorChanged,
     replaceRecord,
     undo: reply.undo,
-    retry: reply.retry,
+    retry,
     keepRowsOff: reply.keepRowsOff,
     applySuggestion: reply.applySuggestion,
     preview(request, context, operation = 'edit') {

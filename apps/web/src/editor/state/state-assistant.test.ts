@@ -211,3 +211,21 @@ describe('assistant change reveals', () => {
       });
     });
 });
+
+it('a manual import explains why it removed a pending request and preserves any existing notice', () => {
+  const assistant = {
+    sendRows: false,
+    transcript: { entries: [] },
+    continuation: { source: 'b'.repeat(64), brief: ['Edit the chart'], rows: 2, columns: 2 },
+  };
+  const start = { ...initialEditorState(), assistant };
+  const replaced = editorReducer(start, { type: 'imported' });
+  expect(replaced.assistant).toBeNull();
+  expect(replaced.notice).toEqual({
+    source: 'command',
+    tone: 'info',
+    message: 'The remaining request was set aside because its data is no longer current.',
+  });
+  const notice = { source: 'save' as const, tone: 'danger' as const, message: 'Not saved' };
+  expect(editorReducer({ ...start, notice }, { type: 'imported' }).notice).toEqual(notice);
+});

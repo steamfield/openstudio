@@ -338,6 +338,7 @@ export type EditorAction =
   | { type: 'undone' }
   | { type: 'redone' }
   | { type: 'imported' }
+  | { type: 'proposalAccepted' }
   | { type: 'assistantSetupVisibilityChanged'; visible: boolean }
   | { type: 'changeRevealed'; reveal: ChangeReveal }
   | { type: 'changeRevealEnded'; key: string }
@@ -535,9 +536,19 @@ const documentReducers = {
   },
   undone: (state) => restoreHistory(state, undoHistory(state.history)),
   redone: (state) => restoreHistory(state, redoHistory(state.history)),
+  proposalAccepted: (state) => ({ ...state, ...perChartReset(state), findDataRequest: null }),
   imported: (state) => ({
     ...state,
     ...perChartReset(state),
+    notice:
+      state.notice ??
+      (state.assistant?.continuation
+        ? {
+            source: 'command',
+            tone: 'info',
+            message: 'The remaining request was set aside because its data is no longer current.',
+          }
+        : null),
     assistant: null,
     findDataRequest: null,
   }),

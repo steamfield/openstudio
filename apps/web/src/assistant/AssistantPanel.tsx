@@ -22,7 +22,9 @@ import { Composer } from './Composer';
 import { Conversation } from './Conversation';
 import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
 import { connectedBefore, markConnected } from './connected-before';
+import { destination } from './data-review';
 import { FindDataPanel } from './FindDataPanel';
+import { ImportReceipt, useRemainingRequest } from './ImportReceipt';
 import type { KeyLine } from './keys/vault';
 import { NextStep } from './NextStep';
 import { chatMode } from './open-data-revision';
@@ -126,7 +128,16 @@ export default function AssistantPanel({
     reviewDraft !== undefined &&
     editor.state.routeStep === 'publish' &&
     editor.state.social.enabled;
-  const draft = active ? (active.draft ?? '') : sizeReview ? reviewDraft : ordinaryDraft;
+  const remaining = useRemainingRequest(view.receipt, ordinaryDraft);
+  const continuation = active || sizeReview ? undefined : remaining.active;
+  const editingRequest = continuation || (!active && !sizeReview && remaining.changeData);
+  const draft = active
+    ? (active.draft ?? '')
+    : sizeReview
+      ? reviewDraft
+      : editingRequest
+        ? remaining.text
+        : ordinaryDraft;
   const [checks, setChecks] = useState<string[]>();
   const [cohort, setCohort] = useState<FixedCohort>();
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
@@ -223,7 +234,11 @@ export default function AssistantPanel({
   const chartRequest =
     canSuggest && request?.text === NEXT_STEP_SUGGEST_REQUEST && draft.trim() === request.text;
   const blocked =
-    !view.readOnly && connected && !connected.model ? 'Choose a model to send' : undefined;
+    !view.readOnly && connected && !connected.model
+      ? 'Choose a model to send'
+      : continuation && !destination(view.connection, view.organization)
+        ? 'Reconnect and check the workspace settings before sending.'
+        : undefined;
   const project = editor.state.history.present;
   const sourceColumns = useMemo(() => hasSourceColumns(project), [project]);
   const editingSize =
@@ -238,7 +253,8 @@ export default function AssistantPanel({
     connected &&
     !view.readOnly &&
     !view.candidates &&
-    !hasTranscript &&
+    !view.receipt &&
+    !view.transcript.entries.some((entry) => entry.role !== 'divider') &&
     editor.hasData &&
     sourceColumns;
   function suggestCharts(text: string) {
@@ -267,6 +283,9 @@ export default function AssistantPanel({
     reviewSizes: sizeReview,
     selected: target.selected,
     checks: sizeReview ? undefined : checks,
+    continuation: continuation
+      ? { rows: continuation.rows, columns: continuation.columns }
+      : undefined,
     cohort: sizeReview ? undefined : cohort,
   };
   const operation = pendingOperation(view, chartRequest);
@@ -285,7 +304,9 @@ export default function AssistantPanel({
     } else {
       session.send(draft.trim(), context);
       if (!sizeReview) {
-        setDraft('');
+        if (continuation) remaining.release();
+        else if (remaining.changeData) remaining.change('');
+        else setDraft('');
         setChecks(undefined);
         setCohort(undefined);
       }
@@ -574,6 +595,26 @@ export default function AssistantPanel({
       {hidden && view.findData && !changing && !connecting && (
         <ReviewResult search={view.findData} session={session} />
       )}
+      {view.receipt && !active && !changing && !connecting && !sizeReview && (
+        <ImportReceipt
+          receipt={view.receipt}
+          draft={remaining}
+          disabled={view.readOnly || view.running}
+          onClear={session.clearContinuation}
+          onEdit={() => {
+            if (!continuation) remaining.select(false);
+            setRequestFocusKey(crypto.randomUUID());
+          }}
+          onChoose={() => {
+            session.clearContinuation();
+            editor.navigate({ name: 'visualize', tab: 'chart-type' });
+          }}
+          onChangeData={() => {
+            remaining.select(true);
+            setRequestFocusKey(crypto.randomUUID());
+          }}
+        />
+      )}
       {showingComposer && (
         <Composer
           panelRef={panelRef}
@@ -583,7 +624,15 @@ export default function AssistantPanel({
           value={draft}
           selected={target.label}
           onRemoveSelected={target.remove}
-          onChange={active ? session.editReview : sizeReview ? setReviewDraft : setDraft}
+          onChange={
+            active
+              ? session.editReview
+              : sizeReview
+                ? setReviewDraft
+                : editingRequest
+                  ? remaining.change
+                  : setDraft
+          }
           placeholder={
             active
               ? active.proposal
@@ -597,7 +646,7 @@ export default function AssistantPanel({
           running={view.running || !!view.findData?.running}
           refocusAfterRun={!view.findData && !view.candidates}
           operation={operation}
-          openData={chatMode(project) === 'opendata-edit'}
+          openData={!continuation && chatMode(project) === 'opendata-edit'}
           sendRows={view.sendRows}
           rowRestriction={view.rowRestriction}
           imageRestriction={view.imageRestriction}

@@ -5,9 +5,11 @@ import type { ImportOption, ImportPlan } from '@openstudio/core/opendata/import-
 import type { StudioProject } from '@openstudio/core/project';
 import type { Connection, OrganizationView } from './assistant-session';
 import { reviewCopy } from './data-review-copy';
+import { type PeriodReview, reviewPeriods } from './import-handoff';
 
 /** The reviewed calls and their visible outcome. A candidate project never leaves planning. */
 export interface ReviewedOption extends Omit<ImportOption, 'project'> {
+  periods?: PeriodReview;
   preview: string | null;
   signature: string;
 }
@@ -63,9 +65,12 @@ export function sameSource(base: StudioProject, project: StudioProject) {
 export function reviewedPlan(
   plan: ImportPlan,
   draw: (spec: StudioProject['spec']) => string | null,
+  before: StudioProject,
+  accepted: boolean,
 ): DataReview {
   const options = plan.options.map(({ project, ...option }) => ({
     ...option,
+    periods: reviewPeriods(before, project, accepted),
     preview: draw(project.spec),
     signature: JSON.stringify([option, withoutBundledGeometry(project).spec]),
   }));

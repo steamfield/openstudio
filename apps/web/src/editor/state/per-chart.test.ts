@@ -196,3 +196,11 @@ it('opening a chart resets or deliberately keeps every editor field', () => {
 it('importing data resets or deliberately keeps every editor field', () => {
   checkEveryField({ type: 'imported' }, importKeeps, cleared);
 });
+
+it('accepting a proposal keeps the member record through the import reset', () => {
+  checkEveryField(
+    { type: 'proposalAccepted' },
+    { ...importKeeps, assistant: 'The transcript stays with the accepted data.' },
+    cleared,
+  );
+});

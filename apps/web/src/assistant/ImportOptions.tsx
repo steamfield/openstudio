@@ -1,10 +1,13 @@
 /** Presents local import options and scopes removal approval to the option on screen. */
 import { useRef, useState } from 'react';
+import { useEditor } from '../editor/EditorProvider';
+import type { FindDataRequest } from '../opendata/request';
 import { svgDataUrl } from '../shared/svg-data-url';
-import { Button, Checkbox } from '../ui';
+import { Button, Checkbox, TextArea } from '../ui';
 import type { AssistantSession } from './assistant-session';
 import type { DataReview, ReviewedOption } from './data-review';
 import { reviewCopy } from './data-review-copy';
+import { boundedBrief, reviewBrief, rowCount } from './import-handoff';
 import { ScopeReview } from './ScopeReview';
 
 const actions = {
@@ -42,9 +45,61 @@ function Consequences({ option }: { option: ReviewedOption }) {
   );
 }
 
+function RemainingRequest({
+  brief,
+  previous,
+  busy,
+  session,
+}: {
+  brief: string[];
+  previous?: string[];
+  busy: boolean;
+  session: AssistantSession;
+}) {
+  const [shorter, setShorter] = useState<string>();
+  const complete = brief.join('\n\n');
+  const text = shorter ?? complete;
+  const confirmed = [...(previous ?? []), ...brief];
+  return (
+    <>
+      <h4 className="type-body-strong">Still to do</h4>
+      <p>Review your request after import. Chart changes come next, when you press Send.</p>
+      {boundedBrief(brief) ? (
+        <p className="whitespace-pre-wrap">{complete}</p>
+      ) : (
+        <>
+          <p>Keep up to 20 messages and 20,000 characters. Edit the text to keep as one message.</p>
+          <TextArea label="Request to keep" value={text} onChange={setShorter} isDisabled={busy} />
+          <Button
+            isDisabled={busy || !boundedBrief([text])}
+            onPress={() => session.confirmBrief([text])}
+          >
+            Keep this wording
+          </Button>
+        </>
+      )}
+      {!!previous?.length && (
+        <>
+          <h5 className="type-label-strong">Previous request</h5>
+          <p className="whitespace-pre-wrap">{previous.join('\n\n')}</p>
+          <Button
+            isDisabled={busy || !boundedBrief(confirmed)}
+            onPress={() => session.confirmBrief(confirmed)}
+          >
+            Include previous request
+          </Button>
+        </>
+      )}
+    </>
+  );
+}
+
 /** Shows only actions backed by the reviewed operation calls. */
 export function ImportOptions({
   review,
+  request,
+  previous,
+  rows,
   session,
   busy,
   primary,
@@ -52,12 +107,17 @@ export function ImportOptions({
   onEdit,
 }: {
   review: DataReview;
+  request: FindDataRequest;
+  previous?: string[];
+  rows: number;
   session: AssistantSession;
   busy: boolean;
   primary: boolean;
   draft?: string;
   onEdit(text?: string): void;
 }) {
+  const editor = useEditor();
+  const brief = reviewBrief(request);
   const heading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<ReviewedOption>();
   const [approval, setApproval] = useState<ReviewedOption>();
@@ -83,6 +143,15 @@ export function ImportOptions({
         Chart fit
       </h4>
       <p aria-live="polite">{review.reason ?? 'Fits the current chart.'}</p>
+      <h4 className="type-body-strong">Your request</h4>
+      <p className="whitespace-pre-wrap">{brief.join('\n\n')}</p>
+      <h4 className="type-body-strong">Rows</h4>
+      <p>
+        {rowCount(editor.state.history.present)} to {rows.toLocaleString('en-US')}{' '}
+        {rows === 1 ? 'row' : 'rows'}.
+      </p>
+      {choice?.periods?.before && <p>Current period: {choice.periods.before}.</p>}
+      {choice?.periods?.after && <p>New period: {choice.periods.after}.</p>}
       <ScopeReview review={review} onEdit={onEdit} />
       {changed && (
         <>
@@ -97,7 +166,23 @@ export function ImportOptions({
       )}
       {!blocked && choice && (
         <>
+          <h4 className="type-body-strong">Chart edits</h4>
           <Consequences option={choice} />
+          {!!choice.periods?.warnings.length && (
+            <>
+              <h4 className="type-body-strong text-warning">Check these labels</h4>
+              {choice.periods.warnings.map((warning, index) => (
+                <p key={`${index}:${warning}`}>{warning}</p>
+              ))}
+            </>
+          )}
+          <RemainingRequest
+            key={JSON.stringify(brief)}
+            brief={brief}
+            previous={previous}
+            busy={busy}
+            session={session}
+          />
           {choice.removes && (
             <Checkbox
               label="Approve removals"
@@ -109,7 +194,9 @@ export function ImportOptions({
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant={primary ? 'primary' : 'secondary'}
-              isDisabled={busy || changed || (choice.removes && approval !== choice)}
+              isDisabled={
+                busy || changed || !boundedBrief(brief) || (choice.removes && approval !== choice)
+              }
               onPress={() => void accept(choice)}
             >
               {actions[choice.route]}

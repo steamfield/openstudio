@@ -302,7 +302,9 @@ it('accepts already fetched rows once, records one undo step and waits before fr
     { role: 'user', content: buildTurnMessage(after.present, false, QUESTION).text },
   ]);
   expect(studio.read().session.view().candidates?.request).toBe(QUESTION);
-  expect(studio.read().session.view().transcript.entries).toEqual([]);
+  expect(studio.read().session.view().transcript.entries).toEqual([
+    { id: expect.any(String), role: 'divider', text: 'Data changed: 0 rows to 9 rows.' },
+  ]);
   studio.read().editor.undo();
   expect(studio.read().editor.commandDeps.getState().history.present).toEqual(studio.project);
   expect(studio.read().editor.commandDeps.getState().history.present.dataOrigin).toBeUndefined();
