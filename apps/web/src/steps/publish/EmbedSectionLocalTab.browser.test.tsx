@@ -51,12 +51,19 @@ test('Test locally draws a malicious cell as data with no injected code and revo
     open.mockRestore();
   });
   await embed(studio).getByRole('button', { name: 'Test locally', exact: true }).click();
-  await expect.poll(() => tabs.length).toBe(1);
+  // The click opens about:blank before the editor builds the folder and navigates the tab.
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification' })
+        .getByText('Your local embed is ready.', { exact: true }),
+    )
+    .toBeVisible();
+  expect(tabs.length).toBe(1);
   const tab = tabs[0];
   await expect
-    .poll(() => tab.location.protocol === 'blob:' && tab.document.readyState === 'complete')
-    .toBe(true);
-  expect(tab.location.protocol).toBe('blob:');
+    .poll(() => ({ protocol: tab.location.protocol, state: tab.document.readyState }))
+    .toEqual({ protocol: 'blob:', state: 'complete' });
   expect(tab.opener).toBeNull();
   expect.soft(tab.document.documentElement.dataset.injected).toBeUndefined();
   expect.soft(tab.document.querySelector('img[src="x"]')).toBeNull();
