@@ -9,6 +9,7 @@ import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
 import type { AssistantTool } from '@openstudio/core/assistant/tools';
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
+import type { AcceptedPublicSource } from '@openstudio/core/opendata/accepted-source';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { isImageInputRefusal } from './image-refusal';
@@ -117,6 +118,8 @@ export interface ReplyOptions {
   apply(call: OperationCall): ApplyOutcome | Promise<ApplyOutcome>;
   /** Whether row-level computations and point comparisons are allowed. */
   sendRows: boolean;
+  /** The OpenData source this member accepted. Its verified period can support a drafted year. */
+  acceptedPublicSource?: AcceptedPublicSource;
   signal: AbortSignal;
   onEvent(event: ReplyEvent): void;
   /** The selected model's advertised output ceiling, when available. */
@@ -344,7 +347,7 @@ async function runTurnToolCalls(
   state: LoopState,
 ): Promise<TurnToolsOutcome> {
   const results: ToolResult[] = [];
-  for (const toolCall of toolCalls) {
+  for (const [index, toolCall] of toolCalls.entries()) {
     if (options.signal.aborted) return { status: 'ended', ending: { kind: 'stopped' } };
     if (state.toolCallsExecuted >= REPLY_LIMITS.toolCalls) {
       return { status: 'ended', ending: { kind: 'limit', which: 'toolCalls' } };
@@ -353,7 +356,7 @@ async function runTurnToolCalls(
     // The host may stop the reply from its progress callback; nothing runs after that.
     if (options.signal.aborted) return { status: 'ended', ending: { kind: 'stopped' } };
     state.toolCallsExecuted += 1;
-    const outcome = await executeToolCall(toolCall, options, state);
+    const outcome = await executeToolCall(toolCall, options, state, toolCalls.slice(index + 1));
     if ('stopped' in outcome) return { status: 'ended', ending: { kind: 'stopped' } };
     options.onToolSettled?.(toolCall.name, outcome.ok);
     const settled = settleToolCall(toolCall, outcome, state);

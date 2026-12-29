@@ -6,7 +6,6 @@ import { withRows } from '@openstudio/core/test/assistant-fixtures';
 import { expect, it } from 'vitest';
 import { runReply } from './loop';
 import { call, done, REFUSAL_WARNING, setup, toolResultsAfter } from './loop.test-support';
-import { createLoopState, executeToolCall, type ToolCallEvent } from './tool-execution';
 
 const visits = withRows([{ Month: 'March', Visits: 77, '2023': 50, '2024': 80 }]);
 const title = 'Visits in 2024';
@@ -62,21 +61,34 @@ it('a mapping change in the batch replaces the previous year for subsequent edit
     content: `suggest_text failed: The figure “2024” is not supported. Use a value from the data, or compute it with compute_rows first.${REFUSAL_WARNING}`,
   });
 });
-it('checks a candidate against its upcoming mapping and stops at the next candidate', async () => {
-  const s = setup([], undefined, visits);
-  const options = { ...s.options, mode: 'candidates' as const };
-  const state = createLoopState(options, []);
-  const mapping = (year: string) =>
-    call(year, 'columns_set', { role: 'values', columns: [year] }) as ToolCallEvent;
-  expect(
-    await executeToolCall(candidate as ToolCallEvent, options, state, [
-      mapping('2024'),
-      candidate as ToolCallEvent,
-      mapping('2023'),
-    ]),
-  ).toEqual({
-    ok: true,
-    content: 'Candidate 1 of at most 3 started from the chart as it was when the request was sent.',
-  });
-  expect(s.events).toEqual([{ type: 'candidate', title, caption: 'Visitors, 2024' }]);
+it('checks each candidate against the mapping that follows it, up to the next candidate', async () => {
+  const mapping = (year: string) => call(year, 'columns_set', { role: 'values', columns: [year] });
+  const earlier = { title: 'Visits in 2023', caption: 'Visitors, 2023' };
+  const s = setup(
+    [
+      [
+        candidate,
+        mapping('2024'),
+        call('d', 'start_candidate', earlier),
+        mapping('2023'),
+        done(1, 'toolCalls'),
+      ],
+      [done(2)],
+    ],
+    undefined,
+    visits,
+  );
+  await runReply({ ...s.options, mode: 'candidates' });
+  expect(s.events).toEqual([
+    { type: 'candidate', title, caption: 'Visitors, 2024' },
+    {
+      type: 'change',
+      change: { operation: 'columns.set', label: 'Show 2024 as values' },
+    },
+    { type: 'candidate', ...earlier },
+    {
+      type: 'change',
+      change: { operation: 'columns.set', label: 'Show 2023 as values' },
+    },
+  ]);
 });

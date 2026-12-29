@@ -12,6 +12,7 @@
     "./test/fixtures/spreadsheets/*": "./test/fixtures/spreadsheets/*"
   },
   "dependencies": {
+    "@noble/hashes": "catalog:",
     "@opendata-ai/openchart-core": "catalog:",
     "@opendata-ai/openchart-engine": "catalog:",
     "d3-dsv": "catalog:",

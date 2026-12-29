@@ -197,6 +197,7 @@
       "name": "@openstudio/core",
       "version": "0.2.0",
       "dependencies": {
+        "@noble/hashes": "catalog:",
         "@opendata-ai/openchart-core": "catalog:",
         "@opendata-ai/openchart-engine": "catalog:",
         "d3-dsv": "catalog:",
@@ -313,6 +314,7 @@
     "@modelcontextprotocol/inspector": "2.20.0",
     "@modelcontextprotocol/server": "2.4.0",
     "@mswjs/interceptors": "0.45.15",
+    "@noble/hashes": "2.5.0",
     "@opendata-ai/openchart-core": "10.0.2",
     "@opendata-ai/openchart-engine": "10.0.2",
     "@opendata-ai/openchart-vanilla": "10.0.2",

@@ -29,10 +29,7 @@ import {
 import { toolOperation } from '@openstudio/core/assistant/tools';
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { sequenceRowsRefusal } from '@openstudio/core/assistant/withheld';
-import {
-  type AcceptedPublicSource,
-  matchesAcceptedSource,
-} from '@openstudio/core/opendata/accepted-source';
+import { matchesAcceptedSource } from '@openstudio/core/opendata/accepted-source';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { type OperationCall, OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
@@ -154,12 +151,10 @@ function runComputeTool(
   }
 }
 
-type DraftOptions = ReplyOptions & { acceptedPublicSource?: AcceptedPublicSource };
-
 /** Replays mapping edits on a disposable copy, up to the next candidate. */
 function figureSource(
   project: StudioProject,
-  options: DraftOptions,
+  options: ReplyOptions,
   computed: readonly ComputeResult[],
   upcoming: readonly ToolCallEvent[],
 ): FigureSource {
@@ -361,9 +356,9 @@ function renderToolFor(toolCall: ToolCallEvent, options: ReplyOptions): HostTool
  */
 export async function executeToolCall(
   toolCall: ToolCallEvent,
-  options: DraftOptions,
+  options: ReplyOptions,
   state: LoopState,
-  upcoming: readonly ToolCallEvent[] = [],
+  upcoming: readonly ToolCallEvent[],
 ): Promise<CallOutcome> {
   // Raw strings are the adapters' unparsed JSON arguments; preserve their invalid-JSON refusal.
   const candidate =
