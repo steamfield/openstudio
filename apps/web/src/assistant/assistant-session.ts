@@ -841,11 +841,17 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function replyFinished(replyId: string, recordVersion: number, revision?: DataRevision): void {
-    deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
     state.checkInterruption = null;
     state.activeAbort = null;
     state.activeReplyId = null;
     state.running = false;
+    // A pending approval can still extend this reply's last edit.
+    if (
+      state.disposed ||
+      state.recordVersion !== recordVersion ||
+      reply.read(deps.commands.getState()).proposedEdit?.replyId !== replyId
+    )
+      deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
     void connectionController.refreshUsage();
     startRequestedFindData();
     if (state.disposed || state.recordVersion !== recordVersion) {

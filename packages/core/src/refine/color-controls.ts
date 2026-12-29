@@ -1,9 +1,16 @@
 /** Refine controls for color-controls. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { markOf } from '../chart-type';
-import { readBoolean, readOptional, readRef } from '../operations/define';
+import { readBoolean, readOptional, readRef, readString } from '../operations/define';
 import { categoryField, exactColors, seriesColors, singleColorOf } from '../series-style';
 import type { RefineControl } from './controls';
+
+function highlightColor(chart: ChartSpec) {
+  const color = seriesColors(chart).get(highlightOf(chart)[0]);
+  if (color === undefined) throw new Error('There is no editable highlight color.');
+  return { color };
+}
+
 /** Reads color operation inputs and bounds their edits. @throws Error From swatch resolution or an invalid reference. */
 export const COLOR_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
   'colors.setByValue': {
@@ -13,11 +20,7 @@ export const COLOR_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = 
     touches: () => ['/encoding/color', '/mark/fill', '/mark/stroke', '/mark/color'],
   },
   'colors.setHighlightColor': {
-    read: (chart: ChartSpec) => {
-      const color = seriesColors(chart).get(highlightOf(chart)[0]);
-      if (color === undefined) throw new Error('There is no editable highlight color.');
-      return { color };
-    },
+    read: highlightColor,
     touches: () => ['/encoding/color/scale'],
   },
   'colors.setSeriesColor': {
@@ -45,7 +48,11 @@ export const COLOR_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = 
     touches: () => ['/encoding/color', '/mark'],
   },
   'colors.setHighlight': {
-    read: (chart: ChartSpec) => ({ values: highlightOf(chart) }),
+    read: (chart: ChartSpec, input: unknown) => {
+      const values = highlightOf(chart);
+      if (readOptional(input, 'color', readString) === undefined) return { values };
+      return { values, ...highlightColor(chart) };
+    },
     touches: () => ['/encoding/color'],
   },
 };

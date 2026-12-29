@@ -156,18 +156,28 @@ export const refineColorOperations = [
   }),
   defineOperation({
     name: 'colors.setHighlight',
-    callInput: callInput<{ values: string[] }>(),
-    parse: (input) => ({ values: readStringList(input, 'values') }),
-    label: ({ values }, project) => {
+    callInput: callInput<{ values: string[]; color?: string }>(),
+    parse: (input) => {
+      const values = readStringList(input, 'values');
+      const color = readOptional(input, 'color', hexColor);
+      if (color === undefined) return { values };
+      if (!values.length) throw new OperationInputError('Omit “color” when turning off highlight.');
+      return { values, color };
+    },
+    label: ({ values, color }, project) => {
       if (!values.length) return 'Turn off highlight';
-      if (values.length === 1) return `Highlight ${values[0]}`;
+      const suffix = color ? ` in ${color}` : '';
+      if (values.length === 1) return `Highlight ${values[0]}${suffix}`;
       const chart = chartOf(project.spec);
       const noun = chart && markOf(chart) === 'arc' ? 'slice' : colorTargetNoun(chart);
-      return `Highlight ${values.length} ${noun === 'series' ? noun : `${noun}s`}`;
+      return `Highlight ${values.length} ${noun === 'series' ? noun : `${noun}s`}${suffix}`;
     },
-    run: (project, { values }) => {
+    run: (project, { values, color }) => {
       requireRefineOperation(project, 'colors.setHighlight');
-      return chartEdit(project, (chart) => withHighlight(chart, values));
+      return chartEdit(project, (chart) => {
+        const highlighted = withHighlight(chart, values);
+        return color ? withHighlightColor(highlighted, color) : highlighted;
+      });
     },
   }),
 ] as const satisfies readonly AnyOperationDef[];
