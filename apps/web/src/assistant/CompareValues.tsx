@@ -55,7 +55,7 @@ function picker(
 type Columns = ReturnType<typeof choices>;
 
 function initialFields(
-  { columns, numbers, label, time }: Columns,
+  { numbers, label, time }: Columns,
   shape: CompareInput['shape'],
 ): CompareInput {
   const defaults = {
@@ -70,10 +70,7 @@ function initialFields(
   return {
     ...defaults,
     shape,
-    label:
-      label !== time && label !== value
-        ? label
-        : columns.find((name) => name !== time && name !== value),
+    label: label === time || label === value ? undefined : label,
     time: time ?? '',
     value,
   };

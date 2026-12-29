@@ -356,12 +356,12 @@ it('a failed local comparison offers no model request to edit', async () => {
   expect(bodies).toEqual([]);
 });
 
-it('defaults to a single series for a date and one measure', async () => {
+it('defaults to a single series when only the date and measures could be labels', async () => {
   const { bodies } = stubCustomModel([]);
   const project = newProject(
     tableSpec([
-      { Date: '2020-02-01', unemployment_rate: 3.5 },
-      { Date: '2020-04-01', unemployment_rate: 14.8 },
+      { Date: '2020-02-01', unemployment_rate: 3.5, participation: 63.3 },
+      { Date: '2020-04-01', unemployment_rate: 14.8, participation: 60.1 },
     ]),
   );
   const studio = await renderStudio({ project });
