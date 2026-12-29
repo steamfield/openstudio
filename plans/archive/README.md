@@ -36,7 +36,7 @@ These records describe what shipped and how it was checked. Earlier proposals, e
 
 ## Improvements and supporting work
 
-- **Editor** — [Bug sweep](sprint-bug-sweep/README.md), [chart size and zoom](sprint-chart-size/README.md), [friction audit](friction-report.md), [all 36 fixes](friction-improvements/README.md) and [final verification](deliver-friction-close.md).
+- **Editor** — [Bug sweep](sprint-bug-sweep/README.md), [chart size and zoom](sprint-chart-size/README.md), [friction audit](friction-report.md), [all 36 fixes](friction-improvements/README.md), [final verification](deliver-friction-close.md) and [editing and chart handoffs](qa-repairs.md).
 - **Site** — [Initial site](deliver-landing-site.md), [landing demos](sprint-landing-polish.md), [mobile layouts](deliver-mobile-landing.md), [OpenChart and OpenStudio positioning](landing-pages-openchart-and-openstudio.md), [docs home](docs-home-redesign.md) and [landing interactions](landing-polish.md).
 - **Architecture** — [Refactor brief](architecture-refactor-brief.md), [cleanup](architecture-cleanup-brief.md), [error model](error-handling-brief.md) and [December refactor](deliver-refactor.md).
 - **Testing** — [Consolidation proposal](test-suite-consolidation.md), [delivery and measurements](deliver-test-consolidation.md) and [test layout](test-layout.md).

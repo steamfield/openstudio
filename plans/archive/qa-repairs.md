@@ -1,7 +1,6 @@
 # Plan: Safer OpenStudio editing and clearer chart handoffs
 
-Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
-plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
+Completed 29 December 2026. The user approved merging, pushing and upgrading the Docker server after review.
 Started: 2026-12-28. Timebox: none. Landing branch: deliver/qa-repairs.
 Gate: `timeout 3600 rr gate`. Filtered tests: `timeout 1200 rr test <path>` or `timeout 1200 rr test-server <path>`. Typecheck: `timeout 1200 rr check`.
 Runner: rr. Run the full gate once at completion per AGENTS.md.
@@ -107,8 +106,8 @@ The full gate passed ten of twelve jobs on 4cf75659. Four assertions exposed an 
 
 Verification at qa-repairs-phase-1 (1b3ef7ae). The two failed jobs passed in full after correction (8,352 Vitest and 3,147 server tests). The independent Linux CI split then passed all 14,678 tests across twelve shards. The release suite passed all 39 tests, and Docker passed 16 tests per architecture on arm64 and amd64. Both MCP protocol baselines matched, including their existing 70 and 26 failed checks. In Chrome against the tag, Average resolved a repeated year to 15 without a stale warning. One Undo restored the original three dates and values after reloading.
 
+The final review used the ce:writing-tests references for TypeScript and React, TypeScript waits, reviewing tests, flaky tests and slow tests. All 18 targeted checks passed, including importing 1,200 numeric county codes, choosing Bar and undoing, as well as sorting 1,200 districts by keyboard.
+
 ## Follow-ups
 
 Explicitly choosing Bar for a very large table of unique numeric labels can still be slow in OpenChart 10.0.0. The automatic suggestion already chooses Table above 50 categories. The sorting fixture change does not speed up the renderer.
-
-Deploying a new Docker image is outside this change.
