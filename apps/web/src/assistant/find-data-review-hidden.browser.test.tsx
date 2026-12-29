@@ -115,6 +115,8 @@ it('warns before unloading or leaving an unaccepted review even with the tray cl
   await button('Leave').click();
   await expect.poll(() => location.hash).toBe('#/');
   await expect.poll(canLeave).toBe(true);
+  location.hash = chart;
+  await expect.element(button('Resume search')).toBeVisible();
 });
 
 it('a second search waits for discard and Cancel keeps the pending result', async () => {
@@ -207,8 +209,10 @@ it.each(['replaceRecord', 'dispose'] as const)(
     await planReady(studio);
     const { session } = studio.read();
     session.hideReview();
-    if (action === 'replaceRecord') session.replaceRecord(null);
-    else session.dispose();
+    if (action === 'replaceRecord') {
+      session.replaceRecord(null);
+      expect(studio.read().editor.commandDeps.getState().findDataRequest === null).toBe(true);
+    } else session.dispose();
     expect(session.view().findData).toBeUndefined();
     expect(await session.useProposal()).toBe(false);
   },
@@ -258,6 +262,7 @@ it('a changed workspace policy requires review and revoked access drops the rows
   await policy(server, { enabled: false });
   await session.restore();
   expect(session.view().findData).toBeUndefined();
+  expect(deps.getState().findDataRequest === null).toBe(true);
   expect(network.requests).toEqual(requests);
 });
 
@@ -343,4 +348,47 @@ it('a changed library session drops the hidden result before a late answer can r
   await expect.poll(() => session.view().running).toBe(false);
   expect(session.view().findData).toBeUndefined();
   expect(await session.useProposal()).toBe(false);
+  expect(studio.read().editor.commandDeps.getState().findDataRequest === null).toBe(true);
 });
+
+it.each(['Discard', 'New conversation'])(
+  '%s restores both dataset links on an empty draft',
+  async (action) => {
+    const { studio, button, sent } = await firstReview();
+    const before = sent();
+    const href = `#/new/find?chart=${location.hash.split('/')[2]}`;
+    const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+    const data = studio.getByRole('region', { name: 'Data search unavailable' });
+    if (action === 'Discard') await button('Discard').click();
+    else {
+      await button('Assistant options').click();
+      await studio.getByRole('menuitem', { name: 'New conversation' }).click();
+    }
+    for (const region of [panel, data]) {
+      await expect
+        .element(region.getByRole('link', { name: 'Search public data' }))
+        .toHaveAttribute('href', href);
+    }
+    expect(sent()).toEqual(before);
+  },
+);
+
+it.each(['sign-out', 'workspace change'])(
+  'clears the private opening question on %s',
+  async (change) => {
+    await findDataKeys();
+    stubFindDataModel([]);
+    const studio = await renderFindDataSession();
+    const { session, editor } = studio.read();
+    await expect.poll(() => session.view().findData?.needs).toBe('send');
+    expect(editor.commandDeps.getState().findDataRequest).toEqual(FIND_REQUEST);
+    const owner = await openSessionOwner({ location: { kind: 'browser' } });
+    session.reviewContextChanged(owner);
+    if (change === 'sign-out') {
+      editor.commandDeps.dispatch({ type: 'saveStopped', signedOut: true });
+      session.editorChanged();
+    } else session.reviewContextChanged(null);
+    expect(session.view().findData).toBeUndefined();
+    expect(editor.commandDeps.getState().findDataRequest === null).toBe(true);
+  },
+);

@@ -2,7 +2,7 @@
 import { useId, useState } from 'react';
 import { Button, Popover, Switch } from '../ui';
 import { AssistantAction } from './AssistantAction';
-import { REVISION_PRIVACY_COPY } from './assistant-copy';
+import { REVISION_PRIVACY_COPY, ROWS_BLOCKED } from './assistant-copy';
 
 /** Shows the current row-sharing choice without adding controls under the request. */
 export function SentPopover({
@@ -11,7 +11,7 @@ export function SentPopover({
   imageRestriction,
   onImages,
   openData,
-  rowsBlocked = false,
+  rowRestriction,
   disabled,
   suggesting,
   onRows,
@@ -21,7 +21,7 @@ export function SentPopover({
   sendImages?: boolean;
   imageRestriction?: string;
   onImages?(on: boolean): void;
-  rowsBlocked?: boolean;
+  rowRestriction?: string;
   openData?: boolean;
   disabled: boolean;
   suggesting: boolean;
@@ -36,7 +36,7 @@ export function SentPopover({
       onOpenChange={setOpen}
       trigger={
         <AssistantAction
-          name={`What is sent: ${sendRows && !rowsBlocked ? 'rows' : 'no rows'}${sendImages ? ', images' : ''}`}
+          name={`What is sent: ${sendRows && !rowRestriction ? 'rows' : 'no rows'}${sendImages ? ', images' : ''}`}
           tooltip={sendImages ? 'What is sent · Images on' : 'What is sent'}
           icon="rows"
         />
@@ -45,20 +45,21 @@ export function SentPopover({
       <div className="flex flex-col gap-3">
         <Switch
           label="Send rows for this chart"
-          value={sendRows && !rowsBlocked}
+          value={sendRows && !rowRestriction}
           onChange={onRows}
-          isDisabled={disabled || rowsBlocked}
+          isDisabled={disabled || !!rowRestriction}
         />
         <p className="type-caption text-muted">
-          {rowsBlocked
+          {rowRestriction === ROWS_BLOCKED
             ? "This workspace doesn't send rows to the assistant."
-            : sendRows
-              ? 'Rows are sent for this chart.'
-              : openData
-                ? 'No current chart rows are sent.'
-                : 'No rows are sent.'}
+            : (rowRestriction ??
+              (sendRows
+                ? 'Rows are sent for this chart.'
+                : openData
+                  ? 'No current chart rows are sent.'
+                  : 'No rows are sent.'))}
           {suggesting &&
-            !rowsBlocked &&
+            !rowRestriction &&
             ` A suggestion sends the column names and types${sendRows ? ' and rows' : ''}.`}
         </p>
         {onImages && (

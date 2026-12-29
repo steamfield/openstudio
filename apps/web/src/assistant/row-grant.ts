@@ -1,6 +1,17 @@
 /** Scopes row sharing to one chart session, destination and immutable source. */
 import type { StudioProject } from '@openstudio/core/project';
+import { ROWS_BLOCKED } from './assistant-copy';
 import type { Connection, OrganizationView } from './assistant-session';
+
+export const ROWS_UNAVAILABLE =
+  'Row sharing is paused until workspace settings are available. Reopen the assistant to try again.';
+
+/** Absence of a restriction means the author may choose to share. */
+export function rowRestriction(workspace: boolean, policy: OrganizationView | undefined) {
+  if (rowsPermitted(workspace, policy)) return;
+  if (!policy) return 'Loading workspace sharing settings.';
+  return policy.status === 'unavailable' || policy.error ? ROWS_UNAVAILABLE : ROWS_BLOCKED;
+}
 
 /** Identity captured at the start of a chart request. */
 export interface RowGrant {

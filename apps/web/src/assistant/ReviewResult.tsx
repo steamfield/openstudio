@@ -69,7 +69,7 @@ export function ReviewLeaveGuard({
       const state = history.state;
       history.pushState(saved, '', url);
       setLeave(() => () => {
-        session.cancelDataRevision();
+        session.leaveReview();
         history.replaceState(state, '', target);
         window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL: url, newURL: target }));
       });

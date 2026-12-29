@@ -7,6 +7,7 @@ export const reviewCopy = {
   viewer: 'This chart is open in another tab. Take over to edit here.',
   chart: 'The chart changed. Check this result again.',
   source: 'The source changed. Start a new data request.',
+  noQuery: 'This chart no longer has an OpenData query to revise.',
   destination: 'The model or workspace settings changed. Check this result again.',
   unavailable: 'Reconnect and check the workspace settings before using this result.',
   changed: 'The import changed. Review it again.',

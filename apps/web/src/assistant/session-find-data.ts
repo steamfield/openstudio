@@ -11,6 +11,7 @@ import {
 import { OpenDataError } from '../opendata/client';
 import { OPENDATA_EXPIRED_COPY } from '../opendata/copy';
 import type { SessionOwner } from '../opendata/pending-owner';
+import { forgetPendingRequest } from '../opendata/pending-request';
 import type { FindDataRequest } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
 import { endingDetail, findDataEndingCopy, UNEXPECTED_REPLY_COPY } from './assistant-copy';
@@ -70,6 +71,10 @@ export function createSessionFindData(host: FindDataHost) {
       updateFindData({ replacement: undefined });
       return;
     }
+    if (next.revision && !revisionRequest(project(), next.question)) {
+      message?.(reviewCopy.noQuery);
+      return updateFindData({ replacement: undefined, error: reviewCopy.noQuery });
+    }
     reviewMessage?.(reviewCopy.discarded);
     reset();
     if (next.revision) reviseData(next.question, undefined, message);
@@ -80,13 +85,12 @@ export function createSessionFindData(host: FindDataHost) {
   function reviseData(question: string, resume?: FindDataRequest, message?: ReviewMessage) {
     const { history, access } = deps.commands.getState();
     const request = revisionRequest(history.present, question);
-    if (
-      state.disposed ||
-      state.running ||
-      !request ||
-      (resume && resume.dataset !== request.dataset)
-    )
-      return;
+    if (state.disposed || state.running) return;
+    if (!request) {
+      message?.(reviewCopy.noQuery);
+      return updateFindData({ error: reviewCopy.noQuery });
+    }
+    if (resume && resume.dataset !== request.dataset) return;
     if (!resume && access === 'viewer') return;
     if (replaceLater(request, message)) return;
     reset();
@@ -96,12 +100,21 @@ export function createSessionFindData(host: FindDataHost) {
     void runFindData(undefined, !resume);
   }
 
-  function cancelRevision() {
+  function endReview(keepSearch = false) {
+    if (findDataView?.running) state.activeAbort?.abort();
+    reset();
+    if (!state.openingRequest) return;
+    state.openingRequest = null;
+    const { chart } = deps.commands;
+    if (!keepSearch && chart) forgetPendingRequest(chart.id);
+    deps.commands.dispatch({ type: 'findDataCleared' });
+  }
+
+  function cancelRevision(keepSearch = false) {
     if (state.disposed || !findDataView) return;
-    if (findDataView.running) state.activeAbort?.abort();
     replacementMessage?.(reviewCopy.cancelled);
     reviewMessage?.(reviewCopy.discarded);
-    reset();
+    endReview(keepSearch);
     host.notify();
   }
 
@@ -112,8 +125,7 @@ export function createSessionFindData(host: FindDataHost) {
 
   function reviewContextChanged(next: SessionOwner | null) {
     if (owner && (next?.library !== owner.library || next.owner !== owner.owner)) {
-      if (findDataView?.running) state.activeAbort?.abort();
-      reset();
+      endReview();
     }
     owner = next;
     host.notify();
@@ -122,14 +134,10 @@ export function createSessionFindData(host: FindDataHost) {
   function sync() {
     if (!findDataView) return;
     const policy = state.organization;
-    if (
-      deps.commands.getState().signedOut ||
-      (owner && !owner.current()) ||
-      (policy && !policy.ownKeys && (policy.status === 'off' || policy.status === 'noModels'))
-    ) {
-      if (findDataView.running) state.activeAbort?.abort();
-      reset();
-      return;
+    if (deps.commands.getState().signedOut || (owner && !owner.current())) return endReview();
+    if (policy && !policy.ownKeys && (policy.status === 'off' || policy.status === 'noModels')) {
+      // The same member can resume the tab's saved search when access returns.
+      return endReview(true);
     }
     if (!plan || !base) return;
     const previous = findDataView.review;
@@ -253,7 +261,10 @@ export function createSessionFindData(host: FindDataHost) {
       findDataView.checking
     )
       return;
-    if (base && !sameChart(base, project()) && !sameSource(base, project())) return;
+    if (base && !sameChart(base, project()) && !sameSource(base, project())) {
+      if (revision) reviseData(revision);
+      return;
+    }
     const started = project();
     const requestedTarget = target();
     const epoch = ++state.findingEpoch;
@@ -560,6 +571,8 @@ export function createSessionFindData(host: FindDataHost) {
       findDataView?.request.revision
     )
       return cancelRevision();
+    if (findDataView?.error === reviewCopy.noQuery && project().dataOrigin)
+      updateFindData({ error: undefined });
     if (!viewer() && findDataView?.error === reviewCopy.viewer)
       updateFindData({ error: undefined });
     if (findDataWaitingForOwner && deps.commands.getState().access !== 'viewer') resumeFindData();
@@ -572,6 +585,7 @@ export function createSessionFindData(host: FindDataHost) {
     reviseProposal,
     resumeFindData,
     reset,
+    endReview,
     modelDisconnected,
     openDataDisconnected,
     stopPending,

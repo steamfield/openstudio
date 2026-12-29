@@ -29,7 +29,7 @@ import {
   loadBoundariesForAssistant,
 } from '../editor/commands/run-operation';
 import type { EditorState } from '../editor/state/state';
-import { endingCopy, endingDetail, ROWS_BLOCKED, UNEXPECTED_STOP_COPY } from './assistant-copy';
+import { endingCopy, endingDetail, ROWS_NEEDED, UNEXPECTED_STOP_COPY } from './assistant-copy';
 import { buildSentPreview, buildTurnMessage } from './assistant-preview';
 import type {
   AssistantView,
@@ -40,9 +40,10 @@ import type {
 } from './assistant-session';
 import { allowsSizeEdit, chartReplyTools } from './chart-render';
 import { chatMode } from './open-data-revision';
+import { ReplyHistory } from './reply-history';
 import { targetProblem, targetRefusal } from './request-target';
-import { type RowGrant, rowsPermitted, sameRowContext } from './row-grant';
-import type { ReplyHost, SessionHost } from './session-host';
+import { type RowGrant, sameRowContext } from './row-grant';
+import type { ReplyHost } from './session-host';
 
 interface UndoTarget {
   replyId: string;
@@ -171,26 +172,17 @@ function isUndoTargetUndone(target: UndoTarget, state: EditorState): boolean {
   );
 }
 /** Creates the reply controller for a chart session. */
-export function createSessionReply(
-  host: ReplyHost & {
-    state: Pick<SessionHost['state'], 'organization'>;
-    deps: Pick<SessionHost['deps'], 'organization'>;
-  },
-) {
+export function createSessionReply(host: ReplyHost) {
   const { state, deps } = host;
   let progress: ReplyProgress = 'Thinking';
   let suggestions: AssistantView['suggestions'];
   let undoTarget: UndoTarget | null = null;
   let earlyEnding: EarlyEndingRecord | null = null;
   let historyContext: RowGrant | undefined;
-  let textHistory: NativeMessage[] = [];
+  let history = new ReplyHistory();
   let hasSharedRows = false;
   /** A one-time answer may quote the rows it read, so it can't outlive the source it came from. */
   let sharedOnce = false;
-
-  function mayShare() {
-    return rowsPermitted(Boolean(deps.organization), state.organization);
-  }
 
   function rowContext(project: StudioProject): RowGrant {
     return {
@@ -210,8 +202,7 @@ export function createSessionReply(
   }
 
   function clearHistory() {
-    state.nativeMessages = [];
-    textHistory = [];
+    history = new ReplyHistory();
     historyContext = undefined;
     hasSharedRows = false;
     sharedOnce = false;
@@ -267,11 +258,7 @@ export function createSessionReply(
       outcome: 'kept',
       step: undoTarget?.replyId === turn.reply.id ? undoTarget : null,
     };
-    state.nativeMessages = [
-      ...state.nativeMessages,
-      turn.client.userMessage(turn.request),
-      message,
-    ];
+    history.native = [...history.native, turn.client.userMessage(turn.request), message];
   }
 
   /** Keeps the model history in step with the changes the author kept. */
@@ -281,14 +268,12 @@ export function createSessionReply(
     const message = record.client.assistantMessage(
       earlyEndingNote(record.reason, record.changes, outcome),
     );
-    state.nativeMessages = state.nativeMessages.map((entry) =>
-      entry === record.message ? message : entry,
-    );
+    history.native = history.native.map((entry) => (entry === record.message ? message : entry));
     earlyEnding = { ...record, message, outcome };
   }
 
   /** Keep only text delivered in the final round, never intermediate text, tools or images. */
-  function rememberText(turn: ReplyTurn, answer: string) {
+  function rememberText(turn: ReplyTurn, answer: string, reviewId?: string) {
     if (
       state.disposed ||
       state.recordVersion !== turn.recordVersion ||
@@ -299,10 +284,9 @@ export function createSessionReply(
       clearHistory();
       return;
     }
-    textHistory.push(turn.client.userMessage(turn.author));
-    if (answer) textHistory.push(turn.client.assistantMessage(answer));
+    history.remember(turn.client, turn.author, answer, reviewId);
     if (turn.shareOnce || (turn.sendRows && !hasSharedRows)) {
-      state.nativeMessages = [...textHistory];
+      history.restoreText();
       hasSharedRows = false;
     }
   }
@@ -312,7 +296,7 @@ export function createSessionReply(
     const provider = turn.client.provider;
     // Every ending keeps the changes that applied, as one step the reply's Undo reverts.
     undoTarget = undoTargetForReply(deps.commands.getState(), turn.reply, turn.beforeProject);
-    if (state.conversation === turn.conversation) state.nativeMessages = result.messages;
+    if (state.conversation === turn.conversation) history.native = result.messages;
     // A finished reply's history carries no note of its own, so no older note follows the editor.
     if (ending.kind === 'done' && state.conversation === turn.conversation) earlyEnding = null;
     if (ending.kind !== 'done') recordEarlyEnding(turn, endingReason(ending), result.changes);
@@ -320,12 +304,16 @@ export function createSessionReply(
       state.transcript,
       turn.reply.id,
       ending.kind,
-      ending.kind === 'failed' && ending.code === 'rowsWithheld' && !mayShare()
-        ? ROWS_BLOCKED
+      ending.kind === 'failed' && ending.code === 'rowsWithheld'
+        ? (host.rowRestriction() ?? ROWS_NEEDED)
         : endingCopy(ending, provider),
       endingDetail(ending),
     );
-    rememberText(turn, ending.kind === 'done' ? answer : '');
+    rememberText(
+      turn,
+      ending.kind === 'done' ? answer : '',
+      result.dataQuestion ? turn.reply.id : undefined,
+    );
     if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
       await host.discardRejectedKey(provider);
     }
@@ -377,14 +365,14 @@ export function createSessionReply(
     if (!trimmed) return;
     const target = host.replyTarget();
     if (!target) return;
-    if (shareOnce && !mayShare()) return;
+    if (shareOnce && host.rowRestriction()) return;
     const { client, model, project: beforeReplyProject } = target;
     const problem = targetProblem(context, beforeReplyProject);
     if (problem) {
       refuseRequest(trimmed, problem, context);
       return;
     }
-    const sendRows = mayShare() && (shareOnce || host.effectiveRows());
+    const sendRows = host.effectiveRows(shareOnce || undefined);
     if (outdatedShare(beforeReplyProject)) clearHistory();
     const { text: userMessageText } = buildTurnMessage(
       beforeReplyProject,
@@ -429,7 +417,8 @@ export function createSessionReply(
       if (
         current.access === 'viewer' ||
         current.history.present !== lastProducedProject ||
-        (sendRows && (!mayShare() || !sameRowContext(scope, rowContext(current.history.present))))
+        (sendRows &&
+          (host.rowRestriction() || !sameRowContext(scope, rowContext(current.history.present))))
       )
         controller.abort();
       return controller.signal.aborted;
@@ -498,7 +487,7 @@ export function createSessionReply(
       client: turn.client,
       model: turn.model,
       system: SYSTEM_PROMPT,
-      messages: state.nativeMessages,
+      messages: history.native,
       request: turn.request,
       tools,
       renderChart,
@@ -586,7 +575,7 @@ export function createSessionReply(
     if (index < 1 || request?.role !== 'you') return;
     const entry = state.transcript.entries[index];
     if (entry.role !== 'assistant') return;
-    if (options.shareRows && (!rowOffer(replyId) || !mayShare())) return;
+    if (options.shareRows && (!rowOffer(replyId) || host.rowRestriction())) return;
     if (options.undo && !undo(replyId)) return;
     const context = sentContexts.has(replyId)
       ? sentContexts.get(replyId)
@@ -616,10 +605,9 @@ export function createSessionReply(
   /** Runs when the chart's rows may no longer be sent, by the author's choice or by policy. */
   function rowsRevoked(): void {
     hasSharedRows = false;
-    state.activeAbort?.abort();
-    state.nativeMessages = currentHistory(deps.commands.getState().history.present)
-      ? [...textHistory]
-      : [];
+    if (state.activeReplyId) state.activeAbort?.abort();
+    if (currentHistory(deps.commands.getState().history.present)) history.restoreText();
+    else clearHistory();
   }
 
   function applySuggestion(option: string): void {
@@ -644,10 +632,10 @@ export function createSessionReply(
     return buildSentPreview({
       ...chartReplyTools(host, context),
       project,
-      sendRows: canSend && mayShare() && host.effectiveRows(),
+      sendRows: canSend && host.effectiveRows(),
       sourceAccepted: host.sourceAccepted(),
       connection: state.connection,
-      nativeMessages: canSend && !outdatedShare(project) ? state.nativeMessages : [],
+      nativeMessages: canSend && !outdatedShare(project) ? history.native : [],
       request,
       context,
     });
@@ -660,7 +648,7 @@ export function createSessionReply(
   }
   function read(editorState: EditorState) {
     // A one-time share leaves the saved switch off, so it sees no switch transition on policy loss.
-    if (hasSharedRows && !mayShare()) rowsRevoked();
+    if (hasSharedRows && host.rowRestriction()) rowsRevoked();
     const latestReply = state.transcript.entries.findLast((entry) => entry.role === 'assistant');
     const continueReplyId =
       !state.running && latestReply?.status === 'limit' && earlyEnding?.replyId === latestReply.id
@@ -678,6 +666,11 @@ export function createSessionReply(
     retry,
     keepRowsOff,
     rowsRevoked,
+    reviewMessage(id: string, text: string) {
+      if (state.disposed) return;
+      state.transcript = history.reviewMessage(state.transcript, id, text, state.activeClient);
+      host.persistRecord();
+    },
     applySuggestion,
     preview,
     followEarlyEndingStep,

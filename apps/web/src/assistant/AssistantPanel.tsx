@@ -485,7 +485,7 @@ export default function AssistantPanel({
                 }
           }
           rows={{
-            blocked: view.organization?.rows === false,
+            restriction: view.rowRestriction,
             provider: connected ? PROVIDERS[connected.key.provider].label : undefined,
           }}
           onKeepRowsOff={view.readOnly ? undefined : session.keepRowsOff}
@@ -576,7 +576,7 @@ export default function AssistantPanel({
           refocusAfterRun={!view.findData && !view.candidates}
           openData={chatMode(project) === 'opendata-edit'}
           sendRows={view.sendRows}
-          rowsBlocked={view.organization?.rows === false}
+          rowRestriction={view.rowRestriction}
           imageRestriction={view.imageRestriction}
           onSend={send}
           onStop={session.stop}

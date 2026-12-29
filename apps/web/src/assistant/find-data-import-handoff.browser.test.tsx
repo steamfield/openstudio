@@ -27,6 +27,7 @@ import { modelText, modelTools, stubFindDataModel } from '../test/network/models
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
 import { pasteSessionKey } from '../test/opendata-connect';
 import AssistantPanel from './AssistantPanel';
+import { sentBody } from './assistant-session.test-support';
 import { forgetOpenDataKey, keepOpenDataKey } from './keys/vault';
 
 async function readyPlan() {
@@ -520,3 +521,62 @@ it('a mixed data and chart request explains that other edits were deferred and k
   });
   expect(editor.commandDeps.getState().history).toEqual(before);
 });
+
+it.each(['before', 'after'])(
+  'sends the final review message when rows go off %s the result',
+  async (when) => {
+    await findDataKeys();
+    const gate = Promise.withResolvers<void>();
+    const model = stubFindDataModel([
+      ...proposalAnswers(),
+      () =>
+        modelTools([
+          { name: 'text_set', input: { key: 'title', text: 'New title' } },
+          { name: 'revise_opendata', input: { question: TREND } },
+        ]),
+      async () => {
+        await gate.promise;
+        return modelTools([{ name: 'propose_data', input: proposedData().proposal }]);
+      },
+      () => modelText(),
+      () => modelText('Done.'),
+    ]);
+    const studio = await readyPlan();
+    const { session } = studio.read();
+    expect(await session.useProposal()).toBe(true);
+    const request = 'Change the title and fetch more years';
+    const next = 'What happened?';
+    const initial = sentBody(session.preview(next));
+    session.setSendRows(true);
+    session.send(request);
+    try {
+      await expect.poll(() => model.bodies.length).toBe(5);
+      if (when === 'before') session.setSendRows(false);
+    } finally {
+      gate.resolve();
+    }
+    await expect.poll(() => session.view().findData?.review?.status).toBe('current');
+    if (when === 'after') session.setSendRows(false);
+    session.hideReview();
+    const final =
+      'The OpenData result is ready for review. I haven’t applied the other chart edits.';
+    expect(session.view().transcript.entries.at(-1)).toMatchObject({
+      role: 'assistant',
+      text: final,
+    });
+    session.send(next);
+    await expect.poll(() => session.view().running).toBe(false);
+    const [system, current] = initial.messages;
+    expect(model.bodies.slice(6)).toEqual([
+      {
+        ...initial,
+        messages: [
+          system,
+          { role: 'user', content: request },
+          { role: 'assistant', content: final },
+          current,
+        ],
+      },
+    ]);
+  },
+);

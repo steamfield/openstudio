@@ -9,7 +9,7 @@ import type { ProviderId } from '@openstudio/assistant/model-client';
 import { pickedCandidateLabel } from '@openstudio/core/assistant/labels';
 import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import { runOperations } from '../editor/commands/run-operation';
-import { endingCopy, ROWS_BLOCKED, ROWS_NEEDED } from './assistant-copy';
+import { endingCopy, ROWS_NEEDED } from './assistant-copy';
 import { buildTurnMessage } from './assistant-preview';
 import type { AssistantView } from './assistant-session';
 import { type CandidateBuilder, createCandidateBuilder } from './candidate-builder';
@@ -109,7 +109,7 @@ export function createSessionCandidates(host: CandidatesHost) {
       updateCandidates({
         running: false,
         building: undefined,
-        error: state.organization?.rows === false ? ROWS_BLOCKED : ROWS_NEEDED,
+        error: host.rowRestriction() ?? ROWS_NEEDED,
         body: CANDIDATES_UNCHANGED_COPY,
         detail: ending.message,
         tone: 'warning',
@@ -134,7 +134,7 @@ export function createSessionCandidates(host: CandidatesHost) {
     });
   }
 
-  function suggestCharts(request: string, withRows = host.effectiveRows()): void {
+  function suggestCharts(request: string, withRows?: boolean): void {
     const trimmed = request.trim();
     if (!trimmed) return;
     const target = host.replyTarget();
@@ -154,9 +154,10 @@ export function createSessionCandidates(host: CandidatesHost) {
       },
       controller.signal,
     );
-    // Candidates never touch history, so only a lost chart lock interrupts them.
+    const sendRows = host.effectiveRows(withRows);
     state.checkInterruption = () => {
-      if (deps.commands.getState().access === 'viewer') controller.abort();
+      if (deps.commands.getState().access === 'viewer' || (sendRows && host.rowRestriction()))
+        controller.abort();
       return controller.signal.aborted;
     };
     state.activeAbort = controller;
@@ -173,13 +174,8 @@ export function createSessionCandidates(host: CandidatesHost) {
       model,
       system: SYSTEM_PROMPT,
       messages: [],
-      request: buildTurnMessage(
-        requestProject,
-        withRows && state.organization?.rows !== false,
-        trimmed,
-        undefined,
-        host.sourceAccepted(),
-      ).text,
+      request: buildTurnMessage(requestProject, sendRows, trimmed, undefined, host.sourceAccepted())
+        .text,
       tools: quick
         ? tools.filter(
             ({ operation }) => operation === 'chartType.choose' || operation === 'text.set',
@@ -199,7 +195,7 @@ export function createSessionCandidates(host: CandidatesHost) {
         }
         return choice;
       },
-      sendRows: withRows && state.organization?.rows !== false,
+      sendRows,
       acceptedPublicSource: state.acceptedPublicSource,
       signal: controller.signal,
       ...host.observe(controller, (event) => {

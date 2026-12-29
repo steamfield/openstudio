@@ -1,5 +1,5 @@
 /** Defines the shared state and coordinator actions available to session controllers. */
-import type { ModelClient, NativeMessage, ProviderId } from '@openstudio/assistant/model-client';
+import type { ModelClient, ProviderId } from '@openstudio/assistant/model-client';
 import type { Transcript } from '@openstudio/core/assistant/transcript';
 import type { AcceptedPublicSource } from '@openstudio/core/opendata/accepted-source';
 import type { StudioProject } from '@openstudio/core/project';
@@ -23,7 +23,6 @@ export interface SessionHost {
     usage: SessionUsage | undefined;
     activity: Activity | undefined;
     activeClient: ModelClient | null;
-    nativeMessages: NativeMessage[];
     activeAbort: AbortController | null;
     activeReplyId: string | null;
     connectAbort: AbortController | null;
@@ -49,7 +48,8 @@ export interface SessionHost {
   nextConnectAttempt(): { epoch: number; signal: AbortSignal };
   resetConversationForSwitch(provider: ProviderId, model: string, withDivider: boolean): void;
   disconnected(): void;
-  effectiveRows(): boolean;
+  effectiveRows(requested?: boolean): boolean;
+  rowRestriction(): string | undefined;
   /** Whether this member accepted the chart's current query and rows. */
   sourceAccepted(): boolean;
   /**
@@ -100,6 +100,7 @@ export interface ReplyHost
     | 'observe'
     | 'persistRecord'
     | 'effectiveRows'
+    | 'rowRestriction'
     | 'sourceAccepted'
     | 'effectiveImages'
     | 'replyTarget'
@@ -115,7 +116,7 @@ export interface ReplyHost
     | 'connection'
     | 'conversation'
     | 'disposed'
-    | 'nativeMessages'
+    | 'activeClient'
     | 'recordVersion'
     | 'running'
     | 'transcript'
@@ -131,6 +132,7 @@ export interface CandidatesHost
     | 'observe'
     | 'stop'
     | 'effectiveRows'
+    | 'rowRestriction'
     | 'sourceAccepted'
     | 'replyTarget'
     | 'refreshUsage'
@@ -145,7 +147,6 @@ export interface CandidatesHost
     | 'connection'
     | 'conversation'
     | 'disposed'
-    | 'organization'
     | 'recordVersion'
     | 'running'
   >;

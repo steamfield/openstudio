@@ -294,7 +294,7 @@ export function FindDataPanel({
             tone="danger"
             title={data.error}
             actions={
-              !data.needs ? (
+              !data.needs && data.review?.status !== 'stale' ? (
                 <Button isDisabled={view.readOnly || data.running} onPress={session.retryFindData}>
                   Retry
                 </Button>

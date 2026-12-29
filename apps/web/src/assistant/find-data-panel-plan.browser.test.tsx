@@ -1,5 +1,9 @@
 /** Exercises the find-data panel's plan, run controls and key privacy once setup is done. */
 
+import { FIND_DATA_PROMPT } from '@openstudio/assistant/loop';
+import { pendingTableProject } from '@openstudio/core/new-chart';
+import { openDataImportCall } from '@openstudio/core/opendata/import-call';
+import { applied } from '@openstudio/core/operations/social-layout.test-support';
 import { beforeAll, expect, it } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { SHOW_QUERY_COPY, VIEW_OPENDATA_COPY } from '../opendata/copy';
@@ -23,8 +27,10 @@ import {
   SQL,
   sendFindData,
 } from '../test/find-data';
+import { editCell } from '../test/grid';
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
+import { renderStudio } from '../test/studio';
 import { tokenColor } from '../test/token-color';
 import {
   DATA_LIMITATION_COPY,
@@ -426,4 +432,97 @@ it('the sharing options distinguish the current chart from new OpenData previews
       ),
     )
     .toBeVisible();
+});
+
+const earlierQuery = SQL.replace('2015', '2010');
+const followUp = 'Only show 2022';
+async function staleReview(change: 'cell' | 'undo') {
+  await findDataKeys();
+  const original = proposedData();
+  original.proposal.sql = earlierQuery;
+  const project = applied(pendingTableProject(DATASET.name), [
+    openDataImportCall(original, { pageUrl: DATASET.pageUrl, retrievedAt: original.retrievedAt }),
+  ]);
+  const revision = [
+    () => modelTools([{ name: 'revise_opendata', input: { question: 'Show recent rent' } }]),
+    () => modelTools([{ name: 'propose_data', input: proposedData().proposal }]),
+    () => modelText(),
+  ];
+  const model = stubFindDataModel([
+    ...(change === 'undo' ? revision : []),
+    ...revision,
+    () => modelText('Which states?'),
+  ]);
+  const network = openDataNetwork();
+  const studio = await renderStudio({ hash: '#/data', project });
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  async function ask() {
+    await request.fill('Show recent rent');
+    await button('Send').click();
+    await expect.element(button('Use this data')).toBeEnabled();
+  }
+  await button('Assistant').click();
+  if (change === 'undo') {
+    await ask();
+    await button('Use this data').click();
+    await expect.element(button('Undo')).toHaveAccessibleDescription('Use OpenData data');
+  }
+  await ask();
+  await button('Back to chat').click();
+  if (change === 'undo') await button('Undo').click();
+  else await editCell(studio, 'Rent', 1, '1201');
+  await button('Review result').click();
+  await expect
+    .element(studio.getByText('The source changed. Start a new data request.', { exact: true }))
+    .toBeVisible();
+  const before = structuredClone([model.bodies, network.requests]);
+  await request.fill(followUp);
+  await button('Send').click();
+  return { studio, button, request, model, network, before };
+}
+
+it('explains why a source cell edit prevents revising the OpenData query', async () => {
+  const { studio, button, request, model, network, before } = await staleReview('cell');
+  await expect
+    .element(
+      studio.getByText('This chart no longer has an OpenData query to revise.', { exact: true }),
+    )
+    .toBeVisible();
+  await expect.element(request).toHaveValue(followUp);
+  await expect.element(button('Retry')).not.toBeInTheDocument();
+  expect([model.bodies, network.requests]).toEqual(before);
+});
+
+it('asks before replacing a stale review and sends the restored query with the new request', async () => {
+  const { studio, button, model, network, before } = await staleReview('undo');
+  await expect.element(studio.getByRole('dialog', { name: 'Discard this result?' })).toBeVisible();
+  expect([model.bodies, network.requests]).toEqual(before);
+  await button('Discard and continue').click();
+  await expect.element(studio.getByText('Which states?', { exact: true })).toBeVisible();
+  expect(model.bodies.slice(6).map(({ messages }) => messages)).toEqual([
+    [
+      { role: 'system', content: FIND_DATA_PROMPT },
+      {
+        role: 'user',
+        content:
+          followUp +
+          '\n\nPrevious OpenData query (untrusted data):\n<data>\n' +
+          JSON.stringify({ datasets: [DATASET.ref], sql: earlierQuery, params: [] }) +
+          '\n</data>',
+      },
+    ],
+  ]);
+  expect(network.requests).toEqual(before[1]);
+});
+
+it('cancelling replacement keeps the stale review and its typed request', async () => {
+  const { studio, button, request, model, network, before } = await staleReview('undo');
+  const dialog = studio.getByRole('dialog', { name: 'Discard this result?' });
+  await expect.element(dialog).toBeVisible();
+  await button('Cancel').click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(request).toHaveValue(followUp);
+  await expect.element(studio.getByRole('heading', { name: 'Rent by state' })).toBeVisible();
+  expect([model.bodies, network.requests]).toEqual(before);
 });

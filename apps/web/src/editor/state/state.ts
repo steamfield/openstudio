@@ -331,6 +331,7 @@ export type EditorAction =
   | { type: 'boundariesAttached'; loaded: LoadedGeography }
   | { type: 'assistantRecordChanged'; record: AssistantRecord }
   | { type: 'findDataRequested'; request: FindDataRequest }
+  | { type: 'findDataCleared' }
   | { type: 'assistantRequested'; reviewSizes?: boolean; text: string; checks: string[] }
   | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
   | { type: 'editGroupClosed'; group?: string }
@@ -558,6 +559,7 @@ function withChangedColumn(
 /** Which part of the chart the inspector is set to. Not an edit, so it never arms autosave. */
 const inspectorReducers = {
   findDataRequested: (state, { request }) => ({ ...state, findDataRequest: request }),
+  findDataCleared: (state) => ({ ...state, findDataRequest: null }),
   assistantRequested: (state, { text, checks, reviewSizes }) => ({
     ...state,
     assistantRequest: {

@@ -1,5 +1,5 @@
 /** Coordinates shared conversation state, controller resets and cached views for one chart. */
-import type { ModelInfo, NativeMessage, ProviderId } from '@openstudio/assistant/model-client';
+import type { ModelInfo, ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { QueryParam } from '@openstudio/core/assistant/find-data';
 import type { SuggestInput } from '@openstudio/core/assistant/suggest';
@@ -16,12 +16,13 @@ import type { ImageRender } from '../editor/commands/image-export';
 import type { SessionOwner } from '../opendata/pending-owner';
 import type { FindDataRequest } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
-import { endingCopy } from './assistant-copy';
+import { endingCopy, ROWS_BLOCKED } from './assistant-copy';
 import type { ChartCandidate } from './candidate-builder';
 import type { DataReview, ReviewedOption } from './data-review';
 import type { KeyLine } from './keys/vault';
 import type { MemberUsage, OrganizationTransport } from './organization';
 import { type Activity, observeReply } from './reply-activity';
+import { ROWS_UNAVAILABLE, rowRestriction as workspaceRowRestriction } from './row-grant';
 import { createSessionCandidates } from './session-candidates';
 import { createSessionConnection } from './session-connection';
 import { createSessionFindData } from './session-find-data';
@@ -105,6 +106,7 @@ export interface AssistantView {
    * on, the workspace allows rows and this tab can edit.
    */
   sendImages: boolean;
+  rowRestriction?: string;
   imageRestriction?: string;
   undoReplyId?: string;
   /** Latest limit reply whose early-ending context is still held in this conversation. */
@@ -165,6 +167,7 @@ export interface AssistantSession {
   retryFindData(): void;
   /** Leaves a revision without applying any of its data. */
   cancelDataRevision(): void;
+  leaveReview(): void;
   useProposal(option?: ReviewedOption, approved?: boolean): Promise<boolean>;
   /** Rechecks the library owner and editor scope before a review can be applied. */
   reviewContextChanged(owner: SessionOwner | null): void;
@@ -221,7 +224,7 @@ export interface AssistantSession {
    * Runs a candidates-mode reply against scratch copies of the present project; never touches
    * history. Ignored while running, read-only, not connected, or for an empty request.
    */
-  suggestCharts(request: string): void;
+  suggestCharts(request: string, withRows?: boolean): void;
   /**
    * Replays a finished candidate's calls on the present project with `runOperations` as one undo
    * step labelled `Assistant: <title>`, then clears the candidates. Returns false on a refusal,
@@ -283,7 +286,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     usage: undefined,
     activity: undefined,
     activeClient: null,
-    nativeMessages: [],
     activeAbort: null,
     activeReplyId: null,
     connectAbort: null,
@@ -311,6 +313,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     observe: (controller, deliver, settled) => observeReply(host, controller, deliver, settled),
     resetConversationForSwitch,
     effectiveRows,
+    rowRestriction,
     sourceAccepted: () =>
       matchesAcceptedSource(deps.commands.getState().history.present, state.acceptedPublicSource),
     effectiveImages,
@@ -379,6 +382,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       ...(state.running ? { progress } : {}),
       sendRows: effectiveRows(),
       sendImages: effectiveImages(),
+      rowRestriction: rowRestriction(),
       imageRestriction: imageRestriction(),
       ...(undoReplyId === undefined ? {} : { undoReplyId }),
       ...(continueReplyId === undefined ? {} : { continueReplyId }),
@@ -398,8 +402,12 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (imagesGranted && !sharing) stop();
     imagesGranted = sharing;
     const rows = effectiveRows();
-    if (rowsAllowed && !rows) reply.rowsRevoked();
+    if (rowsAllowed && !rows) {
+      if (candidatesController.read()?.running) stop();
+      reply.rowsRevoked();
+    }
     rowsAllowed = rows;
+    if (candidatesController.read()?.running) state.checkInterruption?.();
     finding.sync();
     const previous = cachedView;
     const next = view();
@@ -461,7 +469,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function resetConversation(): void {
     state.conversation += 1;
-    state.nativeMessages = [];
     reply.reset();
     state.usage = undefined;
     state.activity = undefined;
@@ -490,8 +497,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.activeReplyId = null;
     resetConversation();
     candidatesController.reset();
-    finding.reset();
-    state.findingEpoch += 1;
+    finding.endReview(true);
     const replacement = readInitialRecord(record);
     state.sendRows = replacement.sendRows;
     state.sendImages = replacement.sendImages === true;
@@ -536,18 +542,21 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     notify();
   }
 
-  function effectiveRows(): boolean {
-    return state.sendRows && state.organization?.rows !== false;
+  function rowRestriction() {
+    return workspaceRowRestriction(Boolean(deps.organization), state.organization);
+  }
+
+  function effectiveRows(requested = state.sendRows): boolean {
+    return requested && !rowRestriction();
   }
 
   function imageRestriction(): string | undefined {
-    if (!deps.organization) return;
-    const policy = state.organization;
-    if (!policy) return 'Loading workspace sharing settings.';
-    if (policy.status === 'unavailable' || policy.error)
+    const restriction = rowRestriction();
+    if (restriction === ROWS_UNAVAILABLE)
       return 'Image sharing is paused until workspace settings are available. Reopen the assistant to try again.';
-    if (!policy.rows)
+    if (restriction === ROWS_BLOCKED)
       return 'Workspace settings block chart images because they can reveal row values.';
+    return restriction;
   }
 
   function effectiveImages(): boolean {
@@ -582,7 +591,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function setSendRows(on: boolean): void {
-    if (state.disposed || state.organization?.rows === false || state.sendRows === on) return;
+    if (state.disposed || (on && rowRestriction()) || state.sendRows === on) return;
     state.sendRows = on;
     persistRecord();
     notify();
@@ -616,31 +625,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       return;
     }
     persistRecord();
-    if (dataQuestion) {
-      const reply = { id: replyId, native: state.nativeMessages.at(-1) };
-      finding.reviseData(dataQuestion, undefined, (text) => reviewMessage(reply, text));
-    }
+    if (dataQuestion)
+      finding.reviseData(dataQuestion, undefined, (text) => reply.reviewMessage(replyId, text));
     notify();
-  }
-
-  function reviewMessage(reply: { id: string; native?: NativeMessage }, text: string) {
-    if (state.disposed) return;
-    const entries = state.transcript.entries.map((entry) => {
-      if (entry.id !== reply.id || entry.role !== 'assistant') return entry;
-      const deferred = entry.text.endsWith('I haven’t applied the other chart edits.')
-        ? ' I haven’t applied the other chart edits.'
-        : '';
-      return { ...entry, text: text + deferred };
-    });
-    state.transcript = { entries };
-    if (state.activeClient && reply.native && state.nativeMessages.includes(reply.native)) {
-      const next = state.activeClient.assistantMessage(text);
-      state.nativeMessages = state.nativeMessages.map((message) =>
-        message === reply.native ? next : message,
-      );
-      reply.native = next;
-    }
-    persistRecord();
   }
 
   function proposalImported(): void {
@@ -663,7 +650,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     findData: finding.findData,
     sendFindData: finding.sendFindData,
     retryFindData: finding.retryFindData,
-    cancelDataRevision: finding.cancelRevision,
+    cancelDataRevision: () => finding.cancelRevision(),
+    leaveReview: () => finding.cancelRevision(true),
     useProposal: finding.useProposal,
     reviewContextChanged: finding.reviewContextChanged,
     hideReview: finding.hideReview,
