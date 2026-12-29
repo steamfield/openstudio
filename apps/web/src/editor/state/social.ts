@@ -38,6 +38,7 @@ export function changeSocial(state: EditorState, change: Partial<SocialSelection
     ...state,
     social,
     selectedPart: null,
+    requestTarget: null,
     selectedMark: null,
     placementTool: null,
     selectionResets: state.selectionResets + 1,
@@ -74,7 +75,8 @@ export function reconcileSocial(
   const social = next.social;
   if (!social.enabled) return next;
   const spec = next.history.present.spec;
-  if (tableOf(spec) || !spec.data.length) return { ...next, social: initialSocial() };
+  if (tableOf(spec) || !spec.data.length)
+    return { ...next, social: initialSocial(), requestTarget: null };
   const switched =
     next.routeStep !== before.routeStep ||
     social.activeId !== before.social.activeId ||
@@ -88,6 +90,7 @@ export function reconcileSocial(
   }
   return {
     ...next,
+    requestTarget: social.scope === 'global' ? null : next.requestTarget,
     social: {
       ...social,
       historyChange: undefined,

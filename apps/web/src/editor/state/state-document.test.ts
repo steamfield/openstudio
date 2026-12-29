@@ -3,9 +3,10 @@ import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, type StudioProject, updateSpec } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { describe, expect, it, test, vi } from 'vitest';
 import { BRANCH_ROWS, branchesProject } from '../../test/fixtures/branches-projects';
-import { run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
+import { editorState, run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
 import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
 
 /** The state after `actions` with the clock reading `time`. */
@@ -238,13 +239,23 @@ describe('editor state: the selected table column', () => {
   const price = { field: 'price', index: 2 };
   const selected: EditorState = { ...initialEditorState(), tableColumn: price };
 
-  it('selects a column, switches to another and closes, changing nothing else', () => {
-    const start = initialEditorState();
+  it('targets the selected column, switches to another and closes', () => {
+    const start = editorState(
+      newProject(tableSpec([{ ticker: 'ABC', company: 'Acme', price: 20 }])),
+    );
     const opened = run(start, { type: 'tableColumnSelected', selection: price });
-    expect(opened).toEqual({ ...start, tableColumn: price });
+    expect(opened).toEqual({
+      ...start,
+      tableColumn: price,
+      requestTarget: { kind: 'column', field: price.field },
+    });
     const ticker = { field: 'ticker', index: 0 };
     const switched = run(opened, { type: 'tableColumnSelected', selection: ticker });
-    expect(switched).toEqual({ ...start, tableColumn: ticker });
+    expect(switched).toEqual({
+      ...start,
+      tableColumn: ticker,
+      requestTarget: { kind: 'column', field: ticker.field },
+    });
     const closed = run(switched, { type: 'tableColumnSelected', selection: null });
     expect(closed).toEqual(start);
   });

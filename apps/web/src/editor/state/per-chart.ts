@@ -13,6 +13,7 @@ export function perChartReset(state: EditorState): Partial<EditorState> {
     selectionResets: state.selectionResets + 1,
     tableColumn: null,
     selectedPart: null,
+    requestTarget: null,
     selectedMark: null,
     markedChange: null,
     changeReveal: null,

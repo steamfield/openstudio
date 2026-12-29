@@ -272,7 +272,7 @@ describe('selected chart parts', () => {
   it('selects once and preserves identity for the same stable part', () => {
     const start = initialEditorState();
     const selected = run(start, { type: 'partSelected', part });
-    expect(selected).toEqual({ ...start, selectedPart: part });
+    expect(selected).toEqual({ ...start, selectedPart: part, requestTarget: part });
     expect(run(selected, { type: 'partSelected', part: { ...part } })).toBe(selected);
     expect(
       run(selected, { type: 'partDeselected', part: { kind: 'annotation', id: 'other' } }),
@@ -280,6 +280,7 @@ describe('selected chart parts', () => {
     expect(run(selected, { type: 'partDeselected', part: { ...part } })).toEqual({
       ...selected,
       selectedPart: null,
+      requestTarget: null,
     });
   });
   it('a repeated canvas selection clears an assistant mark once', () => {
