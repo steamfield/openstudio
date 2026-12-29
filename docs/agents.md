@@ -627,6 +627,8 @@ To check an edit after reopening the chart, choose **Last agent edit** from the 
 
 When the agent omits the ID, the server looks for a chart in a visible editor tab. With two tabs visible, that is the one you most recently brought to the front or switched to another chart. Hidden tabs don't count, and a tab that stops reporting (closed, crashed, or asleep) drops out after a minute.
 
+If the agent changes the row or column while you’re typing in a cell, OpenStudio closes the cell and keeps your text in a warning. Copy the value, find the right observation in the updated table and enter it there. You can dismiss the warning when you’re done.
+
 If an agent saves while your tab has unsaved edits, OpenStudio keeps your work in the tab. The next save shows the revision that conflicts with your edits. **Load the newer version** discards your unsaved edits. **Keep this tab's version** replaces the entire chart at the revision shown, including changes to other fields. If someone saves again before you confirm, check the new revision before choosing again.
 
 If your save lands first, an agent working without a pinned revision can retry once on top of your changes. A second collision asks the agent to read the chart again.

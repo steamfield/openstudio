@@ -479,6 +479,39 @@ test('Escape closes the editor and restores the cell', async () => {
   expect(await sourceRows(studio)).toEqual(before);
 });
 
+test('leaving Data by the address with typed text open keeps the text in a notice', async () => {
+  const project = pastedProject(dataTable(csvParse(PLACE_DATA)));
+  const studio = await renderStudio({ hash: '#/data', project });
+  await cell(studio, 'Rate', 6).dblClick();
+  await studio.getByRole('textbox', { name: 'Rate, row 6', exact: true }).fill('9.2');
+  location.hash = location.hash.replace(/data$/, 'visualize/refine');
+  await expect.element(grid(studio)).not.toBeInTheDocument();
+  await expect
+    .poll(
+      () =>
+        studio
+          .getByRole('region', { name: 'Notification', exact: true })
+          .getByRole('status')
+          .query()?.textContent,
+    )
+    .toBe("“9.2” in Rate wasn't saved.Go back to Data and edit row 6 again.");
+});
+
+test('closing the page asks first only while a cell holds uncommitted text', async () => {
+  const asksToStay = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  const project = pastedProject(dataTable(csvParse(PLACE_DATA)));
+  const studio = await renderStudio({ hash: '#/data', project });
+  await cell(studio, 'Rate', 6).dblClick();
+  const editor = studio.getByRole('textbox', { name: 'Rate, row 6', exact: true });
+  await expect.element(editor).toHaveValue('8.1');
+  expect(asksToStay()).toBe(false);
+  await editor.fill('9.2');
+  expect(asksToStay()).toBe(true);
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(editor).not.toBeInTheDocument();
+  expect(asksToStay()).toBe(false);
+});
+
 test('Tab moves focus to the cell on the right', async () => {
   const studio = await openPlaces(PLACE_DATA);
   await cell(studio, 'Rate', 3).click();

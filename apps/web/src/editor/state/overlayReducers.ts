@@ -81,6 +81,14 @@ export const overlayReducers = {
       ...(socialLoss && { socialLoss }),
     },
   }),
+  cellDraftKept: (state, { message, body }) => ({
+    ...state,
+    cellDraftNotice: {
+      message: state.cellDraftNotice ? `${state.cellDraftNotice.message} ${message}` : message,
+      body,
+    },
+  }),
+  cellDraftDismissed: (state) => ({ ...state, cellDraftNotice: null }),
   noticeDismissed: (state) => ({ ...state, notice: null }),
   saveScheduled: (state) =>
     state.saveStatus === 'conflict' ? state : { ...state, saveStatus: 'pending' },

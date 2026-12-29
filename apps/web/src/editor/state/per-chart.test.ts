@@ -72,10 +72,12 @@ const dirty = {
   dialog: 'fix',
   importDraft: 'State,Rent\nIllinois,1200',
   patch,
+  cellDraftNotice: { message: 'Unsaved cell', body: 'Review this value.' },
   notice: { tone: 'warning', message: 'A notice.', source: 'command' },
 } satisfies EditorState;
 
 const openKeeps = {
+  cellDraftNotice: 'Reload keeps text on this chart. A different chart ID mounts a fresh provider.',
   access: 'The chart lock controls access, including the reload before taking ownership.',
   visualizeTab: 'The desk keeps the current inspector tab.',
   routeStep: 'Routing belongs to the desk.',
@@ -92,6 +94,7 @@ const openKeeps = {
 } satisfies Partial<Record<keyof EditorState, string>>;
 
 const importKeeps = {
+  cellDraftNotice: 'Replacing the table cannot discard the text kept for recovery.',
   history: 'The import operation already recorded the new project and undo step.',
   autosaveArmed: 'The import operation already armed autosave.',
   saveStatus: 'The existing save cycle continues.',

@@ -109,7 +109,7 @@ Suffixes say how a file runs: `*.test.ts` is Vitest in Node (or `bun test` under
 | `apps/web/src/opendata` | The OpenData client and host tools (Node, `client-*`, `tools-*`), Find public data (`find-data-screen-*`, `find-data-search-*`), connecting and sandbox links. |
 | `apps/web/src/steps` | The shared text field and field options used by every step. |
 | `apps/web/src/steps/data` | The Data step: import dialog, xlsx, paste, the grid, columns, the recipe and its wording, filters, stacking, cell errors, refusals and waiting controls. |
-| `apps/web/src/steps/data/grid` | Grid selection. |
+| `apps/web/src/steps/data/grid` | Grid selection and cell draft identity. |
 | `apps/web/src/steps/publish` | The Publish step: hosted publication, corrections, reader links, takedowns, Embed (`EmbedSection*`), Image (`ImageSection*`), Get the data, checks and alt text, export errors, uploaded fonts and fixing with the assistant. |
 | `apps/web/src/steps/visualize/annotate` | The Annotate tab: notes, placement tools, tooltips, text and source. |
 | `apps/web/src/steps/visualize` | Switching Visualize tabs after scrolling the inspector. |

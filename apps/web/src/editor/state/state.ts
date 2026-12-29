@@ -250,6 +250,8 @@ export interface EditorState {
   patch: SpecPatch | null;
   /** The notice row's message, if any. */
   notice: EditorNotice | null;
+  /** Uncommitted cell text remains available beside save failures until the author dismisses it. */
+  cellDraftNotice: { message: string; body: string } | null;
 }
 
 /** The narrowest and widest preview width, in pixels, that the canvas toolbar accepts. */
@@ -302,6 +304,7 @@ export function initialEditorState(width: number = DEFAULT_CHART_WIDTH): EditorS
     importDraft: null,
     patch: null,
     notice: null,
+    cellDraftNotice: null,
   };
 }
 
@@ -386,6 +389,8 @@ export type EditorAction =
       socialLoss?: EditorNotice['socialLoss'];
     }
   | { type: 'noticeDismissed' }
+  | { type: 'cellDraftKept'; message: string; body: string }
+  | { type: 'cellDraftDismissed' }
   | { type: 'storeStopped' }
   | { type: 'storeResumed' }
   | { type: 'saveScheduled' }

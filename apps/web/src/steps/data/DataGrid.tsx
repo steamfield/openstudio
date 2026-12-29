@@ -2,16 +2,14 @@
  * The Data grid: the source rows in a React Aria `Table` inside a `Virtualizer` with a windowed
  * layout, so only the rows near the viewport are in the page. Each cell is a `gridcell` named
  * "<column>, row <n>" showing its value in the column's format. Selection and its keys are
- * `grid/useGridSelection.ts`, copy and paste `grid/useGridClipboard.ts`, and moving focus to a
- * cell `grid/focusCell.ts`. Enter, F2, double click or typing edits a cell. Every change is one
- * `onApply` call.
+ * `grid/useGridSelection.ts`, copy and paste `grid/useGridClipboard.ts`, editing a cell
+ * `grid/useCellEditing.ts`, and moving focus to a cell `grid/focusCell.ts`. Enter, F2, double
+ * click or typing edits a cell. Every change is one `onApply` call.
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
-import { CellReadError } from '@openstudio/core/errors';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
-import { columnRequiresTypedValues } from '@openstudio/core/reading/column-usage';
-import { type JSX, useCallback, useMemo, useRef, useState } from 'react';
+import { type JSX, useCallback, useMemo, useRef } from 'react';
 import {
   Cell,
   Column,
@@ -21,8 +19,6 @@ import {
   TableHeader,
   Virtualizer,
 } from 'react-aria-components';
-import { reportOperationFailure } from '../../editor/commands/run-operation';
-import { useEditor } from '../../editor/EditorProvider';
 import {
   classes,
   TABLE_CELL_CLASS,
@@ -31,7 +27,7 @@ import {
   WindowedTableLayout,
 } from '../../ui';
 import { ColumnHeader, hasSubline } from './ColumnHeader';
-import { cellName, isEditable, shownText } from './grid';
+import { cellName, shownText } from './grid';
 import {
   COLUMN_WIDTH,
   HEADING_HEIGHT,
@@ -40,14 +36,10 @@ import {
   TALL_HEADING_HEIGHT,
   useRevealedCell,
 } from './grid/focusCell';
-import {
-  CellContent,
-  GridEditContext,
-  type GridEditing,
-  GridSelectionContext,
-} from './grid/GridCell';
+import { CellContent, GridEditContext, GridSelectionContext } from './grid/GridCell';
 import { RowHeader } from './grid/RowMenu';
 import type { DataGridProps, GridColumn } from './grid/types';
+import { useCellEditing } from './grid/useCellEditing';
 import { useGridClipboard } from './grid/useGridClipboard';
 import { useGridSelection, useLatest } from './grid/useGridSelection';
 
@@ -90,95 +82,7 @@ function useGridItems(rows: readonly DataRow[], rowKey: string): GridItem[] {
     [rows, rowKey],
   );
 }
-/** The cell editing state, and opening the editor on the cell element `cell` with optional typed text. */
-function useCellEditing(props: DataGridProps) {
-  const latest = useLatest(props);
-  const { commandDeps } = useEditor();
-  const [editing, setEditing] = useState<GridEditing['editing']>(null);
-  const activeEdit = useLatest(editing);
-  const commit = useCallback(
-    (row: number, column: GridColumn, text: string) => {
-      const current = latest.current.rows[row];
-      if (!current || text === shownText(current, column)) {
-        setEditing(null);
-        return true;
-      }
-      const call: TypedOperationCall = {
-        name: 'data.setCells',
-        input: { start: { row, column: column.key }, cells: [[text]] },
-      };
-      const result = latest.current.onApplyResult(call);
-      if (!result.ok && !(result.cause instanceof CellReadError)) {
-        reportOperationFailure(commandDeps, call, result);
-        setEditing(null);
-        return true;
-      }
-      if (result.ok) setEditing(null);
-      else {
-        const required = columnRequiresTypedValues(
-          commandDeps.getState().history.present,
-          column.key,
-        );
-        const noun = column.type === 'number' ? 'numbers' : 'dates';
-        setEditing({
-          row,
-          column: column.key,
-          text,
-          error: required
-            ? `“${text}” isn't a ${column.type}. ${column.label} is plotted as ${noun}, so enter a ${column.type}.`
-            : result.message,
-          canReadAsText: !required,
-        });
-      }
-      return result.ok;
-    },
-    [latest, commandDeps],
-  );
-  const readAsText = useCallback(
-    (row: number, column: GridColumn, text: string) => {
-      const result = latest.current.onApplyBatch(
-        [
-          { name: 'data.setColumnType', input: { column: column.key, type: 'text' } },
-          { name: 'data.setCells', input: { start: { row, column: column.key }, cells: [[text]] } },
-        ],
-        `Read ${column.label} as text and edit row ${row + 1}`,
-      );
-      if (result.ok) setEditing(null);
-      else setEditing({ row, column: column.key, text, error: result.message });
-      return result.ok;
-    },
-    [latest],
-  );
-  const abandon = useCallback(
-    (row: number, column: GridColumn, text: string) => {
-      commandDeps.dispatch({
-        type: 'noticeShown',
-        tone: 'warning',
-        message: `“${text}” in ${column.label} wasn't saved.`,
-        body: `Go back to Data and edit row ${row + 1} again.`,
-      });
-    },
-    [commandDeps],
-  );
-  const cancel = useCallback(() => setEditing(null), []);
-  const open = useCallback(
-    (cell: HTMLElement, typed?: string): boolean => {
-      if (activeEdit.current?.error) return false;
-      const row = Number(cell.dataset.row);
-      const column = latest.current.columns.find(({ key }) => key === cell.dataset.column);
-      const value = latest.current.rows[row];
-      if (!column || !value || !isEditable(value, column)) return false;
-      setEditing({ row, column: column.key, text: typed ?? shownText(value, column) });
-      return true;
-    },
-    [latest, activeEdit],
-  );
-  const context = useMemo(
-    () => ({ editing, commit, cancel, readAsText, abandon }),
-    [editing, commit, cancel, readAsText, abandon],
-  );
-  return { context, open };
-}
+
 /** A ref that names its cell, since React Aria's `Cell` takes no `aria-label`. */
 function labelled(name: string) {
   return (element: HTMLElement | null) => {
@@ -199,12 +103,19 @@ function cellClass({ type, hidden }: GridColumn): string {
  */
 export function DataGrid(props: DataGridProps): JSX.Element {
   const { rows, rowKey, columns, onApplyResult } = props;
+  const section = useRef<HTMLElement>(null);
   const grid = useRef<HTMLTableElement>(null);
   const latest = useLatest(props);
   useRevealedCell(grid, props);
   const items = useGridItems(rows, rowKey);
   const latestItems = useLatest(items);
-  const { context, open } = useCellEditing(props);
+  const leaveGrid = useCallback(() => {
+    // React Aria focuses a cell again after its editor disappears, unless it sees focus leave the
+    // grid. The removed editor sends no blur, so focus passes through the grid first.
+    grid.current?.focus({ preventScroll: true });
+    section.current?.focus({ preventScroll: true });
+  }, []);
+  const { context, open } = useCellEditing(props, leaveGrid);
   const { range: selected, handlers } = useGridSelection(grid, props, open);
   const { notice: pasteNotice, ...clipboard } = useGridClipboard(props, selected);
   const apply = useCallback((call: TypedOperationCall) => latest.current.onApply(call), [latest]);
@@ -246,8 +157,11 @@ export function DataGrid(props: DataGridProps): JSX.Element {
 
   return (
     <section
+      ref={section}
+      // Focusable from code only: focus rests here when an open cell editor's data changes.
+      tabIndex={-1}
       aria-label="Data editor"
-      className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-4"
+      className="outline-none flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-4"
       {...handlers}
       {...clipboard}
     >

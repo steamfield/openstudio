@@ -210,9 +210,9 @@ function ExportNoticeTimer({
 
 /** Announces new notices through a mounted status region or the visible alert. */
 export function EditorNotice(): JSX.Element {
-  const { state, stalePreparation } = useEditor();
+  const { state, dispatch, stalePreparation } = useEditor();
   const recipeProblem = selectRecipeNotice(state.history.present, stalePreparation);
-  const { notice } = state;
+  const { notice, cellDraftNotice } = state;
   const { location } = useChartStore();
   const words = storeWords(location);
   const signedOut = state.signedOut && 'signedOut' in words ? words.signedOut : undefined;
@@ -234,6 +234,7 @@ export function EditorNotice(): JSX.Element {
       {(state.storeStopped ||
         showsStorageFull ||
         showsConflict ||
+        cellDraftNotice ||
         otherNotice ||
         recipeProblem) && (
         <section aria-label="Notification" className="min-w-0 px-4 col-span-2 row-start-2">
@@ -254,6 +255,17 @@ export function EditorNotice(): JSX.Element {
           )}
           {showsStorageFull && <StorageFullNotice />}
           {showsConflict && <ConflictNotice />}
+          {cellDraftNotice && (
+            <div className="max-h-40 overflow-y-auto wrap-anywhere">
+              <Notice
+                tone="warning"
+                title={cellDraftNotice.message}
+                onDismiss={() => dispatch({ type: 'cellDraftDismissed' })}
+              >
+                {cellDraftNotice.body}
+              </Notice>
+            </div>
+          )}
           {recipeProblem && <StalePreparationNotice problem={recipeProblem} />}
           {otherNotice && (
             <ExportNoticeTimer key={serial} notice={otherNotice}>
