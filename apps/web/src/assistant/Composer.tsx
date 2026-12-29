@@ -6,7 +6,11 @@ import { Button, type TextAreaProps } from '../ui';
 import { AssistantAction } from './AssistantAction';
 import type { Connection } from './assistant-session';
 import { ConnectionModelPicker } from './ConnectionModelPicker';
-import type { RequestOperation } from './request-disclosure';
+import {
+  type RequestDisclosure,
+  type RequestOperation,
+  requestDisclosure,
+} from './request-disclosure';
 import { SentPopover } from './SentPopover';
 
 /** Inputs and actions for the request region. */
@@ -37,6 +41,7 @@ export interface ComposerProps {
   rowRestriction?: string;
   /** What Send would do now. */
   operation?: RequestOperation;
+  disclosure?: RequestDisclosure;
   openData?: boolean;
   onSend(): void;
   onStop(): void;
@@ -179,7 +184,13 @@ export function Composer(props: ComposerProps) {
         )}
         <span className="flex-1" />
         <SentPopover
-          operation={props.operation}
+          disclosure={
+            props.disclosure ??
+            requestDisclosure({
+              operation: props.operation ?? 'edit',
+              view: { connection: props.connected ?? { state: 'none' } },
+            })
+          }
           openData={props.openData}
           sendRows={props.sendRows}
           rowRestriction={props.rowRestriction}

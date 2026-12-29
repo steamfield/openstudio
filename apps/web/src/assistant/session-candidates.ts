@@ -10,7 +10,7 @@ import { pickedCandidateLabel } from '@openstudio/core/assistant/labels';
 import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import { runOperations } from '../editor/commands/run-operation';
 import { endingCopy, ROWS_NEEDED } from './assistant-copy';
-import { buildTurnMessage } from './assistant-preview';
+import { buildSentPreview, buildTurnMessage } from './assistant-preview';
 import type { AssistantView, SentPreview } from './assistant-session';
 import { type CandidateBuilder, createCandidateBuilder } from './candidate-builder';
 import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
@@ -29,6 +29,17 @@ function candidatesEndingCopy(ending: ReplyEnding, provider: ProviderId): string
   if (ending.kind === 'limit') return CANDIDATES_LIMIT_COPY;
   if (ending.kind === 'failed') return CANDIDATES_FAILED_COPY;
   return endingCopy(ending, provider);
+}
+
+function candidateTools(request: string) {
+  const tools = editorAssistantTools();
+  if (request !== NEXT_STEP_SUGGEST_REQUEST) return { mode: 'candidates' as const, tools };
+  return {
+    mode: 'quick-candidates' as const,
+    tools: tools.filter(
+      ({ operation }) => operation === 'chartType.choose' || operation === 'text.set',
+    ),
+  };
 }
 
 /** Creates the chart-candidate controller for a chart session. */
@@ -165,26 +176,27 @@ export function createSessionCandidates(host: CandidatesHost) {
     candidates = { request: trimmed, items: [], running: true };
     host.notify();
 
-    const quick = trimmed === NEXT_STEP_SUGGEST_REQUEST;
+    const { mode, tools } = candidateTools(trimmed);
     let heading: { title: string; caption: string } | undefined;
-    const tools = editorAssistantTools();
     void runReply({
-      mode: quick ? 'quick-candidates' : 'candidates',
+      mode,
       client,
       model,
       system: SYSTEM_PROMPT,
       messages: [],
       request: buildTurnMessage(requestProject, sendRows, trimmed, undefined, host.sourceAccepted())
         .text,
-      tools: quick
-        ? tools.filter(
-            ({ operation }) => operation === 'chartType.choose' || operation === 'text.set',
-          )
-        : tools,
+      tools,
       project: builder.project,
       async apply(call) {
         const choice = await builder.apply(call);
-        if (!choice.ok || !quick || !heading || call.name !== 'chartType.choose') return choice;
+        if (
+          !choice.ok ||
+          mode !== 'quick-candidates' ||
+          !heading ||
+          call.name !== 'chartType.choose'
+        )
+          return choice;
         // start_candidate already checked both strings against the request's figures.
         for (const [key, text] of [
           ['title', heading.title],
@@ -285,8 +297,19 @@ export function createSessionCandidates(host: CandidatesHost) {
   }
 
   /** The first request a suggestion run would send for `request`. */
-  function preview(_request: string): SentPreview {
-    return { parts: [] };
+  function preview(request: string, withRows?: boolean): SentPreview {
+    const { mode, tools } = candidateTools(request.trim());
+    const editor = deps.commands.getState();
+    return buildSentPreview({
+      candidateMode: mode,
+      tools,
+      request,
+      nativeMessages: [],
+      connection: state.connection,
+      project: editor.history.present,
+      sourceAccepted: host.sourceAccepted(),
+      sendRows: editor.access !== 'viewer' && host.effectiveRows(withRows),
+    });
   }
 
   return {

@@ -3,10 +3,11 @@ import { useId, useState } from 'react';
 import { Button, Popover, Switch } from '../ui';
 import { AssistantAction } from './AssistantAction';
 import { REVISION_PRIVACY_COPY, ROWS_BLOCKED } from './assistant-copy';
-import type { RequestOperation } from './request-disclosure';
+import type { RequestDisclosure } from './request-disclosure';
 
 /** Shows the current row-sharing choice without adding controls under the request. */
 export function SentPopover({
+  disclosure,
   sendRows,
   sendImages,
   imageRestriction,
@@ -23,7 +24,7 @@ export function SentPopover({
   imageRestriction?: string;
   onImages?(on: boolean): void;
   rowRestriction?: string;
-  operation?: RequestOperation;
+  disclosure: RequestDisclosure;
   openData?: boolean;
   disabled: boolean;
   suggesting: boolean;
@@ -31,6 +32,9 @@ export function SentPopover({
   onPreview(): void;
 }) {
   const [open, setOpen] = useState(false);
+  const dataRequest = disclosure.operation === 'findData' || disclosure.operation === 'reviseData';
+  const editing = disclosure.operation === 'edit';
+  const rows = !dataRequest && sendRows && !rowRestriction;
   return (
     <Popover
       label="What is sent"
@@ -38,41 +42,50 @@ export function SentPopover({
       onOpenChange={setOpen}
       trigger={
         <AssistantAction
-          name={`What is sent: ${sendRows && !rowRestriction ? 'rows' : 'no rows'}${sendImages ? ', images' : ''}`}
-          tooltip={sendImages ? 'What is sent · Images on' : 'What is sent'}
+          name={`What is sent: ${rows ? 'rows' : 'no rows'}${editing && sendImages ? ', images' : ''}`}
+          tooltip={editing && sendImages ? 'What is sent · Images on' : 'What is sent'}
           icon="rows"
         />
       }
     >
       <div className="flex flex-col gap-3">
-        <Switch
-          label="Send rows for this chart"
-          value={sendRows && !rowRestriction}
-          onChange={onRows}
-          isDisabled={disabled || !!rowRestriction}
-        />
-        <p className="type-caption text-muted">
-          {rowRestriction === ROWS_BLOCKED
-            ? "This workspace doesn't send rows to the assistant."
-            : (rowRestriction ??
-              (sendRows
-                ? 'Rows are sent for this chart.'
-                : openData
-                  ? 'No current chart rows are sent.'
-                  : 'No rows are sent.'))}
-          {suggesting &&
-            !rowRestriction &&
-            ` A suggestion sends the column names and types${sendRows ? ' and rows' : ''}.`}
-        </p>
-        {onImages && (
-          <ImagePermission
-            value={!!sendImages}
-            blocked={imageRestriction}
-            disabled={disabled}
-            onChange={onImages}
-          />
+        <p className="type-body text-ink">{disclosure.summary}</p>
+        {dataRequest ? (
+          <p className="type-caption text-muted">
+            No current chart rows, chart images or chat history.
+          </p>
+        ) : (
+          <>
+            <Switch
+              label="Send rows for this chart"
+              value={rows}
+              onChange={onRows}
+              isDisabled={disabled || !!rowRestriction}
+            />
+            <p className="type-caption text-muted">
+              {rowRestriction === ROWS_BLOCKED
+                ? "This workspace doesn't send rows to the assistant."
+                : (rowRestriction ??
+                  (rows ? 'Rows are sent for this chart.' : 'Current chart rows: off.'))}
+            </p>
+            <p className="type-caption text-muted">
+              Chart settings, field names, types, ranges and up to 50 category values per field can
+              be sent even with rows off.
+              {suggesting && ' Suggest charts uses the same row setting.'}
+            </p>
+            {editing && onImages && (
+              <ImagePermission
+                value={!!sendImages}
+                blocked={imageRestriction}
+                disabled={disabled}
+                onChange={onImages}
+              />
+            )}
+            {editing && openData && (
+              <p className="type-caption text-muted">{REVISION_PRIVACY_COPY}</p>
+            )}
+          </>
         )}
-        {openData && <p className="type-caption text-muted">{REVISION_PRIVACY_COPY}</p>}
         <Button
           variant="text"
           onPress={() => {
