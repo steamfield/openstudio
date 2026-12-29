@@ -90,8 +90,17 @@ export function startReply(transcript: Transcript, id: string): Transcript {
  * An unknown ID leaves the entries unchanged.
  * @throws {Error} Never.
  */
-export function appendReplyText(transcript: Transcript, id: string, delta: string): Transcript {
-  return updateReply(transcript, id, (reply) => ({ ...reply, text: reply.text + delta }));
+export function appendReplyText(
+  transcript: Transcript,
+  id: string,
+  delta: string,
+  newParagraph = false,
+): Transcript {
+  if (!delta) return transcript;
+  return updateReply(transcript, id, (reply) => ({
+    ...reply,
+    text: reply.text + (newParagraph && reply.text.trim() ? '\n\n' : '') + delta,
+  }));
 }
 
 /**

@@ -8,6 +8,7 @@ import { Button, classes, Disclosure, Notice } from '../ui';
 import { UNEXPECTED_STOP_COPY } from './assistant-copy';
 import type { RetryOptions } from './assistant-session';
 import { ComparisonResult } from './ComparisonResult';
+import { ColorReview } from './ProposedEdit';
 import type { ProposedEdit } from './proposed-edit';
 import { ReplyActivity } from './ReplyActivity';
 import { ReplyChanges } from './ReplyChanges';
@@ -48,13 +49,11 @@ export interface ConversationProps {
 
 type AssistantEntry = Extract<TranscriptEntry, { role: 'assistant' }>;
 
-/** What happened to the reply's changes, for endings whose sentence doesn't already say. */
-function keptLine(entry: AssistantEntry, undoable: boolean): string | undefined {
-  if (entry.status !== 'failed' && entry.status !== 'providerError') return undefined;
-  if (!entry.changes.length) return 'Nothing was changed.';
-  return undoable
-    ? 'The changes above are kept as one step you can undo.'
-    : 'The changes above are kept.';
+function answerText(entry: AssistantEntry) {
+  if (entry.text.trim() || entry.status === 'running' || !entry.changes.length) return entry.text;
+  return entry.changes.length === 1
+    ? 'Changed 1 setting.'
+    : `Changed ${entry.changes.length} settings.`;
 }
 
 /** The ending's sentence, what was kept, the exact message and, when it may help, a retry. */
@@ -67,23 +66,21 @@ function EndingNotice({
   undoable: boolean;
   onRetry?: (options: RetryOptions) => void;
 }) {
-  if (!entry.error) return null;
+  if (!entry.error || entry.status === 'stopped') return null;
   // These endings carry a short title and body in the saved transcript's single error string.
   const split =
-    entry.status === 'stopped' || entry.status === 'limit' || entry.error === UNEXPECTED_STOP_COPY
+    entry.status === 'limit' || entry.error === UNEXPECTED_STOP_COPY
       ? entry.error.indexOf('. ')
       : -1;
   const title = split < 0 ? entry.error : entry.error.slice(0, split);
   const kept =
-    split < 0 || entry.error === UNEXPECTED_STOP_COPY
-      ? keptLine(entry, undoable)
-      : entry.error.slice(split + 2);
+    !entry.changes.length && ['limit', 'failed', 'providerError'].includes(entry.status)
+      ? 'Nothing was changed.'
+      : undefined;
   const tone =
-    entry.status === 'stopped'
-      ? 'info'
-      : entry.status === 'limit' || entry.status === 'refused' || entry.status === 'hostEnded'
-        ? 'warning'
-        : 'danger';
+    entry.status === 'limit' || entry.status === 'refused' || entry.status === 'hostEnded'
+      ? 'warning'
+      : 'danger';
   return (
     <Notice
       isLive={false}
@@ -117,7 +114,10 @@ const Entry = memo(function Entry({
   fresh,
   progress,
   activity,
-  onUndo,
+  onAction,
+  status,
+  proposedEdit,
+  onResolveEdit,
   onContinue,
   undoable,
   onRetry,
@@ -133,7 +133,10 @@ const Entry = memo(function Entry({
   fresh: boolean;
   progress?: string;
   activity?: Activity;
-  onUndo?: () => void;
+  onAction?: () => void;
+  status?: ReplyStatus;
+  proposedEdit?: ProposedEdit;
+  onResolveEdit?: ConversationProps['onResolveEdit'];
   onContinue?: () => void;
   undoable: boolean;
   rows: ConversationProps['rows'];
@@ -168,37 +171,46 @@ const Entry = memo(function Entry({
       aria-label="Assistant reply"
       className={classes('flex flex-col gap-2', fresh && 'fade-in')}
     >
-      {!comparison && <ReplyText text={entry.text} />}
-      {(comparison || entry.comparison) && (
-        <ComparisonResult comparison={comparison} local={entry.comparison === 'local'} />
-      )}
-      {entry.changes.length > 0 && (
-        <ReplyChanges
-          changes={entry.changes}
-          currentIndex={markedChange?.replyId === entry.id ? markedChange.changeIndex : undefined}
-          staleIndex={staleChange?.replyId === entry.id ? staleChange.changeIndex : undefined}
-          onChange={(index, change) => onChange(entry.id, index, change)}
-        />
-      )}
-      {entry.status === 'failed' && entry.needs === 'rows' ? (
-        <RowsNeeded
-          entry={entry}
-          rows={rows}
-          undoable={undoable}
-          onRetry={onRetry}
-          onKeepRowsOff={onKeepRowsOff}
-        />
-      ) : (
-        entry.status !== 'running' && (
-          <EndingNotice entry={entry} undoable={undoable} onRetry={onRetry} />
-        )
-      )}
+      <div
+        key={entry.status === 'running' ? 'stream' : 'answer'}
+        aria-live={entry.status === 'running' ? 'off' : undefined}
+        className="flex flex-col gap-2"
+      >
+        {!comparison && <ReplyText text={answerText(entry)} />}
+        {(comparison || entry.comparison) && (
+          <ComparisonResult comparison={comparison} local={entry.comparison === 'local'} />
+        )}
+        {entry.changes.length > 0 && (
+          <ReplyChanges
+            changes={entry.changes}
+            currentIndex={markedChange?.replyId === entry.id ? markedChange.changeIndex : undefined}
+            staleIndex={staleChange?.replyId === entry.id ? staleChange.changeIndex : undefined}
+            onChange={(index, change) => onChange(entry.id, index, change)}
+          />
+        )}
+        {proposedEdit ? (
+          <ColorReview edit={proposedEdit} resolve={onResolveEdit} />
+        ) : entry.status === 'failed' && entry.needs === 'rows' ? (
+          <RowsNeeded
+            entry={entry}
+            rows={rows}
+            undoable={undoable}
+            onRetry={onRetry}
+            onKeepRowsOff={onKeepRowsOff}
+          />
+        ) : (
+          entry.status !== 'running' && (
+            <EndingNotice entry={entry} undoable={undoable} onRetry={onRetry} />
+          )
+        )}
+        {status?.text && <p className="type-caption text-muted">{status.text}</p>}
+      </div>
       {entry.status === 'running' && (
         <ReplyActivity activity={activity} label={activity?.tool ?? progress ?? 'Thinking'} />
       )}
-      {(onUndo || onContinue) && (
+      {(onAction || onContinue) && (
         <div className="flex gap-2">
-          {onUndo && <Button onPress={onUndo}>Undo</Button>}
+          {onAction && <Button onPress={onAction}>{undoable ? 'Undo' : 'Redo'}</Button>}
           {onContinue && <Button onPress={onContinue}>Continue</Button>}
         </div>
       )}
@@ -211,6 +223,10 @@ export function Conversation({
   entries,
   comparisons,
   undoReplyId,
+  status,
+  proposedEdit,
+  onResolveEdit,
+  onRedo,
   continueReplyId,
   onUndo,
   onContinue,
@@ -255,7 +271,9 @@ export function Conversation({
         <div ref={bottom.contentRef} className="flex flex-col gap-4 p-3">
           {entries.map((entry) => {
             const settledLatest = !running && entry === latest && entry.role === 'assistant';
-            const undoable = settledLatest && entry.changes.length > 0 && entry.id === undoReplyId;
+            const current = status?.get(entry.id);
+            const undoable = !running && entry.id === undoReplyId;
+            const redoable = !running && onResolveEdit && current?.action === 'redo';
             return (
               <Entry
                 key={entry.id}
@@ -272,7 +290,12 @@ export function Conversation({
                 markedChange={markedChange}
                 staleChange={staleChange}
                 undoable={undoable}
-                onUndo={undoable ? () => onUndo(entry.id) : undefined}
+                status={current}
+                proposedEdit={entry.id === proposedEdit?.replyId ? proposedEdit : undefined}
+                onResolveEdit={onResolveEdit}
+                onAction={
+                  undoable ? () => onUndo(entry.id) : redoable ? () => onRedo(entry.id) : undefined
+                }
                 onContinue={settledLatest && entry.id === continueReplyId ? onContinue : undefined}
                 rows={rows}
                 onKeepRowsOff={onKeepRowsOff}

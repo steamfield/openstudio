@@ -14,6 +14,7 @@ import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import type { AcceptedPublicSource } from '@openstudio/core/opendata/accepted-source';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
+import { refusalMessage } from './adapters/openai-chat-message';
 import { comparisonReply, deliverComparison } from './compare-tool';
 import { isImageInputRefusal } from './image-refusal';
 import {
@@ -67,11 +68,12 @@ export interface HostTool {
 
 /** Outcome returned by the caller's operation runner for one chart edit tool call. */
 export type ApplyOutcome =
-  { ok: true; label: string; notice?: string; ref?: string } | { ok: false; message: string };
+  | { ok: true; label: string; notice?: string; ref?: string }
+  | Extract<HostToolOutcome, { ok: false }>;
 
 /** Incremental event emitted to the UI or runner while a reply is in progress. */
 export type ReplyEvent =
-  | { type: 'text'; delta: string }
+  | { type: 'text'; delta: string; newParagraph?: boolean }
   /** Replaces any speculative text streamed for this reply. */
   | { type: 'comparison'; comparison: Comparison; local: boolean }
   | { type: 'change'; change: ReplyChange }
@@ -84,7 +86,7 @@ export type ReplyEvent =
 export type ReplyEnding =
   | { kind: 'done' }
   | { kind: 'stopped' }
-  | { kind: 'refused' }
+  | { kind: 'refused'; detail?: string }
   | { kind: 'failed'; operation: string; message: string; code?: 'rowsWithheld' }
   | { kind: 'limit'; which: 'toolCalls' | 'turns' | 'maxTokens' }
   | { kind: 'providerError'; error: ProviderError }
@@ -184,7 +186,7 @@ export const SYSTEM_PROMPT: string = [
   'For a dense line already in the worksheet, preview a downsample transform with compute_rows and save it with recipe.derive. Use about 250–500 points per series, set x and y, and groupby the series field. Keep the source for exact calculations.',
   'When the author asks for title, description, note, or alt-text ideas instead of a direct edit, call suggest_text with up to three options.',
   'When no tool can do what the author asks (publishing, sharing, saving or exporting, for example), say so and make no changes.',
-  'Keep replies concise, report what changed, and explain clearly when a request cannot be fulfilled with the available tools.',
+  'Use editor labels in replies. Omit tool names and arguments. Briefly say what changed and what remains unfinished.',
 ].join('\n\n');
 
 /** Appended to the system prompt in candidates mode, where the model drafts charts instead of editing. */
@@ -474,7 +476,10 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
 
     const { done, toolCalls } = streamed;
     if (done.stop === 'maxTokens') return halt({ kind: 'limit', which: 'maxTokens' });
-    if (done.stop === 'refusal') return halt({ kind: 'refused' });
+    if (done.stop === 'refusal') {
+      const detail = refusalMessage(done.native.message);
+      return halt({ kind: 'refused', ...(detail && { detail }) });
+    }
 
     // Transfer the request before running any chart tools. The isolated search owns its
     // SQL, preview rows and credentials. Only the handoff stays in the edit conversation.
@@ -493,7 +498,7 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
         )
           ? 'I’ll check OpenData for a revised table.'
           : 'I’ll check OpenData first. I haven’t applied the other chart edits.';
-        options.onEvent({ type: 'text', delta: note });
+        options.onEvent({ type: 'text', delta: note, newParagraph: true });
         conversation.push(options.client.assistantMessage(note));
         return {
           ending: { kind: 'done' },
