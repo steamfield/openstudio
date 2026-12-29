@@ -1,6 +1,6 @@
 /** Calendar values shared by query constraints and visible row observations. */
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
-import { fieldType } from '../document';
+import { type FieldType, fieldType } from '../document';
 import { readDate } from '../reading/dates';
 import type { Coverage, PeriodFact } from './source-facts';
 
@@ -18,6 +18,20 @@ export function calendar(value: unknown): string | null {
   return readDate(text, 'YYYY') ?? readDate(text, 'YYYY-MM') ?? readDate(text, 'ISO');
 }
 
+/** A numeric Time may be a duration. Only calendar values make it a period. */
+export function columnYears(rows: DataRow[], field: string, type: FieldType) {
+  if (type !== 'date' && !timeField(field)) return;
+  const years = new Set<string>();
+  for (const row of rows) {
+    const value = row[field];
+    if (value == null || value === '') continue;
+    const date = calendar(value);
+    if (!date) return type === 'number' ? undefined : 'ambiguous';
+    years.add(date.slice(0, 4));
+  }
+  return years.size ? years : undefined;
+}
+
 /** A visible column can establish years only when every nonempty cell is valid. */
 export function observedPeriod(
   rows: DataRow[],
@@ -26,18 +40,11 @@ export function observedPeriod(
 ): PeriodFact {
   let observed: PeriodFact = { kind: 'unavailable', reason: 'notStated' };
   for (const field of new Set(rows.flatMap(Object.keys))) {
-    if (withheld.has(field) || (!timeField(field) && fieldType(rows, field, fields) !== 'date'))
-      continue;
-    const years = new Set<string>();
-    for (const row of rows) {
-      const value = row[field];
-      if (value == null || value === '') continue;
-      const date = calendar(value);
-      if (!date) return { kind: 'unavailable', reason: 'ambiguous' };
-      years.add(date.slice(0, 4));
-    }
-    if (!years.size) continue;
-    if (observed.kind !== 'unavailable') return { kind: 'unavailable', reason: 'ambiguous' };
+    if (withheld.has(field)) continue;
+    const years = columnYears(rows, field, fieldType(rows, field, fields));
+    if (!years) continue;
+    if (years === 'ambiguous' || observed.kind !== 'unavailable')
+      return { kind: 'unavailable', reason: 'ambiguous' };
     observed = { kind: 'verified', field, coverage: { kind: 'values', values: [...years].sort() } };
   }
   return observed;

@@ -155,3 +155,19 @@ it('allows the mapped symbol size year but not an unmapped numeric point column'
   expect(checkFigures('Sales in 2024', { project, computed: [] })).toEqual({ ok: true });
   expect(checkFigures('Sales in 2023', { project, computed: [] })).toEqual(refusal('2023'));
 });
+
+it('uses elapsed time as a measure alongside the calendar year', () => {
+  const project = newProject(tableSpec([{ Runner: 'A', Time: 12.4, Year: 2024 }]));
+  const source = { project, computed: [] };
+  expect(checkFigures('A ran 12.4 seconds', source)).toEqual({ ok: true });
+  expect(checkFigures('Results in 2024', source)).toEqual({ ok: true });
+  expect(checkFigures('A ran 2024 seconds', source)).toEqual(refusal('2024'));
+});
+
+it('checks four-digit quantities against the data in calendar positions', () => {
+  const project = newProject(tableSpec([{ Team: 'A', Stores: 2000, Season: 2023, Wins: 5 }]));
+  const source = { project, computed: [] };
+  for (const text of ['A opened in 2000 stores', 'Wins in 2023', 'Wins, 2023'])
+    expect(checkFigures(text, source), text).toEqual({ ok: true });
+  expect(checkFigures('Wins from 2023 to 2025', source)).toEqual(refusal('2025'));
+});

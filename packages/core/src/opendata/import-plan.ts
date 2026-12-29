@@ -76,9 +76,16 @@ function preview(
     if (!applied.ok) {
       if (applied.reason === 'unexpected') throw applied.cause;
       if (applied.cause instanceof SocialLossError) {
-        const resets = socialResets(applied.cause.losses).map(
-          ({ input }) => ({ name: 'social.reset', input: readResetInput(input) }) as const,
-        );
+        const resets = socialResets(applied.cause.losses)
+          .map(({ input }) => ({ name: 'social.reset', input: readResetInput(input) }) as const)
+          .filter(
+            (reset) =>
+              !calls.some(
+                (planned) =>
+                  planned.name === 'social.reset' && sameJson(planned.input, reset.input),
+              ),
+          );
+        if (!resets.length) return { refusal: applied.message };
         return preview(project, [...resets, ...calls], context);
       }
       // The operation's suggested summaries can misrepresent medians across years.

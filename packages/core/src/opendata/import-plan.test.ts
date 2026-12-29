@@ -351,3 +351,38 @@ it('flags a date present in another group inside the span of the line', () => {
     ],
   });
 });
+
+it('plots elapsed time against years and reports table settings lost only on conversion', () => {
+  const call = proposal([
+    ['Runner', 'Time', 'Year'],
+    ['A', 35, 2023],
+    ['A', 41, 2024],
+  ]);
+  const project = applied(pending, [
+    call,
+    { name: 'table.setTotalRow', input: { show: true } },
+    { name: 'table.setSort', input: { column: 'Time', direction: 'desc' } },
+  ]);
+  const assignment = { labels: ['Year'], values: ['Time'], groupBy: ['Runner'] };
+  expect(review(project, call, true)).toEqual({
+    options: [
+      {
+        ...direct(call),
+        keeps: ['Keeps the title', 'Keeps the total row', 'Keeps the sort by Time'],
+      },
+      {
+        route: 'line',
+        calls: [table, call, { name: 'chartType.choose', input: { type: 'line', assignment } }],
+        keeps: ['Keeps the title'],
+        changes: [
+          'Adds series colors',
+          'Adds axes',
+          'Removes the total row',
+          'Removes the sort by Time',
+        ],
+        removes: true,
+        notices: [],
+      },
+    ],
+  });
+});

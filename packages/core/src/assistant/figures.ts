@@ -221,7 +221,7 @@ export function checkFigures(text: string, source: FigureSource, draft?: DraftFi
     ...computed.flatMap((table) => computedColumns(table, prepared, excluded)),
   ];
   for (const figure of figures) {
-    if (figure === checked.unsupported || !columns.some((column) => supports(figure, column)))
+    if (!columns.some((column) => supports(figure, column)))
       return {
         ok: false,
         figure,
