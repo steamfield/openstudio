@@ -1,0 +1,87 @@
+# Plan: Safer OpenStudio editing and clearer chart handoffs
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
+Started: 2026-12-28. Timebox: none. Landing branch: deliver/qa-repairs.
+Gate: `timeout 3600 rr gate`. Filtered tests: `timeout 1200 rr test <path>` or `timeout 1200 rr test-server <path>`. Typecheck: `timeout 1200 rr check`.
+Runner: rr. Run the full gate once at completion per AGENTS.md.
+Worktree setup: `bun install --frozen-lockfile`.
+
+## Spec
+
+Address the browser and MCP QA reports from December 28. Protect in-progress work when a person and agent share a chart. Explain what a first preview, import, export and agent read actually contain. Keep file formats, library storage, and operation ownership unchanged.
+
+Assumptions: Use the browser's standard unsaved-changes dialog during a pending save. Preserve existing chart choices and publication policy. Keep imports additive and warn before committing a ZIP import into a populated library. No live deployment or configuration changes. The current code already guards human decisions and supports grouped assignments at creation. Verify those rather than duplicating older Docker fixes.
+Error model: refuse ambiguous writes, keep the user's draft available, retain existing typed failures. Never disclose tokens or private rows. Use existing notices, dialogs and operation paths.
+
+## Contracts (scaffold commit)
+
+Existing feature boundaries only. No shared interfaces to change. Independent browser regressions use renderStudio. Each lane owns its feature tests to extend alongside the current cases per .claude/rules/testing.md. Entry points and test cases below. For every changed case, run alone, show red before green and state the product mutation caught. Use rr, with timeouts. Read AGENTS.md, .claude/rules/testing.md, docs/test-map.md, DESIGN.md, ce:writing-tests and applicable references.
+
+## Phases
+
+### Phase 1: Protect edits and clarify what crosses chart boundaries
+
+Demo: Run local mode with a chart, change source rows over MCP during typing, refresh during Saving, inspect a comparison, download a chart, and reimport a backup.
+
+Inline work and test cases:
+- apps/web/src/editor/autosave.ts, EditorNotice.tsx, state/overlayReducers.ts, charts/chart-session.ts and existing save/conflict tests. Owner beforeunload guards unsaved and in-flight work, clears after save, leaves viewer and clean loads alone. Preserve pagehide and route flushing. Explain both whole-version consequences, distinguish another conflict on retry by revision or clear message. Ensure the revision approved for overwrite is the one displayed. Leave the OpenData redirect covered like any external navigation. No merge algorithm.
+- apps/api/src/mcp/publication-summary.ts and map-boundary-loading tests. Describe unattached geography as an unchecked embed, point to Publish, avoid claiming unavailable for configured downloads. Never load geography during read. Keep actual blocked states distinct.
+- apps/api/src/accounts/guard.ts and account tests. Missing or revoked MCP agent credential gets a safe agent-token remedy with unchanged 401 and code, leaving browser sign-in errors and authentication decisions unchanged.
+- Check current human edit approvals and wide grouped creation. Exercise both RFC examples through local MCP. No server deploy.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/web/src/steps/data/DataGrid.tsx, apps/web/src/steps/data/grid/, apps/web/src/steps/data/grid.browser.test.tsx, apps/web/src/steps/data/cell-errors.browser.test.tsx, apps/web/src/steps/data/DataStep.tsx, apps/web/src/editor/live-grid.browser.test.tsx | editor/autosave.ts | grid and live changes | opus | pending | | An outside change cannot retarget a draft |
+| b | M | apps/web/src/library/ImportProjects.tsx, apps/web/src/library/BackupStrip.tsx, apps/web/src/library/LibraryScreen.tsx, apps/web/src/library/useLibraryBackup.ts, apps/web/src/library/backup.test-support.tsx, apps/web/src/library/backup-projects.browser.test.tsx, apps/web/src/library/backup-themes.browser.test.tsx, e2e/backup.spec.ts, e2e/support/backup.ts, e2e/social-sizes.spec.ts, e2e/theme-files.spec.ts, apps/site/src/demo/editor-look/DatasetDetail.tsx, apps/site/src/demo/editor-look/DatasetDetail.browser.test.tsx, apps/web/src/opendata/, apps/web/src/library/FindDataScreen.browser.test.tsx, apps/web/src/library/NewChartScreen.browser.test.tsx | charts/import-projects.ts | library and public data | opus | pending | | Copies and waiting drafts are explicit |
+| c | M | apps/web/src/editor/DocumentMenu.tsx, apps/web/src/editor/document-menu.browser.test.tsx, apps/web/src/editor/commands/commands.ts, apps/web/src/editor/editor-notice.browser.test.tsx, apps/web/src/editor/notice-tone.browser.test.tsx, apps/web/src/test/data-step.ts, apps/web/src/library/library-download.ts, apps/web/src/library/LibraryScreen.browser.test.tsx, apps/web/src/charts/project-filename.ts, apps/web/src/charts/project-filename.test.ts, apps/web/src/steps/publish/ImageSection.tsx, apps/web/src/steps/publish/ImageSection.browser.test.tsx, apps/web/src/steps/publish/ImageSectionMeasurement.browser.test.tsx, apps/web/src/steps/data/DataToolbar.tsx, apps/web/src/steps/data/columns.browser.test.tsx | editor/commands/image-export.ts | downloads and rename | opus | pending | | Names, CSV scope and SVG size are clear |
+| d | M | apps/web/src/steps/visualize/, apps/web/src/editor/canvas/ | chart-type/ValuesPicker.tsx | first preview | opus | pending | | Authors see the plotted value and comparison route |
+
+#### Lane a brief
+
+Goal and interface: Keep DataGrid's local draft bound to the original observation. Use its GridEditing context and the existing warning notice. Do not change operations.
+Entry points: typed, Enter, double-click, commit, blur, invalid input, read as text, Escape, remount, re-render after an external project change.
+Behavior and test cases: while editing Jan Bus, replace data in reverse order externally. Pressing Enter or blurring cannot commit to May. Renaming the active column or dropping the row must not silently lose the text. Require the same index, row ID, original row values and column identity to continue (IDs can change on replace). Keep typed text in a grid warning or existing command warning on invalidation, even for an empty grid. Avoid suggesting the old index. Conflict actions render independently via saveStatus. Cover concurrent notices. Guard a dirty, focused cell via beforeunload during editing in the grid itself. Preserve editing across unrelated note changes and ordinary valid edits. Never resubmit a stale rejected draft. Suppress no genuine validation errors.
+Mutations: using only row index and key, losing the draft on unmount, or dropping every draft on unrelated updates must fail. Exercise real external writes per live-change tests.
+Done when: filtered grid and live tests and rr check pass.
+
+#### Lane b brief
+
+Goal and interface: Explain additive restores and dataset drafts before committing. Preserve importFiles and DatasetDetail onUse behavior.
+Entry points: ImportProjects file trigger through LibraryScreen, bulk ZIP selections, new chart, library and in-chart dataset details.
+Behavior and test cases: for a ZIP into a populated library warn that charts and projects are added as copies even on repeat. Allow cancel before writes and explicit continuation. Use actual chart/project inventory independent of active filter, including examples, trash and archived projects. Treat unknown inventory conservatively. Confirm a mixed selection once. Describe charts and projects as copies and identical themes as skipped. Empty library and ordinary JSON imports keep working. Use "Import copies" to proceed. Update existing ZIP round trips to choose it where needed. Use existing dialog patterns. State plainly next to Use this dataset that it creates an empty draft, what setup retrieves rows and how to paste without connecting. Keep the label, update the site lookalike and its copy test too. Respect pending and error paths.
+Invalid inputs: leave existing malformed file, refusal and disabled paths intact. Never bypass limits.
+Mutations: writing before confirmation, silent repeated import, and implying immediate data must fail.
+Done when: filtered backup and dataset tests plus rr check pass.
+
+#### Lane c brief
+
+Goal and interface: Improve document naming and download descriptions using existing rename, project serialization and filename conventions.
+Entry points: DocumentMenu name Enter commits and closes once, preserving Escape, blur, IME and viewer semantics. Normal document and library project downloads use sanitized title.studio.json with safe fallback. Preserve emergency recovery and raw exports. DataToolbar explains Published data as CSV excludes internal row IDs without changing output. Publish size label rounds fractional SVG values sensibly without changing SVG bytes or raster math.
+Behavior and test cases: Enter persists, Escape discards, title with punctuation yields a usable filename, both download entry points agree, working and clean CSV choices are distinct, fractional SVG labels are bounded. Update owned tests for intentional label or filename changes. Report other callers.
+Invalid inputs: empty titles use existing fallback, unchanged failures stay visible.
+Mutations: ignoring Enter, hardcoded normal filename, raw fractional display and missing CSV hint must fail.
+Done when: relevant document, library, data and image tests plus rr check pass.
+
+#### Lane d brief
+
+Goal and interface: Explain a default single-measure preview and expose the existing comparison path from Refine. Use current assignment and ValuesPicker eligibility, without changing saved charts, defaults or exports.
+Entry points: Visualize via header and existing inspector routes, Refine for bars and columns, changing fields, chart types and series. Reuse the comparison control for two measures with the label "Showing 2023" for the 2023 fixture. No overlays in the exported visualization.
+Behavior and test cases: with Month, Bus, Rail identify Bus and surface a route to compare Rail. After comparison show both and remove stale hint. More than two numeric columns must not silently pick the wrong pair. Single-measure, hidden or ineligible columns do not show a misleading prompt. Keep viewer protection.
+Mutations: always recommending comparison or omitting active value must fail.
+Done when: filtered visualization tests plus rr check pass.
+
+## Log
+
+Base e7895251. Both reports are in the user's Downloads directory. Docker 0bffab50 predates local fixes for explicit title acceptance, assignment and the operation index.
+
+Critique decisions:
+1-2. Accept conservative identity, recoverable warning and dirty-input protection. saveStatus renders both conflict actions independently even if a command warning appears.
+3-6. Expand ownership, pin revision, distinguish configured themes and clarify what the already-mentioned draft lacks. Include pending edits on external navigation.
+7. Keep one phase. Each change shares only existing interfaces and smaller copy changes fit the capability that owns the surface. Demo also covers rename, CSV, SVG, public data setup, token refusal and reading a map.
+8. Keep token copy inline. No change to auth policy, wire status or code. Require the final reviewer to check it specifically.
+Repo rules put feature regressions alongside existing cases in their own files. Protect the new scaffold assertions. Add more cases before implementation in each lane, red first.
+
+## Follow-ups
+
+Deploying a new Docker image is outside this change.

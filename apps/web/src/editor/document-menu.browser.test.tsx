@@ -25,6 +25,17 @@ test('closing the menu with its trigger renames the chart and Undo restores it',
   await expect.element(preview.getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
 });
 
+test('Enter commits the name and closes the document menu in one undo step', async () => {
+  const studio = await renderStudio();
+  const menu = await typeDocumentName(studio, 'Revenue leaders');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(menu).not.toBeInTheDocument();
+  const trigger = documentTrigger(studio);
+  await expect.element(trigger).toHaveAccessibleName('Revenue leaders, document menu');
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(trigger).toHaveAccessibleName(`${SAMPLE_TITLE}, document menu`);
+});
+
 test('pressing outside the document menu commits the name', async () => {
   const studio = await renderStudio();
   const menu = await typeDocumentName(studio, 'Revenue leaders');

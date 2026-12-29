@@ -327,9 +327,16 @@ test('Back up all carries project filing, and importing the backup files the cop
     assignments: { [entry]: schools.id },
   });
 
-  await uploadProjects(studio, [
-    new File([bytes.slice()], downloads[0].name, { type: 'application/zip' }),
-  ]);
+  const backup = new File([bytes.slice()], downloads[0].name, { type: 'application/zip' });
+  await uploadProjects(studio, [backup]);
+  const confirm = studio.getByRole('button', { name: 'Import copies', exact: true });
+  await expect.element(confirm).toBeVisible();
+  await studio.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect.element(confirm).not.toBeInTheDocument();
+  expect((await store.list()).map(({ id }) => id)).toEqual([sample]);
+  expect((await store.projects.list()).map(({ id }) => id)).toEqual([schools.id]);
+  await uploadProjects(studio, [backup]);
+  await confirm.click();
   await expect
     .element(justImported(studio).getByText('Just imported 1 chart', { exact: true }))
     .toBeVisible();

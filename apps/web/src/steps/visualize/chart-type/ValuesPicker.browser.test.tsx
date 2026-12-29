@@ -23,6 +23,24 @@ function stateBars(studio: Studio) {
     .sort();
 }
 
+test('Refine names the plotted value and offers the other year for comparison', async () => {
+  const studio = await renderStudio();
+  await importData(studio, states);
+  await goToTab(studio, 'Refine');
+  const single = studio.getByText('Showing 2023', { exact: true });
+  await expect.element(single).toBeVisible();
+  await studio.getByRole('button', { name: compare, exact: true }).click();
+  await expect
+    .poll(() => stateBars(studio))
+    .toEqual([
+      'Maryland, 2023: 98.5k',
+      'Maryland, 2024: 101.7k',
+      'Utah, 2023: 91.8k',
+      'Utah, 2024: 93.4k',
+    ]);
+  await expect.element(single).not.toBeInTheDocument();
+});
+
 test('comparing two years draws both values by State and Undo restores the chosen Bar value', async () => {
   const studio = await renderStudio();
   await importData(studio, states);
