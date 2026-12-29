@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phases 1 to 5 built and reviewed (gate: 18,622 passed). Build `8e68c4cd` is on staging, where an Astra agent is testing the flows by hand. The merge to main follows.
+Progress: phases 1 to 5 built and reviewed. An Astra agent tested build `8e68c4cd` by hand on staging and found two release blockers and six smaller problems, all fixed. The gate, a second staging test and the merge to main follow.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -368,6 +368,12 @@ Lane a shares no file with lane 4/a, so it starts before the phase 4 gate. Lane 
 - Final review, four reviewers by area: 12 blockers and 15 follow-ups. No path sent rows or images without permission. Three Astra lanes fixed every blocker and most follow-ups. Compare values no longer shows rounding noise, finds ties between rows of any size and compares a single series. School years and fiscal years count as names. Filtering a symbol map keeps sharing on. Applying a paused color change completes the saved request. Retry and Edit request keep their limits after a reload. A renewed session can type and connect again. A damaged optional field no longer costs the conversation.
 - The phase 5 gate failed once on `e2e/social-sizes.spec.ts`. The page was still drawing the size's preview on a loaded `m1-mini`, so Download PNG was rightly disabled. That wait covers an image render and now uses `RENDERED_DOWNLOAD`.
 - Fix review: every fix confirmed, one regression found and fixed. While the server couldn't confirm a session, a draft lost its Publish checks.
+- Manual QA on staging, build `8e68c4cd`, in Chrome with DeepSeek: 9 of the 21 findings fixed, 10 partly fixed, 2 untested (C1 and C2 need fresh OpenData consent). No unauthorized sharing seen. Fixed since:
+  - A highlight on a chart colored by value repainted the chart before approval, kept the bar blue and split its undo. The highlight now takes a color and replaces the value colors itself, removing value colors always waits for Apply, and Apply extends the reply's own undo step.
+  - With rows off, a question about one row ended with the model suggesting the author type the value. An unresolved row refusal now ends the reply with the one-time sharing offer and hides that advice.
+  - One-letter searches, SQL and suggestion titles trace to the unanchored `\S` pattern in the tool schemas, which constrained decoding reads as the whole string. Every tool pattern is now anchored and a test keeps it so.
+  - The figure check reads “QA2”, “CO2” and “G20” as names. Listing every change also states the largest gain and decline. A reworded follow-up after an import carries the saved request. A stopped reply offers Edit request and Try again.
+  - Left as they are: undoing an import returns to the earlier source, whose sharing choice was off, and Chrome's accessibility snapshot can hold an old placeholder until reload.
 
 ## Follow-ups
 
