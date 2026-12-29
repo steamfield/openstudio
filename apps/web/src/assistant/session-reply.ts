@@ -74,6 +74,7 @@ interface ReplyTurn {
   request: string;
   author: string;
   cohort?: FixedCohort;
+  trend?: true;
   shareOnce: boolean;
   sendRows: boolean;
   beforeProject: StudioProject;
@@ -384,6 +385,7 @@ export function createSessionReply(host: ReplyHost) {
         request: userMessageText,
         author: trimmed,
         cohort: context?.cohort,
+        trend: context?.trend,
         shareOnce,
         sendRows,
         beforeProject: beforeReplyProject,
@@ -540,12 +542,13 @@ export function createSessionReply(host: ReplyHost) {
         },
       )
       .finally(() => {
+        const { cohort, trend } = turn;
         host.replyFinished(
           turn.reply.id,
           turn.recordVersion,
           interrupted() || !dataQuestion
             ? undefined
-            : { question: dataQuestion, brief: [turn.author], cohort: turn.cohort },
+            : { question: dataQuestion, brief: [turn.author], cohort, trend },
         );
       });
   }

@@ -494,11 +494,11 @@ it('a revision missing a mapped column explains the refusal and keeps the origin
     reason: 'Map the replacement fields: Rent.',
     options: [],
     scope: [
-      '9 states now, 1 in this result.',
-      '9 rows now, 1 in this result.',
-      'No dates now, 2024 in this result.',
-      'Measure changed from Rent to none.',
-      'Units not reported.',
+      { kind: 'groups', text: '9 states now, 1 in this result.' },
+      { kind: 'rows', text: '9 rows now, 1 in this result.' },
+      { kind: 'dates', text: 'No dates now, 2024 in this result.' },
+      { kind: 'measure', text: 'Measure changed from Rent to none.', changed: true },
+      { kind: 'units', text: 'Units not reported.' },
     ],
   });
   expect(editor.commandDeps.getState().history).toEqual(before);

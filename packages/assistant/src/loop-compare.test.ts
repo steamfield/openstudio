@@ -316,3 +316,33 @@ it('bounds a wide tie in both mixed evidence and later message history', async (
     s.client.assistantMessage(`Region from 2023 to 2024. ${conclusion}`),
   ]);
 });
+
+it('accepts an omitted label for one time series', async () => {
+  const chart = newProject(
+    tableSpec([
+      { Year: 2023, Sales: 125 },
+      { Year: 2024, Sales: 100 },
+    ]),
+  );
+  const request = call('c', 'compare_values', {
+    shape: 'long',
+    time: 'Year',
+    value: 'Sales',
+    start: '2023',
+    end: '2024',
+    ranking: 'all',
+    measure: 'percent',
+  });
+  const s = setup([[request, done(1, 'toolCalls')], [done(2)]], undefined, chart);
+  expect(await runReply(s.options)).toEqual({
+    ending: { kind: 'done' },
+    changes: [],
+    messages: [
+      ...history,
+      user,
+      s.client.assistantMessage(
+        'Sales (Year) from 2023 to 2024. Sales fell from 125 to 100, −20%.',
+      ),
+    ],
+  });
+});

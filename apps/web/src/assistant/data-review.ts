@@ -4,6 +4,7 @@ import { isAttachedCopy, withoutBundledGeometry } from '@openstudio/core/geograp
 import type { ImportOption, ImportPlan } from '@openstudio/core/opendata/import-plan';
 import type { StudioProject } from '@openstudio/core/project';
 import type { Connection, OrganizationView } from './assistant-session';
+import type { ScopeNote } from './cohort';
 import { reviewCopy } from './data-review-copy';
 import { type PeriodReview, reviewPeriods } from './import-handoff';
 
@@ -21,7 +22,7 @@ export interface DataReview {
   options: ReviewedOption[];
   recheck?: boolean;
   /** How the result's groups, dates, rows and units differ from the chart. */
-  scope?: string[];
+  scope?: ScopeNote[];
   /** The result dropped or added groups the author chose to keep. */
   changedCohort?: true;
 }

@@ -115,6 +115,13 @@ export function cohortProblem(
     return `This result does not keep the same ${names.length} ${noun}.`;
 }
 
+/** A review fact and whether to emphasize a changed grouping, measure or unit. */
+export interface ScopeNote {
+  kind: 'groups' | 'rows' | 'dates' | 'measure' | 'units' | 'gap';
+  text: string;
+  changed?: true;
+}
+
 type Coverage = ReturnType<typeof observations>;
 
 function dates({ periods }: Coverage) {
@@ -166,12 +173,20 @@ function measureNotes(
   imported: ImportedData,
   current?: string,
   next?: string,
-) {
-  const label = current && fieldLabel(current, project.spec.fields?.[current]?.label);
-  const measure =
-    current === next
-      ? `Measure: ${label}.`
-      : `Measure changed from ${current ?? 'none'} to ${next ?? 'none'}.`;
+): ScopeNote[] {
+  const notes: ScopeNote[] = [];
+  if (current && current === next) {
+    notes.push({
+      kind: 'measure',
+      text: fieldLabel(current, project.spec.fields?.[current]?.label),
+    });
+  } else if (current || next) {
+    notes.push({
+      kind: 'measure',
+      text: `Measure changed from ${current ?? 'none'} to ${next ?? 'none'}.`,
+      changed: true,
+    });
+  }
   const metadata =
     current && (project.spec.fields?.[current]?.unit ?? project.sourceFields?.[current]?.unit);
   const before =
@@ -183,12 +198,14 @@ function measureNotes(
         ? `Units: ${before}.`
         : `Units changed from ${before} to ${after}.`
       : 'Units not reported.';
-  return [
-    ...(current || next ? [measure] : []),
-    ...(before && !after ? [`Current units: ${before}.`] : []),
-    ...(after && !before ? [`Result units: ${after}.`] : []),
-    units,
-  ];
+  if (before && !after) notes.push({ kind: 'units', text: `Current units: ${before}.` });
+  if (after && !before) notes.push({ kind: 'units', text: `Result units: ${after}.` });
+  notes.push({
+    kind: 'units',
+    text: units,
+    ...(before && after && before !== after && { changed: true }),
+  });
+  return notes;
 }
 
 function count(n: number, plural: string) {
@@ -196,33 +213,46 @@ function count(n: number, plural: string) {
 }
 
 /** Compares the scope of a replacement with the current chart, ahead of the preview. */
-export function scopeNotes(project: StudioProject, imported: ImportedData): string[] {
+export function scopeNotes(project: StudioProject, imported: ImportedData): ScopeNote[] {
   if (isPendingData(project)) return [];
   const fields = chartFields(project, 'revision');
   const next = exampleFields(imported.fields, fields);
   const current = observations(project.spec.data, fields);
   const proposed = observations(imported.rows, next);
-  const notes: string[] = [];
+  const notes: ScopeNote[] = [];
   if (fields.group && fields.group === next.group) {
     const noun = groupNoun(fields.group);
-    notes.push(`${count(current.series.size, noun)} now, ${proposed.series.size} in this result.`);
+    notes.push({
+      kind: 'groups',
+      text: `${count(current.series.size, noun)} now, ${proposed.series.size} in this result.`,
+    });
     if (
       current.series.size === proposed.series.size &&
       [...current.series.keys()].some((name) => !proposed.series.has(name))
     )
-      notes.push('The group names changed.');
+      notes.push({ kind: 'groups', text: 'The group names changed.' });
   } else if (fields.group || next.group) {
-    notes.push(`Grouping changed from ${fields.group ?? 'none'} to ${next.group ?? 'none'}.`);
+    notes.push({
+      kind: 'groups',
+      text: `Grouping changed from ${fields.group ?? 'none'} to ${next.group ?? 'none'}.`,
+      changed: true,
+    });
   }
-  notes.push(
-    `${count(project.spec.data.length, 'rows')} now, ${imported.rows.length} in this result.`,
-  );
+  notes.push({
+    kind: 'rows',
+    text: `${count(project.spec.data.length, 'rows')} now, ${imported.rows.length} in this result.`,
+  });
   if (fields.time || next.time)
-    notes.push(`${dates(current)} now, ${dates(proposed)} in this result.`);
+    notes.push({
+      kind: 'dates',
+      text: `${dates(current)} now, ${dates(proposed)} in this result.`,
+    });
   return [
     ...notes,
     ...measureNotes(project, imported, fields.measure, next.measure),
-    ...gapNotes(current, 'now').map((note) => `Current chart: ${note}`),
-    ...gapNotes(proposed, 'in this result'),
+    ...gapNotes(current, 'now').map(
+      (note): ScopeNote => ({ kind: 'gap', text: `Current chart: ${note}` }),
+    ),
+    ...gapNotes(proposed, 'in this result').map((text): ScopeNote => ({ kind: 'gap', text })),
   ];
 }

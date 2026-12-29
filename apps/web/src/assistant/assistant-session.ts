@@ -192,6 +192,7 @@ export interface SendContext {
   continuation?: { rows: number; columns: number };
   /** Groups to keep if this request leads to a data change. */
   cohort?: FixedCohort;
+  trend?: true;
 }
 
 /** A retry can undo the previous edits or share the current rows once. */

@@ -26,7 +26,7 @@ export function ComparisonResult({ comparison, local }: ComparisonResultProps) {
           <thead className="border-b border-line-strong type-body-strong">
             <tr>
               <th scope="col" className="text-left">
-                {input.label}
+                {input.label ?? 'Measure'}
               </th>
               <th scope="col" className="px-3">
                 Absolute

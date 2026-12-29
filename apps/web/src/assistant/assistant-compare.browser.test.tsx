@@ -355,3 +355,35 @@ it('a failed local comparison offers no model request to edit', async () => {
     .not.toBeInTheDocument();
   expect(bodies).toEqual([]);
 });
+
+it('defaults to a single series for a date and one measure', async () => {
+  const { bodies } = stubCustomModel([]);
+  const project = newProject(
+    tableSpec([
+      { Date: '2020-02-01', unemployment_rate: 3.5 },
+      { Date: '2020-04-01', unemployment_rate: 14.8 },
+    ]),
+  );
+  const studio = await renderStudio({ project });
+  await connectEndpoint(studio);
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  await button('Compare values').click();
+  await expect.element(button('Single series Label')).toBeVisible();
+  await button('Percentage Measure').click();
+  await studio.getByRole('option', { name: 'Absolute', exact: true }).click();
+  await button('Calculate').click();
+  const log = studio.getByRole('log');
+  await expect
+    .element(log.getByText('Unemployment rate rose from 3.5 to 14.8, +11.3.', { exact: true }))
+    .toBeVisible();
+  const table = log.getByRole('table', {
+    name: 'Unemployment rate (Date) from 2020-02-01 to 2020-04-01.',
+  });
+  expect(
+    table
+      .getByRole('row')
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual(['MeasureAbsolutePercentage', 'Unemployment rate+11.3+322.86%']);
+  expect(bodies).toEqual([]);
+});

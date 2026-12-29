@@ -1,5 +1,6 @@
 /** Calculates change between two observations per label on the prepared table. */
 import { fieldType } from '../document';
+import { decimalsIn } from '../number-format';
 import { OperationInputError } from '../operations/types';
 import { preparationProblem } from '../preparation';
 import type { StudioProject } from '../project';
@@ -9,12 +10,14 @@ import { withheldColumns } from './withheld';
 
 /** Wide inputs name two columns. Long inputs name two values of a time column. */
 export type CompareInput = {
-  label: string;
   measure: 'absolute' | 'percent';
   ranking: 'largestGain' | 'largestDecline' | 'all';
   start: string;
   end: string;
-} & ({ shape: 'wide' } | { shape: 'long'; time: string; value: string });
+} & (
+  | { shape: 'wide'; label: string }
+  | { shape: 'long'; label?: string; time: string; value: string }
+);
 
 interface Pair {
   start: number | null;
@@ -50,7 +53,12 @@ function checkColumns(project: StudioProject, input: CompareInput, withheld: rea
   const blocked = withheldColumns(project).rows;
   const { data, fields } = project.spec;
   const numeric = input.shape === 'wide' ? [input.start, input.end] : [input.value];
-  const names = input.shape === 'wide' ? [input.label] : [input.label, input.time];
+  if (input.shape === 'long' && input.label === input.time)
+    throw new OperationInputError(
+      'Choose a label other than the time column, or choose Single series.',
+    );
+  const names = input.label === undefined ? [] : [input.label];
+  if (input.shape === 'long') names.push(input.time);
   for (const field of [...names, ...numeric]) {
     if (blocked.has(field) || withheld.includes(field))
       throw new OperationInputError(`“${field}” is withheld. Choose another column.`);
@@ -72,14 +80,24 @@ function amount(value: unknown) {
   return text && Number.isFinite(Number(text)) ? Number(text) : null;
 }
 
+function seriesName(project: StudioProject, input: CompareInput) {
+  if (input.shape === 'wide') return input.label;
+  const label = project.spec.fields?.[input.value]?.label?.trim();
+  if (label && label !== input.value) return label;
+  if (!/[_-]/.test(input.value)) return input.value;
+  const words = input.value.replace(/[_-]+/g, ' ').trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : input.value;
+}
+
 function observations(project: StudioProject, input: CompareInput) {
+  const series = seriesName(project, input);
   const groups = new Map<string, Partial<Pair>>();
   const periods = new Set<string>();
   let omitted = 0;
   for (const row of project.spec.data) {
     const period = input.shape === 'long' ? key(row[input.time]) : undefined;
     if (period !== undefined && period !== input.start && period !== input.end) continue;
-    const label = key(row[input.label]);
+    const label = input.label === undefined ? series : key(row[input.label]);
     if (!label.trim()) {
       omitted++;
       continue;
@@ -102,13 +120,29 @@ function observations(project: StudioProject, input: CompareInput) {
 }
 
 function signed(value: number, format?: ColumnFormat) {
-  const text = cellText(Number(value.toPrecision(15)), format);
+  const text = cellText(value, format);
   return value > 0 ? `+${text}` : text.replace(/^-/, '−');
+}
+
+function displayedDifference(start: number, end: number) {
+  const difference = end - start;
+  const places = decimalsIn([start, end], Infinity);
+  // Significant digits also work for tiny differences beyond toFixed's 100-place limit.
+  const exponent = Number(difference.toExponential().split('e')[1]);
+  const digits = Math.max(1, exponent + places + 1);
+  return digits > 17 ? difference : Number(difference.toPrecision(digits));
+}
+
+const HALF_PERCENT_STEP = 0.005;
+function percentageText(percent: number) {
+  if (percent !== 0 && Math.abs(percent) < HALF_PERCENT_STEP)
+    return percent > 0 ? 'less than +0.01%' : 'between −0.01% and 0%';
+  return `${signed(displayedPercent(percent))}%`;
 }
 
 /** Rounds only for display and for checking the exact percentage the author sees. */
 export function displayedPercent(percent: number) {
-  return Number(percent.toFixed(2));
+  return Number(percent.toFixed(2)) || percent;
 }
 
 function changes(
@@ -130,15 +164,35 @@ function changes(
     start === null || end === null
       ? `${missing} is missing`
       : `${input.start} is ${start === 0 ? 'zero' : 'negative'}`;
-  const absoluteText = absolute === null ? `Missing ${missing}.` : signed(absolute, format);
-  const percentText =
-    percent === null ? `Undefined because ${reason}.` : `${signed(displayedPercent(percent))}%`;
+  const absoluteText =
+    start === null || end === null
+      ? `Missing ${missing}.`
+      : signed(displayedDifference(start, end), format);
+  const percentText = percent === null ? `Undefined because ${reason}.` : percentageText(percent);
   return { label, start, end, absolute, percent, absoluteText, percentText };
 }
 
-// Compare each value to the extreme, never to the last near-tie in input order.
-const RELATIVE_EPSILON = 1e-12;
-function rank(rows: ComparedRow[], input: CompareInput) {
+// Subtraction error scales with the observations even when their difference is tiny.
+function tolerance({ start, end }: ComparedRow, measure: CompareInput['measure']) {
+  if (start === null || end === null) return 0;
+  const error = Math.max(Math.abs(start), Math.abs(end)) * Number.EPSILON * 4;
+  return measure === 'percent' ? (error / start) * 100 : error;
+}
+
+function seriesConclusion(
+  row: ComparedRow,
+  measure: CompareInput['measure'],
+  format?: ColumnFormat,
+) {
+  const start = cellText(row.start, format);
+  const end = cellText(row.end, format);
+  if (row.absolute === 0) return `${row.label} was unchanged at ${start}.`;
+  const direction = (row.absolute ?? 0) > 0 ? 'rose' : 'fell';
+  const change = measure === 'percent' ? row.percentText : row.absoluteText;
+  return `${row.label} ${direction} from ${start} to ${end}, ${change}.`;
+}
+
+function rank(rows: ComparedRow[], input: CompareInput, format?: ColumnFormat) {
   const comparable = rows.filter((row) => row[input.measure] !== null);
   if (!comparable.length)
     return {
@@ -148,6 +202,8 @@ function rank(rows: ComparedRow[], input: CompareInput) {
           ? 'There were no comparable baselines.'
           : 'There were no complete pairs.',
     };
+  if (input.label === undefined)
+    return { leaders: [], conclusion: seriesConclusion(comparable[0], input.measure, format) };
   return rankedConclusion(comparable, input);
 }
 
@@ -168,8 +224,13 @@ function rankedConclusion(comparable: ComparedRow[], input: CompareInput) {
       leaders: [],
       conclusion: `There was no ${direction}. All comparable values ${gain ? 'declined' : 'increased'}.`,
     };
+  const noise = tolerance(best, input.measure);
   const leaders = comparable
-    .filter((row) => extreme - score(row) <= Math.abs(extreme) * RELATIVE_EPSILON)
+    .filter(
+      (row) =>
+        Math.sign(score(row)) === Math.sign(extreme) &&
+        extreme - score(row) <= Math.max(noise, tolerance(row, input.measure)),
+    )
     .map((row) => row.label)
     .sort();
   const names = new Intl.ListFormat('en').format(leaders);
@@ -179,10 +240,11 @@ function rankedConclusion(comparable: ComparedRow[], input: CompareInput) {
       leaders,
       conclusion: `There was no ${direction}. ${names} ${tied ? 'were' : 'was'} unchanged.`,
     };
+  const between = input.measure === 'percent' && !gain && extreme < HALF_PERCENT_STEP;
   const amount = input.measure === 'percent' ? best.percentText : best.absoluteText;
   return {
     leaders,
-    conclusion: `${names} ${tied ? 'tied for' : 'had'} the largest ${measure} ${direction} at ${amount}.`,
+    conclusion: `${names} ${tied ? 'tied for' : 'had'} the largest ${measure} ${direction} ${between ? '' : 'at '}${amount}.`,
   };
 }
 
@@ -199,7 +261,7 @@ export function compareValues(
     const { groups, omitted } = observations(project, input);
     const format = project.columns?.[input.shape === 'wide' ? input.end : input.value]?.format;
     const rows = Array.from(groups, ([label, pair]) => changes(label, pair, input, format));
-    return { ok: true, comparison: { input, rows, omitted, ...rank(rows, input) } };
+    return { ok: true, comparison: { input, rows, omitted, ...rank(rows, input, format) } };
   } catch (error) {
     if (error instanceof OperationInputError) return { ok: false, message: error.message };
     throw error;

@@ -200,7 +200,21 @@ export function checkFigures(text: string, source: FigureSource, draft?: DraftFi
     return figure ? { ok: false, figure, message: problem } : { ok: true };
   }
   if (!/\d/.test(text)) return { ok: true };
-  const checked = periodClaims(text, source, draft);
+  const points = 'points' in project.spec ? (project.spec.points?.data ?? []) : [];
+  const rows = [...project.spec.data, ...points];
+  const { fields: excluded, labels } = periodFields(project);
+  const withheld = withheldColumns(project);
+  for (const name of withheld.points) excluded.add(name);
+  // Match complete names like FY2024 and 2019-2022 before parsing their digits as calendar years.
+  const names: string[] = [];
+  for (const field of labels) {
+    if (withheld.points.has(field)) continue;
+    for (const row of rows) {
+      const value = row[field];
+      if (typeof value === 'string' && !Number.isFinite(numericValue(value))) names.push(value);
+    }
+  }
+  const checked = periodClaims(boundedText(text, names), source, draft);
   if (checked.ambiguous)
     return {
       ok: false,
@@ -208,11 +222,6 @@ export function checkFigures(text: string, source: FigureSource, draft?: DraftFi
       message: `“${text.trim()}” is ambiguous. Write “sales in ${checked.ambiguous}” to refer to the year.`,
     };
   if (!/\d/.test(checked.text)) return { ok: true };
-  const points = 'points' in project.spec ? (project.spec.points?.data ?? []) : [];
-  const rows = [...project.spec.data, ...points];
-  const excluded = periodFields(project);
-  const withheld = withheldColumns(project);
-  for (const name of withheld.points) excluded.add(name);
   const figures = claims(checked.text, project, rows, excluded);
   if (!figures.length) return { ok: true };
   const prepared = preparedColumns(rows, project, columnFormats(project), excluded);

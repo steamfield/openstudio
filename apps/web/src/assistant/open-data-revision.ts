@@ -124,13 +124,16 @@ export function reviewProposal(
   revision: boolean,
   cohort?: FixedCohort,
   accepted = false,
+  trend = false,
 ): DataReview {
   try {
     const scope = scopeNotes(project, proposal.imported);
     const problem = cohortProblem(project, proposal.imported, cohort);
     if (problem)
       return { status: 'refused', reason: problem, options: [], scope, changedCohort: true };
-    const plan = planImport(project, proposalCall(project, proposal, revision), OPERATION_CONTEXT);
+    const plan = planImport(project, proposalCall(project, proposal, revision), OPERATION_CONTEXT, {
+      trend,
+    });
     const review = reviewedPlan(plan, previewImport, project, accepted);
     return scope.length ? { ...review, scope } : review;
   } catch (cause) {

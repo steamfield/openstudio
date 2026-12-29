@@ -2,30 +2,13 @@
 import { profileColumns, readAssignment } from '@openstudio/core/chart-types/assign';
 import { pointColorChannel } from '@openstudio/core/geography/predicates';
 import { timeField } from '@openstudio/core/opendata/source-coverage';
-import type { Coverage, PeriodFact, SourceFacts } from '@openstudio/core/opendata/source-facts';
+import { filterCopy, type SourceFacts } from '@openstudio/core/opendata/source-facts';
 import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
 import { axisConfigOf, labelAffixesOf } from '@openstudio/core/refine/readers';
 import { chartOf, mapOf, tableOf } from '@openstudio/core/spec-kind';
 
 const unavailable = 'Not available from this query';
-
-function rangeCopy({ from, to, bounds }: Extract<Coverage, { kind: 'range' }>) {
-  if (bounds === '[]') return `Filtered to ${from}–${to}`;
-  const start = bounds[0] === '[' ? 'from' : 'after';
-  const end = bounds[1] === ']' ? 'through' : 'to before';
-  return `Filtered ${start} ${from} ${end} ${to}`;
-}
-
-function filterCopy(filter: PeriodFact) {
-  if (filter.kind === 'unavailable') return unavailable;
-  const { coverage } = filter;
-  const suffix = filter.kind === 'unverified' ? ' (unverified filter)' : '';
-  if (coverage.kind === 'range') return rangeCopy(coverage) + suffix;
-  const noun = coverage.values[0].length === 4 ? 'Year' : 'Date';
-  const label = coverage.values.length === 1 ? noun : `${noun}s`;
-  return `${label}: ${coverage.values.join(', ')}${suffix}`;
-}
 
 /** Keeps visible coverage separate when it adds evidence or contradicts the filter. */
 export function periodCopy({ filter, observed, conflict }: SourceFacts): string[] {
