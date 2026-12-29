@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phase 1 done and tagged `assistant-tray-phase-1` (gate: 18,270 passed). Phase 2: all four lanes merged, gate run once (18,359 passed, one failure fixed), review fixes merged, gate running again.
+Progress: phases 1 and 2 done and tagged `assistant-tray-phase-2` (gate: 18,372 passed). Phase 3: scaffold in progress.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -104,6 +104,7 @@ Test cases: the "Testing" lists in RFCs 39.1 (C1, C2), 39.4 (import-plan), 39.5 
 
 Demo: a refused import offers a line or table instead of Retry. Back to chat keeps the review. A withheld-rows failure offers Share once and retry. An empty draft can choose a dataset again. “Rename this column” works.
 Scaffold: d495ff382132175f5d30d9535b342b3754fc110d
+Tag: assistant-tray-phase-2
 Depends on: phase 1
 Test cases: the "Testing" lists in RFCs 39.3 (D3), 39.4 (G2 web), 39.2 (S2), 39.1 (C3) and 39.6 (A1), one case per rule.
 Seams the scaffold adds, so lanes don't share `AssistantPanel.tsx` or `session-reply.ts`: `useRequestTarget`, `targetRefusal` and `targetProblem` in `assistant/request-target.ts` (lane d); `useDatasetChoice` in `opendata/DatasetChoice.tsx` (lane c); the retry option `shareRows`, `keepRowsOff` and the `needs: 'rows'` transcript field (lane b); `host.sourceAccepted()` and the record's `acceptedPublicSource` (lane a saves it at acceptance). `reply.rowsRevoked()` runs from the session's sharing check when rows stop being allowed (lane b fills it in). A `targetProblem` ends the request as a failed reply without calling the model. `keepRowsOff` throws until lane b writes it.
@@ -266,6 +267,7 @@ Depends on: phase 4
 - Phase 2 gate: one failure, `open-failure.browser.test.tsx`. 2/c had reduced the failed-open log to an error class; the original line is back.
 - Phase 2 review: four blockers (Suggest charts sends rows when the workspace policy can't be read; discarding a new draft's first data request leaves the draft waiting; turning rows off restores an outdated reply to the model's history; a request sent from a review with a changed source does nothing) and one follow-up (Share once is offered when the policy is unavailable). All five accepted and sent back on `deliver/assistant-tray-2fix`.
 - Phase 2 fixes merged. A source-cell edit removes the chart's OpenData query, so sending from that review states the reason instead of offering a replacement; the replacement applies when an Undo brings an earlier query back. Losing workspace access or leaving the chart keeps a resumable search; Discard, New conversation, sign-out and a changed account clear it. `reply-history.ts` now owns both model histories.
+- Phase 2 gate after the fixes: 18,372 passed, 0 failed.
 
 ## Follow-ups
 
