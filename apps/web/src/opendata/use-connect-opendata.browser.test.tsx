@@ -2,6 +2,8 @@
 import { expect, onTestFinished, test } from 'vitest';
 import { StoreProvider } from '../app/StoreProvider';
 import { forgetOpenDataKey, getOpenDataKey, keepOpenDataKey } from '../assistant/keys/vault';
+import { saveStatus } from '../test/autosave';
+import { renameDocument } from '../test/document-menu';
 import { OD_KEY } from '../test/find-data';
 import { accountsServer } from '../test/local-server';
 import {
@@ -275,5 +277,60 @@ test('Connect again after a failed session check uses the search in the address'
   expect(requests.map((r) => r.body)).toEqual([
     { code: 'returned-code', code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) },
     { queries: ['rent by state'], limit_per_query: 10 },
+  ]);
+});
+
+test('a popup can finish after this member signs back in before the tab refreshes', async () => {
+  const server = await accountsServer();
+  const answer = Promise.withResolvers<Response>();
+  const { studio, requests } = await waitingSearch(() => answer.promise);
+  await server.signIn(server.accounts.admin.email);
+  answer.resolve(connectedResponse());
+  await expect.element(studio.getByRole('option', { name: FAIR_MARKET_RENTS.name })).toBeVisible();
+  expect(requests.map((r) => [r.path, r.headers.authorization])).toEqual([
+    ['/v1/discover/batch', undefined],
+    ['/v1/auth/app-keys', undefined],
+    ['/v1/discover/batch', `Bearer ${OD_KEY}`],
+  ]);
+});
+
+test('a popup cannot keep a key for another member signing in during exchange', async () => {
+  const server = await accountsServer();
+  const answer = Promise.withResolvers<Response>();
+  const { studio, requests } = await waitingSearch(() => answer.promise);
+  await server.signIn(server.accounts.member.email);
+  answer.resolve(connectedResponse());
+  await expect
+    .element(studio.getByText('OpenData didn’t finish connecting', { exact: true }))
+    .toBeVisible();
+  expect(await getOpenDataKey()).toBeNull();
+  expect(requests.map((r) => r.path)).toEqual(['/v1/discover/batch', '/v1/auth/app-keys']);
+});
+
+test('a member can start a popup after a chart save refreshes the session', async () => {
+  const server = await accountsServer();
+  await forgetOpenDataKey();
+  onTestFinished(forgetOpenDataKey);
+  const popup = fakeOpenDataPopup();
+  const { requests } = stubOpenData({
+    '/v1/discover/batch': (r) =>
+      r.headers.authorization
+        ? discoverResponse([FAIR_MARKET_RENTS])
+        : signupRequiredResponse('https://tryopendata.ai/sign-up'),
+    '/v1/auth/app-keys': connectedResponse,
+  });
+  const studio = await renderStudio();
+  await server.signIn(server.accounts.admin.email);
+  await renameDocument(studio, 'After renewal');
+  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  location.hash = '#/new/find?q=rent';
+  await studio.getByRole('button', { name: 'Sign up free' }).click();
+  await expect.element(studio.getByRole('button', { name: 'Open again' })).toBeEnabled();
+  await popup.reply();
+  await expect.element(studio.getByRole('option', { name: FAIR_MARKET_RENTS.name })).toBeVisible();
+  expect(requests.map((r) => [r.path, r.headers.authorization])).toEqual([
+    ['/v1/discover/batch', undefined],
+    ['/v1/auth/app-keys', undefined],
+    ['/v1/discover/batch', `Bearer ${OD_KEY}`],
   ]);
 });

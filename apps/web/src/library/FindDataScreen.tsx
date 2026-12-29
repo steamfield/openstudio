@@ -96,7 +96,9 @@ function SearchPage({ projectId, query, cache, draft }: SearchProps) {
       },
     );
   };
-  const [text, setText] = useState(query ?? draft?.title.slice(0, FIND_QUERY_LIMIT) ?? '');
+  const [text, setText] = useState(
+    query ?? draft?.question ?? draft?.title.slice(0, FIND_QUERY_LIMIT) ?? '',
+  );
   const [selected, setSelected] = useState<string>();
   const { hasKey, status, shown, search, restore, reset, lastQuestion, connected } =
     useDatasetSearch(openData, cache);
@@ -112,11 +114,12 @@ function SearchPage({ projectId, query, cache, draft }: SearchProps) {
     async onConnected(resume) {
       connected();
       const question = resume?.surface === 'search' ? resume.question : lastQuestion.current;
+      if (!question.trim()) return;
       setText(question);
       await search(question);
     },
     onReturn(resume) {
-      if (resume.surface !== 'search') return;
+      if (resume.surface !== 'search' || !resume.question.trim()) return;
       lastQuestion.current = resume.question;
       setText(resume.question);
       return resume;
@@ -194,7 +197,8 @@ function SearchPage({ projectId, query, cache, draft }: SearchProps) {
       )}
       <main className="mx-auto flex min-h-0 min-w-0 w-full max-w-300 flex-1 flex-col gap-5 px-4 py-8 sm:px-8">
         {draft ? (
-          <p className="type-body text-ink-2">{MISSING_QUESTION}</p>
+          !draft.question &&
+          !lastQuestion.current && <p className="type-body text-ink-2">{MISSING_QUESTION}</p>
         ) : (
           <nav aria-label="Breadcrumb" className="type-caption text-muted">
             <a href={back} className="underline">
@@ -416,7 +420,8 @@ function FindDataStatus({
         (connect.blocked ||
           connect.error ||
           denied ||
-          (pasting && (canConnect || status.kind === 'idle'))) && (
+          canConnect ||
+          (pasting && status.kind === 'idle')) && (
           <Disclosure
             label="Paste a key instead"
             isExpanded={pasting}

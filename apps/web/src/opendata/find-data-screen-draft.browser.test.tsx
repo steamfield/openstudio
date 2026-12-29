@@ -4,17 +4,34 @@ import { serializeProject } from '@openstudio/core/project';
 import { recordFor } from '@openstudio/library/chart-record';
 import { beforeAll, expect, test } from 'vitest';
 import { parseAppRoute } from '../app/routes';
+import { getOpenDataKey } from '../assistant/keys/vault';
 import { openStore } from '../store/open-store';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
 import { paste } from '../test/clipboard';
-import { DATASET, FIND_REQUEST, findDataKeys, OD_KEY, QUESTION } from '../test/find-data';
+import {
+  buildFindDataChart,
+  DATASET,
+  FIND_REQUEST,
+  findDataKeys,
+  OD_KEY,
+  QUESTION,
+} from '../test/find-data';
 import { accountsServer } from '../test/local-server';
-import { stubFindDataModel } from '../test/network/models';
+import { network } from '../test/network/browser';
+import { modelText, stubFindDataModel } from '../test/network/models';
+import { refuseRequests } from '../test/network/studio-server';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
-import { connectedResponse, savedOpenDataReturn } from '../test/opendata-connect';
+import {
+  connectedResponse,
+  fakeOpenDataPopup,
+  savedOpenDataReturn,
+} from '../test/opendata-connect';
+import { openedChartId } from '../test/opened-chart-id';
 import { renderStudio, setHash } from '../test/studio';
+import { CONNECT_RESUME, CONNECT_SESSION } from './connect-names';
 import { BUILD, DISCOVER, SEARCH_BOX, search, TABLE } from './find-data-search.test-support';
+import { pendingOwner } from './pending-owner';
 import { readPendingRequest } from './pending-request';
 
 beforeAll(warmAssistantPanel, WARM_ASSISTANT_TIMEOUT);
@@ -315,4 +332,114 @@ test('a workspace member can choose data for a colleague’s draft', async () =>
     .toBeVisible();
   expect(location.hash).toBe('#/chart/shared/data');
   expect(await store.list()).toEqual(before);
+});
+
+test('Connect again on a draft after a foreign return keeps the editable title without searching', async () => {
+  await findDataKeys({ openData: false, model: false });
+  const { requests } = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
+  const popup = fakeOpenDataPopup();
+  const { studio, hash } = await waiting();
+  savedOpenDataReturn();
+  const saved = JSON.parse(sessionStorage.getItem(CONNECT_SESSION) ?? '{}');
+  saved.attempt.owner = 'another';
+  sessionStorage.setItem(CONNECT_SESSION, JSON.stringify(saved));
+  location.hash = hash;
+  const field = studio.getByRole('textbox', SEARCH_BOX);
+  await expect.element(field).toHaveValue(title);
+  await studio.getByRole('button', { name: 'Connect again' }).click();
+  await popup.reply();
+  await expect.poll(async () => (await getOpenDataKey())?.key).toBe(OD_KEY);
+  await expect.element(studio.getByRole('button', { name: 'Open again' })).not.toBeInTheDocument();
+  await expect.element(field).toHaveValue(title);
+  expect(requests.map((r) => r.path)).toEqual(['/v1/auth/app-keys']);
+});
+
+test('a damaged question on a draft return keeps the editable title without searching', async () => {
+  await findDataKeys({ openData: false, model: false });
+  const { requests } = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
+  const { studio, hash } = await waiting();
+  savedOpenDataReturn();
+  sessionStorage.setItem(CONNECT_RESUME, '{');
+  location.hash = hash;
+  await studio.getByRole('alert').getByRole('button', { name: 'Details' }).click();
+  await expect
+    .element(
+      studio.getByText('The saved OpenData request could not be read. Start again.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(studio.getByRole('textbox', SEARCH_BOX)).toHaveValue(title);
+  expect(requests.map((r) => r.path)).toEqual(['/v1/auth/app-keys']);
+});
+
+test('Find other data keeps the submitted question off the URL and fills the same draft', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([() => modelText('Choose another dataset.')]);
+  const { requests } = stubOpenData({ [DISCOVER]: () => discoverResponse([FAIR_MARKET_RENTS]) });
+  const studio = await buildFindDataChart();
+  const id = openedChartId();
+  const { store } = await openStore();
+  const before = await store.list();
+  const field = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(field).toHaveValue(QUESTION);
+  const question = 'Map rent & prices?';
+  await field.fill(question);
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  const other = studio.getByRole('button', { name: 'Find other data' });
+  await expect.element(other).toBeEnabled();
+  const sent = structuredClone(model.bodies);
+  await other.click();
+  await expect.element(studio.getByRole('textbox', SEARCH_BOX)).toHaveValue(question);
+  expect(location.hash).toBe(`#/new/find?chart=${id}`);
+  await expect.element(studio.getByText(missing, { exact: true })).not.toBeInTheDocument();
+  expect(requests.map((r) => r.body)).toEqual([{ queries: [QUESTION], limit_per_query: 10 }]);
+  await studio.getByRole('button', { name: 'Search', exact: true }).click();
+  await studio.getByRole('button', BUILD).click();
+  await expect.element(field).toHaveValue(question);
+  expect(openedChartId()).toBe(id);
+  expect(await store.list()).toEqual(before);
+  expect(model.bodies).toEqual(sent);
+});
+
+test('a draft retries a readable question only after the same owner can be verified again', async () => {
+  const server = await accountsServer();
+  await findDataKeys({ openData: false, model: false });
+  const { requests } = stubOpenData({
+    '/v1/auth/app-keys': connectedResponse,
+    [DISCOVER]: () => discoverResponse([FAIR_MARKET_RENTS]),
+  });
+  const popup = fakeOpenDataPopup();
+  const { studio, hash } = await waiting();
+  savedOpenDataReturn();
+  const saved = JSON.parse(sessionStorage.getItem(CONNECT_SESSION) ?? '{}');
+  Object.assign(
+    saved.attempt,
+    await pendingOwner({ kind: 'server', host: server.folder }, server.token),
+  );
+  sessionStorage.setItem(CONNECT_SESSION, JSON.stringify(saved));
+  let unavailable = true;
+  network.use(
+    refuseRequests(
+      'GET',
+      (path) => path === './',
+      { status: 503 },
+      () => unavailable,
+    ),
+  );
+  location.hash = hash;
+  const retry = studio.getByRole('button', { name: 'Connect again' });
+  await expect.element(retry).toBeEnabled();
+  const field = studio.getByRole('textbox', SEARCH_BOX);
+  await expect.element(field).toHaveValue(title);
+  expect(requests).toEqual([]);
+  unavailable = false;
+  await retry.click();
+  await popup.reply();
+  await expect.element(field).toHaveValue('rent by state');
+  await expect.element(studio.getByRole('button', BUILD)).toBeEnabled();
+  expect(requests.map(({ path, body }) => [path, path === DISCOVER ? body : null])).toEqual([
+    ['/v1/auth/app-keys', null],
+    [DISCOVER, { queries: ['rent by state'], limit_per_query: 10 }],
+  ]);
 });

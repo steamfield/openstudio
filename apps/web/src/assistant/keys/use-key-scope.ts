@@ -15,23 +15,34 @@ function draft() {
  * @throws Error when called outside StoreProvider.
  */
 export function useKeyScope() {
-  const { pendingOwner, location, token } = useChartStore();
+  const { pendingOwner, location, memberId, token } = useChartStore();
   const chartId = draft();
   if (!pendingOwner || chartId === undefined) return null;
   return {
     library: pendingOwner.library,
     owner: pendingOwner.owner,
     chartId,
-    current: () => pendingOwner.current() && chartId === draft(),
-    async signedIn(signal: AbortSignal) {
+    current: (saved = false) =>
+      chartId === draft() && (saved ? pendingOwner.current() : pendingOwner.access() === 'current'),
+    async signedIn(signal: AbortSignal, saved: boolean) {
       if (location.kind !== 'server') return true;
+      if (!memberId) return false;
       // A different tab can end this session without changing the editor's in-memory token.
       if (readDocumentServerTag().present) {
         const page = await refreshServerTag(location.host, fetch, signal);
-        return page.status === 'ready' && page.tag.token === token?.currentToken();
+        return (
+          page.status === 'ready' &&
+          page.tag.mode === 'accounts' &&
+          page.tag.memberId === memberId &&
+          (!saved || page.tag.token === token?.currentToken())
+        );
       }
       const session = await fetchDemoSession(fetch, signal);
-      return session.status === 'member' && session.tag.token === token?.currentToken();
+      return (
+        session.status === 'member' &&
+        session.member.id === memberId &&
+        (!saved || session.tag.token === token?.currentToken())
+      );
     },
   };
 }

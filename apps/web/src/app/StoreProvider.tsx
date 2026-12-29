@@ -17,7 +17,6 @@ import { Button, Notice } from '../ui';
 import { CellDraftsProvider } from './CellDrafts';
 import { type FolderLibrary, openFolderLibrary } from './folder-library';
 import { OpeningFrame, useOpeningStep } from './Opening';
-import { parseAppRoute } from './routes';
 
 type LibraryStore = Awaited<ReturnType<typeof bootstrapLibrary>> & {
   /** Who this page's private data searches belong to; null when that cannot be verified. */
@@ -136,13 +135,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const pendingOwner = await openSessionOwner(result);
         const owner = rowOwner(result.location, result.memberId);
         const rowDefaults = owner ? openingDefault(owner) : undefined;
-        if (pendingOwner && rowDefaults) {
-          pendingOwner.openingSearch = (chart) => {
-            const route = parseAppRoute(location.hash);
-            if (route.name === 'new' && route.view === 'find' && !route.chartId)
-              rowDefaults.created(chart);
-          };
-        }
         return { ...result, pendingOwner, rowDefaults };
       })
       .then(

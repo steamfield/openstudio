@@ -105,6 +105,36 @@ async function writeHeaders(page: Page, origin: string): Promise<Record<string, 
   return { Origin: origin, 'X-OpenStudio-Token': token };
 }
 
+async function typeAssistantDraft(page: Page, text: string) {
+  await createSampleChart(page);
+  await page.route('http://localhost:11434/v1/models', (route) =>
+    route.fulfill({ json: { data: [{ id: 'test-model' }] } }),
+  );
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await page.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Base URL' }).fill('http://localhost:11434/v1');
+  await page.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Request', exact: true }).fill(text);
+}
+
+function keptRequests(page: Page) {
+  return page.evaluate(() =>
+    Object.entries(sessionStorage)
+      .filter(([key]) =>
+        key.startsWith('openstudio-assistant-draft:') ||
+        key.startsWith('openstudio-opendata-pending:') ||
+        key === 'openstudio-opendata-resume' ||
+        key === 'openstudio-openrouter-find-data',
+      )
+      .map(([, value]) => {
+        const entry = JSON.parse(value);
+        return entry.ordinary ?? entry.request?.question ?? entry;
+      })
+      .sort(),
+  );
+}
+
 // Boundary: another tab can change the signed-in member while this tab keeps its private storage.
 for (const exit of ['Sign out', 'Session replacement'] as const) {
   test(`${exit} removes a private data search while leaving the shared draft for the next member`, async ({
@@ -128,12 +158,18 @@ for (const exit of ['Sign out', 'Session replacement'] as const) {
     await expect.poll(stored).toContain(question);
     await page.reload();
     await expect(page.getByRole('button', { name: 'Resume search', exact: true })).toBeVisible();
+    if (exit === 'Sign out') {
+      const ordinary = 'Check this unpublished title';
+      await typeAssistantDraft(page, ordinary);
+      await expect.poll(() => keptRequests(page)).toEqual([ordinary, question]);
+    }
     await page.goto('/#/');
     if (exit === 'Sign out') {
       await page.getByRole('button', { name: 'Ada', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
       await expect(page).toHaveURL(`${accounts.origin}/sign-in`);
       expect(await stored()).not.toContain(question);
+      expect(await keptRequests(page)).toEqual([]);
     } else {
       await context.clearCookies();
     }

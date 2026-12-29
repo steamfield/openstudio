@@ -22,8 +22,6 @@ import { isFindDataRequest } from './request';
 export interface SessionOwner extends PendingOwner {
   /** Whether the library still uses the session this owner was worked out for. */
   current(): boolean;
-  /** Lets the library distinguish a new search from a return to a waiting draft. */
-  openingSearch?(chartId: string): void;
   /** A verified refresh can keep the live conversation even when tab storage is out of date. */
   access(): 'current' | 'changed' | 'unverified';
 }
@@ -107,6 +105,5 @@ export function keepOpeningSearch(
   opening: unknown,
 ): void {
   if (!owner?.current() || !isFindDataRequest(opening) || !isPendingData(project)) return;
-  owner.openingSearch?.(chartId);
   keepPendingRequest({ chartId, library: owner.library, owner: owner.owner }, opening);
 }

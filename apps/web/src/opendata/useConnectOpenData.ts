@@ -66,6 +66,10 @@ export function useConnectOpenData(options: ConnectOptions) {
       setSuccess(
         connection.email ? `Connected to OpenData as ${connection.email}` : 'Connected to OpenData',
       );
+    const retry = retrySearch.current;
+    retrySearch.current = undefined;
+    if (retry && resume?.surface === 'search' && !resume.question && scope?.current(true))
+      resume = retry;
     await latest.current.onConnected(resume);
   }
 
@@ -78,7 +82,7 @@ export function useConnectOpenData(options: ConnectOptions) {
     }
   }, [showError, updateLine]);
 
-  const finishing = useConnectReturn({
+  const { finishing, retrySearch } = useConnectReturn({
     scope,
     mounted,
     active,

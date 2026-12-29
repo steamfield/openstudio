@@ -23,17 +23,17 @@ type Scope = ReturnType<typeof useKeyScope>;
 /** Creates one cancellable permission to exchange and store a returned key.
  * @throws ConnectError if the library session or destination cannot be verified.
  */
-export function beginAttempt(scope: Scope, id: string, startedAt: number) {
-  if (!scope?.current()) throw new ConnectError(mismatch);
+export function beginAttempt(scope: Scope, id: string, startedAt: number, saved = false) {
+  if (!scope?.current(saved)) throw new ConnectError(mismatch);
   const { library, owner, chartId } = scope;
   const identity: AttemptIdentity = { id, startedAt, library, owner, chartId };
   const controller = new AbortController();
   const { signal } = controller;
   function current() {
-    return !signal.aborted && scope?.current() === true;
+    return !signal.aborted && scope?.current(saved) === true;
   }
   async function verify() {
-    if (!current() || !(await scope?.signedIn(signal)) || !current())
+    if (!current() || !(await scope?.signedIn(signal, saved)) || !current())
       throw new ConnectError(
         'OpenStudio could not verify this session. Sign in and connect OpenData again.',
       );
@@ -66,7 +66,7 @@ export function resumeAttempt(scope: Scope, saved: unknown, state: string): Conn
     saved.startedAt < 0
   )
     throw new ConnectError(mismatch);
-  return beginAttempt(scope, state, saved.startedAt);
+  return beginAttempt(scope, state, saved.startedAt, true);
 }
 
 /** Reads a saved question separately so a damaged question does not waste a valid code.
