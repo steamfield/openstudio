@@ -455,7 +455,11 @@ export default function AssistantPanel({
     >
       {view.findData?.proposal && <ReviewLeaveGuard session={session} chartId={editor.chartId} />}
       {view.findData?.replacement && <ReplaceReview session={session} />}
-      {view.organization?.error && <Notice tone="danger" title={view.organization.error} />}
+      {/* The setup card shows a failed attempt beside its button, so don't say it twice. */}
+      {view.organization?.error &&
+        !(showingSetup && view.organization.error === view.connectError) && (
+          <Notice tone="danger" title={view.organization.error} />
+        )}
       {connecting && !showingHistory && <AssistantPlaceholder leaving={!pendingConnection} />}
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
       {(connecting || !active) && (
@@ -692,35 +696,20 @@ export default function AssistantPanel({
           title="This draft is only in memory. Reloading or closing this tab will discard it."
         />
       )}
-      {showingComposer && !view.readOnly && (draft || (offer && !active)) && (
+      {showingComposer && !view.readOnly && offer && !active && (
         <div className="type-body mx-3 mb-1 flex flex-wrap gap-2">
-          {offer && !active && (
-            <>
-              <p className="max-h-16 w-full overflow-auto wrap-anywhere">{offer.text}</p>
-              <Button
-                onPress={() => {
-                  if (editingRequest) remaining.change(offer.text);
-                  else if (sizeReview) setReviewDraft(offer.text);
-                  else fill(offer);
-                  setOffer(undefined);
-                  setRequestFocusKey(crypto.randomUUID());
-                }}
-              >
-                Use suggestion
-              </Button>
-            </>
-          )}
-          {draft && (
-            <Button
-              variant="text"
-              onPress={() => {
-                changeText('');
-                setRequestFocusKey(crypto.randomUUID());
-              }}
-            >
-              Discard draft
-            </Button>
-          )}
+          <p className="max-h-16 w-full overflow-auto wrap-anywhere">{offer.text}</p>
+          <Button
+            onPress={() => {
+              if (editingRequest) remaining.change(offer.text);
+              else if (sizeReview) setReviewDraft(offer.text);
+              else fill(offer);
+              setOffer(undefined);
+              setRequestFocusKey(crypto.randomUUID());
+            }}
+          >
+            Use suggestion
+          </Button>
         </div>
       )}
       {showingComposer && (

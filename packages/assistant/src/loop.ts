@@ -196,7 +196,7 @@ export const CANDIDATES_PROMPT: string = [
   'Put start_candidate and the operations for each chart together in one response when possible. Prefer chartType_choose with automatic assignments for simple tables. Avoid repeated edits. When the candidates are built, stop.',
 ].join('\n\n');
 
-/** Compact request for the default Suggest charts button. */
+/** Compact request for the one-press Explore chart ideas button. */
 export const QUICK_PROMPT = [
   'Suggest up to three distinct charts for the supplied table. A single good chart is enough.',
   'In one response, call start_candidate with a descriptive chart title and caption, then chartType_choose for that candidate. Repeat this pair for each alternative. The title and caption become the chart title and subtitle automatically. No explanation or extra styling is needed.',

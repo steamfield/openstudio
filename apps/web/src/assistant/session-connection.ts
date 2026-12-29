@@ -131,6 +131,32 @@ export function createSessionConnection(host: ConnectionHost) {
     connectError = connectCopy(error, provider, baseUrl);
   }
 
+  /** Recheck policy for every turn that could disclose rows or an image. */
+  async function sharingAllowed(signal: AbortSignal) {
+    const target = deps.organization;
+    if (!target) return true;
+    const epoch = state.connectEpoch;
+    const latest = await readOrganization(target.transport, signal);
+    if (signal.aborted || state.disposed || epoch !== state.connectEpoch || !state.organization)
+      return false;
+    if (latest.kind === 'failed') {
+      state.organization = { ...state.organization, error: latest.message };
+      host.notify();
+      return false;
+    }
+    const { config } = latest;
+    const connection = state.connection;
+    const allowed =
+      connection.state === 'connected' &&
+      (connection.organization
+        ? config.enabled && modelProvider(config, connection.model) === connection.key.provider
+        : config.ownKeys);
+    if (allowed && config.sendRows) return true;
+    state.organization = organizationPolicy(target.host, config, state.organization.usage);
+    host.notify();
+    return false;
+  }
+
   async function refreshUsage(): Promise<void> {
     const { connection } = state;
     if (!deps.organization || connection.state !== 'connected' || !connection.organization) return;
@@ -162,6 +188,7 @@ export function createSessionConnection(host: ConnectionHost) {
     const { connection, organization } = state;
     if (result.kind === 'failed') {
       if (force) {
+        if (organization) state.organization = { ...organization, error: result.message };
         connectError = result.message;
         host.notify();
         return true;
@@ -463,6 +490,7 @@ export function createSessionConnection(host: ConnectionHost) {
     forget,
     chooseModel,
     refreshUsage,
+    sharingAllowed,
     discardRejectedKey,
     read: () => ({ restoring, connectError }),
   };

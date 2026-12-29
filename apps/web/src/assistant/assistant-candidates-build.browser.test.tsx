@@ -253,6 +253,8 @@ it('withholds explicit rows from suggestions after a previously allowed policy f
   await enableAssistant(server);
   const session = workspaceSession(server);
   await session.restore();
+  // A choice saved before choices had a destination needs confirming once.
+  session.confirmRows();
   await server.provider.queue(CHAT, { frames: textFrames('Done.', 1, 1) });
   await suggested(session);
   network.use(refuseRequests('GET', (path) => path === `${STUDIO_V1}/assistant`, { status: 500 }));

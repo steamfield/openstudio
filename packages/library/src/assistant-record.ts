@@ -25,9 +25,23 @@ export interface AssistantContinuation {
   columns: number;
 }
 
+/** A permission for one member, chart, destination and source snapshot. */
+export interface SharingScope {
+  version: 1;
+  owner: string;
+  chart: string;
+  destination: string;
+  source: string;
+  via: 'chart' | 'public';
+}
+
 /** A chart's sharing permissions and conversation, excluded from portable project output. */
 export interface AssistantRecord {
-  /** The chart's "Send rows for this chart" switch. */
+  /** A positive choice requires its versioned scope. */
+  rowChoice?: 'on' | 'off';
+  rowScope?: SharingScope;
+  imageScope?: SharingScope;
+  /** Older clients cannot check a scoped grant. */
   sendRows: boolean;
   /**
    * The chart's separate switch for sending rendered images and SVG to the model. Present only
@@ -111,6 +125,38 @@ function continuation(value: unknown): AssistantContinuation | undefined {
   return { brief, source, rows, columns };
 }
 
+function sharingScope(value: unknown): SharingScope | undefined {
+  if (!isPlainObject(value)) return;
+  const { version, owner, chart, destination, source, via } = value;
+  if (
+    version !== 1 ||
+    (via !== 'chart' && via !== 'public') ||
+    typeof owner !== 'string' ||
+    !owner.trim() ||
+    typeof chart !== 'string' ||
+    !chart.trim() ||
+    typeof destination !== 'string' ||
+    !destination.trim() ||
+    typeof source !== 'string' ||
+    !source.trim()
+  )
+    return;
+  return { version, owner, chart, destination, source, via };
+}
+
+function sharing(record: Record<string, unknown>) {
+  const rows = sharingScope(record.rowScope);
+  const images = sharingScope(record.imageScope);
+  return {
+    sendRows:
+      record.rowChoice === undefined && record.rowScope === undefined && record.sendRows === true,
+    ...(record.rowChoice === 'off' && { rowChoice: 'off' as const }),
+    ...(record.rowChoice === 'on' && rows && { rowChoice: 'on' as const, rowScope: rows }),
+    ...(record.sendImages === true && { sendImages: true }),
+    ...(record.sendImages === true && images?.via === 'chart' && { imageScope: images }),
+  };
+}
+
 function isCount(value: unknown): value is number {
   return Number.isSafeInteger(value) && Number(value) >= 0;
 }
@@ -190,8 +236,7 @@ export function parseAssistantRecord(value: unknown): AssistantRecord {
     throw new AssistantRecordError('The assistant "transcript.entries" field must be a list.');
   const unfinished = continuation(record.continuation);
   return {
-    sendRows: record.sendRows,
-    ...(record.sendImages === true ? { sendImages: true } : {}),
+    ...sharing(record),
     ...(record.acceptedPublicSource === undefined
       ? {}
       : { acceptedPublicSource: acceptedPublicSource(record.acceptedPublicSource) }),

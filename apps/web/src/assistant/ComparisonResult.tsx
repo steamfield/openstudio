@@ -28,7 +28,9 @@ export function ComparisonResult({ comparison, local }: ComparisonResultProps) {
               <th scope="col" className="text-left">
                 {input.label}
               </th>
-              <th scope="col">Absolute</th>
+              <th scope="col" className="px-3">
+                Absolute
+              </th>
               <th scope="col">Percentage</th>
             </tr>
           </thead>
@@ -38,8 +40,10 @@ export function ComparisonResult({ comparison, local }: ComparisonResultProps) {
                 <th scope="row" className="type-body text-left py-1">
                   {row.label}
                 </th>
-                <td className="px-2">{row.absoluteText}</td>
-                <td>{row.percentText}</td>
+                <td className="px-3 whitespace-nowrap">{row.absoluteText}</td>
+                <td className={row.percent === null ? 'type-label py-1' : undefined}>
+                  {row.percentText}
+                </td>
               </tr>
             ))}
           </tbody>

@@ -23,9 +23,6 @@ export interface SessionHost {
     organization: OrganizationView | undefined;
     connection: Connection;
     transcript: Transcript;
-    sendRows: boolean;
-    /** The chart's saved image and SVG sharing switch, before workspace and access checks. */
-    sendImages: boolean;
     /** The OpenData source this member accepted for the chart. */
     acceptedPublicSource: AcceptedPublicSource | undefined;
     continuation: AssistantContinuation | undefined;

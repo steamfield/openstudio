@@ -333,7 +333,7 @@ it('What is sent exposes row sharing, exact preview and Escape returns focus to 
   await expect
     .element(options)
     .toHaveTextContent(
-      'Send routes your chart request directly to Custom endpoint.Send rows for this chartCurrent chart rows: off.Chart settings, field names, types, ranges and up to 50 category values per field can be sent even with rows off. Suggest charts uses the same row setting.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.See exactly what is sent',
+      'Send routes your chart request directly to Custom endpoint.Send rows for this chartCurrent chart rows: off.Chart settings, field names, types, ranges and up to 50 category values per field can be sent even with rows off. Suggestions use the same row setting. Earlier replies and chart text may still contain values.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.Share rows for public OpenData chartsOnly for new charts in this library on this device. Existing charts and images stay unchanged. People using this browser profile share this setting. In private browsing, this choice lasts until the private session ends.See exactly what is sent',
     );
   await options.getByText('Send rows for this chart', { exact: true }).click();
   await expect
@@ -342,7 +342,7 @@ it('What is sent exposes row sharing, exact preview and Escape returns focus to 
   await expect
     .element(options)
     .toHaveTextContent(
-      'Send routes your chart request directly to Custom endpoint.Send rows for this chartRows are sent for this chart.Chart settings, field names, types, ranges and up to 50 category values per field can be sent even with rows off. Suggest charts uses the same row setting.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.See exactly what is sent',
+      'Send routes your chart request directly to Custom endpoint.Send rows for this chartRows are sent for this chart.Chart settings, field names, types, ranges and up to 50 category values per field can be sent even with rows off. Suggestions use the same row setting. Earlier replies and chart text may still contain values.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.Share rows for public OpenData chartsOnly for new charts in this library on this device. Existing charts and images stay unchanged. People using this browser profile share this setting. In private browsing, this choice lasts until the private session ends.See exactly what is sent',
     );
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(options).not.toBeInTheDocument();

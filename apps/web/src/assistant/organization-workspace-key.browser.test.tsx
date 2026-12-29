@@ -3,6 +3,7 @@
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { afterEach, beforeAll, expect, it, onTestFinished, vi } from 'vitest';
+import { openStore } from '../store/open-store';
 import {
   openProviderMenu,
   openSentOptions,
@@ -10,7 +11,8 @@ import {
   warmAssistantPanel,
 } from '../test/assistant';
 import { network } from '../test/network/browser';
-import { holdStudioRequest } from '../test/network/studio-server';
+import { holdStudioRequest, refuseRequests } from '../test/network/studio-server';
+import { openedChartId } from '../test/opened-chart-id';
 import { json, OPENROUTER_KEY, textFrames } from '../test/organization-assistant';
 import { forgetKey, keyLines } from './keys/vault';
 import {
@@ -305,3 +307,67 @@ it('offers chart help before opening the assistant when the workspace provides t
     .toBeVisible();
   expect((await server.provider.requests()).filter(({ path }) => path === CHAT)).toEqual([]);
 });
+
+it('rechecks workspace policy before sharing from an already open panel', async () => {
+  const { server, studio } = await setup();
+  await open(studio);
+  const options = await openSentOptions(studio);
+  await options.getByText('Send rows for this chart', { exact: true }).click();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(studio.getByText('Rows on for this chart', { exact: true })).toBeVisible();
+  expect((await policy(server, { sendRows: false })).status).toBe(200);
+  await send(studio);
+  await expect
+    .element(studio.getByText('Rows blocked by workspace', { exact: true }))
+    .toBeVisible();
+  expect((await server.provider.requests()).filter(({ path }) => path === CHAT)).toEqual([]);
+});
+
+it.each([
+  [1, 'Couldn’t check this chart’s sharing choice, so nothing was sent. Try again.'],
+  [2, 'Couldn’t check this chart’s sharing choice, so the reply stopped. Try again.'],
+] as const)(
+  'reports a failed sharing read before round %i and sends nothing on that round',
+  async (round, message) => {
+    const { server, studio } = await setup();
+    await server.provider.queue(CHAT, {
+      frames: title.exchanges[0].events.map(({ frame }) => frame),
+    });
+    await open(studio);
+    const options = await openSentOptions(studio);
+    await options.getByText('Send rows for this chart', { exact: true }).click();
+    await studio.userEvent.keyboard('{Escape}');
+    await expect.element(studio.getByText('Rows on for this chart', { exact: true })).toBeVisible();
+    let reads = 0;
+    network.use(
+      refuseRequests(
+        'GET',
+        (path) => path.startsWith('/_studio/v1/charts/') && path.endsWith('/assistant'),
+        { status: 503 },
+        () => ++reads === round,
+      ),
+    );
+    await send(studio, 'Retitle it');
+    const log = studio.getByRole('log');
+    await expect.element(log.getByText(message, { exact: true })).toBeVisible();
+    await expect.element(log.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+    const { store } = await openStore();
+    const id = openedChartId();
+    await expect
+      .poll(async () => (await store.getAssistant(id))?.transcript.entries.at(-1))
+      .toMatchObject({
+        status: 'failed',
+        error: message,
+        retryable: true,
+        changes:
+          round === 1
+            ? []
+            : [{ operation: 'text.set', label: 'Set the title to “Assistant title”' }],
+      });
+    expect(
+      (await server.provider.requests())
+        .filter(({ path }) => path === CHAT)
+        .map(({ body }) => body),
+    ).toEqual(round === 1 ? [] : [expect.objectContaining({ model: DEEPSEEK, stream: true })]);
+  },
+);
