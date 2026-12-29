@@ -288,11 +288,20 @@ describe('sorting lists only categories the chart can draw', () => {
 /** Both cases use the same large chart, but mounting visibility and keyboard movement are
  * separate behaviors. Each mounts the large order list once instead of doing both in one budget. */
 function largeComparison() {
-  const names = Array.from({ length: 1200 }, (_, index) => `District ${index + 1}`);
+  // Use letter codes and a bounded rate. Thousands of distinct numeric labels force a
+  // separate SVG text layout per number before the browser can handle a sorting gesture.
+  const names = Array.from({ length: 1200 }, (_, index) => {
+    const code = String.fromCharCode(
+      65 + Math.floor(index / 676),
+      65 + (Math.floor(index / 26) % 26),
+      65 + (index % 26),
+    );
+    return `District ${code}`;
+  });
   return {
     names,
     project: chartProject('bar', {
-      table: rankingTable({ entityNames: names, order: 'unsorted' }),
+      table: rankingTable({ entityNames: names, order: 'unsorted', measure: 'unemployment' }),
       refine: 0,
     }),
   };
@@ -332,10 +341,10 @@ test('a large order list keeps keyboard reordering and focus on the moved row', 
   const rows = list.getByRole('row');
   await expect.poll(() => rows.elements().map((row) => row.textContent)).toEqual(names);
   await studio.getByRole('tab', { name: 'Refine', exact: true }).click();
-  const row = list.getByRole('row', { name: 'District 2', exact: true });
+  const row = list.getByRole('row', { name: 'District AAB', exact: true });
   (await row.findElement()).focus();
   await expect.element(row).toHaveFocus();
-  const handle = list.getByRole('button', { name: 'Move District 2', exact: true });
+  const handle = list.getByRole('button', { name: 'Move District AAB', exact: true });
   (await handle.findElement()).focus();
   await expect.element(handle).toHaveFocus();
   await studio.userEvent.keyboard('{Enter}');
@@ -344,11 +353,11 @@ test('a large order list keeps keyboard reordering and focus on the moved row', 
   await studio.userEvent.keyboard('{ArrowUp}');
   await studio.userEvent.keyboard('{ArrowUp}');
   await expect
-    .element(list.getByRole('button', { name: 'Insert before District 1', exact: true }))
+    .element(list.getByRole('button', { name: 'Insert before District AAA', exact: true }))
     .toHaveFocus();
   await studio.userEvent.keyboard('{Enter}');
   const order = [names[1], names[0], ...names.slice(2)];
   await expect.poll(() => rows.elements().map((row) => row.textContent)).toEqual(order);
   await expectUndo(studio, 'Put the bars in a hand-set order');
-  await expect.element(list.getByRole('row', { name: 'District 2', exact: true })).toHaveFocus();
+  await expect.element(list.getByRole('row', { name: 'District AAB', exact: true })).toHaveFocus();
 });

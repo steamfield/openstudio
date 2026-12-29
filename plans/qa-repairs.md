@@ -100,6 +100,10 @@ Final review. Accepted all three findings. The Publish conflict test holds the e
 
 Fix review. The publish test and the project refresh guard held. Both new draft issues reproduced in tests. The library’s single notice could mix names and values on two successive chart exits and show a dismissed draft again. Kept unfinished cells per library in memory, independent of history and other notices. Both tests passed alone, and 42 cases passed together. In Chrome, MCP opened District trips while First preview had rejected 18x. Rejecting 54z on the new chart produced two separate warnings on return to the library. Each dismissed independently and neither returned on the next visit.
 
+Large-list checks. Linux reproduced an initial render stall even with one worker. A Chromium CPU profile spent 17.9 seconds in OpenChart's shapedWidth, measuring numeric SVG labels again after a restyle. Keep the 1,200 distinct bars and the full order, dialog, focus and Undo assertions. Use letter-coded districts and a rate with a bounded number of labels to separate sorting from numeric text shaping. Forcing the hidden panel to mount and ignoring the reordered list each failed its case. Both cases passed separately and five times together on Linux.
+
 ## Follow-ups
+
+Explicitly choosing Bar for a very large table of unique numeric labels can still be slow in OpenChart 10.0.0. The automatic suggestion already chooses Table above 50 categories. The sorting fixture change does not speed up the renderer.
 
 Deploying a new Docker image is outside this change.
