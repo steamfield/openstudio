@@ -1,20 +1,30 @@
 /** Exercises private draft ownership, navigation and recovery through the editor. */
+import { emptyTranscript } from '@openstudio/core/assistant/transcript';
+import { acceptedSource } from '@openstudio/core/opendata/accepted-source';
+import { queryOrigin } from '@openstudio/core/opendata/query-origin';
+import { pastedProject } from '@openstudio/core/test/generate/projects';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { parseAppRoute } from '../app/routes';
 import { announceFolderChanged, announceLibraryChange } from '../charts/library-events';
 import { openSessionOwner, type SessionOwner } from '../opendata/pending-owner';
 import { claimPendingSearches, forgetTabRequests } from '../opendata/pending-request';
+import { openStore } from '../store/open-store';
 import { createServedToken } from '../store/served-token';
 import { seeSentPreview } from '../test/assistant';
-import { findDataKeys } from '../test/find-data';
-import { modelText, stubFindDataModel } from '../test/network/models';
-import { candidates, findDataScenario } from '../test/one-composer';
+import { saveStatus } from '../test/autosave';
+import { renameDocument } from '../test/document-menu';
+import { findDataKeys, proposalAnswers } from '../test/find-data';
+import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
+import { candidates, findDataScenario, openData } from '../test/one-composer';
+import { textFrames } from '../test/organization-assistant';
 import { renderStudio } from '../test/studio';
 import { goToStep, openSample, type Studio } from '../test/visualize-step';
 import { useAssistantDraft } from './assistant-draft';
 import { held, lastUserContent, panel } from './assistant-panel.test-support';
 import { forgetKey } from './keys/vault';
+import { CHAT, open, setup } from './organization.test-support';
 
 afterEach(() => forgetKey('custom'));
 
@@ -320,11 +330,18 @@ it('clearing the suggestions leaves their brief available only until leaving the
   await expect.element(button(studio, 'Edit request')).not.toBeInTheDocument();
 });
 
-function DraftField({ owner }: { owner: SessionOwner }) {
-  const { ordinary, setOrdinary } = useAssistantDraft(owner, 'rent', false, undefined, undefined);
+function DraftField({ owner, signedOut = false }: { owner: SessionOwner; signedOut?: boolean }) {
+  const { ordinary, setOrdinary, blocked } = useAssistantDraft(
+    owner,
+    'rent',
+    signedOut,
+    undefined,
+    undefined,
+  );
   return (
     <textarea
-      aria-label="Draft"
+      aria-label={signedOut ? 'Signed out' : 'Draft'}
+      disabled={blocked}
       value={ordinary.text}
       onChange={(event) => setOrdinary({ text: event.target.value })}
     />
@@ -350,6 +367,7 @@ it.each([
   await token.refreshToken('initial').catch(() => null);
   await screen.rerender(<DraftField owner={owner} />);
   if (text) await field.fill(text);
+  else await expect.element(field).toBeDisabled();
   await expect.element(field).toHaveValue(text);
   await expect
     .poll(() => JSON.parse(sessionStorage.getItem(key('rent')) ?? '{}').ordinary ?? '')
@@ -390,6 +408,8 @@ it('editing a failed Publish request keeps its checks until Discard draft', asyn
   await button(studio, 'Send').click();
   await button(studio, 'Edit request').click();
   await studio.request.fill('Describe the trend');
+  await library(studio);
+  await expect.element(await reopen(studio)).toHaveValue('Describe the trend');
   await seeSentPreview(studio);
   await expect
     .element(studio.getByRole('dialog').getByText(message, { exact: true }))
@@ -400,4 +420,98 @@ it('editing a failed Publish request keeps its checks until Discard draft', asyn
   await button(studio, 'Send').click();
   await expect.element(studio.getByText('Finished.', { exact: true })).toBeVisible();
   expect(lastUserContent(studio.bodies[1])).not.toContain('Checks:');
+});
+
+it('clears an expired draft and lets the same member send after signing back in', async () => {
+  const { server, studio } = await setup();
+  await open(studio);
+  const field = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await field.fill('Private draft');
+  await server.signOut(server.accounts.member.email);
+  await renameDocument(studio, 'Waiting to save');
+  await expect.element(saveStatus(studio)).toHaveTextContent('Not saved');
+  await expect.element(field).toHaveValue('');
+  await expect.element(field).toBeDisabled();
+  await server.signIn(server.accounts.member.email);
+  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  await expect.element(field).toBeEnabled();
+  await expect.element(field).toHaveValue('');
+  await server.provider.queue(CHAT, { frames: textFrames('Ready.', 1, 1) });
+  await field.fill('Describe the chart');
+  await button(studio, 'Send').click();
+  await expect.element(studio.getByRole('log')).toHaveTextContent('Describe the chartReady.');
+});
+
+it('reopening a fixed group draft still blocks a result with other states', async () => {
+  await findDataKeys();
+  openData();
+  stubFindDataModel([
+    () => modelTools([{ name: 'revise_opendata', input: { question: 'Rent over time' } }]),
+    ...proposalAnswers(),
+  ]);
+  const origin = queryOrigin(
+    {
+      title: 'Rent',
+      sql: 'SELECT State, Year, Rent FROM "hud/fair-market-rents" WHERE Year = 2024',
+    },
+    0,
+  );
+  if (!origin.ok) throw Error(origin.reason);
+  const project = {
+    ...pastedProject(
+      dataTable([
+        { State: 'Illinois', Year: 2024, Rent: 1200 },
+        { State: 'Iowa', Year: 2024, Rent: 900 },
+      ]),
+    ),
+    dataOrigin: origin.origin,
+  };
+  const studio = await renderStudio({
+    project,
+    hash: '#/data',
+    async beforeMount() {
+      const { store } = await openStore();
+      await store.putAssistant(scope().chartId, {
+        sendRows: false,
+        transcript: emptyTranscript(),
+        acceptedPublicSource: acceptedSource(project),
+      });
+    },
+  });
+  const chart = location.hash;
+  await button(studio, 'Assistant').click();
+  await button(studio, 'See this over time · needs more years').click();
+  await button(studio, 'Fill request').click();
+  const question =
+    'Show Rent over time for only these 2 states in every year: Illinois, Iowa. Keep the current measure and units.';
+  const field = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(field).toHaveValue(question);
+  await library(studio);
+  await expect.element(studio.getByRole('heading', { name: 'All charts' })).toBeVisible();
+  location.hash = chart;
+  await button(studio, 'Assistant').click();
+  await expect.element(field).toHaveValue(question);
+  await button(studio, 'Send').click();
+  await expect
+    .element(studio.getByText('This result does not keep the same 2 states.', { exact: true }))
+    .toBeVisible();
+  await expect.element(button(studio, 'Use this data')).toBeDisabled();
+});
+
+it('a chart deleted during sign-out stays blocked when the member reconnects', async () => {
+  const owner = await openSessionOwner({ location: { kind: 'browser' } });
+  if (!owner) throw Error('Expected a browser owner');
+  const screen = await render(<DraftField owner={owner} />);
+  onTestFinished(async () => {
+    await screen.unmount();
+    forgetTabRequests();
+  });
+  const field = screen.getByRole('textbox', { name: 'Draft' });
+  await field.fill('Unsent');
+  await screen.rerender(<DraftField owner={owner} signedOut />);
+  await expect.element(screen.getByRole('textbox', { name: 'Signed out' })).toHaveValue('');
+  announceLibraryChange('rent', null);
+  await screen.rerender(<DraftField owner={owner} />);
+  await expect.element(field).toBeDisabled();
+  expect(sessionStorage.getItem(key('rent'))).toBeNull();
 });

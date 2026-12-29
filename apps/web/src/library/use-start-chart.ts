@@ -13,7 +13,12 @@ import { useChartStore } from '../app/StoreProvider';
 import { isChartOwnedElsewhere } from '../charts/chart-lock';
 import { ChartFilingError, createChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
-import { ALREADY_FILLED, SESSION_CHANGED, stageOpeningSearch } from '../opendata/opening-search';
+import {
+  ALREADY_FILLED,
+  SESSION_CHANGED,
+  stageOpeningSearch,
+  takeOpeningSearch,
+} from '../opendata/opening-search';
 import { keepOpeningSearch } from '../opendata/pending-owner';
 import type { FindDataRequest } from '../opendata/request';
 
@@ -34,7 +39,13 @@ function goTo(hash: string, replace = false): void {
 
 /** Saves new charts one at a time and reports the pending state and the last failure. */
 export function useStartChart(projectId?: string) {
-  const { store, unavailableReason, location: storeLocation, pendingOwner } = useChartStore();
+  const {
+    store,
+    unavailableReason,
+    location: storeLocation,
+    pendingOwner,
+    rowDefaults,
+  } = useChartStore();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
   const saving = useRef(false);
@@ -83,7 +94,10 @@ export function useStartChart(projectId?: string) {
       // the empty library swaps it out while an example's filing lands after the save.
       if (location.hash === startingHash) {
         const { search, firstSuggestion } = options;
-        if (search) keepOpeningSearch(pendingOwner, chart.id, project, search);
+        if (search && pendingOwner?.current()) {
+          rowDefaults?.created(chart.id);
+          keepOpeningSearch(pendingOwner, chart.id, project, search);
+        }
         goTo(chartHash(chart.id, options.open ?? { name: 'data' }), options.replace);
         if (search) stageOpeningSearch(chart.id, search, pendingOwner);
         if (firstSuggestion) history.replaceState({ ...history.state, firstSuggestion: true }, '');
@@ -114,6 +128,7 @@ export function useStartChart(projectId?: string) {
 interface WaitingDraft {
   id: string;
   title: string;
+  question?: string;
   back: string;
   open(choice: FindDataRequest | { paste: string }): void;
 }
@@ -145,8 +160,10 @@ export function useWaitingDraft(id: string) {
       if (await isChartOwnedElsewhere(id)) return refuse();
       if (!pendingOwner?.current()) return refuse(SESSION_CHANGED);
       if (!current()) return;
+      const opening = takeOpeningSearch(id);
       setDraft({
         id,
+        question: opening && 'question' in opening ? opening.question : undefined,
         back,
         title: chartTitle(chart.project.spec),
         open(choice) {

@@ -1,8 +1,12 @@
 /** Setup, progress and review for a public-data request. */
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import { outlineQuery } from '@openstudio/core/opendata/query-outline';
+import { isPendingData } from '@openstudio/core/pending-data';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatAppRoute } from '../app/routes';
+import { useChartStore } from '../app/StoreProvider';
+import { useEditor } from '../editor/EditorProvider';
+import { stageOpeningSearch } from '../opendata/opening-search';
 import type { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { Button, Disclosure, Icon, Notice } from '../ui';
 import type { AssistantSession, AssistantView } from './assistant-session';
@@ -45,6 +49,8 @@ export function FindDataPanel({
   onRequest(text?: string): void;
   focusReview: boolean;
 }) {
+  const { chartId, state } = useEditor();
+  const { pendingOwner } = useChartStore();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusReview) heading.current?.focus();
@@ -280,13 +286,26 @@ export function FindDataPanel({
           <Button isDisabled={view.readOnly || setup} onPress={() => onRequest()}>
             Ask differently
           </Button>
-          <Button
-            variant="text"
-            isDisabled={view.readOnly}
-            href={formatAppRoute({ name: 'new', view: 'find', q: data.request.question })}
-          >
-            Find other data
-          </Button>
+          {isPendingData(state.history.present) ? (
+            <Button
+              variant="text"
+              isDisabled={view.readOnly}
+              onPress={() => {
+                location.hash = formatAppRoute({ name: 'new', view: 'find', chartId });
+                stageOpeningSearch(chartId, data.request, pendingOwner);
+              }}
+            >
+              Find other data
+            </Button>
+          ) : (
+            <Button
+              variant="text"
+              isDisabled={view.readOnly}
+              href={formatAppRoute({ name: 'new', view: 'find', q: data.request.question })}
+            >
+              Find other data
+            </Button>
+          )}
         </div>
       )}
       {data.error && !(view.readOnly && data.review) && data.needs !== 'opendata' && (

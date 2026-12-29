@@ -1,6 +1,7 @@
 /** Checks the tab storage boundary without mounting an editor. */
 import { expect, it } from 'vitest';
-import { changeDraft, parseDraft, storedDraft } from './assistant-draft';
+import { changeDraft } from './assistant-draft';
+import { parseDraft, storedDraft } from './draft-storage';
 
 const scope = { chartId: 'rent', library: 'browser', owner: 'local' };
 const saved = {
@@ -53,4 +54,32 @@ it('writes only author text and ownership even when the caller carries a result 
   const privateFields = { key: 'secret', result: { rows: [['Illinois', 1200]] } };
   const input = { ...saved, ...privateFields, review: { ...saved.review, ...privateFields } };
   expect(JSON.parse(storedDraft(input))).toEqual(saved);
+});
+
+it('round trips the chosen groups and Publish checks without storing extra fields', () => {
+  const cohort = { field: 'State', names: ['Illinois', 'Iowa'] };
+  const checks = ['Write alt text'];
+  const draft = { ...saved, cohort: { ...cohort, rows: [1, 2] }, checks };
+  const raw = storedDraft(draft);
+  expect(JSON.parse(raw)).toEqual({ ...saved, cohort, checks });
+  expect(parseDraft(raw, scope, 'current')).toEqual({ ...saved, cohort, checks });
+});
+
+it('drops damaged scope independently of valid text, groups and checks', () => {
+  const cohort = { field: 'State', names: ['Illinois', 'Iowa'] };
+  const checks = ['Write alt text'];
+  const read = (fields: object) =>
+    parseDraft(JSON.stringify({ ...saved, cohort, checks, ...fields }), scope, 'current');
+  expect(read({ checks: [42] })).toEqual({ ...saved, cohort });
+  expect(read({ checks: ['a'.repeat(20001)] })).toEqual({ ...saved, cohort });
+  for (const names of [
+    ['Iowa'],
+    ['Iowa', 2],
+    ['Iowa', ' Iowa '],
+    ['Iowa', ''],
+    ['Iowa', 'a'.repeat(20001)],
+    Array.from({ length: 21 }, (_, i) => String(i)),
+  ])
+    expect(read({ cohort: { field: 'State', names } })).toEqual({ ...saved, checks });
+  expect(read({ cohort: { field: '', names: cohort.names } })).toEqual({ ...saved, checks });
 });

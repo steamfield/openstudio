@@ -80,7 +80,7 @@ test('a stored key OpenData rejects is forgotten and not sent again', async () =
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
   await expect
-    .element(studio.getByRole('status', { name: 'Search status' }))
+    .element(searchStatus(studio).getByRole('status'))
     .toHaveTextContent(
       'OpenData didn’t accept your connectionReconnect OpenData to keep searching.Reconnect OpenData',
     );
@@ -404,6 +404,26 @@ test('pasting a key while waiting ends the popup and retries only the original s
   await status.getByRole('button', { name: 'Paste a key instead' }).click();
   await expect.poll(popup.isClosed).toBe(true);
   await popup.reply();
+  await status.getByLabelText('OpenData key', { exact: true }).fill(OD_KEY);
+  await status.getByRole('button', { name: 'Use this key' }).click();
+  expect(await datasetNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
+  expect(requests.map(({ headers, body }) => [headers.authorization, body])).toEqual([
+    [undefined, { queries: ['rent'], limit_per_query: 10 }],
+    [`Bearer ${OD_KEY}`, { queries: ['rent'], limit_per_query: 10 }],
+  ]);
+});
+
+test('a free search limit offers a pasted key before opening a popup', async () => {
+  await findDataKeys({ openData: false, model: false });
+  const { requests } = answerSearches((request) =>
+    request.headers.authorization
+      ? discoverResponse([FAIR_MARKET_RENTS])
+      : signupRequiredResponse('https://tryopendata.ai/sign-up'),
+  );
+  const studio = await renderStudio({ hash: '#/new/find?q=rent' });
+  const status = searchStatus(studio);
+  await expect.element(status.getByRole('button', { name: 'Sign up free' })).toBeEnabled();
+  await status.getByRole('button', { name: 'Paste a key instead' }).click();
   await status.getByLabelText('OpenData key', { exact: true }).fill(OD_KEY);
   await status.getByRole('button', { name: 'Use this key' }).click();
   expect(await datasetNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
