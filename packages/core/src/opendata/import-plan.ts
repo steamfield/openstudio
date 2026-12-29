@@ -1,8 +1,23 @@
 /** Dry-runs the ways to import an OpenData result into a chart, without changing it. */
+import { checkAnnual } from '../annual-continuity';
+import { deriveChartType } from '../chart-type';
+import { readAssignment } from '../chart-types/assign';
+import { sameJson } from '../document';
+import { attachedGeographyOf, mapDataOf } from '../geography/map-data';
+import { regionKeyMatch } from '../geography/predicates';
+import { needsGeography } from '../geography/reference';
+import { applyOperation, UNEXPECTED_FAILURE_MESSAGE } from '../operations/apply';
 import type { ImportOpenDataInput } from '../operations/import-open-data';
+import { notLoaded } from '../operations/map-input';
 import type { TypedOperationCall } from '../operations/registry';
+import { repeatsCause } from '../operations/repeat-fixes';
+import { SocialLossError, socialResets } from '../operations/social-guard';
+import { readResetInput } from '../operations/social-layout-input';
 import type { OperationContext } from '../operations/types';
+import { preparationProblem } from '../preparation';
 import type { StudioProject } from '../project';
+import { importConsequences } from './import-consequences';
+import { importLine } from './import-line';
 
 /** How the chart ends up: as it is, converted to a line, or converted to a table. */
 export type ImportRoute = 'direct' | 'line' | 'table';
@@ -35,6 +50,101 @@ export interface ImportCall {
   input: ImportOpenDataInput;
 }
 
+type Preview = Pick<ImportOption, 'calls' | 'project' | 'notices'>;
+type Attempt = Preview | { refusal: string };
+
+function mapNotice(project: StudioProject) {
+  if (!regionKeyMatch(project) || preparationProblem(project)) return;
+  const geography = attachedGeographyOf(project);
+  if (!geography) return 'Check matches in Refine once the boundaries load.';
+  const duplicate = mapDataOf(project, geography).issues.find(
+    (issue) => issue.code === 'duplicate-region' || issue.code === 'several-rows-per-place',
+  );
+  if (duplicate) return `${duplicate.message} Review Match in Refine.`;
+}
+
+/** Rehearse resets in the same order acceptance will commit them. */
+function preview(
+  project: StudioProject,
+  calls: TypedOperationCall[],
+  context: OperationContext,
+): Attempt {
+  const notices: string[] = [];
+  let next = project;
+  for (const call of calls) {
+    const applied = applyOperation(next, call, context);
+    if (!applied.ok) {
+      if (applied.reason === 'unexpected') throw applied.cause;
+      if (applied.cause instanceof SocialLossError) {
+        const resets = socialResets(applied.cause.losses).map(
+          ({ input }) => ({ name: 'social.reset', input: readResetInput(input) }) as const,
+        );
+        return preview(project, [...resets, ...calls], context);
+      }
+      // The operation's suggested summaries can misrepresent medians across years.
+      const repeated = repeatsCause(applied.cause);
+      if (!repeated) return { refusal: applied.message };
+      return {
+        refusal:
+          repeated.count === 1 ? '1 category repeats.' : `${repeated.count} categories repeat.`,
+      };
+    }
+    next = applied.project;
+    if (applied.notice) notices.push(applied.notice);
+    if (call.name === 'data.importOpenData') {
+      const warning = mapNotice(next);
+      if (warning) notices.push(warning);
+    }
+  }
+  return { project: next, calls, notices };
+}
+
+function option(before: StudioProject, route: ImportRoute, preview: Preview): ImportOption {
+  return { route, ...preview, ...importConsequences(before, preview.project) };
+}
+
+function alternatives(
+  project: StudioProject,
+  call: ImportCall,
+  context: OperationContext,
+  plan: ImportPlan,
+) {
+  const table = preview(
+    project,
+    [{ name: 'chartType.choose', input: { type: 'table' } }, call],
+    context,
+  );
+  if ('refusal' in table) return;
+  const { assignment, notices } = importLine(table.project);
+  const direct = plan.options[0];
+  if (!assignment) {
+    (direct ?? table).notices.push(...notices);
+  } else if (
+    direct &&
+    deriveChartType(direct.project.spec) === 'line' &&
+    sameJson(readAssignment(direct.project.spec), assignment)
+  ) {
+    direct.notices.push(...notices, ...checkAnnual(direct.project.spec).gaps);
+  } else {
+    const line = preview(
+      table.project,
+      [{ name: 'chartType.choose', input: { type: 'line', assignment } }],
+      context,
+    );
+    if (!('refusal' in line)) {
+      const gaps = checkAnnual(line.project.spec).gaps;
+      plan.options.push(
+        option(project, 'line', {
+          project: line.project,
+          calls: [...table.calls, ...line.calls],
+          notices: [...table.notices, ...line.notices, ...notices, ...gaps],
+        }),
+      );
+    }
+  }
+  if (!direct) plan.options.push(option(project, 'table', table));
+}
+
 /**
  * Tries a direct import, then a line, then a table, through the operations acceptance will use.
  *
@@ -43,10 +153,23 @@ export interface ImportCall {
  * @throws Never. An import nothing can take gives no options and a refusal.
  */
 export function planImport(
-  _project: StudioProject,
-  _call: ImportCall,
-  _context: OperationContext,
-  _options?: { trend?: boolean },
+  project: StudioProject,
+  call: ImportCall,
+  context: OperationContext,
+  options?: { trend?: boolean },
 ): ImportPlan {
-  throw new Error('not implemented');
+  try {
+    const missing = needsGeography(project);
+    if (missing) return { options: [], refusal: notLoaded(missing) };
+    const direct = preview(project, [call], context);
+    const plan: ImportPlan =
+      'refusal' in direct
+        ? { options: [], refusal: direct.refusal }
+        : { options: [option(project, 'direct', direct)] };
+    if (plan.refusal || options?.trend) alternatives(project, call, context, plan);
+    return plan;
+  } catch (cause) {
+    console.error(cause instanceof Error ? cause.constructor.name : typeof cause);
+    return { options: [], refusal: UNEXPECTED_FAILURE_MESSAGE };
+  }
 }
