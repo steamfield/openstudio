@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phase 1 done and tagged `assistant-tray-phase-1` (gate: 18,270 passed). Phase 2: all four lanes merged, full gate running.
+Progress: phase 1 done and tagged `assistant-tray-phase-1` (gate: 18,270 passed). Phase 2: all four lanes merged, gate run once (18,359 passed, one failure fixed), review fixes in progress; the gate runs again after them.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -263,6 +263,8 @@ Depends on: phase 4
 - 2/d also broke `find-data-session-ownership`, which sent `selected: 'title'`, not a valid chart reference. The test now sends `chrome:title`.
 - 2/c: it let only a draft's creator choose a dataset. Workspace members can already edit each other's drafts, so the orchestrator removed that rule; only the saved question stays private. The draft link moved from a module-level store to `editor/draft-link.ts`.
 - 2/a: merged by hand after a conflict in `AssistantPanel.tsx`, because `land` counted the merged-in files against the lane. Unsent text in a review now blocks Use this data until it is sent or dropped (RFC 39.3), and an empty draft shows the dataset choice instead of chat. Nine older tests described the previous behavior and were updated. A truncated result is still refused in `opendata/tools.ts`, so “Partial result” only shows if that changes.
+- Phase 2 gate: one failure, `open-failure.browser.test.tsx`. 2/c had reduced the failed-open log to an error class; the original line is back.
+- Phase 2 review: four blockers (Suggest charts sends rows when the workspace policy can't be read; discarding a new draft's first data request leaves the draft waiting; turning rows off restores an outdated reply to the model's history; a request sent from a review with a changed source does nothing) and one follow-up (Share once is offered when the policy is unavailable). All five accepted and sent back on `deliver/assistant-tray-2fix`.
 
 ## Follow-ups
 
