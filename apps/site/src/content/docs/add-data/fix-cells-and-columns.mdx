@@ -3,7 +3,7 @@ title: Fix cells and columns
 description: Correct individual cells, clear a range and manage rows and column headings in the Data step.
 section: add-data
 order: 5
-updated: 2026-12-06
+updated: 2026-12-28
 ---
 
 Correct a value or heading in **Data** without importing the whole table again. Each change has its own **Undo** step.
@@ -12,7 +12,9 @@ Correct a value or heading in **Data** without importing the whole table again. 
 
 ## Edit a cell or clear a range
 
-Double-click a cell, or select it and press Enter. Type the replacement value. Press Enter to keep it or Escape to cancel it. Leaving the text field also keeps the edit.
+Double-click a cell, or select it and press Enter. Type the replacement value. Press Enter to keep it or Escape to cancel it. Leaving the text field also keeps a valid edit. Wait for **Saved** before refreshing the page.
+
+If an agent replaces the row or changes the column while you type, OpenStudio may close the cell and show your unsaved text in a warning. Copy the value, find the right row in the updated data and enter it again. If you switch charts, the library shows the warning with the chart’s name. Copy the text before dismissing the warning, reloading or closing the tab.
 
 In the example, changing Central's **Visits** to `12500` produces the Undo label `Edit Visits, row 1`. Escape keeps the previous value and adds no Undo step.
 
@@ -60,7 +62,9 @@ Point at **Undo** to see its next change. The tooltip starts with `Undo:` and lo
 
 Under **Data view**, choose **Source data** to edit the original rows or **Prepared data** to inspect the rows after recipe steps such as filtering, stacking and sorting. Prepared rows are read-only.
 
-Press **Download** and choose **Source data as CSV**, **Source data as JSON**, **Prepared data as CSV** or **Prepared data as JSON**. The menu shows which files include hidden columns or generated row IDs. Choose **Published data as CSV** to review the columns readers will receive and download their CSV.
+Press **Download** and choose **Source data as CSV**, **Source data as JSON**, **Prepared data as CSV** or **Prepared data as JSON**. The menu shows which files include hidden columns or generated row IDs.
+
+For a clean CSV without generated row IDs, choose **Published data as CSV**. Review the columns readers will receive and press **Download data**. You can do this before publishing.
 
 ## If an edit is refused
 

@@ -23,6 +23,7 @@ The editor passes the conflict revision it displayed through ChartSession.overwr
 ### Phase 1: Protect edits and clarify what crosses chart boundaries
 
 Scaffold: 51fda3ab850117536c4dd97323f3e2b9b97cee77
+Tag: qa-repairs-phase-1
 
 Demo: Run local mode with a chart, change source rows over MCP during typing, refresh during Saving, inspect a comparison, download a chart, and reimport a backup.
 
@@ -103,6 +104,8 @@ Fix review. The publish test and the project refresh guard held. Both new draft 
 Large-list checks. Linux reproduced an initial render stall even with one worker. A Chromium CPU profile spent 17.9 seconds in OpenChart's shapedWidth, measuring numeric SVG labels again after a restyle. Keep the 1,200 distinct bars and the full order, dialog, focus and Undo assertions. Use letter-coded districts and a rate with a bounded number of labels to separate sorting from numeric text shaping. Forcing the hidden panel to mount and ignoring the reordered list each failed its case. Both cases passed separately and five times together on Linux.
 
 The full gate passed ten of twelve jobs on 4cf75659. Four assertions exposed an extra unsaved-cell warning alongside the existing repeat-category recovery. Let an operation that already holds the refused edit for retry keep it. The accounts process test for removed credentials also needed the MCP sentence. The 70 affected browser cases and the process test then passed, as did lint and both typechecks.
+
+Verification at qa-repairs-phase-1 (1b3ef7ae). The two failed jobs passed in full after correction (8,352 Vitest and 3,147 server tests). The independent Linux CI split then passed all 14,678 tests across twelve shards. The release suite passed all 39 tests, and Docker passed 16 tests per architecture on arm64 and amd64. Both MCP protocol baselines matched, including their existing 70 and 26 failed checks. In Chrome against the tag, Average resolved a repeated year to 15 without a stale warning. One Undo restored the original three dates and values after reloading.
 
 ## Follow-ups
 
