@@ -13,6 +13,11 @@ export const UNEXPECTED_REPLY_COPY =
 /** Sentence shown under a reply that hit an unexpected adapter or loop failure; its changes stay. */
 export const UNEXPECTED_STOP_COPY = 'The assistant hit an error. Changes so far are kept.';
 
+/** A calculation or chart operation would reveal individual rows. */
+export const ROWS_NEEDED = 'This needs individual chart rows. They are off.';
+/** A workspace restriction cannot be lifted from the chart. */
+export const ROWS_BLOCKED = 'Your workspace does not send rows.';
+
 const STOPPED_COPY = 'Stopped. Changes so far are one undo step.';
 const REFUSED_COPY = 'The model declined this request. Rephrase it, or make the change by hand.';
 const CONTEXT_LENGTH_COPY =
@@ -95,7 +100,7 @@ export function endingCopy(ending: ReplyEnding, provider: ProviderId): string | 
     case 'refused':
       return REFUSED_COPY;
     case 'failed':
-      return failedCopy(ending.operation);
+      return ending.code === 'rowsWithheld' ? ROWS_NEEDED : failedCopy(ending.operation);
     case 'limit':
       return limitCopy(ending.which);
     case 'providerError':
@@ -111,6 +116,8 @@ export function endingCopy(ending: ReplyEnding, provider: ProviderId): string | 
  * @throws Never.
  */
 export function endingDetail(ending: ReplyEnding): EndingDetail {
+  if (ending.kind === 'failed' && ending.code === 'rowsWithheld')
+    return { needs: 'rows', detail: ending.message };
   if (ending.kind === 'failed')
     return { ...(ending.message.trim() ? { detail: ending.message.trim() } : {}), retryable: true };
   if (ending.kind === 'providerError')
