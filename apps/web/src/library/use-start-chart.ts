@@ -1,15 +1,25 @@
-/** Creates a chart from a built project and opens it in the editor, for the new-chart screens. */
+/** Opens a new chart or returns a dataset choice to an existing draft. */
 
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { isPendingData } from '@openstudio/core/pending-data';
 import type { StudioProject } from '@openstudio/core/project';
+import { chartTitle } from '@openstudio/library/chart-record';
 import { EXAMPLES_ID, ProjectError } from '@openstudio/library/projects';
+import { readChart } from '@openstudio/library/read-chart';
 import { useEffect, useRef, useState } from 'react';
+import { useAccountsApi } from '../accounts/use-account';
 import { showAppNotice } from '../app/notices';
-import { chartHash, type EditorRoute } from '../app/routes';
+import { chartHash, type EditorRoute, parseAppRoute } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
+import { isChartOwnedElsewhere } from '../charts/chart-lock';
 import { ChartFilingError, createChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
-import { stageOpeningSearch } from '../opendata/opening-search';
+import {
+  ALREADY_FILLED,
+  ANOTHER_MEMBER,
+  SESSION_CHANGED,
+  stageOpeningSearch,
+} from '../opendata/opening-search';
 import { keepOpeningSearch } from '../opendata/pending-owner';
 import type { FindDataRequest } from '../opendata/request';
 
@@ -105,4 +115,72 @@ export function useStartChart(projectId?: string) {
   }
 
   return { unavailableReason, start, pending, failure, clearFailure: () => setFailure('') };
+}
+
+interface WaitingDraft {
+  id: string;
+  title: string;
+  back: string;
+  open(choice: FindDataRequest | { paste: string }): void;
+}
+
+/** Loads the existing draft without creating a chart or putting its title in the URL.
+ * @throws Error outside StoreProvider.
+ */
+export function useWaitingDraft(id: string) {
+  const { store, pendingOwner, location: where } = useChartStore();
+  const accounts = useAccountsApi();
+  const [draft, setDraft] = useState<WaitingDraft>();
+  useEffect(() => {
+    let active = true;
+    const back = chartHash(id, { name: 'data' });
+    function current() {
+      const route = parseAppRoute(location.hash);
+      return active && route.name === 'new' && route.chartId === id;
+    }
+    function refuse(message?: string) {
+      if (!current()) return;
+      goTo(back, true);
+      if (message) stageOpeningSearch(id, { message }, null);
+    }
+    async function load() {
+      const record = await store.get(id);
+      if (!record || record.meta.deletedAt !== undefined) return refuse();
+      const chart = readChart(record);
+      if (chart.status !== 'ready') return refuse();
+      if (!isPendingData(chart.project)) return refuse(ALREADY_FILLED);
+      if (
+        accounts &&
+        record.meta.createdBy &&
+        (await accounts.me()).id !== record.meta.createdBy.id
+      )
+        return refuse(ANOTHER_MEMBER);
+      if (await isChartOwnedElsewhere(id)) return refuse();
+      if (!pendingOwner?.current()) return refuse(SESSION_CHANGED);
+      if (!current()) return;
+      setDraft({
+        id,
+        back,
+        title: chartTitle(chart.project.spec),
+        open(choice) {
+          if (!current()) return;
+          if (!pendingOwner?.current()) return refuse(SESSION_CHANGED);
+          if ('question' in choice) keepOpeningSearch(pendingOwner, id, chart.project, choice);
+          goTo(back);
+          stageOpeningSearch(id, choice, pendingOwner);
+        },
+      });
+    }
+    void load().catch((cause: unknown) => {
+      if (!current()) return;
+      console.error('Could not open the chart.', {
+        errorClass: cause instanceof Error ? cause.name : typeof cause,
+      });
+      refuse(libraryFailureDetail(cause, where));
+    });
+    return () => {
+      active = false;
+    };
+  }, [id, store, accounts, pendingOwner, where]);
+  return draft;
 }

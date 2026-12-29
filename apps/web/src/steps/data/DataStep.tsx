@@ -6,10 +6,10 @@ import { isPendingData } from '@openstudio/core/pending-data';
 import { type StudioProject, sourceIdentityField } from '@openstudio/core/project';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { type JSX, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { formatAppRoute } from '../../app/routes';
 import { ChartHelp } from '../../assistant/ChartHelp';
 import { applyBatchResult, applyOperationResult } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
+import { useDraftLink } from '../../opendata/DatasetChoice';
 import { ResumeFindData, SearchAgain } from '../../opendata/PendingRequestNotice';
 import { svgDataUrl } from '../../shared/svg-data-url';
 import { Section } from '../../ui';
@@ -107,6 +107,7 @@ export function DataStep(): JSX.Element {
     [reviewing, brokenStepRef],
   );
   const project = state.history.present;
+  const href = useDraftLink();
   const waitingFor = state.findDataRequest;
   const waiting = waitingFor !== null || isPendingData(project);
   usePasteData();
@@ -116,7 +117,9 @@ export function DataStep(): JSX.Element {
       <div className="flex min-h-0 min-w-0 flex-col">
         <DataToolbar waiting={waiting} openPublishedData={() => setShowPublished(true)} />
         {!waiting && <TableBar />}
-        {waitingFor ? (
+        {waiting && state.access === 'viewer' ? (
+          <SearchAgain />
+        ) : waitingFor ? (
           <FindingData name={waitingFor.summary.name} />
         ) : offer ? (
           <ResumeFindData
@@ -125,7 +128,7 @@ export function DataStep(): JSX.Element {
             onDiscard={offer.discard}
           />
         ) : waiting ? (
-          <SearchAgain href={formatAppRoute({ name: 'new', view: 'find' })} />
+          <SearchAgain href={href ?? undefined} />
         ) : state.dataView === 'source' ? (
           <>
             <ColumnNotices />

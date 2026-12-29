@@ -30,7 +30,7 @@ export type EditorRoute =
 /** The library, an app screen, or a chart at a particular editor step. */
 export type AppRoute =
   | { name: 'library'; place?: 'mine' | 'trash' | 'examples' | { projectId: string } }
-  | { name: 'new'; view?: 'find'; q?: string; projectId?: string }
+  | { name: 'new'; view?: 'find'; q?: string; projectId?: string; chartId?: string }
   /** A chart in a link; `parameters` is everything after `#/open?`, undecoded. */
   | { name: 'open'; parameters: string }
   | { name: 'specimen' }
@@ -80,10 +80,16 @@ export function parseAppRoute(hash: string): AppRoute {
   const separator = hash.indexOf('?');
   const path = separator < 0 ? hash : hash.slice(0, separator);
   const query = separator < 0 ? undefined : hash.slice(separator + 1);
-  const project = new URLSearchParams(query).get('project') ?? undefined;
+  const params = new URLSearchParams(query);
+  const project = params.get('project') ?? undefined;
   const filing = isChartId(project) ? { projectId: project } : {};
   if (path === '#/new' && filing.projectId) return { name: 'new', ...filing };
   if (path === '#/new/find') {
+    const charts = params.getAll('chart');
+    if (charts.length)
+      return charts.length === 1 && isChartId(charts[0])
+        ? { name: 'new', view: 'find', chartId: charts[0] }
+        : { name: 'library' };
     const q = findQuery(query);
     return { name: 'new', view: 'find', ...(q ? { q } : {}), ...filing };
   }
@@ -163,6 +169,8 @@ export function formatAppRoute(route: AppRoute): string {
       return themesHash(route.id, route.back);
     case 'new': {
       const find = route.view === 'find';
+      if (find && route.chartId !== undefined)
+        return `#/new/find?chart=${encodeURIComponent(route.chartId)}`;
       const params = [];
       if (find && route.q?.trim()) params.push(`q=${encodeURIComponent(route.q.trim())}`);
       if (route.projectId) params.push(`project=${encodeURIComponent(route.projectId)}`);

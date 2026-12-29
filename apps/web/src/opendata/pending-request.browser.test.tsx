@@ -153,7 +153,7 @@ it('a tab that refuses storage reopens the draft with a fresh search', async () 
   const notice = unavailable(studio);
   await expect
     .element(notice.getByRole('link', { name: 'Search public data', exact: true }))
-    .toHaveAttribute('href', '#/new/find');
+    .toHaveAttribute('href', `#/new/find?chart=${id}`);
   await expect.element(saved(studio)).not.toBeInTheDocument();
 });
 

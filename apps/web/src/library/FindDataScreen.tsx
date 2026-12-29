@@ -2,7 +2,7 @@
 
 import { type ClipboardEvent, type FormEvent, useEffect, useEffectEvent, useState } from 'react';
 import { ListBox } from 'react-aria-components';
-import { FIND_QUERY_LIMIT, formatAppRoute } from '../app/routes';
+import { FIND_QUERY_LIMIT, formatAppRoute, parseAppRoute } from '../app/routes';
 import { useThemeStore } from '../app/StoreProvider';
 import { OpenDataKeyForm, OpenDataWait } from '../assistant/keys/OpenDataKeyForm';
 import { createOpenDataClient, type DatasetSummary } from '../opendata/client';
@@ -27,16 +27,18 @@ import {
 import { DatasetDetail } from '../opendata/DatasetDetail';
 import { DatasetRow } from '../opendata/DatasetRow';
 import { FindDataPlaceholder } from '../opendata/FindDataPlaceholder';
+import { MISSING_QUESTION } from '../opendata/PendingRequestNotice';
 import { pendingChartProject } from '../opendata/pending-chart';
 import type { FindDataRequest } from '../opendata/request';
 import { type DatasetSearchCache, useDatasetSearch } from '../opendata/use-dataset-search';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { defaultTheme } from '../themes/theme-library';
 import { Button, Disclosure, Notice, TextField, Working } from '../ui';
+import { LibraryTopBar } from './LibraryTopBar';
 import { EditorWidthNote, NewChartTopBar } from './NewChartTopBar';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 import { usePagePaste } from './use-page-paste';
-import { useStartChart } from './use-start-chart';
+import { useStartChart, useWaitingDraft } from './use-start-chart';
 import { useStartFromPaste } from './use-start-from-paste';
 
 /** The client the page uses; it reads the API address once, when the module loads. */
@@ -51,7 +53,24 @@ export interface FindDataScreenProps {
 }
 
 /** Searches public data and opens a chart from the selected dataset. */
-export function FindDataScreen({ projectId, query, cache }: FindDataScreenProps) {
+export function FindDataScreen(props: FindDataScreenProps) {
+  const route = parseAppRoute(location.hash);
+  return route.name === 'new' && route.chartId ? (
+    <DraftSearch key={route.chartId} id={route.chartId} cache={props.cache} />
+  ) : (
+    <SearchPage {...props} />
+  );
+}
+
+function DraftSearch({ id, cache }: { id: string; cache: DatasetSearchCache }) {
+  const draft = useWaitingDraft(id);
+  if (!draft) return <Working label="Opening chart" />;
+  return <SearchPage cache={cache} draft={draft} />;
+}
+
+type SearchProps = FindDataScreenProps & { draft?: ReturnType<typeof useWaitingDraft> };
+
+function SearchPage({ projectId, query, cache, draft }: SearchProps) {
   const { themes } = useThemeStore();
   const { start, pending, failure, clearFailure, unavailableReason } = useStartChart(projectId);
   const [chartAction, setChartAction] = useState<
@@ -63,8 +82,10 @@ export function FindDataScreen({ projectId, query, cache }: FindDataScreenProps)
       return buildProject();
     }, options),
   );
-  const startForAssistant = (request: FindDataRequest, dataset: DatasetSummary) =>
-    start(
+  const startForAssistant = (request: FindDataRequest) => {
+    const dataset = request.summary;
+    if (draft) return draft.open(request);
+    return start(
       async () => {
         setChartAction({ kind: 'dataset', ref: dataset.ref });
         return pendingChartProject(dataset, (await defaultTheme(themes)) ?? undefined);
@@ -74,13 +95,20 @@ export function FindDataScreen({ projectId, query, cache }: FindDataScreenProps)
         search: request,
       },
     );
-  const [text, setText] = useState(query ?? '');
+  };
+  const [text, setText] = useState(query ?? draft?.title.slice(0, FIND_QUERY_LIMIT) ?? '');
   const [selected, setSelected] = useState<string>();
   const { hasKey, status, shown, search, restore, reset, lastQuestion, connected } =
     useDatasetSearch(openData, cache);
   const connect = useConnectOpenData({
     resume: { surface: 'search', question: lastQuestion.current },
-    returnHash: formatAppRoute({ name: 'new', view: 'find', q: lastQuestion.current, projectId }),
+    returnHash: formatAppRoute({
+      name: 'new',
+      view: 'find',
+      q: lastQuestion.current,
+      projectId,
+      chartId: draft?.id,
+    }),
     async onConnected(resume) {
       connected();
       const question = resume?.surface === 'search' ? resume.question : lastQuestion.current;
@@ -107,37 +135,45 @@ export function FindDataScreen({ projectId, query, cache }: FindDataScreenProps)
     else reset();
   });
   useEffect(() => {
-    runQuery(query);
-  }, [query]);
+    if (!draft) runQuery(query);
+  }, [query, draft]);
   useEffect(() => {
     setSelected(shown.datasets[0]?.ref);
   }, [shown.datasets]);
   const navigate = (value: string) => {
     const next = value.trim();
     if (!next) return;
-    const hash = formatAppRoute({ name: 'new', view: 'find', q: next, projectId });
     clearFailure();
     connect.cancel();
     connect.clearStatus();
     void search(next);
+    if (draft) {
+      setText(next);
+      return;
+    }
+    const hash = formatAppRoute({ name: 'new', view: 'find', q: next, projectId });
     if (location.hash !== hash) location.hash = hash;
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     navigate(text);
   };
+  const pasteTable = (value: string) => {
+    if (draft) draft.open({ paste: value });
+    else startFromPaste(value);
+  };
   const paste = (event: ClipboardEvent) => {
     const value = event.clipboardData.getData('text/plain');
     if (value.includes('\t') && value.includes('\n')) {
       event.preventDefault();
-      startFromPaste(value);
+      pasteTable(value);
     }
   };
   usePagePaste((value) => {
-    if (value.includes('\t') && value.includes('\n')) startFromPaste(value);
+    if (value.includes('\t') && value.includes('\n')) pasteTable(value);
     else setText(value.slice(0, FIND_QUERY_LIMIT));
   });
-  const newChart = formatAppRoute({ name: 'new', projectId });
+  const back = draft?.back ?? formatAppRoute({ name: 'new', projectId });
   const current = shown.datasets.find((dataset) => dataset.ref === selected) ?? shown.datasets[0];
   const detailFailure =
     status.kind !== 'searching' &&
@@ -148,14 +184,25 @@ export function FindDataScreen({ projectId, query, cache }: FindDataScreenProps)
       : '';
   return (
     <div className="flex min-h-full flex-col lg:h-full">
-      <NewChartTopBar projectId={projectId} />
+      {draft ? (
+        <LibraryTopBar>
+          <span className="type-body-strong truncate text-ink">{draft.title}</span>
+          <Button href={back}>Back to chart</Button>
+        </LibraryTopBar>
+      ) : (
+        <NewChartTopBar projectId={projectId} />
+      )}
       <main className="mx-auto flex min-h-0 min-w-0 w-full max-w-300 flex-1 flex-col gap-5 px-4 py-8 sm:px-8">
-        <nav aria-label="Breadcrumb" className="type-caption text-muted">
-          <a href={newChart} className="underline">
-            New chart
-          </a>{' '}
-          / Public data
-        </nav>
+        {draft ? (
+          <p className="type-body text-ink-2">{MISSING_QUESTION}</p>
+        ) : (
+          <nav aria-label="Breadcrumb" className="type-caption text-muted">
+            <a href={back} className="underline">
+              New chart
+            </a>{' '}
+            / Public data
+          </nav>
+        )}
         <h1 className="type-headline text-ink">Public data</h1>
         <EditorWidthNote />
         {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
@@ -173,7 +220,7 @@ export function FindDataScreen({ projectId, query, cache }: FindDataScreenProps)
           shown={shown}
           connect={connect}
           searchAgain={() => navigate(lastQuestion.current)}
-          ownData={newChart}
+          ownData={back}
         />
         {failure && !detailFailure && (
           <section aria-label="Chart creation failure">
@@ -185,16 +232,19 @@ export function FindDataScreen({ projectId, query, cache }: FindDataScreenProps)
         {status.kind === 'searching' && <FindDataPlaceholder />}
         {status.kind !== 'searching' && (
           <FindDataResults
+            hasKey={hasKey}
+            existingDraft={!!draft}
             current={current}
             datasets={shown.datasets}
             pending={pending}
             failure={detailFailure}
             setSelected={setSelected}
             onUse={(dataset) =>
-              void startForAssistant(
-                { question: shown.question, dataset: dataset.ref, summary: dataset },
-                dataset,
-              )
+              void startForAssistant({
+                question: shown.question,
+                dataset: dataset.ref,
+                summary: dataset,
+              })
             }
           />
         )}
@@ -264,7 +314,7 @@ function FindDataStatus({
   shown: ReturnType<typeof useDatasetSearch>['shown'];
   connect: ReturnType<typeof useConnectOpenData>;
   searchAgain(): void;
-  /** The new-chart screen Use your own data returns to, keeping the destination project. */
+  /** Where Use your own data returns, keeping the draft or destination project. */
   ownData: string;
 }) {
   const [pasting, setPasting] = useState(false);
@@ -400,6 +450,8 @@ function FindDataStatus({
 }
 
 function FindDataResults({
+  hasKey,
+  existingDraft,
   current,
   datasets,
   pending,
@@ -407,6 +459,8 @@ function FindDataResults({
   setSelected,
   onUse,
 }: {
+  hasKey: boolean | undefined;
+  existingDraft: boolean;
   current: DatasetSummary | undefined;
   datasets: DatasetSummary[];
   pending: boolean;
@@ -434,6 +488,8 @@ function FindDataResults({
             ))}
           </ListBox>
           <DatasetDetail
+            hasKey={hasKey}
+            existingDraft={existingDraft}
             dataset={current}
             pending={pending}
             failure={failure}

@@ -1,15 +1,26 @@
 /** Opens the routed chart from the library store, and returns to the library with a notice. */
 
+import { isPendingData } from '@openstudio/core/pending-data';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartStore } from '@openstudio/library/types';
 import { type Dispatch, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { useAccountsApi } from '../accounts/use-account';
 import { type AppNotice, showAppNotice } from '../app/notices';
-import { parseAppRoute } from '../app/routes';
+import { formatAppRoute, parseAppRoute } from '../app/routes';
+import { useChartStore } from '../app/StoreProvider';
+import { localOwnerCounts } from '../charts/chart-lock-state';
 import { type ChartSession, createChartSession, openChart } from '../charts/chart-session';
 import { attachOpened } from '../charts/geography';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { storeWords } from '../charts/store-words';
-import { takeOpeningSearch } from '../opendata/opening-search';
+import { useDraftDestination } from '../opendata/DatasetChoice';
+import {
+  ALREADY_FILLED,
+  ANOTHER_MEMBER,
+  SESSION_CHANGED,
+  takeOpeningSearch,
+} from '../opendata/opening-search';
+import { forgetPendingRequest } from '../opendata/pending-request';
 import { forgetWaitingPresses } from './commands/run-operation';
 import type { EditorAction, EditorState } from './state/state';
 
@@ -29,6 +40,45 @@ export interface OpenChartHandle {
   reload(): Promise<void>;
 }
 
+/** The editor claims its lock in parallel with reading the chart. Wait for that request first. */
+async function ownsDraft(id: string) {
+  if (!navigator.locks) return true;
+  if (!localOwnerCounts.has(id)) await navigator.locks.query();
+  return localOwnerCounts.has(id);
+}
+
+interface DraftAccess {
+  waiting: boolean;
+  foreign: boolean;
+  changed: boolean;
+  owns: boolean;
+}
+
+function draftRefusal({ waiting, foreign, changed, owns }: DraftAccess) {
+  if (!waiting) return ALREADY_FILLED;
+  if (foreign) return ANOTHER_MEMBER;
+  if (changed) return SESSION_CHANGED;
+  if (!owns) return 'This chart is open in another tab. Take over to edit here.';
+}
+
+function applyChoice(id: string, access: DraftAccess, dispatch: Dispatch<EditorAction>) {
+  const choice = takeOpeningSearch(id);
+  if (!choice && !access.foreign && !access.changed) return;
+  const message = choice && 'message' in choice ? choice.message : draftRefusal(access);
+  if (message) {
+    forgetPendingRequest(id);
+    dispatch({ type: 'noticeShown', tone: 'warning', message });
+    return;
+  }
+  if (!choice || 'message' in choice) return;
+  if ('paste' in choice) {
+    dispatch({ type: 'dialogOpened', dialog: 'import', importDraft: choice.paste });
+    return;
+  }
+  dispatch({ type: 'findDataRequested', request: choice });
+  dispatch({ type: 'assistantRequested', text: '', checks: [] });
+}
+
 /** Opens the routed chart and provides a fresh session when the author reloads it. */
 export function useOpenChart(
   store: ChartStore,
@@ -38,8 +88,18 @@ export function useOpenChart(
   storeLocation: StoreLocation,
   latestState: RefObject<EditorState>,
 ): OpenChartHandle {
+  const { pendingOwner } = useChartStore();
+  const accounts = useAccountsApi();
+  const [foreign, setForeign] = useState(false);
   const [initialProjectId, setInitialProjectId] = useState<string>();
   const [session, setSession] = useState<ChartSession | null>(null);
+  const state = latestState.current;
+  const waiting = session && !state.findDataRequest && isPendingData(state.history.present);
+  const editable =
+    !foreign && state.access === 'owner' && !state.signedOut && pendingOwner?.current();
+  useDraftDestination(
+    !waiting ? undefined : editable ? formatAppRoute({ name: 'new', view: 'find', chartId }) : null,
+  );
   const opening = useRef<AbortController | null>(null);
   const reload = useCallback(async () => {
     opening.current?.abort();
@@ -54,6 +114,7 @@ export function useOpenChart(
       const opened = await openChart(store, chartId);
       if (!isCurrent()) return;
       if (opened.status !== 'ready') {
+        if (takeOpeningSearch(chartId)) forgetPendingRequest(chartId);
         const message =
           opened.status === 'missing' ? storeWords(storeLocation).missing : opened.reason;
         openLibrary({ message }, true);
@@ -63,6 +124,12 @@ export function useOpenChart(
       // saved placeholder; a load that ends after the author left this chart is dropped here.
       const project = await attachOpened(opened.project);
       if (!isCurrent()) return;
+      const waiting = isPendingData(project);
+      const creator = waiting && accounts ? (await store.getMeta(chartId))?.createdBy : undefined;
+      const foreign = !!(creator && accounts && (await accounts.me()).id !== creator.id);
+      const owns = !waiting || (await ownsDraft(chartId));
+      if (!isCurrent()) return;
+      setForeign(foreign);
       dispatch({
         type: 'chartOpened',
         project,
@@ -70,11 +137,16 @@ export function useOpenChart(
         unavailableReason,
         assistant: opened.assistant ?? null,
       });
-      const search = takeOpeningSearch(chartId);
-      if (search) {
-        dispatch({ type: 'findDataRequested', request: search });
-        dispatch({ type: 'assistantRequested', text: '', checks: [] });
-      }
+      applyChoice(
+        chartId,
+        {
+          waiting,
+          foreign,
+          changed: waiting && pendingOwner !== null && !pendingOwner.current(),
+          owns: owns && latestState.current.access === 'owner',
+        },
+        dispatch,
+      );
       setInitialProjectId(opened.projectId);
       setSession(
         createChartSession(
@@ -90,13 +162,25 @@ export function useOpenChart(
       );
     } catch (error) {
       if (!isCurrent()) return;
-      console.error('Could not open the chart.', error);
+      if (takeOpeningSearch(chartId)) forgetPendingRequest(chartId);
+      console.error('Could not open the chart.', {
+        errorClass: error instanceof Error ? error.name : typeof error,
+      });
       openLibrary(
         { message: `The chart could not be opened. ${libraryFailureDetail(error, storeLocation)}` },
         true,
       );
     }
-  }, [store, chartId, unavailableReason, dispatch, storeLocation, latestState]);
+  }, [
+    accounts,
+    pendingOwner,
+    store,
+    chartId,
+    unavailableReason,
+    dispatch,
+    storeLocation,
+    latestState,
+  ]);
   useEffect(() => {
     void reload();
     return () => opening.current?.abort();
