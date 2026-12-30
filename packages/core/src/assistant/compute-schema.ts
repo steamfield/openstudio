@@ -225,7 +225,7 @@ export const TRANSFORM_SHAPES: Record<(typeof TRANSFORM_KEYS)[number], JsonSchem
 export const COMPUTE_TOOL: { name: 'compute_rows'; description: string; input: JsonSchema } = {
   name: 'compute_rows',
   description:
-    'Compute summaries or derived values from the prepared chart rows without editing the project. Transforms run in order; sorting and projection follow. Returns at most 50 rows and 20 columns, with the full row total. timeUnit month is 0 to 11; day is the weekday, with 0 for Sunday.',
+    'Compute summaries or derived values from the prepared chart rows without editing the project. Transforms run in order; sorting and projection follow. Returns at most 50 rows and 20 columns, with the full row total. For one overall figure use an empty groupby, even after a grouped question. timeUnit month is 0 to 11; day is the weekday, with 0 for Sunday.',
   input: {
     type: 'object',
     properties: {

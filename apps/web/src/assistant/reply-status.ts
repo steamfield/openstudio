@@ -117,6 +117,7 @@ export class ReplySteps {
     if (before && history.group)
       steps.push({ before: new WeakRef(before), after: new WeakRef(history.present) });
     this.steps.set(id, steps);
+    this.reversals.delete(id);
     this.lastHistory = undefined;
   }
 

@@ -35,6 +35,8 @@ interface PendingColor {
   proposal: ProposedEdit;
   call: OperationCall;
   reply: AssistantReply;
+  /** The edit group of the reply's earlier step, which an approved change joins. */
+  group?: string;
   closeGroup?: () => void;
   project: WeakRef<StudioProject>;
   selection: EditorState['requestTarget'];
@@ -171,9 +173,10 @@ export class ColorReviews {
     return (after: StudioProject, label: string) => {
       const effect = colorEffect(author, call, before, after);
       if (!effect) return;
-      const group = reply.recorded && editor.history.group;
+      const group = reply.recorded ? editor.history.group : undefined;
       const { dispatch } = host.deps.commands;
       this.pending = {
+        group,
         closeGroup: group ? () => dispatch({ type: 'editGroupClosed', group }) : undefined,
         reply,
         call,
@@ -215,6 +218,9 @@ export class ColorReviews {
     if (problem) return { message: problem };
     if (!host.replyTarget())
       return { message: 'The connection changed. Ask for the color change again.' };
+    // Undo and Redo close the group. The reviewed chart is open, so the newest step is this reply's.
+    if (pending.group && !editor.history.group)
+      host.deps.commands.dispatch({ type: 'editGroupReopened', group: pending.group });
     const outcome = runReplyEdit(host, steps, reply, call, (after, label) => {
       const effect = colorEffect('', call, editor.history.present, after);
       if (label !== pending.proposal.label || effect !== pending.proposal.effect)

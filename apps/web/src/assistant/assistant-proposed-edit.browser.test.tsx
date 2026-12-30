@@ -253,6 +253,27 @@ it('applying a review extends the earlier edit into one whole-reply Undo', async
   expect(harness.state().history.present).toEqual(sales);
 });
 
+it('a review applied after Undo and Redo still joins the earlier edit in one Undo', async () => {
+  const { harness, session } = await review(titleAndHighlight);
+  harness.dispatch({ type: 'undone' });
+  session.editorChanged();
+  harness.dispatch({ type: 'redone' });
+  session.editorChanged();
+  session.resolveProposedEdit(true);
+  expect(harness.state().history.past).toEqual([
+    { project: sales, label: 'Assistant: Set the title to “Regional sales”' },
+  ]);
+  expect(harness.state().history.group).toBeUndefined();
+  const id = session.view().transcript.entries.at(-1)?.id ?? '';
+  expect(session.view().replyStatus?.get(id)).toEqual({
+    kind: 'applied',
+    text: 'Applied',
+    action: 'undo',
+  });
+  expect(session.undo(id)).toBe(true);
+  expect(harness.state().history.present).toEqual(sales);
+});
+
 it.each(['cancel', 'switch model'])(
   '%s closes the earlier edit when review is dropped',
   async (action) => {

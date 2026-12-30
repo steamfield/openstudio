@@ -95,7 +95,9 @@ const UNKNOWN_TOOL_MESSAGE = 'Unknown tool. Call one of the tools in this reques
 /** What a reply's tool calls have done so far: counts, failures, computed tables and changes. */
 export interface LoopState {
   toolCallsExecuted: number;
-  readonly refusalsByTool: Map<string, { count: number; message: string }>;
+  /** The model turn whose calls are running, counted from 1. */
+  turn: number;
+  readonly refusalsByTool: Map<string, { count: number; message: string; turn: number }>;
   readonly successfulCalls: Map<StudioProject | null, Set<string>>;
   consecutiveRefusals: number;
   readonly computed: ComputeResult[];
@@ -425,8 +427,8 @@ export function settleToolCall(
   const { id, name } = toolCall;
   if (outcome.ok) {
     if (
-      name === COMPARE_TOOL.name ||
-      (state.rowsNeeded?.correctable && state.rowsNeeded.ending.operation === name)
+      state.rowsNeeded?.correctable &&
+      (name === COMPARE_TOOL.name || state.rowsNeeded.ending.operation === name)
     )
       state.rowsNeeded = undefined;
     state.refusalsByTool.clear();
@@ -452,9 +454,11 @@ export function settleToolCall(
   state.consecutiveRefusals += 1;
   const previous = state.refusalsByTool.get(name);
   const count = (previous?.count ?? 0) + 1;
-  state.refusalsByTool.set(name, { count, message: outcome.message });
+  state.refusalsByTool.set(name, { count, message: outcome.message, turn: state.turn });
+  // A response that forgets start_candidate repeats the mistake in every call before it can hear of it.
+  const unseen = outcome.message === CANDIDATE_FIRST_MESSAGE && previous?.turn === state.turn;
   if (
-    previous?.message === outcome.message ||
+    (previous?.message === outcome.message && !unseen) ||
     count >= MAX_CONSECUTIVE_REFUSALS_PER_TOOL ||
     state.consecutiveRefusals >= MAX_CONSECUTIVE_REFUSALS_PER_REPLY
   ) {
@@ -478,6 +482,7 @@ export function settleToolCall(
 export function createLoopState(options: ReplyOptions, changes: ReplyChange[]): LoopState {
   return {
     toolCallsExecuted: 0,
+    turn: 0,
     refusalsByTool: new Map(),
     successfulCalls: new Map(),
     consecutiveRefusals: 0,

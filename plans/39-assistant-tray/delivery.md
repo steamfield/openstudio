@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phases 1 to 5 built and reviewed. Astra agents tested builds `8e68c4cd` and `835e6388` by hand on staging. The three release blockers and the smaller problems they found are fixed. The gate, a short re-test on staging and the merge to main follow.
+Progress: phases 1 to 5 built and reviewed. Astra agents tested builds `8e68c4cd`, `835e6388` and `9098cc57` by hand on staging. The three release blockers and the smaller problems they found are fixed. The gate, a short re-test on staging and the merge to main follow.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -380,6 +380,11 @@ Lane a shares no file with lane 4/a, so it starts before the phase 4 gate. Lane 
   - Tool markup written as text is kept out of the panel and history, and a stream of nothing else ends the turn. Stop clears unfinished prose, such as a claim that a plan is ready.
   - A failed comparison or calculation is no longer called a chart change. A stale color proposal loses Apply. Saved comparison tables fit the 320 px panel.
   - The baseline tool tells the model to start bars and areas at zero.
+- 2026-12-29: third staging test, build `9098cc57`. No private value reached the model. Fixed from it:
+  - A comparison made after a blocked lookup is still shown, now with the sharing offer beside it. The tool descriptions keep the model from answering a description with a comparison, or a plain total with a grouped calculation.
+  - A color change applied after Undo and Redo joins the reply's earlier edit, so one Undo reverses both.
+  - Explore ended when the model sent several calls before opening a candidate. It now hears the correction once first.
+  - Left as they are: with rows off, a calculation the model didn't need can add a sharing offer to a finished edit, or to a total asked right after a grouped question.
 
 ## Follow-ups
 

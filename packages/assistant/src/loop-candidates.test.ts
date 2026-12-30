@@ -128,6 +128,40 @@ describe('candidates-mode reply loop', () => {
     ]);
   });
 
+  it('lets the model correct several calls sent before any candidate, once', async () => {
+    const early = [
+      call('a', 'chartType_choose', { type: 'line' }),
+      call('b', 'chartType_choose', { type: 'column' }),
+    ];
+    const failed = {
+      kind: 'failed',
+      operation: 'chartType_choose',
+      message: 'No candidate is open. Call start_candidate before any chart operation.',
+    };
+    const corrected = setup(
+      [
+        [...early, done(1, 'toolCalls')],
+        [
+          start('c1', 'Trend'),
+          call('c', 'chartType_choose', { type: 'grouped-column' }),
+          done(2, 'toolCalls'),
+        ],
+        [done(3)],
+      ],
+      'candidates',
+    );
+    expect(await runReply(corrected.options)).toMatchObject({ ending: { kind: 'done' } });
+    expect(corrected.applied.map(({ candidate }) => candidate)).toEqual([1]);
+    const repeated = setup(
+      [
+        [...early, done(1, 'toolCalls')],
+        [...early, done(2, 'toolCalls')],
+      ],
+      'candidates',
+    );
+    expect(await runReply(repeated.options)).toMatchObject({ ending: failed });
+  });
+
   it('repeats successful setup across candidates but refuses a repeat within one candidate', async () => {
     const s = setup(
       [

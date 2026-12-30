@@ -233,12 +233,10 @@ describe('assistant candidates', () => {
       FAILED_COPY,
     ],
     [
-      'operations returning the same refusal before any candidate',
+      'operations returning the same refusal in two rounds before any candidate',
       [
-        toolTurn([
-          ['o1', 'text_set', { key: 'title', text: 'Early' }],
-          ['o2', 'text_set', { key: 'title', text: 'Early again' }],
-        ]),
+        toolTurn([['o1', 'text_set', { key: 'title', text: 'Early' }]]),
+        toolTurn([['o2', 'text_set', { key: 'title', text: 'Early again' }]]),
       ],
       FAILED_COPY,
     ],
@@ -265,7 +263,13 @@ describe('assistant candidates', () => {
         running: false,
         usage:
           error === FAILED_COPY
-            ? { inputTokens: 0, outputTokens: 0, missingRounds: 1, rounds: 1, pricedRounds: 0 }
+            ? {
+                inputTokens: 0,
+                outputTokens: 0,
+                missingRounds: steps.length,
+                rounds: steps.length,
+                pricedRounds: 0,
+              }
             : { inputTokens: 52, outputTokens: 16, missingRounds: 1, rounds: 2, pricedRounds: 0 },
         error,
         ...(error === FAILED_COPY

@@ -41,7 +41,7 @@ const properties = {
 export const COMPARE_TOOL = {
   name: 'compare_values',
   description:
-    'Use for changes, rankings and follow-ups. Call alone before writing text. Studio answers directly unless forEdit is true. Wide: start and end are number columns. Long: supply time and value columns and two time values as strings. Label names the grouping column. Omit it only for a single long series.',
+    'Use only when the author asks for a change between two periods or columns, a ranking of changes or a follow-up to one. Call alone before writing text. Studio’s table then replaces your answer and ends the reply unless forEdit is true, so don’t use it to describe a chart or look up one value. Wide: start and end are number columns. Long: supply time and value columns and two time values as strings. Label names the grouping column. Omit it only for a single long series.',
   input: {
     type: 'object',
     properties,

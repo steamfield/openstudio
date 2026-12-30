@@ -286,3 +286,32 @@ it('keeps a blocked lookup when a later tool fails twice', async () => {
   });
   expect(s.events).toEqual([]);
 });
+
+it('shows a comparison made after a blocked lookup and keeps the sharing offer', async () => {
+  const s = setup(
+    [
+      [call('east', 'compute_rows', { transforms: [{ filter: east }] }), done(1, 'toolCalls')],
+      [
+        call('change', 'compare_values', {
+          shape: 'wide',
+          label: 'Region',
+          start: '2023',
+          end: '2024',
+          measure: 'absolute',
+          ranking: 'all',
+        }),
+        done(2, 'toolCalls'),
+      ],
+    ],
+    'What was East’s exact 2023 value?',
+    sales,
+  );
+  expect(await runReply({ ...s.options, sendRows: false })).toEqual({
+    ending: { kind: 'failed', operation: 'compute_rows', code: 'rowsWithheld', message: reason },
+    changes: [],
+    messages: history,
+  });
+  expect(s.events).toEqual([
+    { type: 'comparison', local: true, comparison: expect.objectContaining({ leaders: [] }) },
+  ]);
+});

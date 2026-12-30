@@ -18,6 +18,7 @@ import {
   type NamedHistory,
   recordOperation,
   redoHistory,
+  reopenGroup,
   undoHistory,
 } from '@openstudio/core/history';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
@@ -335,6 +336,7 @@ export type EditorAction =
   | { type: 'assistantRequested'; reviewSizes?: boolean; text: string; checks: string[] }
   | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
   | { type: 'editGroupClosed'; group?: string }
+  | { type: 'editGroupReopened'; group: string }
   | { type: 'undone' }
   | { type: 'redone' }
   | { type: 'imported' }
@@ -534,6 +536,10 @@ const documentReducers = {
     const history = closeGroup(state.history, group);
     return history === state.history ? state : { ...state, history };
   },
+  editGroupReopened: (state, { group }) => ({
+    ...state,
+    history: reopenGroup(state.history, group),
+  }),
   undone: (state) => restoreHistory(state, undoHistory(state.history)),
   redone: (state) => restoreHistory(state, redoHistory(state.history)),
   proposalAccepted: (state) => ({ ...state, ...perChartReset(state), findDataRequest: null }),
