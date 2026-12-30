@@ -13,6 +13,8 @@ export interface ReplyChange {
   operation: OperationName;
   /** Formatted `ChartRef` string the call targeted, if any. */
   ref?: string;
+  /** What else the operation changed or kept when applied. */
+  notice?: string;
 }
 
 /** How an assistant reply ended, shared with the reply loop. */

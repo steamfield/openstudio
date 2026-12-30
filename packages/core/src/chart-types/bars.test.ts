@@ -5,8 +5,12 @@ import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { dataTable } from '../../test/generate/tables-custom';
 import { CompositionError, RepeatedObservationsError } from '../composition';
+import { embedDocument } from '../embed-document';
 import revenue from '../evaluation/fixtures/revenue.studio.json';
+import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '../export-options';
+import { newProject, parseProject, serializeProject } from '../project';
 import { parseEnvelope } from '../project-format/parse';
+import { chartOf } from '../spec-kind';
 import { barBehaviors } from './bars';
 import { deriveType } from './derive';
 import { chartTypeDef } from './registry';
@@ -168,6 +172,27 @@ describe('Bars', () => {
     };
     const result = chartTypeDef('split-bars')?.build(split, grouped);
     expect(result && deriveType(result)).toBe('split-bars');
+    if (!result || !isChartSpec(result)) throw new Error('Expected split bars.');
+    const legacy = { ...result };
+    delete legacy.resolve;
+    const independent = { ...legacy, resolve: { scale: { x: 'independent' as const } } };
+    for (const [spec, resolution] of [
+      [legacy, undefined],
+      [independent, { scale: { x: 'independent' } }],
+      [result, { scale: { x: 'shared' } }],
+    ] as const) {
+      const project = parseProject(serializeProject(newProject(spec)));
+      const image = imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS);
+      const embed = embedDocument(project, { runtime: 'runtime', width: 768 });
+      expect([project.spec, image, embed.spec].map((view) => chartOf(view)?.resolve)).toEqual([
+        resolution,
+        resolution,
+        resolution,
+      ]);
+    }
+    expect(chartOf(barBehaviors['split-bars'].build(independent, grouped))?.resolve).toEqual({
+      scale: { x: 'independent' },
+    });
   });
 
   it('clears channels and stacking from an incompatible previous chart', () => {

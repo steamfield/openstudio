@@ -18,7 +18,11 @@ export type DrawnTicks = Partial<Record<'x' | 'y', DrawnAxisTicks>> & {
 export function drawnTicksOf(layout: ChartLayout): DrawnTicks {
   const drawn: DrawnTicks = {};
   for (const axis of ['x', 'y'] as const) {
-    const ticks = layout.axes[axis]?.ticks;
+    // Independent panels have no single range to show in Refine.
+    const facet = layout.facet;
+    const ticks = facet
+      ? facet.sharedScales && facet.panels[0]?.axes[axis]?.ticks
+      : layout.axes[axis]?.ticks;
     if (!ticks) continue;
     drawn.labels ??= {};
     drawn.labels[axis] = ticks.filter((tick) => tick.label).length;

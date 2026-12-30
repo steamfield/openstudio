@@ -1,5 +1,6 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { visibleFields } from '@openstudio/core/composition';
+import { counted } from '@openstudio/core/geography/wording';
 import { type JSX, useCallback, useMemo } from 'react';
 import type { SupportedSpec } from '../../editor/canvas/Preview';
 import { DataTable, type DataTableColumn } from '../../ui';
@@ -46,7 +47,7 @@ export function PreparedRows({ spec }: PreparedRowsProps): JSX.Element {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-4">
       <p className="type-caption text-muted">
-        {spec.data.length} prepared rows. Edit Source data to change values.
+        {counted(spec.data.length, 'prepared row')}. Edit Source data to change values.
       </p>
       <DataTable
         aria-label="Prepared data"

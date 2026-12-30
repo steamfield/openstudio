@@ -113,6 +113,7 @@ export const AssistantRecordSchema = z
                 label: z.string(),
                 operation: z.string().regex(/^[^.\s]+\.[^.\s]+$/),
                 ref: z.string().optional(),
+                notice: z.string().optional(),
               }),
             ),
             error: z.string().optional(),

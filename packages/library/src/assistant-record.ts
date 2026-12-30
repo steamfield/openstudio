@@ -89,7 +89,13 @@ function change(value: unknown, field: string) {
       `The assistant "${field}.operation" field must name an operation.`,
     );
   const ref = optionalText(item.ref, `${field}.ref`);
-  return { label, operation, ...(ref === undefined ? {} : { ref }) };
+  const notice = optionalText(item.notice, `${field}.notice`);
+  return {
+    label,
+    operation,
+    ...(ref === undefined ? {} : { ref }),
+    ...(notice === undefined ? {} : { notice }),
+  };
 }
 
 function acceptedPublicSource(value: unknown): AcceptedPublicSource | undefined {

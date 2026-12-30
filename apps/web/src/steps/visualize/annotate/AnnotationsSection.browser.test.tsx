@@ -47,7 +47,7 @@ test.each([
   }
   await studio.userEvent.tab();
   await studio.userEvent.keyboard(text);
-  await studio.userEvent.tab();
+  if (kind !== 'Line') await studio.userEvent.tab();
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(annotationRow(studio, text)).toHaveAccessibleName(`${text}, ${kind}`);
   await expect

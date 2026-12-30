@@ -1,6 +1,7 @@
 /** Choices and labels for the Data step's draft filter and summary. */
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
+import { counted } from '@openstudio/core/geography/wording';
 import type { Preparation } from '@openstudio/core/project';
 import { KIND_NAMES } from '@openstudio/core/recipe/labels';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
@@ -116,7 +117,7 @@ export function preparationLine(
   preparedCount: number,
   draft: Preparation,
 ): string {
-  const rows = `${sourceCount} source rows, ${preparedCount} prepared rows`;
+  const rows = `${counted(sourceCount, 'source row')}, ${counted(preparedCount, 'prepared row')}`;
   const { summary } = draft;
   if (!summary) return rows;
   return summary.op === 'count'

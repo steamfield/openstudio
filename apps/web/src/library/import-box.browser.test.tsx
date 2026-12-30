@@ -219,7 +219,7 @@ test('a workbook asks for its sheet and imports all of the chosen sheet', async 
 test.each([
   {
     kind: 'over 5 MB',
-    message: 'This file is 5.1 MB and has about 1 rows. Studio accepts up to 5 MB and 20,000 rows.',
+    message: 'This file is 5.1 MB and has about 1 row. Studio accepts up to 5 MB and 20,000 rows.',
   },
   { kind: 'unreadable', message: 'The file could not be read. Try choosing it again.' },
   { kind: 'wrong type', message: 'Choose a CSV, TSV, XLSX or JSON file.' },

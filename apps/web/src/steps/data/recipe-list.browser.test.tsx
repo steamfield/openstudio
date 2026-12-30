@@ -304,3 +304,21 @@ test('removing thinning and then the filter restores the source rows', async () 
     .element(studio.getByText('5 source rows, 5 prepared rows', { exact: true }))
     .toBeVisible();
 });
+
+test('Data counts a single source and prepared row in both views', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(studio, 'City,Trips\nLima,4');
+  await expect.element(studio.getByText('1 row, 2 columns', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByText('1 source row, 1 prepared row', { exact: true }))
+    .toBeVisible();
+  await studio
+    .getByRole('radiogroup', { name: 'Data view' })
+    .getByText('Prepared data', { exact: true })
+    .click();
+  await expect
+    .element(
+      studio.getByText('1 prepared row. Edit Source data to change values.', { exact: true }),
+    )
+    .toBeVisible();
+});

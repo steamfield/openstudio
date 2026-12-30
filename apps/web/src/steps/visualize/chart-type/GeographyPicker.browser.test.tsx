@@ -326,6 +326,9 @@ describe('the picker data checks', () => {
 
     await dialog.getByRole('button', { name: 'Use World countries', exact: true }).click();
     await expect
+      .element(dialog.getByRole('button', { name: 'Use World countries', exact: true }))
+      .toHaveFocus();
+    await expect
       .element(setRow(studio, 'World countries'))
       .toHaveAttribute('aria-selected', 'true');
     await expect.element(setRow(studio, 'US states')).toHaveAttribute('aria-selected', 'false');
@@ -395,4 +398,72 @@ describe('an imported bundled map', () => {
     await expect.element(region(studio, 'Alabama: 4.2')).toBeVisible();
     await expect.element(region(studio, 'Ohio: no data')).toBeVisible();
   });
+});
+
+test('a single country in state data counts once and the suggested states map takes Enter', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await openPickerFor(studio, `${STATE_TABLE}\nGeorgia,4.3`);
+  const dialog = picker(studio);
+  await setRow(studio, 'World countries').click();
+  await expect
+    .element(
+      dialog.getByText(
+        'State looks like US states, not World countries: 6 of 6 rows match US states and 1 matches World countries.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(setRow(studio, 'World countries'))
+    .toHaveAccessibleName(/^World countries\s*1 of 6 matches/);
+  await expect
+    .element(dialog.getByText('Choose the place column first.', { exact: true }))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Use US states', exact: true }).click();
+  await expect
+    .element(dialog.getByRole('button', { name: 'Use US states', exact: true }))
+    .toHaveFocus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(region(studio, 'Georgia: 4.3')).toBeVisible();
+  await expect
+    .element(undoButton(studio))
+    .toHaveAccessibleDescription('Change chart type to Choropleth map');
+});
+
+test('Enter selects the geography found by search and a second Enter draws it', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await openPickerFor(studio, EUROPE_TABLE);
+  const dialog = picker(studio);
+  const search = dialog.getByRole('searchbox', { name: 'Search geographies' });
+  await search.fill('euro');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(setRow(studio, 'Europe countries')).toHaveAttribute('aria-selected', 'true');
+  await expect.element(dialog.getByRole('button', { name: 'Use Europe countries' })).toHaveFocus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(region(studio, 'France: 3.1')).toBeVisible();
+  await expect
+    .element(undoButton(studio))
+    .toHaveAccessibleDescription('Change chart type to Choropleth map');
+});
+
+test('the geography warning and the list count repeated places once', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(studio, `${STATE_TABLE}\nGeorgia,4.3\nGeorgia,4.7`);
+  await goToTab(studio, 'Chart type');
+  await tile(studio, 'Choropleth map').click();
+  await setRow(studio, 'World countries').click();
+  await expect
+    .element(
+      picker(studio).getByText(
+        'State looks like US states, not World countries: 6 of 6 places match US states and 1 matches World countries.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(setRow(studio, 'World countries'))
+    .toHaveAccessibleName(/^World countries\s*1 of 6 matches/);
+  await expect
+    .element(setRow(studio, 'US states'))
+    .toHaveAccessibleName(/^US states\s*6 of 6 match/);
 });

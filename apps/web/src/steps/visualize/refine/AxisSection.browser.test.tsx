@@ -3,6 +3,7 @@
 import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { describe, expect, test } from 'vitest';
+import { goToTab, importData } from '../../../test/data-step';
 import { expectUndo, readChartDocument, typeNumber } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { preview, sectionHead, select } from '../../../test/visualize-step';
@@ -509,3 +510,33 @@ test.each([{ years: ['2018', '2019'] }, { years: ['2018', '2019', '2020'] }])(
       .toEqual(years);
   },
 );
+
+test('Split bars compares Plan and Actual on one horizontal range', async () => {
+  const studio = await renderStudio();
+  await importData(studio, 'Dept,Plan,Actual\nSchools,150,163.25\nRoads,82,71\nParks,40,55.5');
+  await goToTab(studio, 'Chart type');
+  await studio.getByRole('button', { name: 'Compare Plan and Actual in Grouped bar' }).click();
+  await studio
+    .getByRole('grid', { name: 'Bars', exact: true })
+    .getByRole('row', { name: 'Split bars', exact: true })
+    .click();
+  await expectUndo(studio, 'Change chart type to Split bars');
+  const chart = preview(studio);
+  await expect.element(chart.getByText('Plan', { exact: true })).toBeVisible();
+  const width = (value: string) =>
+    chart
+      .getByLabelText(new RegExp(`Schools.*${value}`))
+      .element()
+      .getBoundingClientRect().width;
+  await expect.poll(() => width('163') / width('150')).toBeCloseTo(163.25 / 150, 2);
+  await goToTab(studio, 'Refine');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Range minimum' }))
+    .toHaveAttribute('placeholder', '0');
+  const max = studio.getByRole('textbox', { name: 'Range maximum' });
+  await expect.element(max).toHaveAttribute('placeholder', '150');
+  await max.fill('300');
+  await studio.userEvent.keyboard('{Enter}');
+  await expectUndo(studio, 'End the horizontal axis at 300');
+  await expect.element(chart.getByText('300', { exact: true })).toHaveLength(2);
+});
