@@ -184,7 +184,7 @@ it('caps every quoted report string at 120 characters plus an ellipsis', () => {
       `Series ${quoted} #123456: 1 marks; labels 1 drawn, 0 hidden`,
       `Legend: ${quoted}`,
       `Annotation 0: ${quoted}; not drawn`,
-      `Table: 1 of 1 rows; columns ${quoted}; phone overflow: no`,
+      `Table: 1 of 1 row; columns ${quoted}; phone overflow: no`,
       'Checks: none',
     ].join('\n'),
   );

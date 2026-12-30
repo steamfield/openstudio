@@ -77,7 +77,7 @@ export function formatReport(report: RenderReport): string {
     if (size.table) {
       const table = size.table;
       lines.push(
-        `Table: ${table.rowsShown} of ${table.rows} rows; columns ${list(table.columns, (column) => `${quote(column.name)}${column.format ? ` (${column.format})` : ''}`).join(', ')}; phone overflow: ${table.overflowsPhone ? 'yes' : 'no'}`,
+        `Table: ${table.rowsShown} of ${table.rows} ${table.rows === 1 ? 'row' : 'rows'}; columns ${list(table.columns, (column) => `${quote(column.name)}${column.format ? ` (${column.format})` : ''}`).join(', ')}; phone overflow: ${table.overflowsPhone ? 'yes' : 'no'}`,
       );
     }
     if (size.map) {

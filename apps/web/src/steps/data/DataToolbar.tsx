@@ -1,6 +1,7 @@
 /** The Data step's import, history, view and download controls. */
 
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
+import { counted } from '@openstudio/core/geography/wording';
 import type { StudioProject } from '@openstudio/core/project';
 import type { JSX } from 'react';
 import type { PreparedFormat } from '../../editor/commands/prepared-download';
@@ -127,7 +128,8 @@ export function DataToolbar({
       {!waiting && (
         <>
           <span className="type-caption text-muted">
-            {source.length} rows, {gridColumns(source, sourceFields).length} columns
+            {counted(source.length, 'row')},{' '}
+            {counted(gridColumns(source, sourceFields).length, 'column')}
           </span>
           <Segmented
             label="Data view"
