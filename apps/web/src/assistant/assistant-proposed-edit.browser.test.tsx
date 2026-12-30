@@ -651,8 +651,10 @@ it('a long approval lists every edit through the final credit and Cancel leaves 
 });
 
 it('a later type approval explains what happens to the time axis before Apply', async () => {
+  let toolResult: unknown;
   const project = chartProject('line', {
     refine: 0,
+    title: 'Monthly trips',
     table: dataTable(
       [
         { Month: '2024-01-01', Bus: 10, Rail: 20 },
@@ -666,7 +668,11 @@ it('a later type approval explains what happens to the time axis before Apply', 
     [
       () => modelTools([highlight('Bus')]),
       () => modelTools([{ name: 'data_setColumnType', input: { column: 'Month', type: 'text' } }]),
-      () => modelText('Done.'),
+      ({ messages }) => {
+        toolResult = messages.at(-1)?.content;
+        return modelText('Done.');
+      },
+      () => modelText('Still dates.'),
     ],
     project,
   );
@@ -675,15 +681,14 @@ it('a later type approval explains what happens to the time axis before Apply', 
   await send(studio, words);
   const apply = studio.log.getByRole('button', { name: 'Apply' });
   await apply.click();
-  await expect
-    .element(studio.log)
-    .toHaveTextContent(
-      `${words}Highlight BusRead Month as textThe horizontal axis will still show Month as dates.ApplyCancel`,
-    );
+  await expect.element(studio.log.getByText(/The horizontal axis/)).toBeVisible();
+  const approval = studio.log.element().textContent;
   await apply.click();
-  await expect
-    .element(studio.log)
-    .toHaveTextContent(`${words}Done.Highlight BusRead Month as textAppliedUndo`);
+  const notice = 'The horizontal axis still shows Month as dates.';
+  const applied = `${words}Done.Highlight BusRead Month as text${notice}`;
+  await expect.element(studio.log).toHaveTextContent(`${applied}AppliedUndo`);
+  expect(approval).toBe(`${words}Highlight BusRead Month as text${notice}ApplyCancel`);
+  expect(toolResult).toBe('Read Month as text\nThe horizontal axis still shows Month as dates.');
   await expect
     .poll(async () => {
       const saved = await savedProject();
@@ -692,4 +697,13 @@ it('a later type approval explains what happens to the time axis before Apply', 
     .toEqual(['text', 'temporal']);
   await studio.log.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(savedProject).toEqual(before);
+  await expect.element(studio.log).toHaveTextContent(`${applied}UndoneRedo`);
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await studio.getByRole('link', { name: 'Monthly trips', exact: true }).click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect.element(studio.log).toHaveTextContent(`${applied}Undone`);
+  await send(studio, 'Which axis?');
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(`${applied}UndoneEarlier messages weren’t sent.Which axis?Still dates.`);
 });

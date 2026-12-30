@@ -538,8 +538,7 @@ export function createSessionReply(
       if (ticks && isPlainObject(call.input)) {
         const { axis } = call.input;
         const summary = (axis === 'x' || axis === 'y') && deps.previewLabelNotice?.(axis);
-        if (summary)
-          return { ...outcome, notice: [outcome.notice, summary].filter(Boolean).join(' ') };
+        if (summary) return { ...outcome, preview: summary };
       }
       return outcome;
     };

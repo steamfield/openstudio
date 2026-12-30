@@ -164,7 +164,7 @@ describe('assistant reply loop', () => {
       return outcome.ok ? { ...outcome, notice: 'Fields were refreshed.' } : outcome;
     };
     const label = 'Set the title to “Annual revenue”';
-    const change = { operation: 'text.set', label };
+    const change = { operation: 'text.set', label, notice: 'Fields were refreshed.' };
     const result = await runReply(s.options);
     const toolMessage = s.client.requests[1].messages[3];
     expect(toolMessage).toEqual({

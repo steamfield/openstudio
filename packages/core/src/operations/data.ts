@@ -251,7 +251,7 @@ function setColumnType(
       channel.type === 'temporal' ? 'date' : channel.type === 'quantitative' ? 'number' : 'text';
     if (type === change.type) continue;
     const as = type === 'text' ? 'categories' : `${type}s`;
-    messages.push(`The ${AXIS_NAMES[axis]} will still show ${column} as ${as}.`);
+    messages.push(`The ${AXIS_NAMES[axis]} still shows ${column} as ${as}.`);
   }
   return messages.length ? { project: edited, notice: messages.join(' ') } : edited;
 }

@@ -92,7 +92,14 @@ it('keeps the accepted source and a reply that needs rows', async () => {
           id: 'b',
           text: 'Updated.',
           status: 'stopped',
-          changes: [{ operation: 'text.set', label: 'Set the title to “Jobs”' }],
+          changes: [
+            { operation: 'text.set', label: 'Set the title to “Jobs”' },
+            {
+              operation: 'data.setColumnType',
+              label: 'Read Month as text',
+              notice: 'The horizontal axis still shows Month as dates.',
+            },
+          ],
           reversal: 'undone',
         },
       ],

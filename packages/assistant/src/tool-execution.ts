@@ -302,12 +302,13 @@ async function runOperationTool(
   const change: ReplyChange = {
     operation: call.name,
     label: outcome.label,
+    ...(outcome.notice === undefined ? {} : { notice: outcome.notice }),
     ...(outcome.ref === undefined ? {} : { ref: outcome.ref }),
   };
   state.changes.push(change);
   options.onEvent({ type: 'change', change });
-  const content =
-    outcome.notice === undefined ? outcome.label : `${outcome.label}\n${outcome.notice}`;
+  const detail = [outcome.notice, outcome.preview].filter(Boolean).join(' ');
+  const content = detail ? `${outcome.label}\n${detail}` : outcome.label;
   return { ok: true, content };
 }
 
