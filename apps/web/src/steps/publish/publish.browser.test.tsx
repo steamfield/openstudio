@@ -406,3 +406,31 @@ test('Undo on Data clears the Publish check for the missing value it restored', 
   await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await expect.element(checks(studio).getByText('0 open', { exact: true })).toBeVisible();
 });
+
+test('Checks counts one missing Day and keeps the plural for two', async () => {
+  // Two missing dates in the same series would also repeat a time coordinate.
+  const table = newChartFromText(
+    'Day,Store,Sales\n2024-01-01,East,12\n2024-01-02,East,20\n2024-01-02,West,15\n2024-01-03,West,30\n2024-01-04,East,16\n2024-01-04,West,25',
+  );
+  const line = applyOk(table, 'chartType.choose', {
+    type: 'line',
+    assignment: { labels: ['Day'], values: ['Sales'], groupBy: ['Store'] },
+  }).project;
+  const project = applyOk(line, 'text.set', { key: 'title', text: 'Daily sales' }).project;
+  const studio = await renderStudio({ project, hash: '#/data' });
+  for (const [row, warning] of [
+    [2, '1 observation has no Day.'],
+    [3, '2 observations have no Day.'],
+  ] as const) {
+    await editCell(studio, 'Day', row, '');
+    await expectCell(studio, 'Day', row, '');
+    await step(studio, /^Publish/).click();
+    await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
+    const message = `${warning} Missing values are not zero; explain omissions or gaps in the methodology.`;
+    await expect.element(checks(studio).getByText(message, { exact: true })).toBeVisible();
+    await step(studio, 'Data').click();
+  }
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(step(studio, /^Publish/)).toHaveAccessibleName('Publish');
+});

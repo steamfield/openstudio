@@ -1,5 +1,6 @@
 /** Chart mounting, interaction and the optional observation reader. */
 import { createChart, type ReaderController } from '@opendata-ai/openchart-vanilla';
+import { markOf } from '@openstudio/core/chart-type';
 import { sequenceProblem } from '@openstudio/core/sequence-problem';
 import { chartOf } from '@openstudio/core/spec-kind';
 import type { CreateRenderer } from './renderer';
@@ -22,6 +23,10 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
     darkMode: options.darkMode,
     interaction: options.interaction,
     selectionColor: options.selectionColor,
+    // The editor can change chart type without replacing this mount.
+    get markSelection(): 'mark' | 'series' {
+      return options.selectBarMarks && current && markOf(current) === 'bar' ? 'mark' : 'series';
+    },
     selectedElement: options.selectedElement ?? undefined,
     onEdit: options.onEdit,
     onSelect: options.onSelect,

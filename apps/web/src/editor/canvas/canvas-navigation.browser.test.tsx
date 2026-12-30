@@ -1,4 +1,5 @@
 /** Keyboard navigation between the controls on either side of an editable chart. */
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, test } from 'vitest';
 import { renderStudio } from '../../test/studio';
@@ -88,5 +89,45 @@ test.each(['{Enter}', '[Space]'])(
       .toBeInTheDocument();
     await studio.userEvent.keyboard(key);
     await expect.element(studio.getByRole('tab', { selected: true })).toHaveTextContent('Annotate');
+  },
+);
+
+test.each(['Refine', 'Annotate'])(
+  'Tab leaves the legend and source link both ways on %s',
+  async (tab) => {
+    const project = authored('line', (chart) => {
+      chart.chrome = { title: 'Sales', source: { text: 'Survey', href: 'https://example.org' } };
+      chart.legend = { show: true };
+      chart.endpointLabels = false;
+    });
+    const studio = await renderStudio({ project, hash: `#/visualize/${tab.toLowerCase()}` });
+    const replay = studio.getByRole('button', { name: 'Replay', exact: true });
+    (await replay.findElement()).focus();
+    const reader = tab === 'Refine' ? ['Line chart'] : [];
+    const native = ['Acme: visible', 'Beta: visible', 'Survey', 'OpenChart'];
+    const stops = [
+      ...reader,
+      'Chart',
+      'Title',
+      'Source',
+      'Legend',
+      'X axis',
+      'Y axis',
+      ...native,
+      'Chart width',
+    ];
+    const back = [...native.toReversed(), 'Chart', ...reader, 'Replay'];
+    for (const [key, order] of [
+      ['{Tab}', stops],
+      ['{Shift>}{Tab}{/Shift}', back],
+    ] as const) {
+      const visited = [];
+      for (const _ of order) {
+        await studio.userEvent.keyboard(key);
+        visited.push(focused(studio));
+      }
+      expect(visited).toEqual(order);
+    }
+    await expect.element(studio.getByRole('tab', { selected: true })).toHaveTextContent(tab);
   },
 );

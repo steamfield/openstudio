@@ -110,6 +110,17 @@ it.each([
 });
 
 describe('stable refs back to engine elements', () => {
+  it('keeps a mark’s series, including a blank name, and leaves uncolored marks unnamed', () => {
+    expect(refFromElement({ type: 'mark', key: 'a', series: 'Amazon' }, revenueSpec)).toEqual({
+      kind: 'series',
+      name: 'Amazon',
+    });
+    expect(refFromElement({ type: 'mark', key: 'b', series: '' }, revenueSpec)).toEqual({
+      kind: 'series',
+      name: '',
+    });
+    expect(refFromElement({ type: 'mark', key: 'c' }, rates)).toBeNull();
+  });
   it('maps Cartesian axes and named series with canonical paths', () => {
     expect(refFromElement({ type: 'axis', axis: 'x' }, revenueSpec)).toEqual({
       kind: 'axis',

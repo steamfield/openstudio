@@ -1,16 +1,13 @@
 /** Compares the same regional bars in the editor, exported SVG and reader embed. */
-import { embedDocument } from '@openstudio/core/embed-document';
-import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
-import { type StudioProject, updateSpec } from '@openstudio/core/project';
+import { updateSpec } from '@openstudio/core/project';
 import { chartOf } from '@openstudio/core/spec-kind';
 import { applyOk } from '@openstudio/core/test/fixtures/operation-assertions';
 import { pastedProject } from '@openstudio/core/test/generate/projects';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
-import { startEmbed } from '@openstudio/embed/runtime';
-import { expect, onTestFinished, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { renderStudio } from '../../test/studio';
 import { preview } from '../../test/visualize-step';
-import { withImage } from './image-export';
+import { publishedCopies } from './published-copies.test-support';
 
 function sales(darkMode: 'off' | 'force') {
   const table = pastedProject(
@@ -38,23 +35,6 @@ function sales(darkMode: 'off' | 'force') {
   }).project;
 }
 
-async function embed(project: StudioProject) {
-  const host = document.createElement('div');
-  host.id = 'openstudio-embed';
-  const script = document.createElement('script');
-  script.type = 'application/json';
-  script.id = 'openstudio-chart';
-  script.textContent = JSON.stringify(embedDocument(project, { runtime: 'test', width: 768 }));
-  document.body.append(host, script);
-  onTestFinished(() => {
-    host.remove();
-    script.remove();
-  });
-  const stop = await startEmbed();
-  onTestFinished(stop);
-  return host;
-}
-
 function drawing(root: Element | Document) {
   const groups = [...root.getElementsByTagName('g')];
   const bars = groups.filter((g) =>
@@ -80,17 +60,7 @@ test.each(['off', 'force'] as const)(
     const project = sales(darkMode);
     const studio = await renderStudio({ project });
     const paper = await preview(studio).findElement();
-    const svg = await withImage(
-      project.spec,
-      DEFAULT_IMAGE_OPTIONS,
-      768,
-      new AbortController().signal,
-      { darkMode },
-      (mounted) => mounted.export({ format: 'svg', scale: 1 }),
-    );
-    if (typeof svg !== 'string') throw new Error('Expected an SVG export.');
-    const image = new DOMParser().parseFromString(svg, 'image/svg+xml');
-    const host = await embed(project);
+    const { image, host } = await publishedCopies(project, darkMode);
     const base = darkMode === 'force' ? '#0098ec' : '#005f9a';
     const expected = {
       fills: [

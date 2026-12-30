@@ -5,7 +5,7 @@ import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { describe, expect, test } from 'vitest';
 import { expectUndo, readChartDocument, typeNumber } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
-import { sectionHead, select } from '../../../test/visualize-step';
+import { preview, sectionHead, select } from '../../../test/visualize-step';
 
 test('axis heads summarize temporal and automatic quantitative scales', async () => {
   const studio = await renderStudio();
@@ -492,3 +492,20 @@ describe('axis drafts recover from invalid input', () => {
     });
   });
 });
+
+test.each([{ years: ['2018', '2019'] }, { years: ['2018', '2019', '2020'] }])(
+  'annual dates get one tick per year for $years',
+  async ({ years }) => {
+    const rows = years.map((year) => `${year}-01-01,Acme,20`).join('\n');
+    const project = refineProject('line', `year,company,revenue\n${rows}`);
+    const studio = await renderStudio({ project });
+    const chart = await preview(studio).findElement();
+    await expect
+      .poll(() =>
+        Array.from(chart.getElementsByTagName('text'), (text) => text.textContent).filter((text) =>
+          /2018|2019|2020/.test(text),
+        ),
+      )
+      .toEqual(years);
+  },
+);
