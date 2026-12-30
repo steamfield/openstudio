@@ -10,7 +10,7 @@
 
 **Expected.** Consent finishes in the originating draft, restores the question, shows both providers ready and waits for Send. A return without valid state shows a connection error. It must never authorize the wrong tab, grant access to the editor or change another member's session. Test denial, expired login, malformed return and two simultaneous drafts. A replayed response must not overwrite a newer connection.
 
-**Investigate.** Compare the Strict cookie in [accounts auth](../../apps/api/src/accounts/auth.ts) with [publicPage and browserRequest](../../apps/api/src/accounts/guard.ts). The existing exception is for organization sign-in. Trace the HTML and script loads, [callback handler](../../apps/web/src/opendata/opendata-callback.ts), [popup channel and same-tab fallback](../../apps/web/src/opendata/connect.ts). Check the installed build and any editor path prefix. Keep session isolation and state verification intact. Never log codes or keys.
+**Investigate.** Compare the Strict cookie in [accounts auth](../../../apps/api/src/accounts/auth.ts) with [publicPage and browserRequest](../../../apps/api/src/accounts/guard.ts). The existing exception is for organization sign-in. Trace the HTML and script loads, [callback handler](../../../apps/web/src/opendata/opendata-callback.ts), [popup channel and same-tab fallback](../../../apps/web/src/opendata/connect.ts). Check the installed build and any editor path prefix. Keep session isolation and state verification intact. Never log codes or keys.
 
 ## C2 · A closed popup looks busy
 
@@ -20,7 +20,7 @@
 
 **Expected.** Explain where to finish, offer a deliberate restart and key alternative, and retain the current dataset and question. Reject late replies to canceled attempts. No silent query, duplicate draft or indefinite wait without guidance.
 
-**Investigate.** Follow [the connection hook](../../apps/web/src/opendata/useConnectOpenData.ts) and [setup UI](../../apps/web/src/assistant/FindDataSteps.tsx). Browser isolation can report a closed window during legitimate consent. A closed flag alone is insufficient proof of cancellation.
+**Investigate.** Follow [the connection hook](../../../apps/web/src/opendata/useConnectOpenData.ts) and [setup UI](../../../apps/web/src/assistant/FindDataSteps.tsx). Browser isolation can report a closed window during legitimate consent. A closed flag alone is insufficient proof of cancellation.
 
 ## C3 · A waiting chart becomes a dead end elsewhere
 
@@ -30,4 +30,4 @@
 
 **Expected.** Offer to choose or reconnect a public dataset in that empty draft. Recover only context the member can access. If the original question is unavailable, say so and ask again. Preserve paste, discard and same-tab recovery. Show connection steps only when necessary. A viewer, a late response or a meanwhile-populated chart cannot replace rows.
 
-**Investigate.** Start at [the waiting notice](../../apps/web/src/opendata/PendingRequestNotice.tsx), [pending request](../../apps/web/src/opendata/pending-request.ts), [dataset detail](../../apps/web/src/opendata/DatasetDetail.tsx) and [Data step](../../apps/web/src/steps/data/DataStep.tsx). Check chart identity, ownership and the empty-source rule before reusing the creation path.
+**Investigate.** Start at [the waiting notice](../../../apps/web/src/opendata/PendingRequestNotice.tsx), [pending request](../../../apps/web/src/opendata/pending-request.ts), [dataset detail](../../../apps/web/src/opendata/DatasetDetail.tsx) and [Data step](../../../apps/web/src/steps/data/DataStep.tsx). Check chart identity, ownership and the empty-source rule before reusing the creation path.

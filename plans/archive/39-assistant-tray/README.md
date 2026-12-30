@@ -1,6 +1,6 @@
 # 39 · Assistant tray repairs
 
-Product feedback from 29 December 2026. All 21 cases were checked against the six draft RFCs on 29 December. [Roadmap](../README.md) · [Technical RFC conventions](../technical/README.md) · [Original assistant RFC](../archive/technical/19-ai-assistant.md) · [OpenData discovery](../archive/24-opendata-data-discovery.md) · [Usage and progress](../archive/assistant-usage.md)
+Product feedback from 29 December 2026. All 21 cases were checked against the six draft RFCs on 29 December. [Roadmap](../../README.md) · [Technical RFC conventions](../../technical/README.md) · [Original assistant RFC](../technical/19-ai-assistant.md) · [OpenData discovery](../24-opendata-data-discovery.md) · [Usage and progress](../assistant-usage.md)
 
 An author who starts with a public table should be able to finish a chart, check the claims in it and revise it without re-explaining the story. The highest risk we saw was a plausible public chart with the wrong period or a false statement about its source.
 
@@ -13,7 +13,7 @@ An author who starts with a public table should be able to finish a chart, check
 | 5 | [Sources, figures and claims](05-evidence.md) | [RFC 5](../technical/39-assistant-tray/05-evidence.md) | Show the correct year and verify who tied. |
 | 6 | [Working between chat and editor](06-editing.md) | [RFC 6](../technical/39-assistant-tray/06-editing.md) | Preserve selection, drafts, reversals and accurate reader copy. |
 
-Read the product plan and RFC together. Each finding has a stable ID. Start with the connection and disclosure failures. The import flow crosses plans 3–5. Review it end to end before shipping any of those changes. The sharing defaults are recommendations awaiting a product decision. No interface boards or implementation changes are included.
+Read the product plan and RFC together. Each finding has a stable ID. Start with the connection and disclosure failures. The import flow crosses plans 3–5. Review it end to end before shipping any of those changes. The sharing defaults are recommendations awaiting a product decision. All of it shipped on 29 December 2026. See the [delivery record](delivery.md).
 
 ## Findings from technical review
 
@@ -58,7 +58,7 @@ West,0,12
 
 ## What to protect
 
-Successful controls included scoped query revisions, refusal without changing the old rows, dollar labels, grouped undo, links from changes to controls, same-tab search recovery, separate conversations per chart and correct table formatting. Confirm both refusal and success states. Model statements are insufficient evidence of a change. Compare the source grid, preview, inspector, transcript, controls and saved result after reopening. Exercise each fix with real operations and the [existing test layers](../../docs/test-map.md). Keep a manual provider pass for behaviors that scripted replies cannot establish. No publication is required.
+Successful controls included scoped query revisions, refusal without changing the old rows, dollar labels, grouped undo, links from changes to controls, same-tab search recovery, separate conversations per chart and correct table formatting. Confirm both refusal and success states. Model statements are insufficient evidence of a change. Compare the source grid, preview, inspector, transcript, controls and saved result after reopening. Exercise each fix with real operations and the [existing test layers](../../../docs/test-map.md). Keep a manual provider pass for behaviors that scripted replies cannot establish. No publication is required.
 
 ## Acceptance journeys across plans
 

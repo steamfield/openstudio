@@ -18,12 +18,12 @@ Send one visible target with a request, recolor one single-color bar without rep
 
 The following behavior is visible in the current code.
 
-- The request uses only `selectedPart` ([AssistantPanel.tsx:239](../../../apps/web/src/assistant/AssistantPanel.tsx#L239)). Table selection is a separate field ([state.ts:196](../../../apps/web/src/editor/state/state.ts#L196)), and a changed table column sets it ([state.ts:544-549](../../../apps/web/src/editor/state/state.ts#L544-L549)). The composer names a selected part but has no way to remove it ([Composer.tsx:123-128](../../../apps/web/src/assistant/Composer.tsx#L123-L128)).
-- `colors.setSeriesColor` first adds category colors to a single-color chart ([refine-colors.ts:82-84](../../../packages/core/src/operations/refine-colors.ts#L82-L84)), and `withCategoryColor` creates a nominal color field ([refine-color-spec.ts:17-20](../../../packages/core/src/operations/refine-color-spec.ts#L17-L20)). Running it on I2 changed one requested bar and all four others.
-- The reply stores an in-memory undo target ([session-reply.ts:133-138](../../../apps/web/src/assistant/session-reply.ts#L133-L138)). Its own Undo clears that target ([session-reply.ts:396-398](../../../apps/web/src/assistant/session-reply.ts#L396-L398)). Conversation offers Undo only on the latest settled reply ([Conversation.tsx:216-217](../../../apps/web/src/assistant/Conversation.tsx#L216-L217)).
-- Ordinary and review drafts are component state ([AssistantPanel.tsx:93-96](../../../apps/web/src/assistant/AssistantPanel.tsx#L93-L96)). Usage is session state but is named “Conversation usage” ([AssistantPanel.tsx:305](../../../apps/web/src/assistant/AssistantPanel.tsx#L305)).
-- Every streamed delta is appended directly ([transcript.ts:89-90](../../../packages/core/src/assistant/transcript.ts#L89-L90)). Each model round already calls `onTurnStart` ([loop.ts:446](../../../packages/assistant/src/loop.ts#L446)).
-- The empty alt field calculates its placeholder during render ([TextSection.tsx:124](../../../apps/web/src/steps/visualize/annotate/TextSection.tsx#L124)). Embeds calculate their fallback again from the final spec ([embed-document.ts:222-224](../../../packages/core/src/embed-document.ts#L222-L224)). Source reading did not explain A6, and it does not show that exported text was stale.
+- The request uses only `selectedPart` ([AssistantPanel.tsx:239](../../../../apps/web/src/assistant/AssistantPanel.tsx#L239)). Table selection is a separate field ([state.ts:196](../../../../apps/web/src/editor/state/state.ts#L196)), and a changed table column sets it ([state.ts:544-549](../../../../apps/web/src/editor/state/state.ts#L544-L549)). The composer names a selected part but has no way to remove it ([Composer.tsx:123-128](../../../../apps/web/src/assistant/Composer.tsx#L123-L128)).
+- `colors.setSeriesColor` first adds category colors to a single-color chart ([refine-colors.ts:82-84](../../../../packages/core/src/operations/refine-colors.ts#L82-L84)), and `withCategoryColor` creates a nominal color field ([refine-color-spec.ts:17-20](../../../../packages/core/src/operations/refine-color-spec.ts#L17-L20)). Running it on I2 changed one requested bar and all four others.
+- The reply stores an in-memory undo target ([session-reply.ts:133-138](../../../../apps/web/src/assistant/session-reply.ts#L133-L138)). Its own Undo clears that target ([session-reply.ts:396-398](../../../../apps/web/src/assistant/session-reply.ts#L396-L398)). Conversation offers Undo only on the latest settled reply ([Conversation.tsx:216-217](../../../../apps/web/src/assistant/Conversation.tsx#L216-L217)).
+- Ordinary and review drafts are component state ([AssistantPanel.tsx:93-96](../../../../apps/web/src/assistant/AssistantPanel.tsx#L93-L96)). Usage is session state but is named “Conversation usage” ([AssistantPanel.tsx:305](../../../../apps/web/src/assistant/AssistantPanel.tsx#L305)).
+- Every streamed delta is appended directly ([transcript.ts:89-90](../../../../packages/core/src/assistant/transcript.ts#L89-L90)). Each model round already calls `onTurnStart` ([loop.ts:446](../../../../packages/assistant/src/loop.ts#L446)).
+- The empty alt field calculates its placeholder during render ([TextSection.tsx:124](../../../../apps/web/src/steps/visualize/annotate/TextSection.tsx#L124)). Embeds calculate their fallback again from the final spec ([embed-document.ts:222-224](../../../../packages/core/src/embed-document.ts#L222-L224)). Source reading did not explain A6, and it does not show that exported text was stale.
 
 ## Design
 
@@ -31,7 +31,7 @@ The following behavior is visible in the current code.
 
 #### A1 · one visible target
 
-Add a selector for `RequestTarget` that returns a chart reference plus its current label. A selected chart part gives that part. In a table, `tableColumn` gives the existing [column ChartRef](../../../packages/core/src/chart-ref.ts#L20). Encode it with `formatRef` and read it through [optionalChartRef](../../../apps/web/src/shared/optional-chart-ref.ts). If both exist, use the one selected most recently. The simplest state rule is that selecting either clears the other as a chat target. It does not have to close its inspector.
+Add a selector for `RequestTarget` that returns a chart reference plus its current label. A selected chart part gives that part. In a table, `tableColumn` gives the existing [column ChartRef](../../../../packages/core/src/chart-ref.ts#L20). Encode it with `formatRef` and read it through [optionalChartRef](../../../../apps/web/src/shared/optional-chart-ref.ts). If both exist, use the one selected most recently. The simplest state rule is that selecting either clears the other as a chat target. It does not have to close its inspector.
 
 Show “Selected: Year” with a named remove button. Removing it affects the draft, not the inspector selection. A new explicit selection adds it again. Pointer, keyboard and change-link paths already converge on editor actions, so derive the target there and avoid DOM focus.
 
@@ -53,7 +53,7 @@ The compile check compared three encodings against OpenChart 10.0.2.
 
 The condition is an OpenChart `ConditionalValueDef` whose predicate names the category. The current project validator accepted it through `document.replaceSpec`. This check compared compiled mark fills. The mounted chart, legend, image export and embed still need the tests below.
 
-Only when `preserveOthers` is true, have `colors.setSeriesColor` on a one-color bar or column write or update a condition for the named category. Keep existing behavior for omitted flags in the inspector, assistant and MCP. Repeated edits update that category's condition and keep the others. Resetting its color removes the condition. Keep sort, mark settings, labels and the absent legend unchanged. Update Refine to read this condition. Several color readers now treat a conditional color as a single color ([color-controls.ts:53](../../../packages/core/src/refine/color-controls.ts#L53)).
+Only when `preserveOthers` is true, have `colors.setSeriesColor` on a one-color bar or column write or update a condition for the named category. Keep existing behavior for omitted flags in the inspector, assistant and MCP. Repeated edits update that category's condition and keep the others. Resetting its color removes the condition. Keep sort, mark settings, labels and the absent legend unchanged. Update Refine to read this condition. Several color readers now treat a conditional color as a single color ([color-controls.ts:53](../../../../packages/core/src/refine/color-controls.ts#L53)).
 
 Define how other operations handle the condition.
 
@@ -62,7 +62,7 @@ Define how other operations handle the condition.
 - Highlight builds on a field color and currently drops a condition. Convert existing exact colors before highlighting, or refuse with an explanation. Do not silently lose them.
 - A chart type change follows the existing carry-over notice when it cannot retain the condition.
 
-For charts already colored by category, `withSeriesColor` freezes the current mapping ([series-style.ts:40-64](../../../packages/core/src/series-style.ts#L40-L64)). In the R check it preserved the other light colors, but changed their dark-theme colors. Do not call that exact in both modes. For this case, offer “Recolor using the current light colors” and disclose the dark-mode change, or offer Highlight. A true exact edit needs an engine color override that leaves the field scale intact.
+For charts already colored by category, `withSeriesColor` freezes the current mapping ([series-style.ts:40-64](../../../../packages/core/src/series-style.ts#L40-L64)). In the R check it preserved the other light colors, but changed their dark-theme colors. Do not call that exact in both modes. For this case, offer “Recolor using the current light colors” and disclose the dark-mode change, or offer Highlight. A true exact edit needs an engine color override that leaves the field scale intact.
 
 For an exact request, the host exposes `colors.setSeriesColor` with a `preserveOthers: true` input. The operation checks the chart and refuses an inexact result. The refusal offers “Highlight South and mute other bars” and Cancel. It applies nothing first.
 
@@ -92,13 +92,13 @@ The possible race during a streamed manual edit is unconfirmed. Add a held-strea
 
 #### A4 · a draft for this tab
 
-Add `assistant-draft.ts` with a version, library, session owner, chart id and separate `ordinary`, `suggestion` and `sizeReview` text. Use `sessionStorage` and the ownership rules in [pending-request.ts:59-63](../../../apps/web/src/opendata/pending-request.ts#L59-L63). This keeps other tabs and signed-in members separate.
+Add `assistant-draft.ts` with a version, library, session owner, chart id and separate `ordinary`, `suggestion` and `sizeReview` text. Use `sessionStorage` and the ownership rules in [pending-request.ts:59-63](../../../../apps/web/src/opendata/pending-request.ts#L59-L63). This keeps other tabs and signed-in members separate.
 
 Write changes after a short delay and flush on navigation. A read never sends. Remove text after its corresponding Send starts, on Discard, sign-out, member change or chart deletion. Closing the panel or leaving the chart retains it. A failed Send keeps the submitted text in the transcript but does not place it back in the draft without an explicit Edit request.
 
 Restore a current draft first on open. The continuation from 39.3 and a shortcut do not overwrite it. They appear as “Use saved request” or “Use suggestion.” Candidate briefs, size-review questions and data-review drafts use their own keys. Bind each review draft to its review id. Discarding a review removes its draft. Save only author text. Never serialize a proposal, query result, credential or automatic retry into a draft. If storage is refused, the open tab still retains its current text and warns when an in-app chart exit would lose it.
 
-Leaving during a reply already ends its session through `dispose` ([assistant-session.ts:394-410](../../../apps/web/src/assistant/assistant-session.ts#L394-L410)). Keep any separately typed next draft. The interrupted reply is shown as stopped on return.
+Leaving during a reply already ends its session through `dispose` ([assistant-session.ts:394-410](../../../../apps/web/src/assistant/assistant-session.ts#L394-L410)). Keep any separately typed next draft. The interrupted reply is shown as stopped on return.
 
 Rename the meter “Usage this session.” Reopening starts a new meter without implying that the retained conversation cost nothing. Do not persist it as billing data.
 

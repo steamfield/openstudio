@@ -10,7 +10,7 @@
 
 **Expected.** Suggestions and chat can use a verified period even when a query omits it from the returned columns. Show the supporting period, measure, units, scope and source where known. If evidence is unavailable, explain that to the author and offer the source detail. Never infer absence from a field being out of view. Keep uncertainty about tool access out of chart text and alt text. Do not require replacing data to answer a source question. Avoid exposing raw SQL, credentials or private parameters by default.
 
-**Investigate.** Compare the provenance saved in [core OpenData](../../packages/core/src/opendata) and available during [data revision](../../apps/web/src/assistant/open-data-revision.ts#L52) with [the shared chart context](../../packages/core/src/assistant/context.ts), [candidate building](../../apps/web/src/assistant/candidate-builder.ts), [chart requests](../../apps/web/src/assistant/chart-request.ts) and [the assistant loop](../../packages/assistant/src/loop.ts). Determine which facts survive filtering, reimport, undo and manual enrichment. A year mentioned in a random query fragment, comment or unrelated predicate is insufficient evidence. Include conflicting filters, multi-year ranges and missing metadata.
+**Investigate.** Compare the provenance saved in [core OpenData](../../../packages/core/src/opendata) and available during [data revision](../../../apps/web/src/assistant/open-data-revision.ts#L52) with [the shared chart context](../../../packages/core/src/assistant/context.ts), [candidate building](../../../apps/web/src/assistant/candidate-builder.ts), [chart requests](../../../apps/web/src/assistant/chart-request.ts) and [the assistant loop](../../../packages/assistant/src/loop.ts). Determine which facts survive filtering, reimport, undo and manual enrichment. A year mentioned in a random query fragment, comment or unrelated predicate is insufficient evidence. Include conflicting filters, multi-year ranges and missing metadata.
 
 ## E2 · A numeric column heading is mistaken for an invented measurement
 
@@ -20,7 +20,7 @@
 
 **Expected.** A reference to the mapped year in a label should work without reshaping data. The same digits cannot authorize a false claim of 2,024 sales. Keep unrelated numbers, wrong-year categories and unsupported claims blocked. Tell the author what failed, which other edits landed and how to correct it. Do not silently substitute a less informative title.
 
-**Investigate.** Start at [figure evidence](../../packages/core/src/assistant/figures.ts) and [assistant tool execution](../../packages/assistant/src/tool-execution.ts). Compare title, axis title, suggested text, notes, description and alt text. Keep evidence tied to the relevant field, role and current chart. Test refusal and undo together.
+**Investigate.** Start at [figure evidence](../../../packages/core/src/assistant/figures.ts) and [assistant tool execution](../../../packages/assistant/src/tool-execution.ts). Compare title, axis title, suggested text, notes, description and alt text. Keep evidence tied to the relevant field, role and current chart. Test refusal and undo together.
 
 ## E3 · The table is correct and its conclusion is false
 

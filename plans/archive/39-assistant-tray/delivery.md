@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phases 1 to 5 built and reviewed. Astra agents tested builds `8e68c4cd`, `835e6388` and `9098cc57` by hand on staging. The three release blockers and the smaller problems they found are fixed. The gate, a short re-test on staging and the merge to main follow.
+Progress: done. All five phases are on main. Astra agents tested four builds by hand on staging, the last being `920f421e`, and the release blockers they found are fixed.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -11,7 +11,7 @@ Suppressions: test.fixme, waitForTimeout
 
 ## Spec
 
-Repairs the 21 findings in [the product plans](README.md) as designed in [the RFCs](../technical/39-assistant-tray/). The product plan and RFC section named in a brief are that lane's specification. This file adds order, ownership and the contracts between lanes.
+Repairs the 21 findings in [the product plans](README.md) as designed in [the RFCs](../technical/39-assistant-tray). The product plan and RFC section named in a brief are that lane's specification. This file adds order, ownership and the contracts between lanes.
 
 In scope: C1–C3, S1–S3, D1–D3, G1–G3, E1–E3, A1–A6.
 Out of scope: server enforcement of row policy, engine color overrides for category palettes in dark mode, cross-device drafts, server-side sharing defaults, portable project format changes.
@@ -292,6 +292,7 @@ A stub's types are a starting point; its lane may change them when only its own 
 
 Demo: the five acceptance journeys in the product README, on the Docker build.
 Scaffold: cfe2021b1c3920663077655c6c109618174d651a
+Tag: assistant-tray-phase-5
 Depends on: phase 4
 Lane a shares no file with lane 4/a, so it starts before the phase 4 gate. Lane b waits for that gate, because it documents 4/a's copy.
 
@@ -385,9 +386,13 @@ Lane a shares no file with lane 4/a, so it starts before the phase 4 gate. Lane 
   - A color change applied after Undo and Redo joins the reply's earlier edit, so one Undo reverses both.
   - Explore ended when the model sent several calls before opening a candidate. It now hears the correction once first.
   - Left as they are: with rows off, a calculation the model didn't need can add a sharing offer to a finished edit, or to a total asked right after a grouped question.
+- 2026-12-29: fourth staging test, build `920f421e`, after a full gate. All six checks passed: 5 of 5 single-value questions were refused with the sharing offer, plain totals answered, and one Undo reversed a reply with an approved color.
 
 ## Follow-ups
 
+- DeepSeek Flash wrote false statements in 2 of 2 full chart descriptions with rows on, such as an axis starting at 12. Prose answers have no figure check.
+- Explore chart ideas failed once in two tries on a monthly table because the model repeated a call before opening a candidate. Try again worked.
+- Fresh OpenData consent on a Docker install is covered by simulated tests only. Try it once with a real account.
 - `createAssistantSession` still holds the sharing rules and the receipt lifecycle. Split them into `session-sharing.ts` and a receipt controller.
 - `AssistantPanel.tsx` picks the active draft in several places. Extract a `useActiveDraft` hook.
 - `FindDataPanel.tsx` mixes connection setup with progress and review. Move the setup into its own component.

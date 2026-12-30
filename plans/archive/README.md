@@ -28,6 +28,7 @@ These records describe what shipped and how it was checked. Earlier proposals, e
 | [33 · Chart links](33-chart-links.md) | In the product plan | [Two phases, reviews and checks](33-chart-links.md#log) and [links that open well](deliver-link-friction.md) |
 | [34 · Hosting for an organization](34-enterprise-hosting.md) | In the product plan | [Four phases, reviews and checks](34-enterprise-hosting.md#log) |
 | [38 · Editing recovery and large charts](38-editing-recovery.md) | [RFC 38](technical/38-editing-recovery.md) | [Reload safeguards and rendering checks](safer-reloads.md) |
+| [39 · Assistant tray repairs](39-assistant-tray/README.md) | [Six RFCs](39-assistant-tray/README.md) | [Five phases, reviews and staging tests](39-assistant-tray/delivery.md) |
 
 ## Completed parts of active plans
 

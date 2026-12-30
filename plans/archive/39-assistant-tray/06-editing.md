@@ -10,7 +10,7 @@
 
 **Expected.** Surface an unambiguous target beside the request, allow removing it and use it for “this column”. Change only the display heading. Verify selection on keyboard, pointer and change-link paths. If a target disappears or becomes ambiguous while composing or running, clarify instead of guessing. Preserve the underlying field and recipe.
 
-**Investigate.** Compare [selectedPart with tableColumn](../../apps/web/src/editor/state/state.ts#L196) in the editor. They are separate fields. Follow [change reveal](../../apps/web/src/assistant/useRevealChanges.ts), [panel](../../apps/web/src/assistant/AssistantPanel.tsx), [composer](../../apps/web/src/assistant/Composer.tsx) and [chart request](../../apps/web/src/assistant/chart-request.ts). Do not send cell contents as selection metadata.
+**Investigate.** Compare [selectedPart with tableColumn](../../../apps/web/src/editor/state/state.ts#L196) in the editor. They are separate fields. Follow [change reveal](../../../apps/web/src/assistant/useRevealChanges.ts), [panel](../../../apps/web/src/assistant/AssistantPanel.tsx), [composer](../../../apps/web/src/assistant/Composer.tsx) and [chart request](../../../apps/web/src/assistant/chart-request.ts). Do not send cell contents as selection metadata.
 
 ## A2 · “Only this bar” changes every other bar
 
@@ -20,7 +20,7 @@
 
 **Expected.** If exact recoloring is supported, use it and preserve untouched marks, labels and legend. Otherwise offer the highlight alternative and explain the effect before changing anything. A refusal or canceled choice should consume no undo entry. Explicit highlight requests should still work directly.
 
-**Investigate.** Compare [highlight and per-category color operations](../../packages/core/src/operations/refine-color-spec.ts) with the actual mounted rendering. Verify the installed engine capability independently of the model's description. Check light and dark mode. Separate an unsupported request from a successful approximation.
+**Investigate.** Compare [highlight and per-category color operations](../../../packages/core/src/operations/refine-color-spec.ts) with the actual mounted rendering. Verify the installed engine capability independently of the model's description. Check light and dark mode. Separate an unsupported request from a successful approximation.
 
 ## A3 · The conversation still reports an undone change as done
 
@@ -30,7 +30,7 @@
 
 **Expected.** Preserve the historical answer and label its current status. Distinguish undone, redone, partial, stopped and superseded. Only show an actionable Undo when it targets that reply safely. Keep valid change links useful and explain stale targets. After reopening without history, avoid implying a stored edit remains undoable. Verify a manual edit during streaming separately. QA lost browser control during that experiment, so a race is unconfirmed.
 
-**Investigate.** Trace [undoTarget and reply state](../../apps/web/src/assistant/session-reply.ts), [Conversation](../../apps/web/src/assistant/Conversation.tsx), [change rows](../../apps/web/src/assistant/ReplyChanges.tsx) and [operation history](../../apps/web/src/editor/commands/run-operation.ts). Verify both editor and tray undo paths, intervening edits and failed batches.
+**Investigate.** Trace [undoTarget and reply state](../../../apps/web/src/assistant/session-reply.ts), [Conversation](../../../apps/web/src/assistant/Conversation.tsx), [change rows](../../../apps/web/src/assistant/ReplyChanges.tsx) and [operation history](../../../apps/web/src/editor/commands/run-operation.ts). Verify both editor and tray undo paths, intervening edits and failed batches.
 
 ## A4 · A draft survives everything except switching documents
 
@@ -40,7 +40,7 @@
 
 **Expected.** Restore unsent text locally for the same member and chart within the tab. Never submit it on restore. Keep suggestion briefs and review questions distinct. Clear on explicit discard, sign-out or account change. Label whether usage is for this session or the retained conversation. Avoid silently overwriting a draft with a shortcut.
 
-**Investigate.** Follow draft ownership in [AssistantPanel](../../apps/web/src/assistant/AssistantPanel.tsx), [session usage](../../apps/web/src/assistant/session-usage.ts) and [per-chart reset](../../apps/web/src/editor/state/per-chart.ts). Keep drafts out of shared projects, exports and other charts. Check unavailable storage and navigation during a reply.
+**Investigate.** Follow draft ownership in [AssistantPanel](../../../apps/web/src/assistant/AssistantPanel.tsx), [session usage](../../../apps/web/src/assistant/session-usage.ts) and [per-chart reset](../../../apps/web/src/editor/state/per-chart.ts). Keep drafts out of shared projects, exports and other charts. Check unavailable storage and navigation during a reply.
 
 ## A5 · Progress fragments become confusing final copy
 
@@ -50,7 +50,7 @@
 
 **Expected.** Keep understandable progress while waiting. Separate rounds without inserting spaces inside streamed words. Summarize the outcome and remaining work in editor language. Keep precise change links and put technical diagnostics in Details. Check keyboard and screen-reader announcements as activity settles.
 
-**Investigate.** Follow [loop events](../../packages/assistant/src/loop.ts), [ReplyActivity](../../apps/web/src/assistant/ReplyActivity.tsx), [ReplyText](../../apps/web/src/assistant/ReplyText.tsx) and [Conversation](../../apps/web/src/assistant/Conversation.tsx). Distinguish model-generated jargon from boundaries the UI lost.
+**Investigate.** Follow [loop events](../../../packages/assistant/src/loop.ts), [ReplyActivity](../../../apps/web/src/assistant/ReplyActivity.tsx), [ReplyText](../../../apps/web/src/assistant/ReplyText.tsx) and [Conversation](../../../apps/web/src/assistant/Conversation.tsx). Distinguish model-generated jargon from boundaries the UI lost.
 
 ## A6 · Generated alt-text preview trails the chart
 
@@ -60,4 +60,4 @@
 
 **Expected.** Keep the fallback preview and reader-facing description consistent on assistant and manual edits, Undo and Redo. Preserve authored alt text. Verify the actual exported fallback before making any claim about reader impact.
 
-**Investigate.** Compare [the generated placeholder in TextSection](../../apps/web/src/steps/visualize/annotate/TextSection.tsx#L124) with [Preview](../../apps/web/src/editor/canvas/Preview.tsx) and the mounted description update. Check timing, subscriptions and stale references before changing the renderer.
+**Investigate.** Compare [the generated placeholder in TextSection](../../../apps/web/src/steps/visualize/annotate/TextSection.tsx#L124) with [Preview](../../../apps/web/src/editor/canvas/Preview.tsx) and the mounted description update. Check timing, subscriptions and stale references before changing the renderer.
