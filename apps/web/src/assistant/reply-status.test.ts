@@ -3,7 +3,7 @@ import { withoutBundledGeometry } from '@openstudio/core/geography/reference';
 import { recordOperation, undoHistory } from '@openstudio/core/history';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, it } from 'vitest';
-import { replyStatus } from './reply-status';
+import { ReplySteps, replyStatus } from './reply-status';
 
 const entry = {
   role: 'assistant',
@@ -52,4 +52,35 @@ it('an attached map copy keeps the action on either side of Undo', () => {
     text: 'Undone',
     action: 'redo',
   });
+});
+
+it('saves a split reply as partly undone until its remaining step is undone or restored', () => {
+  const steps = new ReplySteps();
+  const first = { ...applied, group: 'assistant:edit' };
+  steps.record(entry.id, first, false);
+  const manual = recordOperation(first, chartProject('bar', { title: 'Manual' }), 'Manual');
+  const last = recordOperation(
+    manual,
+    chartProject('bar', { title: 'Jobs again' }),
+    'Assistant: Set the title to “Jobs again”',
+    'assistant:edit',
+  );
+  steps.record(entry.id, last, false);
+  const split = {
+    ...answer,
+    changes: [
+      ...answer.changes,
+      { operation: 'text.set' as const, label: 'Set the title to “Jobs again”' },
+    ],
+  };
+  const transcript = { entries: [split] };
+  const partial = steps.withReversals(transcript, undoHistory(last));
+  expect(partial).toEqual({ entries: [{ ...split, reversal: 'partial' }] });
+  expect(new ReplySteps().read(partial, applied).get(entry.id)).toEqual({
+    kind: 'partial',
+    text: 'Partially applied',
+  });
+  const undone = steps.withReversals(partial, undoHistory(undoHistory(undoHistory(last))));
+  expect(undone).toEqual({ entries: [{ ...split, reversal: 'undone' }] });
+  expect(steps.withReversals(undone, last)).toEqual(transcript);
 });

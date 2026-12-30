@@ -4,7 +4,12 @@ import { newProject } from '@openstudio/core/project';
 import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { afterEach, beforeAll, expect, it } from 'vitest';
-import { connectEndpoint, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import {
+  connectEndpoint,
+  openSentOptions,
+  WARM_ASSISTANT_TIMEOUT,
+  warmAssistantPanel,
+} from '../test/assistant';
 import { accountsServer } from '../test/local-server';
 import { modelText, modelTools, stubCustomModel } from '../test/network/models';
 import { enableAssistant } from '../test/organization-assistant';
@@ -386,4 +391,70 @@ it('defaults to a single series when only the date and measures could be labels'
       .map((row) => row.textContent),
   ).toEqual(['MeasureAbsolutePercentage', 'Unemployment rate+11.3+322.86%']);
   expect(bodies).toEqual([]);
+});
+
+it('fits every percentage in the reopened comparison at the default 320 px panel width', async () => {
+  stubCustomModel([compare]);
+  const studio = await renderStudio({
+    project: newProject(tableSpec(rows, { chrome: { title: 'Regional sales' } })),
+  });
+  await connectEndpoint(studio);
+  const options = await openSentOptions(studio);
+  await options.getByText('Send rows for this chart', { exact: true }).click();
+  await studio.userEvent.keyboard('{Escape}');
+  await send(studio, ask);
+  const log = studio.getByRole('log');
+  await expect.element(log.getByRole('table', { name: 'Region from 2023 to 2024.' })).toBeVisible();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await studio.getByRole('link', { name: 'Regional sales', exact: true }).click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  const table = log.getByRole('table');
+  await expect.element(table).toBeVisible();
+  await document.fonts.ready;
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const bounds = panel.element().getBoundingClientRect();
+  await expect
+    .element(studio.getByRole('separator', { name: 'Resize assistant' }))
+    .toHaveAttribute('aria-valuenow', '320');
+  expect(
+    table
+      .getByRole('row')
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual([
+    'RegionAbsolutePercentage',
+    'North+20+25%',
+    'South−10−10%',
+    'East+20+50%',
+    'West+12Undefined because 2023 is zero.',
+  ]);
+  for (const cell of [
+    table.getByRole('columnheader', { name: 'Percentage' }),
+    table.getByRole('cell', { name: 'Undefined because 2023 is zero.' }),
+  ]) {
+    expect(cell.element().getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
+  }
+});
+
+it('keeps a local comparison across a title change but drops it after a cell edit', async () => {
+  stubCustomModel([]);
+  const harness = liveEditorDeps(chart);
+  const session = await connectedSession(harness);
+  session.compare(input);
+  const id = session.view().transcript.entries.at(-1)?.id ?? '';
+  expect(session.view().comparisons?.get(id)?.conclusion).toBe(answer);
+  harness.commands.apply({ name: 'text.set', input: { key: 'title', text: 'Sales' } });
+  session.editorChanged();
+  expect(session.view().comparisons?.get(id)?.conclusion).toBe(answer);
+  harness.commands.apply({
+    name: 'data.setCells',
+    input: { start: { row: 0, column: '2024' }, cells: [['200']] },
+  });
+  session.editorChanged();
+  expect(harness.state().history.past.map((step) => step.label)).toEqual([
+    'Set the title to “Sales”',
+    'Edit 2024, row 1',
+  ]);
+  expect(session.view().comparisons?.has(id)).toBeFalsy();
+  expect(session.view().transcript.entries.at(-1)).toEqual(marker);
 });

@@ -19,7 +19,8 @@ type Step = {
   after: WeakRef<StudioProject>;
   closedEarly?: boolean;
 };
-type Reversal = 'undone' | 'redone';
+type Reversal = NonNullable<Answer['reversal']>;
+const markers = { undone: 'Undone', redone: 'Redone', partial: 'Partially applied' };
 const SPLIT = 'A later or concurrent edit prevents a safe whole-reply Undo.';
 
 function matches(reference: WeakRef<StudioProject>, candidate: StudioProject) {
@@ -56,13 +57,15 @@ export function replyStatus(
 ): ReplyStatus {
   const stopped = entry.status === 'stopped';
   const ending = stopped ? stoppedText(entry.changes.length) : '';
+  const prefix = ending ? `${ending} · ` : '';
+  if (!steps.length && entry.reversal && entry.changes.length)
+    return { kind: entry.reversal, text: prefix + markers[entry.reversal] };
   if (!steps.length)
     return { kind: stopped && !entry.changes.length ? 'stopped' : 'unverifiable', text: ending };
   const positions = steps.map((step) => locate(step, history));
   const undone = positions.every(
     (p) => p === 'next' || p === 'future' || (p === 'gone' && reversal === 'undone'),
   );
-  const prefix = ending ? `${ending} · ` : '';
   if (undone)
     return {
       kind: 'undone',
@@ -94,6 +97,7 @@ export function replyStatus(
 /** Session-only step identities. Neither the answers nor this index retain chart snapshots. */
 export class ReplySteps {
   private steps = new Map<string, Step[]>();
+  private imports = new Map<string, { step: Step; text: string }>();
   private reversals = new Map<string, Reversal>();
   private lastHistory?: WeakRef<NamedHistory>;
   private transcript?: Transcript;
@@ -114,6 +118,42 @@ export class ReplySteps {
       steps.push({ before: new WeakRef(before), after: new WeakRef(history.present) });
     this.steps.set(id, steps);
     this.lastHistory = undefined;
+  }
+
+  /** The divider remains after the author clears the continuation. */
+  recordImport(id: string, text: string, before: StudioProject, after: StudioProject) {
+    this.imports.set(id, {
+      text,
+      step: { before: new WeakRef(before), after: new WeakRef(after) },
+    });
+  }
+
+  /** Saves only changes to historical markers, never their live actions. */
+  withReversals(transcript: Transcript, history: NamedHistory): Transcript {
+    this.read(transcript, history);
+    let changed = false;
+    const entries = transcript.entries.map((entry) => {
+      if (entry.role === 'divider') {
+        const receipt = this.imports.get(entry.id);
+        if (!receipt) return entry;
+        const position = locate(receipt.step, history);
+        if (position === 'gone') return entry;
+        const text =
+          position === 'next' || position === 'future'
+            ? `${receipt.text} Import undone.`
+            : receipt.text;
+        if (entry.text === text) return entry;
+        changed = true;
+        return { ...entry, text };
+      }
+      if (entry.role !== 'assistant' || !this.steps.has(entry.id)) return entry;
+      const reversal = this.reversals.get(entry.id);
+      if (entry.reversal === reversal) return entry;
+      changed = true;
+      const { reversal: previous, ...answer } = entry;
+      return reversal ? { ...answer, reversal } : answer;
+    });
+    return changed ? { entries } : transcript;
   }
 
   read(transcript: Transcript, history: NamedHistory) {
@@ -145,6 +185,10 @@ export class ReplySteps {
       const status = replyStatus(entry, history, steps, this.reversals.get(entry.id));
       if (status.kind === 'undone' || status.kind === 'redone')
         this.reversals.set(entry.id, status.kind);
+      else if (steps.length > 1) {
+        if (status.kind === 'partial') this.reversals.set(entry.id, 'partial');
+        else this.reversals.delete(entry.id);
+      }
       statuses.set(entry.id, status);
     }
     this.lastHistory = new WeakRef(history);

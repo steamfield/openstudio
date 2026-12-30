@@ -209,7 +209,11 @@ it('rejects prose and malformed fields and allows the model to correct the call'
       true,
       `compare_values failed: Unexpected comparison field “formula”.${REFUSAL_WARNING}`,
     ],
-    ['missing', true, `compare_values failed: “label” must be text.${REFUSAL_WARNING}`],
+    [
+      'missing',
+      true,
+      `compare_values failed: Use a column name for “label” when comparing two columns.${REFUSAL_WARNING}`,
+    ],
   ]);
 });
 

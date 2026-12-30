@@ -87,6 +87,14 @@ it('keeps the accepted source and a reply that needs rows', async () => {
           error: 'This needs individual chart rows. They are off.',
           needs: 'rows',
         },
+        {
+          role: 'assistant',
+          id: 'b',
+          text: 'Updated.',
+          status: 'stopped',
+          changes: [{ operation: 'text.set', label: 'Set the title to “Jobs”' }],
+          reversal: 'undone',
+        },
       ],
     },
   };

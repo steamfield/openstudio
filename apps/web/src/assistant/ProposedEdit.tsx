@@ -13,10 +13,10 @@ export function ColorReview({
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-2">
       <p className="type-body-strong wrap-anywhere">{edit.label}</p>
-      <p className="type-body">{edit.effect}</p>
+      <p className="type-body">{edit.stale ?? edit.effect}</p>
       {resolve && (
         <div className="flex gap-2">
-          <Button onPress={() => resolve(true)}>Apply</Button>
+          {!edit.stale && <Button onPress={() => resolve(true)}>Apply</Button>}
           <Button onPress={() => resolve(false)}>Cancel</Button>
         </div>
       )}

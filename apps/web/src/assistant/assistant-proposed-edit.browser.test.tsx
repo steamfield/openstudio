@@ -369,3 +369,24 @@ it('reopening a served library panel keeps the same model’s waiting color edit
   await undo.click();
   await expect.element(undo).toBeDisabled();
 });
+
+it('withdraws Apply when Undo changes the reviewed chart and restores it on Redo', async () => {
+  const studio = await connected([() => modelTools(titleAndHighlight)], sales);
+  await send(studio, 'Set the title and highlight South.');
+  const apply = studio.log.getByRole('button', { name: 'Apply' });
+  await expect.element(apply).toBeEnabled();
+  const canvas = studio.getByRole('main', { name: 'Canvas' });
+  const undo = canvas.getByRole('button', { name: 'Undo' });
+  await expect
+    .element(undo)
+    .toHaveAccessibleDescription('Assistant: Set the title to “Regional sales”');
+  await undo.click();
+  const stale = studio.log.getByText('The chart changed. Ask for the color change again.', {
+    exact: true,
+  });
+  await expect.element(stale).toBeVisible();
+  await expect.element(apply).not.toBeInTheDocument();
+  await canvas.getByRole('button', { name: 'Redo' }).click();
+  await expect.element(apply).toBeEnabled();
+  await expect.element(stale).not.toBeInTheDocument();
+});

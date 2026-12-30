@@ -53,7 +53,11 @@ function remarkTables(this: Processor) {
 
 /** Scrolls a wide table inside its own frame so it never widens the conversation. */
 const ReplyTable: Components['table'] = ({ children }) => (
-  <Group aria-label="Reply table" className="min-w-0 max-w-full overflow-x-auto border border-line">
+  <Group
+    aria-label="Reply table"
+    tabIndex={0}
+    className="min-w-0 max-w-full overflow-x-auto focus-visible:focus-ring-inset"
+  >
     <table className="type-body min-w-full border-collapse text-ink [&_tbody_tr:last-child_td]:border-b-0">
       {children}
     </table>
@@ -64,7 +68,7 @@ const ReplyTable: Components['table'] = ({ children }) => (
 const ReplyHeaderCell: Components['th'] = ({ children, style }) => (
   <th
     scope="col"
-    className="type-body-strong whitespace-nowrap border-b border-line-strong px-3 py-2 text-left"
+    className="type-body-strong whitespace-nowrap border-b border-line-strong px-2 first:pl-0 last:pr-0 text-left"
     style={style}
   >
     {children}
@@ -72,7 +76,10 @@ const ReplyHeaderCell: Components['th'] = ({ children, style }) => (
 );
 
 const ReplyCell: Components['td'] = ({ children, style }) => (
-  <td className="whitespace-nowrap border-b border-line px-3 py-2 text-left" style={style}>
+  <td
+    className="wrap-normal border-b border-line px-2 first:pl-0 last:pr-0 py-1 text-left"
+    style={style}
+  >
     {children}
   </td>
 );

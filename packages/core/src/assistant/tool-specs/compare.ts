@@ -15,7 +15,11 @@ const rankings = ['largestGain', 'largestDecline', 'all'] as const;
 const text = { type: 'string', minLength: 1 } as const;
 const properties = {
   shape: { type: 'string', enum: ['wide', 'long'] },
-  label: text,
+  label: {
+    ...text,
+    description:
+      'Required for wide data. For one long series omit this field entirely. Never send null or blank text.',
+  },
   start: text,
   end: text,
   time: text,
@@ -52,7 +56,8 @@ export const COMPARE_TOOL = {
  */
 export function parseComparison(input: unknown): { fields: CompareInput; forEdit: boolean } {
   const shape = readOneOf(input, 'shape', ['wide', 'long']);
-  for (const field of Object.keys(readObject(input, [])))
+  const args = readObject(input, []);
+  for (const field of Object.keys(args))
     if (
       !Object.hasOwn(properties, field) ||
       (shape === 'wide' && (field === 'time' || field === 'value'))
@@ -69,13 +74,21 @@ export function parseComparison(input: unknown): { fields: CompareInput; forEdit
     measure: readOneOf(input, 'measure', measures),
     ranking: readOneOf(input, 'ranking', rankings),
   };
+  const label = () => {
+    if (typeof args.label === 'string' && args.label.trim()) return args.label;
+    throw new OperationInputError(
+      shape === 'wide'
+        ? 'Use a column name for “label” when comparing two columns.'
+        : 'Use a column name for “label”. Leave it out for a single series.',
+    );
+  };
   const fields: CompareInput =
     shape === 'wide'
-      ? { ...common, shape, label: name('label') }
+      ? { ...common, shape, label: label() }
       : {
           ...common,
           shape,
-          label: readOptional(input, 'label', () => name('label')),
+          label: readOptional(input, 'label', label),
           time: name('time'),
           value: name('value'),
         };

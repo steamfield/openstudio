@@ -4,8 +4,9 @@ import title from '@openstudio/assistant/test/recordings/openai/session-set-titl
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it } from 'vitest';
 import { App } from '../app/App';
+import { closePanel } from '../test/assistant';
 import { assistantChart } from '../test/assistant-projects';
-import { stubCustomModel } from '../test/network/models';
+import { modelTools, stubCustomModel } from '../test/network/models';
 import {
   connectedSession,
   liveEditorDeps,
@@ -145,4 +146,36 @@ it('the next request and preview tell the model about an undone successful reply
       'Keep it?\n\nCurrent edit status by earlier request:\n1. Undone',
     ),
   });
+});
+
+it('reopens editor reversals made with the assistant closed without restoring actions', async () => {
+  const studio = await connected([
+    edit,
+    done,
+    () => modelTools([{ name: 'text_set', input: { key: 'title', text: 'Second title' } }]),
+    done,
+  ]);
+  await send(studio);
+  await expect.element(studio.log.getByText('Applied', { exact: true })).toBeVisible();
+  await send(studio);
+  await expect.element(studio.log.getByText('Set the title to “Second title”')).toBeVisible();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  await closePanel(studio);
+  const canvas = studio.getByRole('main', { name: 'Canvas' });
+  const undo = canvas.getByRole('button', { name: 'Undo' });
+  // Undo both replies, then restore just the first so both markers must survive together.
+  await undo.click();
+  await expect.element(undo).toHaveAccessibleDescription(`Assistant: ${label}`);
+  await undo.click();
+  await canvas.getByRole('button', { name: 'Redo' }).click();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await studio.getByRole('link', { name: 'Assistant title', exact: true }).click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  const replies = studio.log.getByRole('article', { name: 'Assistant reply' });
+  await expect
+    .poll(() => replies.elements().map((reply) => reply.textContent))
+    .toEqual([
+      `Updated the title.${label}Redone`,
+      'Updated the title.Set the title to “Second title”Undone',
+    ]);
 });

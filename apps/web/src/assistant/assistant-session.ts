@@ -665,7 +665,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.checkInterruption?.();
     finding.editorChanged();
     checkReceipt();
-    if (!state.running) reply.followEarlyEndingStep(deps.commands.getState());
+    if (!state.running) reply.followHistory(deps.commands.getState());
     notify();
   }
 
@@ -892,16 +892,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     // A reply that reinterprets a column retires the receipt without interrupting itself.
     if (next?.status === 'withdrawn' && (!state.activeReplyId || state.checkInterruption?.())) {
       resetConversation();
-      // The transcript remains. Keep its request limits so a withdrawn continuation
-      // cannot come back as ordinary chat through Retry or Edit request.
-      reply.forgetSteps();
     }
     setReceipt(next);
-    // A new record from another tab is adopted by replaceRecord immediately after editorChanged.
-    if (previous !== state.continuation)
-      queueMicrotask(() => {
-        if (receipt === next && deps.commands.getState().access !== 'viewer') persistRecord();
-      });
+    if (previous !== state.continuation && deps.commands.getState().access !== 'viewer')
+      persistRecord();
   }
 
   function clearContinuation() {
@@ -964,12 +958,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.openingRequest = null;
     state.findingEpoch += 1;
     resetConversation();
-    reply.clearContexts();
-    state.transcript = addDivider(
-      state.transcript,
-      crypto.randomUUID(),
-      `Data changed: ${rowCount(before)} to ${rowCount(current)}.`,
-    );
+    const id = crypto.randomUUID();
+    const text = `Data changed: ${rowCount(before)} to ${rowCount(current)}.`;
+    reply.recordImport(id, text, before, current);
+    state.transcript = addDivider(state.transcript, id, text);
     receiptDestination = destination(state.connection, state.organization);
     setReceipt(accepted.receipt);
     deps.commands.dispatch({ type: 'proposalAccepted' });

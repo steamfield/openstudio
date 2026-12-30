@@ -489,3 +489,40 @@ it('U shares only for the April note and keeps it through a separate title Undo 
     { sql, params: [], row_limit: 10000, response_format: 'columnar' },
   ]);
 });
+
+it('undoing an import after Clear retires its comparison and Redo restores its receipt', async () => {
+  await findDataKeys();
+  stubFindDataModel([
+    () =>
+      modelTools([
+        { name: 'revise_opendata', input: { question: 'Extend through December 2022.' } },
+      ]),
+    () => modelTools([{ name: 'propose_data', input: proposal }]),
+    () => modelText(),
+  ]);
+  stubOpenData({
+    '/v1/query': () => Response.json({ ...rates, row_count: 48, truncated: false, warnings: [] }),
+  });
+  const studio = await renderStudio({ project: monthlyLine() });
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  await button('Assistant').click();
+  await studio.getByRole('textbox', { name: 'Request', exact: true }).fill(extend);
+  await button('Send').click();
+  await button('Use this data').click();
+  await button('Clear').click();
+  await button('Compare values').click();
+  await button('Calculate').click();
+  const log = studio.getByRole('log', { name: 'Conversation' });
+  const receipt = 'Data changed: 36 rows to 48 rows.';
+  const table = log.getByRole('table');
+  await expect.element(table).toBeVisible();
+  await expect.element(log.getByText(receipt, { exact: true })).toBeVisible();
+  await expect.element(button('Undo')).toHaveAccessibleDescription('Use OpenData data');
+  await button('Undo').click();
+  await expect.element(log.getByText(`${receipt} Import undone.`, { exact: true })).toBeVisible();
+  const notice = 'Calculated locally. Use Compare values to recalculate with the current chart.';
+  await expect.element(log.getByText(notice, { exact: true })).toBeVisible();
+  await expect.element(table).not.toBeInTheDocument();
+  await button('Redo').click();
+  await expect.element(log.getByText(receipt, { exact: true })).toBeVisible();
+});

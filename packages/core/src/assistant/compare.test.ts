@@ -4,6 +4,7 @@ import { brokenFilterChart } from '../../test/fixtures/broken-recipe';
 import { tableSpec } from '../../test/generate/tables-custom';
 import { newProject, type StudioProject } from '../project';
 import { type CompareInput, compareValues } from './compare';
+import { parseComparison } from './tool-specs/compare';
 
 const wide = {
   shape: 'wide',
@@ -306,5 +307,20 @@ it('refuses to group by the time column', () => {
   expect(compareValues(newProject(tableSpec(periods)), { ...long, label: 'Year' })).toEqual({
     ok: false,
     message: 'Choose a label other than the time column, or choose Single series.',
+  });
+});
+
+it('explains when a comparison label can be omitted', () => {
+  for (const label of [null, '', '  ', 42]) {
+    expect(() => parseComparison({ ...long, label })).toThrow(
+      'Use a column name for “label”. Leave it out for a single series.',
+    );
+  }
+  expect(() => parseComparison({ ...wide, label: undefined })).toThrow(
+    'Use a column name for “label” when comparing two columns.',
+  );
+  expect(parseComparison({ ...long, label: undefined })).toEqual({
+    fields: { ...long, label: undefined },
+    forEdit: false,
   });
 });
