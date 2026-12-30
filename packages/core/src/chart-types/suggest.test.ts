@@ -231,3 +231,17 @@ it('counts text categories the same way as the drawn labels when numbers and str
   const profile = profileColumns(tableSpec(data, { fields: { place: { type: 'text' } } }));
   expect(suggestChartTypes(profile, undefined, data)).toEqual(['bar', 'column', 'donut']);
 });
+
+it('a grouped numeric year suggests a line only while the author has no other labels', () => {
+  const data = ['Illinois', 'Texas'].flatMap((state) =>
+    [2020, 2021, 2022].map((year) => ({ state, year, rent: year - 1000 })),
+  );
+  const profile = profileColumns(tableSpec(data));
+  const ranked = (labels?: string[]) =>
+    suggestChartTypes(profile, undefined, data, labels && { labels, values: ['rent'] });
+  expect([ranked(), ranked(['year']), ranked(['state'])]).toEqual([
+    ['line', 'area', 'column'],
+    ['line', 'area', 'column'],
+    ['bar', 'column', 'donut'],
+  ]);
+});

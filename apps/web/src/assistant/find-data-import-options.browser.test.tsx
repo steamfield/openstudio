@@ -236,7 +236,9 @@ it('an approved conversion resets only the reviewed position and one Undo and Re
   const presses = [session.useProposal(option, true), session.useProposal(option, true)];
   expect(await Promise.all(presses)).toEqual([true, false]);
   const after = history();
-  expect(after.past).toEqual([{ label: 'Use OpenData data', project: before.present }]);
+  expect(after.past).toEqual([
+    { label: 'Use OpenData data', project: before.present, notice: 'Removes the note “Highest”.' },
+  ]);
   const chart = chartOf(after.present.spec);
   expect(chart?.encoding).toEqual({
     key: { field: '_rowId', type: 'nominal' },
