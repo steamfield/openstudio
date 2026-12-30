@@ -35,6 +35,7 @@ export interface ComposerProps {
   suggestLabel?: string;
   value: string;
   selected?: string;
+  missingNote?: boolean;
   /** Drops the selected target from this request. */
   onRemoveSelected?(): void;
   onChange(value: string): void;
@@ -149,10 +150,14 @@ export function Composer(props: ComposerProps) {
         <div className="flex min-w-0 items-center gap-1 px-1">
           <p
             id={selectedId}
-            className="type-body min-w-0 flex-1 truncate text-ink"
+            className={
+              props.missingNote
+                ? 'type-body min-w-0 flex-1 text-ink'
+                : 'type-body min-w-0 flex-1 truncate text-ink'
+            }
             title={props.selected}
           >
-            Selected: {props.selected}
+            {props.missingNote ? props.selected : `Selected: ${props.selected}`}
           </p>
           {props.onRemoveSelected && (
             <Button

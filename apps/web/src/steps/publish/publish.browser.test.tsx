@@ -17,7 +17,7 @@ import { downloadPrepared } from '../../editor/commands/prepared-download';
 import { choose, goToTab, importData, openPublishedData, select } from '../../test/data-step';
 import { captureProjectDownload } from '../../test/document-menu';
 import { stepLink as step } from '../../test/fixtures/editor-controls';
-import { editCell } from '../../test/grid';
+import { editCell, expectCell } from '../../test/grid';
 import { removeStep } from '../../test/recipe-controls';
 import { typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
@@ -394,3 +394,19 @@ test.each(['Image', 'Embed', 'Checks'])(
     await expect.element(heading).toHaveAttribute('aria-expanded', 'true');
   },
 );
+
+test('Undo on Data clears the Publish check for the missing value it restored', async () => {
+  const studio = await renderStudio();
+  const publish = step(studio, /^Publish/);
+  await step(studio, 'Data').click();
+  await editCell(studio, 'revenue', 1, '');
+  await publish.click();
+  await expect.element(publish).toHaveAccessibleName('Publish, 1 check');
+  await step(studio, 'Data').click();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expectCell(studio, 'revenue', 1, '280');
+  await expect.element(publish).toHaveAccessibleName('Publish');
+  await publish.click();
+  await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
+  await expect.element(checks(studio).getByText('0 open', { exact: true })).toBeVisible();
+});

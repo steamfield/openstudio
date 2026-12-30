@@ -443,6 +443,8 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
   return {
     ...state,
     history,
+    // Data has no live renderer to replace the previous chart's checks.
+    diagnostics: history.present.spec === state.history.present.spec ? state.diagnostics : [],
     autosaveArmed: true,
     unsavedSince: state.unsavedSince ?? Date.now(),
     notice: message && !notice ? { source: 'edit', tone: 'info', message } : notice,

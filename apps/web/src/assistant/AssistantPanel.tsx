@@ -779,6 +779,7 @@ export default function AssistantPanel({
           requestKey={isOpen ? requestFocusKey : undefined}
           value={draft}
           selected={target.label}
+          missingNote={target.missingNote}
           onRemoveSelected={target.remove}
           onChange={changeText}
           onDiscard={discardDraft}

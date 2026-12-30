@@ -30,7 +30,9 @@ test('A duplicate heading explains the conflict under the rename field and leave
   await studio.getByRole('menuitem', { name: /^Rename/ }).click();
   const dialog = studio.getByRole('dialog', { name: 'Rename revenue', exact: true });
   const field = dialog.getByRole('textbox', { name: 'Column name', exact: true });
-  await field.fill('year');
+  await expect.element(field).toHaveFocus();
+  await studio.userEvent.keyboard('year');
+  await expect.element(field).toHaveValue('year');
   await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
 
   const message = 'Another column is already called “year”. Choose a different heading.';

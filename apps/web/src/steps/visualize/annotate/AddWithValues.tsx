@@ -75,7 +75,7 @@ function DraftAnchor({
   return (
     <>
       {showTo && <span className="type-caption text-muted">to</span>}
-      <TextField label={label} value={value} onChange={onChange} width="short" isMono />
+      <TextField label={label} value={value} onChange={onChange} isMono />
     </>
   );
 }
@@ -92,7 +92,7 @@ function DraftContent({
   const { draft, setText } = authoring;
   return (
     <>
-      <Field label="Anchored at">
+      <Field label="Anchored at" layout="stack">
         <DraftAnchors chart={chart} {...authoring} />
       </Field>
       <Field label={draft.kind === 'text' ? 'Text' : 'Label'} layout="stack">

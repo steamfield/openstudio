@@ -249,3 +249,26 @@ it('the sent request names the selected series as the composer does', async () =
     .element(studio.getByRole('article', { name: 'Your request' }))
     .toHaveTextContent('Selected: the Amazon seriesWhich line?');
 });
+
+it('removing the selected note explains what happened and Undo restores its name', async () => {
+  stubCustomModel([]);
+  const studio = await renderStudio({
+    hash: '#/visualize/annotate',
+    project: annotatedProject(),
+    viewport: { width: 1440, height: 900 },
+  });
+  await connectEndpoint(studio);
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await preview(studio).getByText('Peak', { exact: true }).click();
+  await expect.element(request).toHaveAccessibleDescription('Selected: the note “Peak”');
+  await request.fill('Move this note');
+  await studio.getByRole('button', { name: 'Remove Peak', exact: true }).click();
+  await expect
+    .element(request)
+    .toHaveAccessibleDescription(
+      'You removed the note “Peak”. Undo or remove it from the request.',
+    );
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(request).toHaveAccessibleDescription('Selected: the note “Peak”');
+  await expect.element(request).toHaveValue('Move this note');
+});

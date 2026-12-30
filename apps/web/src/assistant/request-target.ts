@@ -17,6 +17,7 @@ export interface RequestTarget {
   selected?: string;
   /** The author's name for it. */
   label?: string;
+  missingNote?: boolean;
   /** Drops the target from the draft without closing its inspector. */
   remove?(): void;
 }
@@ -42,7 +43,7 @@ export function useRequestTarget() {
     dispatch({ type: 'requestTargetRemoved' });
   };
   return {
-    ...describeTarget(target, project, restored),
+    ...describeTarget(target, project, state.history.past, restored),
     remove,
     restore(selected?: string) {
       dispatch({ type: 'requestTargetRemoved' });
@@ -55,11 +56,23 @@ export function useRequestTarget() {
 function describeTarget(
   target: ReturnType<typeof targetAfterEdit>,
   project: StudioProject,
+  past: readonly { project: StudioProject }[],
   restored?: string,
 ): RequestTarget {
   if (!target)
     return restored === undefined ? {} : { selected: restored, label: 'Unavailable selection' };
   const part = target.kind === 'missing' ? target.ref : target;
+  if (target.kind === 'missing' && part.kind === 'annotation') {
+    const previous = past.findLast((entry) => partAfterHistory(part, entry.project.spec));
+    const note = previous ? refLabel(part, previous.project) : 'the note';
+    return {
+      selected: formatRef(part),
+      label: previous
+        ? `You removed ${note}. Undo or remove it from the request.`
+        : 'This note is no longer on the chart. Remove it from the request.',
+      missingNote: true,
+    };
+  }
   const label =
     part.kind === 'column'
       ? tableOf(project.spec)?.columns.find((column) => column.key === part.field)?.label ||
