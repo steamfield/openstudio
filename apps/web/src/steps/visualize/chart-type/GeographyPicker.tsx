@@ -166,15 +166,11 @@ function PickerDialog({
   );
   const saved = project.tableSettings?.geography;
   const remembered = saved?.source.kind === 'bundled' ? saved.source.id : undefined;
-  const savedMatch = saved?.match?.columns.every((column) => columns.includes(column))
-    ? saved.match
-    : undefined;
   const places = usePlaceChoice({
     rows: input.data,
     sets,
     ranking,
-    current: current ?? remembered,
-    seed: current === undefined ? savedMatch : project.geography?.match,
+    project,
   });
   const best = fit ? fit.best : ranking?.best;
   // On uploaded boundaries the upload stays selected until the author picks a set to replace it.

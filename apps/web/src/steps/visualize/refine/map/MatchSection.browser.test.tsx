@@ -139,6 +139,9 @@ test('Returning to US states restores skipped places and hand matches after look
     const picker = studio.getByRole('dialog', { name: 'Choose a geography for the map' });
     await picker.getByRole('option', { name: new RegExp(`^${name}`) }).click();
     if (name === 'US states') {
+      await expect
+        .element(picker.getByRole('option', { name: /^US states/ }))
+        .toHaveAccessibleName(/^US states\s*3 of 3 match/);
       await picker.getByRole('button', { name: /Places are in/ }).click();
       await studio
         .getByRole('listbox', { name: /Places are in/ })
