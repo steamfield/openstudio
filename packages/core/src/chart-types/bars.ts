@@ -3,7 +3,7 @@
 import type { Encoding, EncodingChannel } from '@opendata-ai/openchart-core';
 import { assertCompositionObservations, CompositionError, encodingRows } from '../composition';
 import { fieldType } from '../document';
-import type { SupportedSpec } from '../spec-kind';
+import { chartOf, type SupportedSpec } from '../spec-kind';
 import {
   chartBase,
   groupChannel,
@@ -71,6 +71,15 @@ function buildBars(spec: SupportedSpec, assignment: ColumnAssignment, id: BarId)
   if (mark === 'lollipop') return { ...chartBase(spec), mark: 'lollipop', encoding };
   if (mark === 'point') return { ...chartBase(spec), mark: 'point', encoding };
   if (mark === 'range') return { ...chartBase(spec), mark: 'range', encoding };
+  if (id === 'split-bars') {
+    const resolve = chartOf(spec)?.resolve;
+    return {
+      ...chartBase(spec),
+      mark: 'bar',
+      encoding,
+      resolve: { ...resolve, scale: { x: 'shared', ...resolve?.scale } },
+    };
+  }
   return { ...chartBase(spec), mark: 'bar', encoding };
 }
 
