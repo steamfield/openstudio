@@ -12,6 +12,7 @@ import { network } from '../test/network/browser';
 import { modelText, modelTools, stubCustomModel } from '../test/network/models';
 import { refuseRequests, STUDIO_V1 } from '../test/network/studio-server';
 import { renderStudio } from '../test/studio';
+import { preview } from '../test/visualize-step';
 import {
   delta,
   editorHistoryButton,
@@ -90,6 +91,42 @@ it('a failed reply keeps its change and shows the plain sentence, what was kept,
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
   expect(studio.bodies).toHaveLength(3);
   expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
+});
+
+it('Try again skips a kept note but a separate request can add the same note', async () => {
+  const note = {
+    name: 'annotation_add',
+    input: { draft: { kind: 'text', x: '2024', y: '600', text: 'Peak' } },
+  };
+  const add = () => modelTools([note]);
+  const studio = await panel([
+    add,
+    () => Response.json({ error: { message: 'Bad request' } }, { status: 400 }),
+    add,
+    () => modelText('Finished.'),
+    add,
+    () => modelText('Added another.'),
+  ]);
+  const notes = () =>
+    preview(studio)
+      .getByText('Peak', { exact: true })
+      .elements()
+      .map((el) => el.textContent);
+  await studio.request.fill('Add a Peak note');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .element(studio.log.getByRole('button', { name: 'Try again', exact: true }))
+    .toBeVisible();
+  await expect.poll(notes).toEqual(['Peak']);
+  await studio.log.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect.element(studio.log.getByText('Finished.', { exact: true })).toBeVisible();
+  expect(notes()).toEqual(['Peak']);
+  await studio.request.fill('Add another identical Peak note');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.log.getByText('Added another.', { exact: true })).toBeVisible();
+  await expect.poll(notes).toEqual(['Peak', 'Peak']);
+  await editorHistoryButton(studio, 'Undo').click();
+  await expect.poll(notes).toEqual(['Peak']);
 });
 
 it('a request too large with rows off offers a new conversation that can send', async () => {
