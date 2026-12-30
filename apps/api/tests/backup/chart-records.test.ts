@@ -75,78 +75,111 @@ async function setup() {
   return { folder, directory, store: reopened, db: deps.db, ada, bea, project, saved, body };
 }
 
-test.each(['watcher', 'read', 'restart', 'changed content', 'trash', 'backup'])(
-  'chart records survive %s',
-  async (journey) => {
-    const f = await setup();
-    let { folder, store, db, body } = f;
-    const published = [publication(db, id), editions(db, id)];
-    const reopen = async () => {
-      await store.close();
-      store = await createFileStore(folder, { now: () => NOW + 86400000 });
-      const opened = store;
-      cleanups.push(() => opened.close());
-    };
-    if (journey === 'backup') {
-      const snapshot = await createBackups({
-        folder,
-        directory: f.directory,
-        store,
-        db,
-        now: () => NOW,
-        version: 'test',
-      }).take();
-      folder = join(await temp(), 'restored');
-      await restoreSnapshot(snapshot.path, folder, { knownSchema: MIGRATIONS.length });
-      db = (await diskAccounts(folder, true)).db;
-      await reopen();
-    } else if (journey === 'trash') {
-      await store.delete(id, NOW);
-      expect(await store.list()).toEqual([]);
-      await store.restore(id);
-    } else {
-      const path = join(folder, 'charts/one.studio.json');
-      if (journey === 'restart') await store.close();
-      await unlink(path);
-      if (journey === 'restart') await reopen();
-      if (journey === 'watcher') await store.changed('one.studio.json');
-      expect(await store.get(id)).toBeNull();
-      expect(await store.hold(() => store.list({ includeDeleted: true }))).toEqual([]);
-      expect(await store.purge(NOW + 1)).toBe(0);
-      if (journey === 'restart') await store.close();
-      if (journey === 'changed content') body = body + '\n';
-      await writeFile(path, body);
-      if (journey === 'restart') await reopen();
-      await store.changed('one.studio.json');
-    }
-    const ada = createAttribution(db).storeFor(store, f.ada.id);
-    const bea = createAttribution(db).storeFor(store, f.bea.id);
-    const [meta] = await ada.list();
-    const chart = await ada.get(id);
-    expect({
-      createdAt: meta.createdAt,
-      createdBy: meta.createdBy,
-      projectId: meta.projectId,
-      thumbnail: meta.thumbnail,
-      body: chart?.body === body,
-      ada: chart?.assistant,
-      bea: await bea.getAssistant(id),
-      local: (await store.get(id))?.assistant,
-      protected: await store.personParts(id),
-      published: [publication(db, id), editions(db, id)],
-      page: await diskPublications(folder).read(key),
-    }).toEqual({
-      createdAt: NOW,
-      createdBy: { id: f.ada.id, name: 'Ada' },
-      projectId: journey === 'changed content' ? undefined : f.project.id,
-      thumbnail: f.saved.thumbnail,
-      body: true,
-      ada: conversation('Ada'),
-      bea: conversation('Bea'),
-      local: conversation('Local'),
-      protected: { status: 'known', parts: [{ part: 'title', at: NOW, revision: 2 }] },
-      published,
-      page: new TextEncoder().encode('Edition one'),
-    });
-  },
-);
+test.each([
+  'watcher',
+  'read',
+  'restart',
+  'changed content',
+  'trash',
+  'backup',
+  'backup while missing',
+  'store write',
+  'local write',
+])('chart records survive %s', async (journey) => {
+  const f = await setup();
+  let { folder, store, db, body } = f;
+  const published = [publication(db, id), editions(db, id)];
+  const reopen = async () => {
+    await store.close();
+    store = await createFileStore(folder, { now: () => NOW + 86400000 });
+    const opened = store;
+    cleanups.push(() => opened.close());
+  };
+  const backup = async () => {
+    const snapshot = await createBackups({
+      folder,
+      directory: f.directory,
+      store,
+      db,
+      now: () => NOW,
+      version: 'test',
+    }).take();
+    folder = join(await temp(), 'restored');
+    await restoreSnapshot(snapshot.path, folder, { knownSchema: MIGRATIONS.length });
+    db = (await diskAccounts(folder, true)).db;
+    await reopen();
+  };
+  const check = () =>
+    checkRecords({ ...f, folder, store, db, body }, published, journey === 'changed content');
+  if (journey === 'backup') {
+    await backup();
+    return check();
+  }
+  if (journey === 'trash') {
+    await store.delete(id, NOW);
+    expect(await store.list()).toEqual([]);
+    await store.restore(id);
+    return check();
+  }
+  if (journey === 'restart') await store.close();
+  await unlink(join(folder, 'charts/one.studio.json'));
+  if (journey === 'restart') await reopen();
+  if (journey === 'watcher') await store.changed('one.studio.json');
+  expect(await store.get(id)).toBeNull();
+  expect(await store.hold(() => store.list({ includeDeleted: true }))).toEqual([]);
+  expect(await store.purge(NOW + 1)).toBe(0);
+  if (journey === 'backup while missing') await backup();
+  if (journey === 'local write') {
+    await store.put({ meta: { id }, body });
+    return check();
+  }
+  if (journey === 'store write') {
+    await createAttribution(db)
+      .storeFor(store, f.bea.id)
+      .put({ ...chartFixture(id), body });
+    return check();
+  }
+  if (journey === 'restart') await store.close();
+  if (journey === 'changed content') body = `${body}\n`;
+  await writeFile(join(folder, 'charts/one.studio.json'), body);
+  if (journey === 'restart') await reopen();
+  await store.changed('one.studio.json');
+  await check();
+});
+
+async function checkRecords(
+  f: Awaited<ReturnType<typeof setup>>,
+  published: (ReturnType<typeof publication> | ReturnType<typeof editions>)[],
+  changed: boolean,
+) {
+  const { folder, store, db, body } = f;
+  const ada = createAttribution(db).storeFor(store, f.ada.id);
+  const bea = createAttribution(db).storeFor(store, f.bea.id);
+  const [meta] = await ada.list();
+  const chart = await ada.get(id);
+  expect({
+    createdAt: meta.createdAt,
+    createdBy: meta.createdBy,
+    projectId: meta.projectId,
+    thumbnail: meta.thumbnail,
+    body: chart?.body === body,
+    ada: chart?.assistant,
+    bea: await bea.getAssistant(id),
+    local: (await store.get(id))?.assistant,
+    protected: await store.personParts(id),
+    published: [publication(db, id), editions(db, id)],
+    page: await diskPublications(folder).read(key),
+  }).toEqual({
+    createdAt: NOW,
+    createdBy: { id: f.ada.id, name: 'Ada' },
+    projectId: changed ? undefined : f.project.id,
+    thumbnail: f.saved.thumbnail,
+    body: true,
+    ada: conversation('Ada'),
+    bea: conversation('Bea'),
+    local: conversation('Local'),
+    protected: { status: 'known', parts: [{ part: 'title', at: NOW, revision: 2 }] },
+    published,
+    page: new TextEncoder().encode('Edition one'),
+  });
+}

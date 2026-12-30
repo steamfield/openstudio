@@ -11,8 +11,8 @@ import { readAssistant, writeAssistant } from './assistant';
 import { decorate, recordAuthor } from './authors';
 import { memberProjects } from './projects';
 
-/** A route store that can report the ids its purge removed. */
-type AttributionStore = RouteStore & Partial<Pick<FileStore, 'purgeRemoved'>>;
+/** A file store distinguishes temporarily missing charts from purged ones. */
+type AttributionStore = RouteStore & Partial<Pick<FileStore, 'purgeRemoved' | 'missingIds'>>;
 
 /** Member-bound chart stores and collection of rows for purged charts. */
 export interface Attribution {
@@ -20,7 +20,7 @@ export interface Attribution {
    * actor for every project change.
    * @throws Store and database errors from the bound store's methods.
    */
-  storeFor(inner: RouteStore, memberId: string): RouteStore;
+  storeFor(inner: AttributionStore, memberId: string): RouteStore;
   /** Reads a recorded creation time for rebuilding the file index.
    * @throws Database errors when the author row cannot be read.
    */
@@ -91,7 +91,7 @@ export function createAttribution(
  */
 function memberStore(
   deps: { db: SqlDatabase; logger: Logger },
-  inner: RouteStore,
+  inner: AttributionStore,
   memberId: string,
   purge: Attribution['purge'],
 ): RouteStore {
@@ -147,7 +147,7 @@ function memberStore(
  */
 async function put(
   { db, logger }: { db: SqlDatabase; logger: Logger },
-  inner: RouteStore,
+  inner: AttributionStore,
   { memberId, record, options }: { memberId: string; record: ChartRecord; options?: PutOptions },
 ): Promise<ChartMeta> {
   const {
@@ -158,12 +158,13 @@ async function put(
   const parsed = assistant == null ? assistant : parseAssistantRecord(assistant);
   const previous = await inner.getMeta(meta.id);
   if (previous) decorate(db, [previous]);
+  const isNew = previous === null && !inner.missingIds?.().includes(meta.id);
   const editor = { id: memberId, name: findMember(db, memberId)?.name ?? null };
   const fileOptions: PutOptions & { assistant: false } = { ...options, editor, assistant: false };
   const saved = await inner.put({ meta, body }, fileOptions);
   try {
     inTransaction(db, () => {
-      recordAuthor(db, saved, memberId, previous === null);
+      recordAuthor(db, saved, memberId, isNew);
       if (parsed !== undefined) writeAssistant(db, saved.id, memberId, parsed);
     });
   } catch (error) {

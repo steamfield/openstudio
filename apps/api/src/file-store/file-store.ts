@@ -685,7 +685,7 @@ class DiskStore implements FileStore {
     const meta = await this.refresh(id, force);
     if (!meta) return null;
     const path = await this.exactPath(id, meta.deletedAt !== undefined);
-    if (!path) return null;
+    if (!path) return this.forget(id);
     const body = await readProjectText(path, this.fs);
     if (body !== null && hashText(body) === this.entry(id)?.sha256) {
       const assistant =
@@ -728,11 +728,11 @@ class DiskStore implements FileStore {
         ),
         id,
       };
-      meta.revision =
-        (previous?.revision ?? this.missing(id)?.revision ?? this.removedRevisions.get(id) ?? 0) +
-        1;
+      const existing = previous ?? this.missing(id);
+      meta.createdAt = existing?.createdAt ?? meta.createdAt;
+      meta.revision = (existing?.revision ?? this.removedRevisions.get(id) ?? 0) + 1;
       if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
-      const sidecar = previous ? assistant : (assistant ?? null);
+      const sidecar = existing ? assistant : (assistant ?? null);
       return this.writeRecord(meta, body, sidecar, {
         expectedRevision,
         origin,
