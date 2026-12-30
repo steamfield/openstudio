@@ -84,9 +84,7 @@ export async function duplicateChart(
     let destination: LibraryProject | undefined;
     if (project !== undefined) destination = await resolveDestination(context, project);
     else if (original)
-      destination = (await context.store.projects.list()).find(
-        (group) => group.id === original && !group.archived,
-      );
+      destination = (await context.store.projects.list()).find((group) => group.id === original);
     const applied = await applyCalls(source.project, calls, context);
     if (!applied.ok) return operationFailure(applied.failure, context.logger, applied.call);
     const saved = await saveNewChart(
@@ -96,7 +94,9 @@ export async function duplicateChart(
       replyChanges(applied.changes),
     );
     const lines = sourceLines(context, source, calls);
-    if (destination) lines.push(await fileSavedChart(context, saved.id, destination));
+    if (destination?.archived)
+      lines.push(`The copy is unfiled because project "${destination.name}" is archived.`);
+    else if (destination) lines.push(await fileSavedChart(context, saved.id, destination));
     receipt = { lines, saved };
     return await writeResult(context, {
       id: saved.id,

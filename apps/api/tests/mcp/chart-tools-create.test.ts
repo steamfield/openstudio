@@ -14,6 +14,7 @@ import { mcpClient, mcpTestApp } from '../helpers/mcp-client';
 import { textOf } from '../helpers/mcp-results';
 import { tempFolder } from '../helpers/temp-folder';
 import { clean, createdResult, csv, normalizeIdentities } from './chart-tools.test-support';
+import { estimate, starterWarning } from './receipt.test-support';
 
 test.each(['modern', 'legacy'] as const)(
   '%s creates a suggested chart and applies its title',
@@ -61,13 +62,7 @@ test('invalid JSON is refused without writing a chart', async () => {
   const { client, store } = await mcpClient({ era: 'modern' });
   try {
     const bad = '{"type":';
-    let message = '';
-    try {
-      newChartFromText(bad);
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
-      message = error.message;
-    }
+    const message = 'This is not valid JSON. Check it and try again.';
     expect(clean(await client.callTool({ name: 'create_chart', arguments: { csv: bad } }))).toEqual(
       {
         ...textResult(message),
@@ -137,7 +132,6 @@ test('a named chart type is chosen by the chart type operation', async () => {
 });
 
 test('a newer saved chart is refused with its version message', async () => {
-  const { NewerProjectError } = await import('@openstudio/core/project-format/version');
   const { client, context, store } = await mcpClient({ era: 'modern' });
   try {
     await saveChart(context, 'chart-1', newChartFromText(csv), { expectedRevision: null });
@@ -145,15 +139,10 @@ test('a newer saved chart is refused with its version message', async () => {
     if (!record) throw new Error('Missing chart');
     const envelope = JSON.parse(record.body);
     envelope.version = 6;
+    envelope.writtenBy = '99.0.0';
     const body = JSON.stringify(envelope);
     await store.put({ ...record, body });
-    let message = '';
-    try {
-      parseProject(body);
-    } catch (error) {
-      if (!(error instanceof NewerProjectError)) throw error;
-      message = error.message;
-    }
+    const message = 'Saved by OpenStudio 99.0.0. Update this install to open it.';
     expect(
       clean(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } })),
     ).toEqual({ ...textResult(message), isError: true });
@@ -163,20 +152,15 @@ test('a newer saved chart is refused with its version message', async () => {
 });
 
 test('an unbuildable named type returns the operation refusal without writing', async () => {
-  const { client, context, store } = await mcpClient({ era: 'modern' });
+  const { client, store } = await mcpClient({ era: 'modern' });
   try {
     const csv = 'name\nAlice\nBob';
-    const refusal = applyOperation(
-      newChartFromText(csv),
-      { name: 'chartType.choose', input: { type: 'point' } },
-      context,
-    );
-    if (refusal.ok) throw new Error('Expected refusal');
+    const message = 'Needs one numeric column';
     const result = await client.callTool({
       name: 'create_chart',
       arguments: { csv, type: 'point' },
     });
-    expect(clean(result)).toEqual({ ...textResult(refusal.message), isError: true });
+    expect(clean(result)).toEqual({ ...textResult(message), isError: true });
     expect(await store.list()).toEqual([]);
   } finally {
     await client.close();
@@ -200,7 +184,7 @@ test('data with no suggestion stays a table', async () => {
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
           'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
-          'No chart type fits these columns, so it stays a table. Name a type from list_chart_types to try it.',
+          'Studio could not suggest a chart, so this stays a table. Name a type from list_chart_types to try it.',
           'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
         project: expected,
@@ -215,35 +199,44 @@ test('data with no suggestion stays a table', async () => {
 });
 
 test('unbuildable first suggestions leave repeated categories as a table', async () => {
-  const { client, context, store } = await mcpClient({ era: 'modern', newId: () => 'chart-1' });
+  const { client, store } = await mcpClient({ era: 'modern', newId: () => 'chart-1' });
   try {
     const csv = 'region,product,sales\nWest,A,2\nWest,B,3';
     const project = newChartFromText(csv);
-    const suggestion = applyOperation(
-      project,
-      { name: 'chartType.applyFirstSuggestion', input: {} },
-      context,
-    );
-    if (suggestion.ok || suggestion.message !== 'Choose a chart type.')
-      throw new Error('Expected no buildable suggestion');
     const result = await client.callTool({
       name: 'create_chart',
       arguments: { csv, image: false },
     });
-    const meta = deriveMeta('chart-1', serializeProject(project), null, 100);
+    const view = (lines: string) =>
+      [
+        `title: "What does your data show?"; ${lines}`,
+        'Legend: none',
+        'Table: 2 of 2 rows; columns "region", "product", "sales"; phone overflow: no',
+        starterWarning,
+      ].join('\n');
     expect(clean(result)).toEqual(
-      await writeResult(context, {
-        id: 'chart-1',
-        revision: 1,
-        labels: [`Created ${meta.typeLabel} "${meta.title}"`],
-        notes: [
-          'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
-          'No chart type fits these columns, so it stays a table. Name a type from list_chart_types to try it.',
-          'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
-        ],
-        project,
-      }),
+      textResult(
+        'Created Table "What does your data show?"',
+        'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
+        'Studio could not build its first suggestion, so this stays a table. Try grouped-bar or grouped-column.',
+        'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
+        'Chart: chart-1',
+        'Revision: 1',
+        'Editor: http://127.0.0.1/#/chart/chart-1',
+        'File: /tmp/example/charts/chart-1.studio.json',
+        `${estimate}\n3 columns, 2 rows`,
+        `chart (768 x 480 px)\n${view('1 line')}`,
+        `phone (320 x 400 px)\n${view('2 lines')}`,
+      ),
     );
+    for (const type of ['grouped-bar', 'grouped-column'] as const) {
+      const grouped = await client.callTool({
+        name: 'create_chart',
+        arguments: { id: type, csv, type, image: false },
+      });
+      expect(grouped.isError).toBeUndefined();
+      expect(parseProject((await store.get(type))?.body ?? '').chartType).toBe(type);
+    }
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing chart');
     expect(normalizeIdentities(parseProject(saved.body))).toEqual(normalizeIdentities(project));
@@ -425,7 +418,7 @@ test('new charts request an editor open only when enabled and report the result'
       if (!saved) throw new Error('Missing created chart');
       const notes = [
         'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
-        'No chart type fits these columns, so it stays a table. Name a type from list_chart_types to try it.',
+        'Studio could not suggest a chart, so this stays a table. Name a type from list_chart_types to try it.',
       ];
       if (index === 0)
         notes.push(
