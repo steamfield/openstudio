@@ -60,7 +60,7 @@ export const colorsToolSpecs: ToolSpecs = {
       additionalProperties: false,
     },
     examples: {
-      accepted: [{ values: ['Massachusetts'], color: '#ff8800' }, { values: [] }],
+      accepted: [{ values: ['Acme', 'Other'], color: '#ff8800' }, { values: [] }],
       rejected: [
         { values: 'Acme' },
         {},

@@ -610,9 +610,13 @@ it('a continuation tells the model the data is in place and offers no data revis
   const all = names(JSON.parse(session.preview(request).body ?? '{}'));
   expect(all).toContain('revise_opendata');
   expect(names(model.bodies[3])).toEqual(all.filter((name) => name !== 'revise_opendata'));
+  // Ordinary chat also quotes the saved request, which the continuation itself doesn't repeat.
+  const saved =
+    '\\n\\nThis earlier request is unfinished. Use it only if the author refers to it.\\n“How does rent compare across states?”';
+  expect(JSON.stringify(ordinary.messages.at(-1))).toContain(saved);
   expect(JSON.stringify(preview.messages.at(-1))).toBe(
     JSON.stringify(ordinary.messages.at(-1)).replace(
-      '\\n\\nAuthor request:',
+      `${saved}\\n\\nAuthor request:`,
       '\\n\\nThe data change is complete: 48 rows and 2 columns are in the chart. Edit the chart with them.\\n\\nAuthor request:',
     ),
   );
