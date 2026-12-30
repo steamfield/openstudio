@@ -16,7 +16,6 @@ import { isDiverging, schemeOf } from './color-options';
 import { DataCheckNotice } from './DataCheckNotice';
 import { ScaleHistogram } from './ScaleHistogram';
 import {
-  inMode,
   MAX_STEPS,
   midpointOf,
   minimumSteps,
@@ -156,7 +155,11 @@ export function ScaleControls(props: ScaleControlsProps): JSX.Element {
           options={SCALE_OPTIONS}
           value={model.mode}
           fullWidth
-          onChange={(mode) => edits.changeScale(inMode(model, mode))}
+          onChange={(mode) =>
+            mode === 'stepped'
+              ? edits.change({ name: 'map.setColorScale', input: { mode } })
+              : edits.changeScale({ mode, midpoint: midpointOf(model) })
+          }
         />
       </Field>
       <StepFields {...props} />

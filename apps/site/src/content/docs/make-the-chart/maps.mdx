@@ -54,7 +54,7 @@ County names repeat across states, so a county map reads a **County** column and
 
 When no column matches, the picker says so and asks which column holds your places in **Places are in**. A table with latitude and longitude and no place column gets **Make a symbol map** instead. A table with both, such as cities whose names happen to match counties, gets **Make a symbol map** as an alternative beside the counts.
 
-Press **Use** and the geography's name to make the map, for example **Use US states**. To switch later, press **Change** in **Geography** on the **Refine** tab. **Places** there sets the column your rows are matched by, or **County** and **State** on a county map.
+Press **Use** and the geography's name to make the map, for example **Use US states**. To switch later, press **Change** in **Geography** on the **Refine** tab. **Places** there sets the column your rows are matched by, or **County** and **State** on a county map. When you return to a built-in map with the same place columns, it remembers the places you matched by hand or left off.
 
 US states and US counties leave out US territories. The picker and **Match** name any places that match but can’t be drawn. Their values stay in your table and don’t affect the map’s color or symbol scale.
 
@@ -80,7 +80,7 @@ When every place has a region, **Match** says so, for example **All 51 places ma
 
 **Continuous** shades each region by its exact value, from one end of the palette to the other. It shows small differences and suits values spread fairly evenly. One extreme value can wash the rest into a single shade, though.
 
-**Steps** puts the regions into a few classes, each with its own color, which makes the map easier to read against its legend. Choose how to split the values with **Split by**, and how many classes with **Number of steps**. Pressing **Steps** starts at five steps with **Equal counts**.
+**Steps** puts the regions into a few classes, each with its own color, which makes the map easier to read against its legend. Choose how to split the values with **Split by**, and how many classes with **Number of steps**. The first time you press **Steps**, you get five steps with **Equal counts**. Try **Continuous** and return to **Steps** to see your previous settings. Choosing another measure removes custom breaks. Press **Undo** to bring them back.
 
 Choose **Equal ranges** to cut the span from the lowest value to the highest into equal parts. It suits numbers that matter in themselves, such as percentages readers know. With skewed data, most regions can land in one or two steps and some steps can be empty.
 

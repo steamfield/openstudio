@@ -3,9 +3,12 @@
  * colors its regions by a column of numbers.
  */
 import { DIVERGING_PALETTES } from '@opendata-ai/openchart-core';
+import { editableScale } from '../chart-types/carry-over';
 import { type ColorScaleModel, readColorScale, writeColorScale } from '../geography/color-scale';
 import { andList, groupedValue, orList } from '../geography/wording';
 import type { StudioProject } from '../project';
+import { isPlainObject } from '../project-format/fields';
+import { withSavedSetting } from '../refine/saved-settings';
 import { mapOf } from '../spec-kind';
 import { callInput, defineOperation } from './define';
 import { type ColorScaleCall, notAMap, readColorScaleInput } from './map-input';
@@ -48,7 +51,14 @@ function setColorScale(project: StudioProject, model: ColorScaleModel): StudioPr
         `The ${scheme ?? 'automatic'} palette has no midpoint. Choose ${orList(Object.keys(DIVERGING_PALETTES))} first.`,
       );
   }
-  return { ...project, spec: writeColorScale(map, model) };
+  const previous = editableScale(map);
+  const steps =
+    model.mode === 'stepped'
+      ? undefined
+      : previous?.mode === 'stepped'
+        ? { field: color.field, scale: previous }
+        : project.refineSettings?.steps;
+  return { ...withSavedSetting(project, 'steps', steps), spec: writeColorScale(map, model) };
 }
 
 /** The most breaks a label lists before it counts the rest. */
@@ -103,11 +113,31 @@ function colorScaleLabel(model: ColorScaleModel, before: StudioProject): string 
   return `Color the map ${scaleWords(model)}`;
 }
 
+// A mode press has no method. Explicit steps from a script or a Split by edit take priority.
+function resolveScale(input: ColorScaleModel | 'stepped', project: StudioProject): ColorScaleModel {
+  if (input !== 'stepped') return input;
+  const map = mapOf(project.spec);
+  const saved = project.refineSettings?.steps;
+  const previous = map ? readColorScale(map) : undefined;
+  const steps = saved && saved.field === map?.encoding.color?.field ? saved.scale : undefined;
+  const midpoint = previous && midpointOf(previous);
+  if (midpoint === undefined && steps && steps.method !== 'quantile') return steps;
+  return {
+    mode: 'stepped',
+    method: 'quantile',
+    classes: steps?.method === 'quantile' ? steps.classes : 5,
+    ...(midpoint === undefined ? {} : { midpoint }),
+  };
+}
+
 /** `map.setColorScale`, listed in `mapOperations`. */
 export const setColorScaleOperation = defineOperation({
   name: 'map.setColorScale',
   callInput: callInput<ColorScaleCall>(),
-  parse: readColorScaleInput,
-  label: colorScaleLabel,
-  run: setColorScale,
+  parse: (input): ColorScaleModel | 'stepped' =>
+    isPlainObject(input) && input.mode === 'stepped' && Object.keys(input).length === 1
+      ? 'stepped'
+      : readColorScaleInput(input),
+  label: (input, project) => colorScaleLabel(resolveScale(input, project), project),
+  run: (project, input) => setColorScale(project, resolveScale(input, project)),
 });

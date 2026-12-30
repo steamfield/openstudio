@@ -329,7 +329,7 @@ test('Changing the palette keeps the step count the author chose', async () => {
   await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(7));
 });
 
-test('Steps after Continuous starts again at the default step count, not the last one', async () => {
+test('Steps keeps the step count after Continuous', async () => {
   const studio = await openColor(equalSteps(7));
   await pressChoice(studio, 'Scale', 'Continuous');
   await expectUndo(studio, 'Color the map on a continuous scale');
@@ -337,9 +337,48 @@ test('Steps after Continuous starts again at the default step count, not the las
   await pressChoice(studio, 'Scale', 'Steps');
   await expectFieldValue(
     studio.getByRole('textbox', { name: 'Number of steps', exact: true }),
-    /^5$/,
+    /^7$/,
   );
-  await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(5));
+  await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(7));
+});
+
+test('Value names discarded custom breaks and Undo brings the breaks back', async () => {
+  const studio = await openColor(CUSTOM_3_4_5);
+  await select(studio, 'Value').click();
+  await studio.getByRole('listbox').getByRole('option', { name: 'Share', exact: true }).click();
+  await expectUndo(studio, 'Set the map measure to Share');
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification', exact: true })
+        .getByText('Removes the custom breaks 3, 4 and 5.'),
+    )
+    .toBeVisible();
+  await undoButton(studio).click();
+  await expect.element(select(studio, 'Value')).toHaveTextContent('Rate');
+  await expect
+    .poll(() =>
+      breakMarkers(studio)
+        .elements()
+        .map((marker) => marker.getAttribute('aria-label')),
+    )
+    .toEqual(['Break at 3', 'Break at 4', 'Break at 5']);
+});
+
+test('Steps restores custom breaks after Continuous', async () => {
+  const studio = await openColor(CUSTOM_3_4_5);
+  await pressChoice(studio, 'Scale', 'Continuous');
+  await expectUndo(studio, 'Color the map on a continuous scale');
+  await pressChoice(studio, 'Scale', 'Steps');
+  await expectUndo(studio, 'Color the map in 4 custom steps');
+  await expectSummary(studio, /^Color\s*4 custom steps$/);
+  await expect
+    .poll(() =>
+      breakMarkers(studio)
+        .elements()
+        .map((marker) => marker.getAttribute('aria-label')),
+    )
+    .toEqual(['Break at 3', 'Break at 4', 'Break at 5']);
 });
 
 test('The canvas legend is a ramp for Continuous and one range per step for Steps', async () => {
@@ -357,7 +396,7 @@ test('The canvas legend is a ramp for Continuous and one range per step for Step
   await expect.element(legend(studio)).toHaveAccessibleName('Color scale from 1.80 to 5.40');
 
   await pressChoice(studio, 'Scale', 'Steps');
-  await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(5));
+  await expect.element(mapImage(studio)).toHaveAccessibleName(rangesOf(4));
 });
 
 test('The Midpoint field appears with a diverging palette and centers the scale on its value', async () => {

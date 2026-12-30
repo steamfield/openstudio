@@ -1,6 +1,6 @@
 /**
  * The color scale each Color control asks for, worked out from the scale the map has now: the
- * model `map.setColorScale` receives when the author presses Continuous or Steps, picks how the
+ * model `map.setColorScale` receives when the author picks how the
  * steps split, types a number of steps, a break or a midpoint. Every model here is one the
  * operation accepts: only a continuous scale and equal counts carry a midpoint, and custom steps
  * have at least two breaks. Pure.
@@ -14,7 +14,7 @@ import {
 import type { ColorScaleCall } from '@openstudio/core/operations/map-input';
 import { roundBreaks } from './scale-reading';
 
-/** The step count Steps starts at, whatever the map had before. */
+/** The initial count when there are no steps yet. */
 export const DEFAULT_STEPS = 5;
 /** The most steps a stepped scale takes. */
 export const MAX_STEPS = 9;
@@ -49,16 +49,6 @@ export function takesMidpoint(model: ColorScaleModel): boolean {
 /** The smallest step count the Number of steps field takes for `method`. */
 export function minimumSteps(method: SplitMethod): number {
   return method === 'custom' ? MIN_CUSTOM_STEPS : MIN_STEPS;
-}
-
-/**
- * The scale after pressing Continuous or Steps. Steps always starts at five steps with equal
- * counts, so a scale switched back from Continuous never keeps a stale count. The midpoint stays.
- */
-export function inMode(model: ColorScaleModel, mode: 'continuous' | 'stepped'): ColorScaleModel {
-  const midpoint = centered(midpointOf(model));
-  if (mode === 'continuous') return { mode, ...midpoint };
-  return { mode, method: 'quantile', classes: DEFAULT_STEPS, ...midpoint };
 }
 
 /** `value` to three significant digits, as a break field shows it short. */
