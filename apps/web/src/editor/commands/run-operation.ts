@@ -14,6 +14,7 @@ import { SocialLossError, socialResets } from '@openstudio/core/operations/socia
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
+import { chartColumns } from '@openstudio/core/shipped-data';
 import type { SocialLayout } from '@openstudio/core/social-layout';
 import { attachIfLoaded, loadedGeography } from '../../charts/geography';
 import { currentFolderSettings } from '../../store/folder-settings';
@@ -302,7 +303,7 @@ export function operationFailureNotice(
   };
 }
 
-/** Only a recoverable edit refusal goes stale after another edit or step. */
+/** Only a recoverable edit refusal can go stale after another edit. */
 export function clearsAfterEdit(
   deps: CommandDeps,
   result: Extract<OperationResult, { ok: false }>,
@@ -334,10 +335,15 @@ export function reportOperationFailure(
 ): void {
   const error = repeatsCause(result.cause);
   const loss = result.cause instanceof SocialLossError ? result.cause : undefined;
+  const inChart =
+    (call.name === 'data.deleteColumn' || call.name === 'data.setColumnHidden') &&
+    chartColumns(deps.getState().history.present.spec).includes(call.input.column)
+      ? { column: call.input.column }
+      : undefined;
   deps.dispatch({
     type: 'noticeShown',
     ...operationFailureNotice(result),
-    ...(clearsAfterEdit(deps, result) && { refusal: true }),
+    ...(clearsAfterEdit(deps, result) && { refusal: inChart ?? true }),
     ...(error && isRepeatRetry(call) && { repeats: { error, retry: call } }),
     ...(loss && {
       socialLoss: { calls: [call], losses: loss.losses, project: deps.getState().history.present },

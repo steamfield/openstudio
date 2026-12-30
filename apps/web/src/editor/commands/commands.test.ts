@@ -212,7 +212,8 @@ describe('editor commands: downloadProject', () => {
         message: 'This project exceeds 20 MB.',
         body: 'Reduce the source data before saving.',
         tone: 'danger',
-        actions: ['downloadProject', 'openJson'],
+        actions: ['goToData', 'openJson'],
+        refusal: true,
       },
     ]);
   });

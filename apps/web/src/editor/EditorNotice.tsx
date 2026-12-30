@@ -32,7 +32,9 @@ function DownloadProject(): JSX.Element {
 }
 
 function NoticeActionButton({ action }: { action: EditorNoticeAction }): JSX.Element {
-  const { dispatch } = useEditor();
+  const { dispatch, navigate } = useEditor();
+  if (action === 'goToData')
+    return <Button onPress={() => navigate({ name: 'data' })}>Go to Data</Button>;
   if (action === 'downloadProject') return <DownloadProject />;
   return (
     <Button onPress={() => dispatch({ type: 'dialogOpened', dialog: 'json' })}>View JSON</Button>

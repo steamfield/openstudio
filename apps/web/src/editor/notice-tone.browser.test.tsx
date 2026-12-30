@@ -1,9 +1,13 @@
 /** Refused edits warn, clear after recovery, and leave save failures alone. */
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { holdAutosave } from '../test/autosave';
-import { columnButton, goToStep, type Studio } from '../test/data-step';
+import { storedTitle } from '../test/chart-lock';
+import { choose, columnButton, goToStep, goToTab, type Studio } from '../test/data-step';
 import { captureProjectDownload, renameDocument } from '../test/document-menu';
 import { editCell, expectCell } from '../test/grid';
+import { openedChartId } from '../test/opened-chart-id';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
@@ -11,14 +15,14 @@ function notification(studio: Studio) {
   return studio.getByRole('region', { name: 'Notification', exact: true });
 }
 
-async function refuseDelete(studio: Studio) {
+async function deleteRevenue(studio: Studio) {
   await columnButton(studio, 'revenue').click();
   await studio.getByRole('menuitem', { name: /^Delete/ }).click();
 }
 
 test('A refused edit shows a warning', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  await refuseDelete(studio);
+  await deleteRevenue(studio);
   const warning = notification(studio).getByRole('status');
   await expect
     .element(warning.getByText('revenue is in the chart.', { exact: true }))
@@ -32,24 +36,47 @@ test('A refused edit shows a warning', async () => {
   await expect.element(notification(studio).getByRole('alert')).not.toBeInTheDocument();
 });
 
-test("A refused edit's notice clears after the next good edit", async () => {
+test('A column refusal survives an unrelated cell edit until dismissed', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  await refuseDelete(studio);
+  await deleteRevenue(studio);
   await expect.element(notification(studio)).toBeVisible();
   await editCell(studio, 'revenue', 1, '123');
   await expectCell(studio, 'revenue', 1, '123');
+  await expect
+    .element(notification(studio))
+    .toHaveTextContent(
+      'revenue is in the chart.Take it out in Visualize before deleting or hiding it.',
+    );
+  await notification(studio).getByRole('button', { name: 'Dismiss notification' }).click();
   await expect.element(notification(studio)).not.toBeInTheDocument();
   await expect
     .element(studio.getByRole('button', { name: 'Undo', exact: true }))
     .toHaveAccessibleDescription('Edit revenue, row 1');
 });
 
-test('A refused edit clears when the author changes step', async () => {
-  const studio = await renderStudio({ hash: '#/data' });
-  await refuseDelete(studio);
+test('A refusal follows the author to Visualize until the column is replaced', async () => {
+  const project = newProject({
+    ...revenueSpec,
+    data: revenueSpec.data.map((row, i) => ({ ...row, profit: i + 1 })),
+  });
+  const studio = await renderStudio({ hash: '#/data', project });
+  await deleteRevenue(studio);
   await expect.element(notification(studio)).toBeVisible();
-  await goToStep(studio, 'Visualize');
+  await goToTab(studio, 'Chart type');
+  await expect
+    .element(notification(studio))
+    .toHaveTextContent(
+      'revenue is in the chart.Take it out in Visualize before deleting or hiding it.',
+    );
+  await choose(studio, 'Values', 'profit');
   await expect.element(notification(studio)).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Show profit as values');
+  await goToStep(studio, 'Data');
+  await deleteRevenue(studio);
+  await expect.element(columnButton(studio, 'revenue')).not.toBeInTheDocument();
+  await expect.element(columnButton(studio, 'profit')).toBeVisible();
 });
 
 test('A save failure stays after an edit', async () => {
@@ -79,6 +106,13 @@ test('A save failure stays after an edit', async () => {
   await expect
     .element(failure.getByRole('button', { name: 'Download project', exact: true }))
     .toBeVisible();
+  put.mockRestore();
+  await failure.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect.element(failure).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('banner').getByRole('status'))
+    .toMatchTextContent(/^Saved$/);
+  expect(await storedTitle(openedChartId())).toBe('Unsaved chart');
 });
 
 test('An unexpected failure is a danger notice with Download project', async () => {
@@ -147,7 +181,7 @@ test('A storage-full notice has no dismiss button', async () => {
   await expect
     .element(recovery.getByText('This browser is out of space', { exact: true }))
     .toBeVisible();
-  await refuseDelete(studio);
+  await deleteRevenue(studio);
   const warning = notification(studio).getByRole('status');
   await expect
     .element(warning.getByText('revenue is in the chart.', { exact: true }))

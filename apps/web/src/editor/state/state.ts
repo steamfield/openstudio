@@ -27,6 +27,7 @@ import type { OperationName } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { DEFAULT_CHART_WIDTH } from '@openstudio/core/render-report/sizes';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartColumns } from '@openstudio/core/shipped-data';
 import type { SocialLayout } from '@openstudio/core/social-layout';
 import { tableOf } from '@openstudio/core/spec-kind';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
@@ -81,7 +82,7 @@ export type NoticeSource = 'draft' | 'save' | 'edit' | 'export' | 'command' | 'c
 export type EditorNoticeTone = 'info' | 'warning' | 'danger';
 
 /** A recovery the notice row offers as a button. */
-export type EditorNoticeAction = 'downloadProject' | 'openJson';
+export type EditorNoticeAction = 'downloadProject' | 'openJson' | 'goToData';
 
 /** A message in the notice row under the top bar. */
 export interface EditorNotice {
@@ -94,7 +95,7 @@ export interface EditorNotice {
   /** Further validation messages, behind Details. */
   details?: readonly string[];
   /** Set on a refused operation, the kind of notice a later good edit may clear. */
-  refusal?: true;
+  refusal?: true | { column: string };
   /** Recoveries offered as buttons, in order. */
   actions?: readonly EditorNoticeAction[];
   /** What raised it, which decides the actions the row offers. */
@@ -168,7 +169,7 @@ export interface EditorState {
   unavailableReason: string | null;
   /** The Visualize tab the step link reopens. */
   visualizeTab: VisualizeTab;
-  /** The step the last `routeChanged` named, so a refusal clears on a step change and not a tab change. */
+  /** The step the last `routeChanged` named. */
   routeStep: EditorRoute['name'] | null;
 
   /** The question the chart type suggestions answer. */
@@ -400,7 +401,7 @@ export type EditorAction =
       tone: EditorNoticeTone;
       body?: string;
       details?: readonly string[];
-      refusal?: true;
+      refusal?: EditorNotice['refusal'];
       actions?: readonly EditorNoticeAction[];
       repeats?: EditorNotice['repeats'];
       socialLoss?: EditorNotice['socialLoss'];
@@ -432,7 +433,10 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
   // first with a reason; this backstop also covers undo, redo and any path that skips it.
   if (history === state.history || state.access === 'viewer') return state;
   const message = history.past.at(-1)?.notice;
-  const notice = state.notice?.refusal || state.notice?.source === 'edit' ? null : state.notice;
+  const refusal = state.notice?.refusal;
+  const resolved =
+    refusal === true || (refusal && !chartColumns(history.present.spec).includes(refusal.column));
+  const notice = resolved || state.notice?.source === 'edit' ? null : state.notice;
   // The edit actions carry no time and their dispatchers live outside this module, so the
   // first unsaved edit is stamped here. Later edits keep the earlier time.
   return {
@@ -686,9 +690,7 @@ const reducers: ActionReducers = {
   },
   routeChanged: (state, action) => {
     const { route } = action;
-    const routed = { ...canvasReducers.routeChanged(state, action), routeStep: route.name };
-    const stepChanged = state.routeStep !== null && state.routeStep !== route.name;
-    const next = stepChanged && routed.notice?.refusal ? { ...routed, notice: null } : routed;
+    const next = { ...canvasReducers.routeChanged(state, action), routeStep: route.name };
     const stays = route.name === 'visualize' && route.tab === state.changeReveal?.tab;
     const revealed = state.changeReveal === null || stays ? next : { ...next, changeReveal: null };
     // Outside Visualize the chart only reads, so a clicked mark has no actions left to offer.

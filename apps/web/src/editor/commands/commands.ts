@@ -253,7 +253,8 @@ function downloadProject(deps: CommandDeps): void {
     deps.dispatch({
       type: 'noticeShown',
       ...splitNoticeMessage(refused ? error.message : DOWNLOAD_FAILED_MESSAGE),
-      actions: ['downloadProject', 'openJson'],
+      actions: [error instanceof ImportRefusedError ? 'goToData' : 'downloadProject', 'openJson'],
+      ...(error instanceof ImportRefusedError && { refusal: true }),
       tone: 'danger',
     });
   }
