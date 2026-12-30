@@ -237,10 +237,18 @@ test('removing Bea refreshes the singular count and prevents her from signing in
     ['filed', 'Filed', projectId],
     ['live', 'Live', undefined],
   ]);
-  const opened = await server.request('/charts/filed');
-  expect((await opened.json()).meta).toEqual(charts.find((chart) => chart.id === 'filed'));
   const published = await server.request('/charts/live/publish');
   expect(await published.json()).toMatchObject({ url: link.url, published: true });
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const list = studio.getByRole('list', { name: 'Charts', exact: true });
+  for (const title of ['Draft', 'Filed', 'Live'])
+    await expect.element(list.getByRole('link', { name: title, exact: true })).toBeVisible();
+  await studio.getByRole('link', { name: /^Budget/ }).click();
+  await expect.element(studio.getByRole('heading', { name: 'Budget', exact: true })).toBeVisible();
+  await list.getByRole('link', { name: 'Filed', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Filed, document menu', exact: true }))
+    .toBeVisible();
 });
 
 test.each(['sent', 'failed'])(
