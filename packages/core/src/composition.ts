@@ -123,16 +123,6 @@ function observationRepeats(
   const groupby = [
     ...new Set([category, facet?.field, series].filter((field) => field !== undefined)),
   ];
-  const identities = new Set<string>();
-  const repeatedCategories = new Set<string>();
-  for (const row of observations) {
-    if (row[category] == null || row[category] === '') continue;
-    const categoryKey = [row[category], facet ? row[facet.field] : null];
-    const identity = JSON.stringify([...categoryKey, series ? row[series] : null]);
-    if (identities.has(identity)) repeatedCategories.add(JSON.stringify(categoryKey));
-    identities.add(identity);
-  }
-  if (!repeatedCategories.size) return undefined;
   const field =
     kind === 'arc'
       ? encoding.theta?.field
@@ -140,7 +130,19 @@ function observationRepeats(
         ? encoding.y?.field
         : encoding.x?.field;
   if (!field) return undefined;
-  const blanks = observations.filter((row) => row[category] == null || row[category] === '').length;
+  const blank = (value: unknown) => value == null || value === '';
+  const identities = new Set<string>();
+  const repeatedCategories = new Set<string>();
+  for (const row of observations) {
+    // A new row draws nothing until it has a category or a value.
+    if (blank(row[category]) && blank(row[field])) continue;
+    const categoryKey = [row[category], facet ? row[facet.field] : null];
+    const identity = JSON.stringify([...categoryKey, series ? row[series] : null]);
+    if (identities.has(identity)) repeatedCategories.add(JSON.stringify(categoryKey));
+    identities.add(identity);
+  }
+  if (!repeatedCategories.size) return undefined;
+  const blanks = observations.filter((row) => blank(row[category])).length;
   return new RepeatedObservationsError(repeatedCategories.size, groupby, field, blanks);
 }
 
