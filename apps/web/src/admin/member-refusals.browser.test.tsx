@@ -181,7 +181,10 @@ test.each(['role', 'reset', 'remove', 'invite', 'revoke'])(
 
 test('an unexpected transport failure shows the fixed request message and logs the original error', async () => {
   const server = await accountsServer();
-  const studio = await renderStudio({ hash: '#/admin/members' });
+  // Admin reads the server's status on every tab. Let that finish, so only the action can fail.
+  const studio = await renderStudio({ hash: '#/admin/system' });
+  await expect.element(studio.getByRole('heading', { name: 'Version', exact: true })).toBeVisible();
+  await studio.getByRole('tab', { name: 'Members', exact: true }).click();
   await studio.getByRole('button', { name: 'More for Bea' }).click();
   const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   onTestFinished(() => log.mockRestore());
