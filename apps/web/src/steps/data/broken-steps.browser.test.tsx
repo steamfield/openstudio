@@ -66,6 +66,15 @@ test('a replace that drops a stacked column keeps the last good rows until the s
     .element(recipeStep(studio, STACK_LABEL))
     .toMatchTextContent('Broken: Apple is missing');
   await expect.element(figure).not.toBeInTheDocument();
+  const consequence = notification(studio).getByText(
+    'The new data has no Apple column. 1 recipe step is broken: remap or remove it.',
+    { exact: true },
+  );
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await downloadProject(studio)).toEqual(before);
+  await expect.element(consequence).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect.element(consequence).toBeVisible();
   const replaced = await downloadProject(studio);
   expect(replaced.spec.data).toEqual(before.spec.data);
   // The recipe's row count follows the rows the chart keeps, not the recipe run on the new data.

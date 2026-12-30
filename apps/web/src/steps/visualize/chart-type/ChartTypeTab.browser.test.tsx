@@ -8,12 +8,14 @@ import { describe, expect, test } from 'vitest';
 import { addTypedNote } from '../../../test/annotate-step';
 import {
   choose,
+  downloadProject,
   goToTab,
   importCsvFile,
   importData,
   openImport,
   select,
 } from '../../../test/data-step';
+import { expectUndo } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, type Studio } from '../../../test/visualize-step';
 
@@ -519,4 +521,26 @@ test('changing the question clears the old suggestion refusal even when the tile
   await choose(studio, 'What do you want to show?', 'Comparison');
   await expect.element(suggested).toBeVisible();
   await expect.element(suggested.getByRole('alert')).not.toBeInTheDocument();
+});
+
+test('Sum removes the note warning on Undo and restores it on Redo', async () => {
+  const studio = await renderStudio();
+  await addSwitchNote(studio, '2019-01-01', '100');
+  const before = await downloadProject(studio);
+  await tile(studio, 'Bars', 'Bar').click();
+  await studio.getByRole('alert').getByRole('button', { name: 'Sum', exact: true }).click();
+  await expectUndo(studio, 'Sum repeated categories');
+  const warning = studio
+    .getByRole('region', { name: 'Notification', exact: true })
+    .getByText('Removes the note “Keep this note”.', { exact: true });
+  await expect.element(warning).toBeVisible();
+  const after = await downloadProject(studio);
+  expect(after.spec.annotations ?? []).toEqual([]);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await downloadProject(studio)).toEqual(before);
+  await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
+  await expect.element(warning).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+  expect(await downloadProject(studio)).toEqual(after);
+  await expect.element(warning).toBeVisible();
 });
