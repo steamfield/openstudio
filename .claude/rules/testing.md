@@ -51,6 +51,21 @@ These rules apply to anyone adding or changing tests here, people and agents ali
 - Run each new or changed case alone once (`-t '<name>'`). One that passes only after the cases before it depends on what they left behind: loaded modules, fonts, a warmed cache, stored data.
 - When moving or deleting a test, list what the old one asserted and make sure the new one still asserts all of it, including viewport, persistence and round-trip checks.
 
+## Make it prove the right behavior
+
+An audit on 2026-12-29 found tests that required bugs: a paste that erased the conversation, a visible choice that vanished on Stop, a refusal naming a control that didn't exist. Each was green and copied from what the code did. Decide what the author should get before you read what the product does.
+
+- When a test expects something to be cleared, disabled, refused, reset or left unsaid, its name or a comment says why an author would want that, or cites the decision (`plans/…`, a commit). If you can't write that sentence, you've found a bug. Fix the product.
+- A test of a refusal, warning or error does what the message says and reaches a working state. A sentence that names a control proves the control is there. Pinning the exact words isn't enough.
+- An action that rewrites the project (replace data, change type, change a column, apply a theme, reread the header) starts from a finished chart: notes, colors, formats, alternative text, height, source and social layouts. Compare the whole project before and after, except for the paths the action should change. A plain chart can't show what was lost.
+- Ask what else the action could damage, and assert that too: the conversation, filing, sharing, the other choices on screen, unsaved text. A removal or restore test lists every record attached to the thing and brings the thing back.
+- Follow the task past the first success. An approval test continues to the end of the request, a repair test ends with a drawn chart, and a reopened conversation gets a follow-up.
+- Use data with more than one bad case, and one that isn't the first row. A single malformed cell can't show a message that only counts one.
+- When something is dropped on purpose, assert that the author is told what, and that Undo brings it back.
+- After a write succeeds, a failed refresh must not read as a failed write. Test the two failures separately.
+- Write expected values as literals or take them from an independent source. An expectation built with the product function under test agrees with any bug in it.
+- A core operation's cases include a chart, not only a table.
+
 ## Keep it small and fast
 
 - One case per rule, branch or contract, plus one near miss per kind of false positive. Don't repeat a case across viewports or browsers unless the behavior differs there.
