@@ -1,7 +1,7 @@
 /** Shows what the published CSV includes before the author downloads it. */
 
 import { inspectPublication, type ReaderTable } from '@openstudio/core/publication';
-import { columnPhrase, publishedSentence } from '@openstudio/core/shipped-data';
+import { columnPhrase, foldedSentence, publishedSentence } from '@openstudio/core/shipped-data';
 import { type JSX, type RefObject, useMemo, useState } from 'react';
 import type { ExportFailure } from '../../editor/commands/downloads';
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
@@ -48,7 +48,7 @@ export function PublishedData({
             ? `${rowDescription({
                 columns: publication.shipped.columns,
                 rows: publication.shipped.rows.length,
-              })}.`
+              })}.${foldedSentence(publication.shipped, publication.shipped.columns)}`
             : sentence.text}
         </p>
       )}

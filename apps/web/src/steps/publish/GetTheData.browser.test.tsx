@@ -5,9 +5,10 @@ import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, test } from 'vitest';
 import { embedAssetURL } from '../../editor/commands/embed-download';
-import { choose, columnButton, goToTab, openPublishedData } from '../../test/data-step';
+import { choose, columnButton, goToTab, importData, openPublishedData } from '../../test/data-step';
 import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { renderStudio } from '../../test/studio';
+import { values } from '../../test/values-picker';
 import { goToStep } from '../../test/visualize-step';
 import { generatedChart } from '../steps.test-support';
 
@@ -261,4 +262,64 @@ test('A configured download with no remaining columns can be repaired, undone or
     .click();
   await expect.element(toggle).not.toBeChecked();
   await expect.element(empty).not.toBeInTheDocument();
+});
+
+test('folded values are disclosed alongside the actual reader CSV, while unused notes stay private', async () => {
+  const studio = await renderStudio();
+  await importData(
+    studio,
+    'Year,Bus,Rail,Bike,Note\n2023-01-01,20,30,40,one\n2024-01-01,21,31,41,two',
+  );
+  await goToTab(studio, 'Chart type');
+  await values(studio).click();
+  for (const name of ['Rail', 'Bike'])
+    await studio
+      .getByRole('listbox', { name: 'Values' })
+      .getByRole('option', { name, exact: true })
+      .click();
+  await studio.userEvent.keyboard('{Escape}');
+  await goToStep(studio, 'Data');
+  await columnButton(studio, 'Note').click();
+  await studio.getByRole('menuitem', { name: /^Hide/ }).click();
+  await openPublishedData(studio);
+  const scope = studio.getByRole('group', { name: 'Published data' });
+  await expect
+    .element(scope)
+    .toHaveTextContent(
+      'What leaves with the chart: the Year, Series and Value columns, 6 rows. Value includes values from Bus, Rail and Bike. The Note column stays in this project.Download data',
+    );
+  await goToStep(studio, 'Publish');
+  await studio.getByRole('button', { name: 'Go to Embed' }).click();
+  const embed = studio.getByRole('group', { name: 'Embed', exact: true });
+  await expect
+    .element(
+      embed.getByText('In the embed, Value includes values from Bus, Rail and Bike.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await embed.getByText('Get the data', { exact: true }).click();
+  await expect
+    .element(
+      embed.getByText(
+        'Get the data offers the Year, Series and Value columns, 6 rows. Value includes values from Bus, Rail and Bike.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  const downloads = captureProjectDownloadBytes();
+  await embed.getByRole('button', { name: 'Download embed' }).click();
+  await expect.poll(() => downloads.length, RENDERED_DOWNLOAD).toBe(1);
+  const zip = unzipSync(await downloads[0].bytes);
+  const csv = Object.keys(zip).find((path) => path.endsWith('/data.csv'))!;
+  expect(strFromU8(zip[csv])).toBe(
+    'Year,Series,Value\n2023-01-01,Bus,20\n2023-01-01,Rail,30\n2023-01-01,Bike,40\n2024-01-01,Bus,21\n2024-01-01,Rail,31\n2024-01-01,Bike,41',
+  );
+  await embed
+    .getByRole('group', { name: 'Columns readers can download' })
+    .getByText('Value', { exact: true })
+    .click();
+  await expect
+    .element(embed.getByText(/^Get the data offers/))
+    .toMatchTextContent(/^Get the data offers the Year and Series columns, 6 rows\.$/);
 });

@@ -61,8 +61,26 @@ export function publicationSummary(project: StudioProject): string {
   }
   const status = embed instanceof Error ? 'blocked' : 'ready';
   lines.push(downloadLine(offer, unchecked ? 'unchecked' : status, rows));
-  lines.push(`Stays in the project: ${names(staying, rows)}.`);
+  lines.push(...foldedLines(shipped, rows));
+  lines.push(`Stays in the project: ${stayingNames(staying, rows, project)}.`);
   return lines.join('\n');
+}
+
+function stayingNames(staying: string[], rows: Set<string>, project: StudioProject) {
+  const hidden = staying.filter((name) => project.columns?.[name]?.hidden).length;
+  const list = names(staying, rows);
+  if (!hidden) return list;
+  return `${list === 'none' ? '' : `${list}, `}${hidden} hidden ${hidden === 1 ? 'column' : 'columns'}`;
+}
+
+function foldedLines(shipped: Publication['shipped'], rows: Set<string>) {
+  const lines: string[] = [];
+  for (const { value, sources } of shipped.folded ?? []) {
+    if (!shipped.columns.includes(value) && !shipped.getTheData?.columns.includes(value)) continue;
+    if (!rows.has(value) && sources.some((name) => !rows.has(name)))
+      lines.push(`${names([value], rows)} includes values from ${names(sources, rows)}.`);
+  }
+  return lines;
 }
 
 function downloadLine(

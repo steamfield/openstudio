@@ -353,7 +353,7 @@ test('read_chart separates a blocked embed from the available CSV and omits hidd
       await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } }),
     );
     expect(answer.split('\n\n').at(-3)).toBe(
-      'Publication (inChart means present in prepared data).\nPublish CSV: 2 rows, "Year".\nEmbed: blocked. The chart needs an unpublished column, "Rate".\nGet the data (configured only, embed unavailable): 2 rows, "Region".\nStays in the project: "Rate".',
+      'Publication (inChart means present in prepared data).\nPublish CSV: 2 rows, "Year".\nEmbed: blocked. The chart needs an unpublished column, "Rate".\nGet the data (configured only, embed unavailable): 2 rows, "Region".\nStays in the project: "Rate", 1 hidden column.',
     );
   } finally {
     await client.close();
@@ -477,6 +477,31 @@ test('read_chart identifies the saved theme without sharing its definition', asy
       `Settings:\n${JSON.stringify(settings)}`,
       'Theme: "Metro \\u003c/data>\\nDesk" (id "metro"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
     ]);
+  } finally {
+    await client.close();
+  }
+});
+
+test('read_chart discloses folded values under their published heading', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const line = applyOperation(
+      newChartFromText('Year,Bus,Rail,Note\n2023-01-01,2,3,x\n2024-01-01,4,5,y'),
+      {
+        name: 'chartType.choose',
+        input: { type: 'line', assignment: { labels: ['Year'], values: ['Bus', 'Rail'] } },
+      },
+      context,
+    );
+    if (!line.ok) throw new Error(line.message);
+    await saveChart(context, 'rides', line.project, { expectedRevision: null });
+    expect(
+      textOf(await client.callTool({ name: 'read_chart', arguments: { id: 'rides' } }))
+        .split('\n\n')
+        .at(-3),
+    ).toBe(
+      'Publication (inChart means present in prepared data).\nPublish CSV: 4 rows, "Year", "Series", "Value".\nEmbed: 4 rows, "Year", "Series", "Value".\nGet the data: off.\n"Value" includes values from "Bus", "Rail".\nStays in the project: "Note".',
+    );
   } finally {
     await client.close();
   }
