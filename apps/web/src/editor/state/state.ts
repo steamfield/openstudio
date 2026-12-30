@@ -73,10 +73,9 @@ export type ChartAccess = 'owner' | 'viewer';
 export type EditorDialog = 'import' | 'json' | 'fix';
 
 /**
- * What raised a notice: opening the draft slot, a failed save, an export, or
- * any other command. The notice row offers "Download project" only for `save`.
+ * Edit notices follow history. The notice row offers "Download project" only for `save`.
  */
-export type NoticeSource = 'draft' | 'save' | 'export' | 'command' | 'conflict';
+export type NoticeSource = 'draft' | 'save' | 'edit' | 'export' | 'command' | 'conflict';
 
 /** `info` for progress and recoveries, `warning` for a refusal the author can fix, `danger` for a failure. */
 export type EditorNoticeTone = 'info' | 'warning' | 'danger';
@@ -204,6 +203,8 @@ export interface EditorState {
    * cleared by any other selection, and kept through an edit only while it names one mark.
    */
   selectedMark: SelectedMark | null;
+  /** Unsubmitted notes by category field, category and measure, for this chart only. */
+  markDrafts: ReadonlyMap<string, string>;
   /** Whether the visible assistant setup owns the primary action. */
   assistantSetupVisible: boolean;
   /** The assistant change whose inspector section is revealed; each press has a fresh key. */
@@ -290,6 +291,7 @@ export function initialEditorState(width: number = DEFAULT_CHART_WIDTH): EditorS
     selectedPart: null,
     requestTarget: null,
     selectedMark: null,
+    markDrafts: new Map(),
     assistantSetupVisible: false,
     markedChange: null,
     changeReveal: null,
@@ -334,7 +336,13 @@ export type EditorAction =
   | { type: 'findDataRequested'; request: FindDataRequest }
   | { type: 'findDataCleared' }
   | { type: 'assistantRequested'; reviewSizes?: boolean; text: string; checks: string[] }
-  | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
+  | {
+      type: 'operationApplied';
+      project: StudioProject;
+      label: string;
+      group?: string;
+      notice?: string;
+    }
   | { type: 'editGroupClosed'; group?: string }
   | { type: 'editGroupReopened'; group: string }
   | { type: 'undone' }
@@ -360,6 +368,7 @@ export type EditorAction =
   | { type: 'mapReviewRequested'; group: 'Several rows' | 'Not matched' | 'Matches two regions' }
   | { type: 'focusRequestHandled'; key: string }
   | { type: 'partDeselected'; part: ChartRef }
+  | { type: 'markDraftChanged'; key: string; text: string }
   | { type: 'markSelected'; mark: SelectedMark | null }
   | { type: 'placementReported'; ids: string[] }
   | { type: 'ticksReported'; ticks: DrawnTicks }
@@ -422,6 +431,8 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
   // A viewer's tab never saves, so an edit there would only be lost. runOperation refuses it
   // first with a reason; this backstop also covers undo, redo and any path that skips it.
   if (history === state.history || state.access === 'viewer') return state;
+  const message = history.past.at(-1)?.notice;
+  const notice = state.notice?.refusal || state.notice?.source === 'edit' ? null : state.notice;
   // The edit actions carry no time and their dispatchers live outside this module, so the
   // first unsaved edit is stamped here. Later edits keep the earlier time.
   return {
@@ -429,7 +440,7 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
     history,
     autosaveArmed: true,
     unsavedSince: state.unsavedSince ?? Date.now(),
-    notice: state.notice?.refusal ? null : state.notice,
+    notice: message && !notice ? { source: 'edit', tone: 'info', message } : notice,
     requestTarget: targetAfterEdit(state.requestTarget, history.present.spec),
     selectedMark: markAfterEdit(state.selectedMark, history.present.spec),
   };
@@ -493,7 +504,12 @@ const documentReducers = {
               // Equal outside projects must still become the saved snapshot autosave tracks.
               present: project,
             },
-      notice: state.notice?.refusal || state.notice?.source === 'conflict' ? null : state.notice,
+      notice:
+        state.notice?.refusal ||
+        state.notice?.source === 'edit' ||
+        state.notice?.source === 'conflict'
+          ? null
+          : state.notice,
       patch: null,
       assistantRequest: null,
       markedChange: null,
@@ -530,8 +546,8 @@ const documentReducers = {
       unsavedSince: state.unsavedSince ?? Date.now(),
     };
   },
-  operationApplied: (state, { project, label, group }) =>
-    applyHistory(state, recordOperation(state.history, project, label, group)),
+  operationApplied: (state, { project, label, group, notice }) =>
+    applyHistory(state, recordOperation(state.history, project, label, group, notice)),
   editGroupClosed: (state, { group }) => {
     const history = closeGroup(state.history, group);
     return history === state.history ? state : { ...state, history };
@@ -575,6 +591,12 @@ function withChangedColumn(
 
 /** Which part of the chart the inspector is set to. Not an edit, so it never arms autosave. */
 const inspectorReducers = {
+  markDraftChanged: (state, { key, text }) => {
+    const markDrafts = new Map(state.markDrafts);
+    if (text) markDrafts.set(key, text);
+    else markDrafts.delete(key);
+    return { ...state, markDrafts };
+  },
   findDataRequested: (state, { request }) => ({ ...state, findDataRequest: request }),
   findDataCleared: (state) => ({ ...state, findDataRequest: null }),
   assistantRequested: (state, { text, checks, reviewSizes }) => ({

@@ -5,6 +5,7 @@
  */
 import { CHART_TYPE_LABELS, type ChartTypeId, deriveChartType } from '../chart-type';
 import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
+import { carryTableSettings } from '../chart-types/carry-over';
 import { CHART_TYPES, chartTypeDef } from '../chart-types/registry';
 import { suggestChartTypes } from '../chart-types/suggest';
 import { switchNotice } from '../chart-types/switch-notice';
@@ -148,7 +149,7 @@ function choose(
         ),
       )
     : build(withoutMatchedRegions(project), def, context, asked.assignment);
-  return atStartingHeight(project, built, context.newChartHeight);
+  return atStartingHeight(project, carryTableSettings(project, built), context.newChartHeight);
 }
 
 function firstSuggestion(project: StudioProject, context: OperationContext): StudioProject {
@@ -173,7 +174,7 @@ function firstSuggestion(project: StudioProject, context: OperationContext): Stu
 }
 
 function withSwitchNotice(before: StudioProject, project: StudioProject) {
-  const notice = switchNotice(before.spec, project.spec);
+  const notice = switchNotice(before, project.spec);
   return notice ? { project, notice } : project;
 }
 

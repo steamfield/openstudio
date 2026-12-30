@@ -237,7 +237,9 @@ it('a table check opens the assistant with the same sentence the check displays'
   await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await connect(studio);
   const row = checks(studio).getByRole('listitem');
-  const sentence = row.getByText(/^Geometry review currently covers/);
+  const sentence = row.getByText(
+    'Check this map or table at each preview size and try navigating it with the keyboard.',
+  );
   await expect.element(sentence).toBeVisible();
   const message = sentence.element().textContent;
   await row.getByRole('button', FIX).click();

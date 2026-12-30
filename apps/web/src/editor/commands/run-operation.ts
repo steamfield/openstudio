@@ -125,8 +125,7 @@ function logUnexpected(names: string, result: OperationResult): void {
 }
 
 /**
- * Dispatches a successful result's project when it differs from `project`, then shows its
- * notice in the notice row, which the next notice replaces and a reload clears.
+ * Record a successful edit and its consequence in the same history step.
  */
 function commit(
   deps: CommandDeps,
@@ -144,10 +143,13 @@ function commit(
     project: result.project,
     label: label ?? result.label,
     group,
+    // Confirmations already showed this consequence. Assistant groups report their own.
+    ...(group === undefined &&
+      result.notice &&
+      result.notice !== acknowledgedNotice && {
+        notice: result.notice,
+      }),
   });
-  // A confirmation has already shown this notice. Keep any different warning from the commit.
-  if (result.notice && group === undefined && result.notice !== acknowledgedNotice)
-    deps.dispatch({ type: 'noticeShown', message: result.notice, tone: 'info' });
 }
 
 /**

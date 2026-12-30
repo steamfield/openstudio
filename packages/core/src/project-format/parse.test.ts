@@ -224,6 +224,14 @@ describe('project format: version 2 files', () => {
   });
 });
 
+it.each([
+  { axisTitles: { year: 42 } },
+  { geography: { source: { kind: 'bundled', id: 'invalid' } } },
+  { color: { field: 'Rate', scale: { mode: 'stepped', method: 'equal', classes: 0 } } },
+])('refuses invalid settings kept by a table: %j', (settings) => {
+  expect(refusal(withField('tableSettings', settings))).toBeInstanceOf(ProjectFormatError);
+});
+
 describe('project format: versions this build does not read', () => {
   it('refuses version 6 with the version that wrote it', () => {
     const error = refusal({

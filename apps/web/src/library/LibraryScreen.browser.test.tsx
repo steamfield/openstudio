@@ -10,6 +10,7 @@ import { openStore } from '../store/open-store';
 import {
   captureProjectDownload,
   documentMenu,
+  documentTrigger,
   renameDocument,
   SAMPLE_TITLE,
 } from '../test/document-menu';
@@ -72,7 +73,7 @@ async function chartIds(): Promise<string[]> {
 async function duplicateSample(studio: Studio) {
   const [original] = await chartIds();
   await rowAction(studio, SAMPLE_TITLE, 'Duplicate');
-  await expect.element(documentMenu(studio, SAMPLE_TITLE)).toBeVisible();
+  await expect.element(documentTrigger(studio)).toBeVisible();
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart' || route.id === original) throw new Error('Expected the copy open.');
   return { original, copy: route.id };
@@ -120,12 +121,13 @@ test('search narrows six charts to the one matching title', async () => {
   }
 });
 
-test('Duplicate opens a copy under the same title, and back in the library each is named by its id', async () => {
+test('Duplicate opens a copy with a working name, and back in the library each is named by its id', async () => {
   const studio = await renderStudio({ hash: '#/' });
   const { original, copy } = await duplicateSample(studio);
+  await expect.element(documentTrigger(studio)).toHaveTextContent(`${SAMPLE_TITLE} copy`);
   location.hash = '#/';
 
-  const copyName = withId(SAMPLE_TITLE, copy);
+  const copyName = withId(`${SAMPLE_TITLE} copy`, copy);
   const originalName = withId(SAMPLE_TITLE, original);
   await expect.element(chart(studio, originalName)).toHaveAttribute('href', editorHref(original));
   await expect.element(chart(studio, copyName)).toHaveAttribute('href', editorHref(copy));
@@ -212,6 +214,9 @@ test('Edit chart title updates the title in the chart row and in the editor', as
   const studio = await renderStudio({ hash: '#/' });
   const { field, save } = await editTitleDialog(studio, SAMPLE_TITLE);
   await expect.element(field).toHaveValue(SAMPLE_TITLE);
+  await expect.element(field).toHaveFocus();
+  const input = field.element() as HTMLInputElement;
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, SAMPLE_TITLE.length]);
   await field.fill('Revenue by company');
   await save.click();
   await expect.element(chart(studio, SAMPLE_TITLE)).not.toBeInTheDocument();

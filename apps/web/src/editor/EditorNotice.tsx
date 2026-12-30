@@ -218,6 +218,7 @@ export function EditorNotice(): JSX.Element {
   const signedOut = state.signedOut && 'signedOut' in words ? words.signedOut : undefined;
   const stopped = signedOut ?? words.stopped;
   const serial = useNoticeSerial(notice);
+  const exportReady = notice?.source === 'export' && notice.tone === 'info';
   const showsStorageFull = state.saveFailureKind === 'full';
   const showsConflict = state.saveStatus === 'conflict' || notice?.source === 'conflict';
   const otherNotice =
@@ -226,6 +227,11 @@ export function EditorNotice(): JSX.Element {
     (showsStorageFull && notice?.source === 'save')
       ? null
       : notice;
+  const timedNotice = otherNotice && (
+    <ExportNoticeTimer key={serial} notice={otherNotice}>
+      <NoticeContent notice={otherNotice} />
+    </ExportNoticeTimer>
+  );
   return (
     <>
       <output aria-label="Notifications" className="sr-only">
@@ -235,7 +241,7 @@ export function EditorNotice(): JSX.Element {
         showsStorageFull ||
         showsConflict ||
         cellDraftNotice ||
-        otherNotice ||
+        (otherNotice && !exportReady) ||
         recipeProblem) && (
         <section aria-label="Notification" className="min-w-0 px-4 col-span-2 row-start-2">
           {state.storeStopped && (
@@ -267,11 +273,15 @@ export function EditorNotice(): JSX.Element {
             </div>
           )}
           {recipeProblem && <StalePreparationNotice problem={recipeProblem} />}
-          {otherNotice && (
-            <ExportNoticeTimer key={serial} notice={otherNotice}>
-              <NoticeContent notice={otherNotice} />
-            </ExportNoticeTimer>
-          )}
+          {!exportReady && timedNotice}
+        </section>
+      )}
+      {otherNotice && exportReady && (
+        <section
+          aria-label="Notification"
+          className="fixed bottom-4 left-1/2 z-10 w-80 -translate-x-1/2 bg-canvas px-2"
+        >
+          {timedNotice}
         </section>
       )}
     </>

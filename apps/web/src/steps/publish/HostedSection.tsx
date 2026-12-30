@@ -49,7 +49,7 @@ function ActivityLine({
 }: {
   activity: PublishActivity;
   published: boolean;
-  onRetry(): void;
+  onRetry?: () => void;
 }): JSX.Element | null {
   if (activity.status === 'working')
     return (
@@ -78,7 +78,11 @@ function ActivityLine({
         ? 'Not published. The previous version is still live.'
         : 'Not published.';
   return (
-    <Notice tone="danger" title={title} actions={<Button onPress={onRetry}>Try again</Button>}>
+    <Notice
+      tone="danger"
+      title={title}
+      actions={onRetry && <Button onPress={onRetry}>Try again</Button>}
+    >
       {activity.message}
     </Notice>
   );
@@ -94,7 +98,7 @@ function HostedCard({
   shipped?: Publication;
   publishing: Publishing;
 }): JSX.Element {
-  const { primaryAction, state } = useEditor();
+  const { primaryAction, state, outputProblem } = useEditor();
   const { activity, badge, canAct } = publishing;
   // The demo server hides every page from search engines whatever the request says.
   const demo = demoEnabled();
@@ -108,8 +112,8 @@ function HostedCard({
     ? OFF_SENTENCE
     : state.access !== 'owner'
       ? VIEWER_SENTENCE
-      : null;
-  const canPublish = canAct && publication.enabled;
+      : outputProblem;
+  const canPublish = canAct && !blocked;
   const retry = () =>
     activity.status === 'failed' && activity.action === 'unpublish'
       ? void publishing.unpublish()
@@ -154,7 +158,15 @@ function HostedCard({
         )}
       </div>
       {blocked && <p className="type-caption text-muted">{blocked}</p>}
-      <ActivityLine activity={activity} published={publication.published} onRetry={retry} />
+      <ActivityLine
+        activity={activity}
+        published={publication.published}
+        onRetry={
+          canPublish || (activity.status === 'failed' && activity.action === 'unpublish')
+            ? retry
+            : undefined
+        }
+      />
       {publication.published && publication.url !== null && (
         <HostedLinks publication={{ ...publication, url: publication.url }} />
       )}

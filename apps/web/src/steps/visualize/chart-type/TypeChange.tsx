@@ -41,7 +41,7 @@ export function useTypeChange(
     const def = chartTypeDef(type);
     if (!def) return;
     const map = type === 'choropleth' || type === 'symbolMap';
-    let notice = switchNotice(project.spec, null);
+    let notice = switchNotice(project, null, map);
     let losses: readonly SocialLayout[] = [];
     let refused = false;
     if (!map && (notice || project.socialLayouts?.length)) {

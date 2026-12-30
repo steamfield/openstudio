@@ -25,8 +25,14 @@ export interface MarkActionsProps {
  * Annotate. Refusals show their message here. @throws Never.
  */
 export function MarkActions({ chart, target, operations, onHighlight }: MarkActionsProps) {
-  const { applyInDialog } = useEditor();
-  const [note, setNote] = useState('');
+  const { applyInDialog, state, dispatch } = useEditor();
+  const key = JSON.stringify([
+    target.field,
+    target.category,
+    chart.encoding[target.valueAxis]?.field,
+  ]);
+  const note = state.markDrafts.get(key) ?? '';
+  const setNote = (text: string) => dispatch({ type: 'markDraftChanged', key, text });
   const [error, setError] = useState('');
   const { category: name, noun } = target;
   const highlighted = highlightOf(chart);
@@ -55,14 +61,22 @@ export function MarkActions({ chart, target, operations, onHighlight }: MarkActi
           </Button>
         </div>
       )}
-      <Field label={`Note on ${name}`} layout="stack">
-        <TextField label={`Note on ${name}`} value={note} onChange={setNote} />
-      </Field>
-      <div className="flex [&>button]:min-w-0">
-        <Button isDisabled={!note.trim()} onPress={addNote}>
-          <span className="truncate">{`Add note to ${name}`}</span>
-        </Button>
-      </div>
+      <form
+        className="grid min-w-0 grid-cols-1 gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (note.trim()) addNote();
+        }}
+      >
+        <Field label={`Note on ${name}`} layout="stack">
+          <TextField label={`Note on ${name}`} value={note} onChange={setNote} />
+        </Field>
+        <div className="flex [&>button]:min-w-0">
+          <Button isDisabled={!note.trim()} type="submit">
+            <span className="truncate">{`Add note to ${name}`}</span>
+          </Button>
+        </div>
+      </form>
       {error && (
         <p role="alert" className="type-caption text-danger">
           {error}

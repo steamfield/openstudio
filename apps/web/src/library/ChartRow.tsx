@@ -23,6 +23,7 @@ interface RowProps extends LibraryMatch {
   size: number;
   grid: boolean;
   name?: string;
+  displayTitle: string;
   shortId?: string;
   recent?: RecentLibraryAddition['kind'];
   actions: ReturnType<typeof useLibraryActions>;
@@ -35,7 +36,7 @@ interface RowProps extends LibraryMatch {
 
 function RowActions(props: RowProps) {
   const { chart, actions, onMove, onRestore, onPurge } = props;
-  const title = distinctTitle(chart.title, props.shortId);
+  const title = distinctTitle(props.displayTitle, props.shortId);
   if (chart.deletedAt !== undefined)
     return (
       <div className="flex items-center justify-end gap-1">
@@ -98,7 +99,7 @@ function RowActions(props: RowProps) {
   );
 }
 
-function ChartTitle({ chart, shortId, recent, match, actions }: RowProps) {
+function ChartTitle({ chart, displayTitle, shortId, recent, match, actions }: RowProps) {
   const readable = chart.status === 'ok';
   const text = match && match.field !== 'Title' ? `${match.field}: ${match.text}` : chart.typeLabel;
   const reason =
@@ -108,7 +109,7 @@ function ChartTitle({ chart, shortId, recent, match, actions }: RowProps) {
       : "This chart's file is damaged and cannot be opened here.");
   const title = (
     <>
-      <span className="truncate">{chart.title}</span>
+      <span className="truncate">{displayTitle}</span>
       {shortId && <span className="type-data shrink-0 text-muted"> · ID {shortId}</span>}
     </>
   );
@@ -119,12 +120,12 @@ function ChartTitle({ chart, shortId, recent, match, actions }: RowProps) {
           href={libraryChartHash(chart)}
           draggable={false}
           className="type-body-strong flex min-w-0 gap-1 text-ink hover:underline focus-visible:focus-ring"
-          title={chart.title}
+          title={displayTitle}
         >
           {title}
         </a>
       ) : (
-        <span title={chart.title} className="type-body-strong flex min-w-0 gap-1 text-ink">
+        <span title={displayTitle} className="type-body-strong flex min-w-0 gap-1 text-ink">
           {title}
         </span>
       )}
@@ -243,7 +244,7 @@ export function ChartRow(props: RowProps) {
       >
         <Checkbox
           hideLabel
-          label={`Select ${distinctTitle(chart.title, props.shortId)}`}
+          label={`Select ${distinctTitle(props.displayTitle, props.shortId)}`}
           value={checked}
           onChange={(value) => selection.toggle(chart.id, value, shift.current)}
         />

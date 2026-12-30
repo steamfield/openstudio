@@ -57,6 +57,14 @@ test('a chart locked by another tab opens read-only with Take over primary and i
     .getByRole('complementary', { name: 'Inspector', includeHidden: true })
     .findElement();
   expect(inspector.closest('[inert]')).not.toBeNull();
+  const proceed = await studio
+    .getByRole('button', { name: 'Proceed', includeHidden: true })
+    .findElement();
+  expect(getComputedStyle(proceed).backgroundColor).not.toBe(primaryFill);
+  const undo = await studio
+    .getByRole('button', { name: 'Undo', exact: true, includeHidden: true })
+    .findElement();
+  expect(getComputedStyle(proceed).color).toBe(getComputedStyle(undo).color);
 
   const replay = await studio
     .getByRole('button', { name: 'Replay', exact: true, includeHidden: true })

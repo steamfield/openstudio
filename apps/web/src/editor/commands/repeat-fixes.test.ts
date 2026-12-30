@@ -148,6 +148,11 @@ it('Undo of a switch restores every dropped note', () => {
   const switched = chartOf(state.history.present.spec);
   if (!switched) throw new Error('Expected pie');
   expect(switched.annotations ?? []).toEqual([]);
+  const notice = 'Removes the note “First” and 1 more.';
+  expect(state.notice?.message).toBe(notice);
   commands.undo();
   expect(state.history.present).toEqual(original);
+  expect(state.notice).toBeNull();
+  commands.redo();
+  expect(state.notice?.message).toBe(notice);
 });

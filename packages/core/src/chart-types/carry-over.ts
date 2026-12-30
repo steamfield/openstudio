@@ -5,16 +5,22 @@ import type {
   DataRow,
   Encoding,
   EncodingChannel,
+  GeoMapSpec,
 } from '@opendata-ai/openchart-core';
 import { deriveChartType } from '../chart-type';
-import { encodingFields, encodingRows } from '../composition';
-import type { OperationName } from '../operations/types';
+import { encodingFields, encodingRows, fieldChannel, visibleFields } from '../composition';
+import { readColorScale, recolorColorScale, writeColorScale } from '../geography/color-scale';
+import { REGION_KEY_FIELD } from '../geography/types';
+import { readColorScaleInput } from '../operations/map-input';
+import { OperationInputError, type OperationName } from '../operations/types';
+import type { StudioProject } from '../project';
 import { categoryField, exactColors } from '../series-style';
-import { chartOf, type SupportedSpec } from '../spec-kind';
+import { chartOf, mapOf, type SupportedSpec, tableOf } from '../spec-kind';
 import { barRotation } from './bar-rotation';
 import { groupsRows } from './build-base';
 import { chartTypeMetadata } from './metadata';
 import { markOf, seriesField } from './shape';
+import { channelUnits } from './unit-defaults';
 
 /**
  * Keeps accessibility, tooltip fields, annotations that fit the new axes, colors for remaining values,
@@ -187,4 +193,84 @@ function carryIndividualColors(before: ChartSpec, after: ChartSpec, rows: readon
   const available = new Set(rows.map((row) => row[field]));
   const condition = exactColors(before)?.filter(({ test }) => available.has(test.equal));
   if (condition?.length) return { ...color, condition };
+}
+
+/** Titles follow the field when the axes swap places. */
+export function axisTitles(project: StudioProject): Record<string, string> {
+  const chart = chartOf(project.spec);
+  if (!chart) return project.tableSettings?.axisTitles ?? {};
+  return Object.fromEntries(
+    [chart.encoding.x, chart.encoding.y].flatMap((channel) =>
+      channel?.axis && typeof channel.axis.title === 'string' && channel.axis.title
+        ? [[channel.field, channel.axis.title]]
+        : [],
+    ),
+  );
+}
+
+/** An imported map can have more steps than the editor accepts in a saved scale. */
+export function editableScale(map: GeoMapSpec) {
+  const scale = readColorScale(map);
+  if (!scale) return;
+  try {
+    return readColorScaleInput(scale);
+  } catch (cause) {
+    if (!(cause instanceof OperationInputError)) throw cause;
+  }
+}
+
+/** Keep only editable settings while a table replaces the axes or map. Rebuild the scale
+ * on the newly matched rows so a changed value also changes the equal-range breaks. */
+export function carryTableSettings(before: StudioProject, built: StudioProject): StudioProject {
+  if (tableOf(built.spec)) {
+    if (tableOf(before.spec)) return built;
+    const map = mapOf(before.spec);
+    if (map && before.geography?.source.kind === 'bundled') {
+      const channel = map.encoding.color;
+      const color = channel && {
+        field: channel.field,
+        scheme: channel.scale?.scheme,
+        scale: editableScale(map),
+      };
+      return { ...built, tableSettings: { geography: before.geography, color } };
+    }
+    const titles = axisTitles(before);
+    return Object.keys(titles).length ? { ...built, tableSettings: { axisTitles: titles } } : built;
+  }
+  if (!before.tableSettings) return built;
+  const { tableSettings: _saved, ...project } = built;
+  const { color, axisTitles: titles } = before.tableSettings;
+  const chart = chartOf(project.spec);
+  if (chart && titles) {
+    const restored = { ...chart };
+    restored.encoding = { ...chart.encoding };
+    for (const key of ['x', 'y'] as const) {
+      const channel = restored.encoding[key];
+      if (channel && Object.hasOwn(titles, channel.field))
+        restored.encoding[key] = {
+          ...channel,
+          axis: { ...channel.axis, title: titles[channel.field] },
+        };
+    }
+    return { ...project, spec: restored };
+  }
+  const map = mapOf(project.spec);
+  if (
+    !map?.encoding.color ||
+    !color ||
+    color.field === REGION_KEY_FIELD ||
+    project.geography?.match?.columns.includes(color.field) ||
+    !visibleFields(map).includes(color.field)
+  )
+    return project;
+  const measure = channelUnits(fieldChannel(map, color.field), project.columns);
+  const colored = recolorColorScale(
+    { ...map, encoding: { ...map.encoding, color: measure } },
+    color.scheme,
+  );
+  const spec =
+    measure.type === 'quantitative'
+      ? writeColorScale(colored, color.scale ?? { mode: 'continuous' })
+      : colored;
+  return { ...project, spec };
 }

@@ -5,6 +5,7 @@
 import type { ChartTypeId } from '../chart-type';
 import { choroplethPlaceColumns } from '../chart-types/maps';
 import { placedSymbols } from '../chart-types/symbol-map';
+import { visibleFields } from '../composition';
 import { NO_ROWS } from '../geography/data-checks/value-checks';
 import { isSymbolMap, keyedOnRegions } from '../geography/predicates';
 import {
@@ -69,8 +70,11 @@ function matchFor(
 
 /** The project's match when it already matches places on `loaded`, else undefined. */
 function keptMatch(project: StudioProject, loaded: LoadedGeography): GeographyMatch | undefined {
-  const match = project.geography?.match;
-  return match && bundledIdOf(project) === loaded.id ? match : undefined;
+  if (bundledIdOf(project) === loaded.id) return project.geography?.match;
+  const saved = project.tableSettings?.geography;
+  if (saved?.source.kind !== 'bundled' || saved.source.id !== loaded.id) return;
+  const fields = visibleFields(columnInputSpec(project));
+  return saved.match?.columns.every((field) => fields.includes(field)) ? saved.match : undefined;
 }
 
 /** True when `project` is a symbol map whose symbols stand on matched regions. */

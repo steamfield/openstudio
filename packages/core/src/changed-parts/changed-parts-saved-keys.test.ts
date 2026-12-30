@@ -88,6 +88,7 @@ it('names every key of a project', () => {
     dataOrigin: { kind: 'opendata', sql: UNSEEN },
     tables: { extra: [] },
     sourceColumns: [{ key: 'Goal', label: 'Goal' }],
+    tableSettings: { axisTitles: { Goal: 'Target' } },
     recipe: [{ id: 's', owner: 'data', kind: 'sort', by: [] }],
     columns: { Goal: { hidden: true } },
     published: { columns: ['Goal'] },
@@ -105,7 +106,7 @@ it('names every key of a project', () => {
   }
   expect(byPart).toEqual({
     // A chart keeps its table's columns, which say nothing until it is a table again.
-    nothing: ['format', 'version', 'writtenBy', 'sourceColumns'],
+    nothing: ['format', 'version', 'writtenBy', 'sourceColumns', 'tableSettings'],
     title: ['spec'],
     type: ['chartType'],
     data: [

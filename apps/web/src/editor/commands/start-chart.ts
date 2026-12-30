@@ -31,7 +31,7 @@ export interface StartDocumentDeps {
   location: StoreLocation;
   now(): number;
   navigate(hash: string): void;
-  onCreated?(id: string): void;
+  onCreated?(chart: ChartMeta): Promise<void>;
 }
 
 /** The sentence for a chart the store could not create, with the next step for a full store. */
@@ -55,7 +55,7 @@ export async function startDocument(
     console.error('Could not create the chart.', error);
     return { ok: false, message: creationFailureMessage(error, deps.location), cause: error };
   }
-  deps.onCreated?.(chart.id);
+  await deps.onCreated?.(chart);
   deps.navigate(chartHash(chart.id, route));
   return { ok: true, value: undefined };
 }
@@ -132,7 +132,7 @@ export async function duplicateOpenChart(deps: CommandDeps): Promise<void> {
   const { chart } = deps;
   if (!chart?.isOpen) return;
   const destination = chartDestination(chart);
-  destination.onCreated = (id) => reportLibraryDuplication(chart.store, id);
+  destination.onCreated = (copy) => reportLibraryDuplication(chart.store, copy);
   // The menu can commit a typed title just before calling Duplicate.
   await Promise.resolve();
   const snapshot = deps.getState().history.present;

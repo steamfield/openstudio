@@ -1,7 +1,9 @@
 /** Compare authored edits with the actual destination of a chart type change. */
 import type { Annotation, ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
+import type { StudioProject } from '../project';
 import { exactColors } from '../series-style';
-import { chartOf, type SupportedSpec } from '../spec-kind';
+import { chartOf, mapOf, type SupportedSpec, tableOf } from '../spec-kind';
+import { axisTitles, editableScale } from './carry-over';
 
 function short(value: string) {
   const text = value.replace(/\s+/g, ' ').trim();
@@ -71,22 +73,57 @@ function lostSort(before: ChartSpec, after: ChartSpec | null) {
   if (lost) return `Resets the ${short(lost.field)} sort.`;
 }
 
-/** The edits a switch would discard. A map or a table has no destination chart axes. */
+/** A table keeps the titles and bundled geography. A map picker has no destination set yet. */
 export function switchNotice(
-  previous: SupportedSpec,
+  project: StudioProject,
   destination: SupportedSpec | null,
+  opensMap = false,
 ): string | undefined {
-  const before = chartOf(previous);
-  if (!before || previous === destination) return;
+  if (project.spec === destination) return;
+  const before = chartOf(project.spec);
   const after = destination && chartOf(destination);
-  return (
-    [
-      lostNotes(before.annotations ?? [], after?.annotations ?? []),
-      lostHighlights(before, after),
-      lostIndividualColors(before, after),
-      lostSort(before, after),
-    ]
-      .filter(Boolean)
-      .join(' ') || undefined
-  );
+  const table = destination && tableOf(destination);
+  const map = mapOf(project.spec);
+  const saved = project.tableSettings;
+  const geography = project.geography ?? saved?.geography;
+  if (map || saved?.geography) {
+    if (map && geography?.source.kind !== 'bundled')
+      return 'Removes the uploaded boundaries and place matches.';
+    if (table && map?.encoding.color?.type === 'quantitative' && !editableScale(map))
+      return 'Removes the custom map scale.';
+    if (table || opensMap || (destination && mapOf(destination))) return;
+    const scale = map?.encoding.color?.scale;
+    const match = geography?.match;
+    if (
+      scale?.scheme ||
+      scale?.range ||
+      scale?.domainMid !== undefined ||
+      saved?.color?.scheme ||
+      saved?.color?.scale?.mode === 'stepped' ||
+      match?.assign ||
+      match?.ignore
+    )
+      return 'Removes the map colors and place matches.';
+    return;
+  }
+  const notices = before
+    ? [
+        lostNotes(before.annotations ?? [], after?.annotations ?? []),
+        lostHighlights(before, after),
+        lostIndividualColors(before, after),
+        lostSort(before, after),
+      ]
+    : [];
+  if (!table) {
+    const axes = [after?.encoding.x, after?.encoding.y];
+    for (const [field, title] of Object.entries(axisTitles(project))) {
+      if (
+        !axes.some(
+          (channel) => channel?.field === field && channel.axis && channel.axis.title === title,
+        )
+      )
+        notices.push(`Removes the axis title “${short(title)}”.`);
+    }
+  }
+  return notices.filter(Boolean).join(' ') || undefined;
 }

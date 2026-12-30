@@ -15,6 +15,7 @@ export function perChartReset(state: EditorState): Partial<EditorState> {
     selectedPart: null,
     requestTarget: null,
     selectedMark: null,
+    markDrafts: new Map(),
     markedChange: null,
     changeReveal: null,
     focusRequest: null,
