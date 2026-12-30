@@ -3,6 +3,7 @@ import { CompositionError } from '../composition';
 import { sameJson } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { type StudioProject, serializeProject } from '../project';
+import { isPlainObject } from '../project-format/fields';
 import { checkSocialLayouts } from '../project-format/social-references';
 import { pointNoteReminder } from '../sequence';
 import { isSupported } from '../spec-kind';
@@ -65,6 +66,27 @@ function ranProject(
   return 'format' in ran ? { project: ran } : ran;
 }
 
+/**
+ * `value` without keys set to undefined, at any depth, or the same object when it has none. Saving
+ * drops those keys, and OpenChart refuses to add a note to a list that is set to undefined, so a
+ * chart must not hold one until it is reopened. Rows and map boundaries are left alone.
+ */
+function withoutUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    const items = value.map(withoutUndefined);
+    return items.every((item, i) => item === value[i]) ? value : (items as T);
+  }
+  if (!isPlainObject(value)) return value;
+  let changed = false;
+  const kept: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    const next = key === 'data' || key === 'geo' ? item : withoutUndefined(item);
+    changed ||= next !== item || next === undefined;
+    if (next !== undefined) kept[key] = next;
+  }
+  return changed ? (kept as T) : value;
+}
+
 function validationFailure(project: StudioProject, before: StudioProject): OperationFailure | null {
   try {
     serializeProject(project);
@@ -118,6 +140,8 @@ export function applyOperation(
   try {
     const parsed = operation.parse(input);
     let ran = ranProject(operation.run(project, parsed, context));
+    const spec = withoutUndefined(ran.project.spec);
+    if (spec !== ran.project.spec) ran = { ...ran, project: { ...ran.project, spec } };
     checkSavedFilters(ran.project);
     checkSocialChange(name, project, ran.project);
     if (
