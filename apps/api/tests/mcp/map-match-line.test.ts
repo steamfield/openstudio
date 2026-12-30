@@ -67,7 +67,7 @@ test('the match line counts places left off the map and names every unmatched pl
     await client.callTool({ name: 'check_chart', arguments: { id: 'chart-1' } }),
   );
   expect(report.split('\n\n').at(-1)).toBe(
-    '15 source rows. 8 of 14 names matched. 7 regions with values.\n6 not matched (“Atlantis”, “Lemuria”, “Mu”, “Avalon”, “Hyperborea”, “Shangri-La”); 1 left off the map. Fix them with map.assignRegion, or leave them off with map.ignorePlace.',
+    "15 source rows. 8 of 14 names matched. 7 regions with values.\n6 not matched (“Atlantis”, “Lemuria”, “Mu”, “Avalon”, “Hyperborea”, “Shangri-La”); 1 left off the map. Fix them with map.assignRegion, or leave them off with map.ignorePlace.\n7 of 14 places are drawn. Puerto Rico isn't on this map.",
   );
 });
 

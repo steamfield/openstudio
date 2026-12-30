@@ -1,5 +1,6 @@
 /** Exercises member mutations and one-time invite/reset links against the accounts server. */
 import { expect, test } from 'vitest';
+import { saveChart, savePublished } from '../library/publication/publication.test-support';
 import { accountsServer } from '../test/local-server';
 import { network } from '../test/network/browser';
 import { answerWith, forwardToServer, localRoute, STUDIO_V1 } from '../test/network/studio-server';
@@ -188,7 +189,27 @@ test('a confirmed reset names Bea and produces a link that works exactly once', 
 
 test('removing Bea refreshes the singular count and prevents her from signing in', async () => {
   const server = await accountsServer();
-  const studio = await renderStudio({ hash: '#/admin/members' });
+  const author = server.as(server.accounts.member.email);
+  await saveChart(author, 'draft', 'Draft');
+  await saveChart(author, 'filed', 'Filed');
+  await savePublished(author, 'live', 'Live');
+  const project = await author.request('/projects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Budget' }),
+  });
+  const projectId = (project.body as { id: string }).id;
+  expect(
+    (
+      await author.request('/charts/filed/project', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId }),
+      })
+    ).status,
+  ).toBe(204);
+  const link = (await author.request('/charts/live/publish')).body as { url: string };
+  const studio = await renderStudio({ hash: '#/admin/members', empty: true });
   await studio.getByRole('button', { name: 'More for Bea' }).click();
   await studio.getByRole('menuitem', { name: 'Remove Bea', exact: true }).click();
   const dialog = studio.getByRole('dialog', { name: 'Remove Bea?', exact: true });
@@ -210,6 +231,24 @@ test('removing Bea refreshes the singular count and prevents her from signing in
     .element(studio.getByText("1 member. Admins see this page; members don't.", { exact: true }))
     .toBeVisible();
   await expect(server.signIn('bea@example.org')).rejects.toThrow('Sign-in returned 401');
+  const { charts } = await server.listCharts();
+  expect(charts.map(({ id, title, projectId }) => [id, title, projectId]).sort()).toEqual([
+    ['draft', 'Draft', undefined],
+    ['filed', 'Filed', projectId],
+    ['live', 'Live', undefined],
+  ]);
+  const published = await server.request('/charts/live/publish');
+  expect(await published.json()).toMatchObject({ url: link.url, published: true });
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const list = studio.getByRole('list', { name: 'Charts', exact: true });
+  for (const title of ['Draft', 'Filed', 'Live'])
+    await expect.element(list.getByRole('link', { name: title, exact: true })).toBeVisible();
+  await studio.getByRole('link', { name: /^Budget/ }).click();
+  await expect.element(studio.getByRole('heading', { name: 'Budget', exact: true })).toBeVisible();
+  await list.getByRole('link', { name: 'Filed', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Filed, document menu', exact: true }))
+    .toBeVisible();
 });
 
 test.each(['sent', 'failed'])(

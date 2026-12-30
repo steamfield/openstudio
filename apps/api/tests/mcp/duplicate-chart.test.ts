@@ -7,13 +7,14 @@ import type { ChartEvent } from '@openstudio/library/events';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createFileStore, type FileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
-import { writeResult } from '../../src/mcp/results';
+import { textResult, writeResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
 import { textOf } from '../helpers/mcp-results';
 import { tempFolder } from '../helpers/temp-folder';
 import { clean } from './change-tools.test-support';
 import { branchAssignment, PRIVATE_TEXT, sourceLines } from './duplicate-chart.test-support';
 import { attachedChoropleth, cleanups, STATES_CSV, stored, workspace } from './map.test-support';
+import { estimate, starterWarning } from './receipt.test-support';
 
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
@@ -62,13 +63,35 @@ test.each(['modern', 'legacy'] as const)(
         name: 'duplicate_chart',
         arguments: { id: 'source', revision: 1, image: false },
       });
+      const view = (ticks: string, position: string) =>
+        [
+          'title: "What does your data show?"; 1 line',
+          `x axis: ${ticks}`,
+          'y axis: "Central", "Valley", "Lake"',
+          'Series "Central" #1c5d87: 1 marks; labels 1 drawn, 0 hidden',
+          'Series "Valley" #d4d4d8: 1 marks; labels 1 drawn, 0 hidden',
+          'Series "Lake" #d4d4d8: 1 marks; labels 1 drawn, 0 hidden',
+          'Legend: none',
+          `Annotation 0: "2,000 ahead"; ${position}, 72 x 17 px`,
+          starterWarning,
+        ].join('\n');
       expect(clean(result)).toEqual(
-        await writeResult(context, {
-          id: 'copy-1',
-          revision: 1,
-          labels: sourceLines('source', 1),
-          project,
-        }),
+        textResult(
+          'Duplicated chart source at revision 1. The source was not changed, and later edits to it are not in the copy.',
+          'Source chart: source',
+          'Source revision: 1',
+          'Source editor: http://127.0.0.1/#/chart/source',
+          'Chart: copy-1',
+          'Revision: 1',
+          'Editor: http://127.0.0.1/#/chart/copy-1',
+          'File: /tmp/example/charts/copy-1.studio.json',
+          estimate +
+            '\nBar chart showing What does your data show? with 3 series (Central, Valley, Lake) (3 data points)',
+          `chart (768 x 480 px)\n${view('"0", "2k", "4k", "6k", "8k"', 'x 648, y 192')}`,
+          'phone (320 x 400 px)\n' +
+            view('"0", "5k"', 'x 226, y 220') +
+            '\nCheck warning note.overlap: The note “2,000 ahead” covers a mark. Move the note or shorten it.; path /annotations/0',
+        ),
       );
       expect(PRIVATE_TEXT.filter((text) => textOf(result).includes(text))).toEqual([]);
       expect(await store.get('source')).toEqual(before);
@@ -139,8 +162,6 @@ test('an exact copy announces the new chart with no agent change and an alternat
   const { client, context, store, events } = await fileWorkspace();
   await saveChart(context, 'source', branchAssignment(), { expectedRevision: null });
   const rename = { name: 'document.rename', input: { title: 'Central leads' } } as const;
-  const label = applyOperation(branchAssignment(), rename, context);
-  if (!label.ok) throw new Error(label.message);
   events.length = 0;
   for (const operations of [undefined, [rename]])
     await client.callTool({
@@ -154,7 +175,9 @@ test('an exact copy announces the new chart with no agent change and an alternat
       revision: 1,
       change: {
         by: 'test',
-        changes: [{ operation: 'document.rename', label: label.label, ref: 'chrome:title' }],
+        changes: [
+          { operation: 'document.rename', label: 'Rename to “Central leads”', ref: 'chrome:title' },
+        ],
       },
     },
   ]);

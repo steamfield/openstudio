@@ -78,6 +78,10 @@ describe('project lifecycle', () => {
     ]);
     const restored = await app.request(`${root}/projects/restore`, send('POST', { receipt }));
     expect([restored.status, await restored.json()]).toEqual([200, project]);
+    // The caller files charts separately so Undo can respect intervening moves.
+    expect(await store.getMeta(meta.id)).toEqual(meta);
+    await app.request(`${root}/charts/${meta.id}/project`, send('PUT', { projectId: project.id }));
+    expect(await store.getMeta(meta.id)).toEqual({ ...meta, projectId: project.id });
     expect(await (await app.request(`${root}/projects`)).json()).toEqual({ projects: [project] });
     await refusal(
       await app.request(`${root}/projects/restore`, send('POST', { receipt })),

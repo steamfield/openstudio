@@ -11,6 +11,7 @@ import { requireCurrentRows } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { NewerProjectError } from '@openstudio/core/project-format/version';
+import { brokenSteps } from '@openstudio/core/recipe/broken';
 import { sequenceWithheld } from '@openstudio/core/sequence';
 import { type LibraryProject, ProjectError } from '@openstudio/library/projects';
 import { readLiveChart, readPersonParts, resolveChartId } from './chart-target';
@@ -153,14 +154,19 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
     }
     const personLine = personPartsLine(await readPersonParts(context, target));
     const built = buildAssistantContext(project, { sendRows: true });
-    if (built.preparationProblem)
+    if (built.preparationProblem) {
+      const [broken] = brokenSteps(project.source, project.recipe);
       return textResult(
         built.preparationProblem,
+        broken
+          ? `Broken step: ${JSON.stringify({ id: broken.step.id, kind: broken.step.kind })}`
+          : '',
         personLine,
         `Chart: ${target}`,
         `Revision: ${revision}`,
         chartLinkLine(context.origin, target),
       );
+    }
     const check = annual ? checkAnnual(project.spec, withheldColumns(project).rows) : undefined;
     if (check?.gaps.length) built.annualGaps = check.gaps;
     return textResult(

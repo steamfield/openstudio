@@ -266,6 +266,8 @@ it('redacts each hidden dependency when dropping columns breaks a recipe and a r
   };
   const input = { imported: importDelimited('Year,Rate\n2026,25', counter()), mapping: {} };
   const notices = [
+    'Region was not in the new data and was removed.',
+    'Note was not in the new data and was removed.',
     'A withheld column will leave the published selection.',
     'Filter (north) needs a withheld column.',
   ];

@@ -305,10 +305,15 @@ test.each([false, true])(
       await store.put(chartFixture('source'));
       await store.projects.move('source', group.id);
       if (archived) await store.projects.update(group.id, { archived });
-      await client.callTool({
+      const receipt = await client.callTool({
         name: 'duplicate_chart',
         arguments: { id: 'source', revision: 1, image: false },
       });
+      expect(textOf(receipt).split('\n\n')[4]).toBe(
+        archived
+          ? 'The copy is unfiled because project "Budget" is archived.'
+          : 'Filed in project "Budget".',
+      );
       expect((await store.list()).map((c) => [c.id, c.projectId]).sort()).toEqual([
         ['copy-1', archived ? undefined : group.id],
         ['source', group.id],

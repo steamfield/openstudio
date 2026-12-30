@@ -50,20 +50,24 @@ export function useUsage(api: AccountsApi, saved: number) {
       revision.current = null;
     };
   }, [api, saved]);
-  const reload = useCallback(async () => {
-    const request = revision.current;
-    try {
-      const current = await api.workspaceUsage();
-      if (revision.current === request) setData((value) => value && { ...value, current });
-    } catch (cause) {
-      if (revision.current !== request) return;
-      setData(null);
-      setError(adminFailure(cause));
-    }
-  }, [api]);
+  const reload = useCallback(
+    async (savedLimit = true) => {
+      const request = revision.current;
+      try {
+        const current = await api.workspaceUsage();
+        if (revision.current === request) setData((value) => value && { ...value, current });
+      } catch (cause) {
+        if (revision.current !== request) return;
+        setData(null);
+        const failure = adminFailure(cause);
+        setError(savedLimit ? 'Weekly limit saved. The page could not refresh usage.' : failure);
+      }
+    },
+    [api],
+  );
   const failure = async (cause: unknown) => {
     setError(adminFailure(cause));
-    if (cause instanceof AccountError && cause.code === 'not_found') await reload();
+    if (cause instanceof AccountError && cause.code === 'not_found') await reload(false);
   };
   return { data, error, forbidden, reload, failure, clearError: () => setError(null) };
 }

@@ -14,12 +14,12 @@ test('an excessive weekly limit shows the server refusal under the field and cle
   await studio.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect
     .poll(() => studio.getByRole('alert').element().textContent)
-    .toBe('Enter a weekly limit in dollars, such as 25.');
+    .toBe('Enter a weekly limit between $0 and $1,000,000.');
   await expect.element(limit).toHaveAttribute('aria-invalid', 'true');
   await expect
     .element(limit)
     .toHaveAccessibleDescription(
-      'USD a week, the default for every member. Resets Monday 00:00 UTC Enter a weekly limit in dollars, such as 25.',
+      'USD a week, the default for every member. Resets Monday 00:00 UTC Enter a weekly limit between $0 and $1,000,000.',
     );
   await expect.element(limit).toHaveValue('1000000.01');
   await expect.element(studio.getByText('Unsaved changes', { exact: true })).toBeVisible();

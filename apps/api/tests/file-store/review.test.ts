@@ -157,7 +157,17 @@ for (const boundary of ['lstat', 'readFile'] as const) {
     if (boundary === 'readFile') await fs.utimes(chart(folder), new Date(0), new Date(0));
     expect(await store.list()).toEqual([]);
     expect(await store.get('chart-1')).toBeNull();
-    expect(await readIndex(folder)).toEqual({ seeded: false, charts: {} });
+    expect(await readIndex(folder)).toEqual({
+      seeded: false,
+      charts: {},
+      missing: {
+        'chart-1': {
+          createdAt: 1000,
+          revision: 2,
+          sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+        },
+      },
+    });
   });
 }
 
@@ -174,7 +184,13 @@ test('get returns null when a file disappears after metadata refresh', async () 
     },
   });
   expect(await store.get('chart-1')).toBeNull();
-  expect(await readIndex(folder)).toEqual({ seeded: false, charts: {} });
+  expect(await readIndex(folder)).toEqual({
+    seeded: false,
+    charts: {},
+    missing: {
+      'chart-1': { createdAt: 1000, revision: 2, sha256: expect.stringMatching(/^[a-f0-9]{64}$/) },
+    },
+  });
 });
 
 for (const operation of ['delete', 'restore'] as const) {
@@ -409,14 +425,18 @@ test('a checkout with different capitalization cannot inherit or purge the missi
   const folder = await temp();
   const store = await open(folder);
   await store.put(chartFixture('chart'), { origin: { by: 'Agent', changes: [] } });
+  const conversation = { sendRows: true, transcript: { entries: [] } };
+  await store.putAssistant('chart', conversation);
   await fs.unlink(chart(folder, 'chart'));
   expect(await store.get('chart')).toBeNull();
   await fs.writeFile(chart(folder, 'Chart'), pretty('Different chart', 'Chart'));
   expect(await store.personParts('Chart')).toEqual({ status: 'none' });
+  expect(await store.getAssistant('Chart')).toBeNull();
   await store.delete('Chart', 1000);
   expect(await store.purge(2000)).toBe(1);
   await fs.writeFile(chart(folder, 'chart'), pretty('Revenue', 'chart'));
   expect(await store.personParts('chart')).toEqual({ status: 'known', parts: [] });
+  expect(await store.getAssistant('chart')).toEqual(conversation);
 });
 
 test('purge ages shadowed trash by its mtime, honors keep and retains the live chart after refused restore', async () => {
@@ -460,7 +480,13 @@ test('the seed callback runs once only for a first empty folder and the store pe
   const second = await open(folder, { seed });
   expect(await second.list()).toEqual([]);
   expect(await fs.readdir(join(folder, 'charts'))).toEqual([]);
-  expect(await readIndex(folder)).toEqual({ seeded: true, charts: {} });
+  expect(await readIndex(folder)).toEqual({
+    seeded: true,
+    charts: {},
+    missing: {
+      'chart-1': { createdAt: 1000, revision: 2, sha256: expect.stringMatching(/^[a-f0-9]{64}$/) },
+    },
+  });
 });
 
 for (const state of ['corrupt empty', 'missing populated'] as const) {

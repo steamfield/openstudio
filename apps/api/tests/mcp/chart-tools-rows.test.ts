@@ -232,7 +232,7 @@ test('a row heading with whitespace before a brace remains tabular data', async 
         labels: ['Created Table "What does your data show?"'],
         notes: [
           'Theme: "Clarity" (id "clarity"). Switch themes in the editor only. For example, choose Visualize > Layout > Broadsheet.',
-          'No chart type fits these columns, so it stays a table. Name a type from list_chart_types to try it.',
+          'Studio could not suggest a chart, so this stays a table. Name a type from list_chart_types to try it.',
           'No visible editor tab. Bring the chart forward or use list_charts and supply its ID.',
         ],
         project: expected,

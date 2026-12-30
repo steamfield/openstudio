@@ -1,5 +1,5 @@
 /** Verifies limit edge cases and partial or refused admin requests with the real server. */
-import { http, passthrough } from 'msw';
+import { HttpResponse, http, passthrough } from 'msw';
 import { expect, onTestFinished, test } from 'vitest';
 import { accountsServer } from '../../../test/local-server';
 import { network } from '../../../test/network/browser';
@@ -195,11 +195,11 @@ test('a weeklyUsd refusal stays under the input and a signed-out save can recove
   await expect.element(field).toHaveAttribute('aria-invalid', 'true');
   await expect
     .element(table.getByRole('alert'))
-    .toHaveTextContent('Enter a weekly limit in dollars, such as 25.');
+    .toHaveTextContent('Use at most two decimal places for cents, such as 25.50.');
   await expect
     .element(field)
     .toHaveAccessibleDescription(
-      'Clear the field for no limit. Use default puts Bea back on the $0.50 default. Enter a weekly limit in dollars, such as 25.',
+      'Clear the field for no limit. Use default puts Bea back on the $0.50 default. Use at most two decimal places for cents, such as 25.50.',
     );
   refuseValue = false;
   await server.signOut(server.accounts.admin.email);
@@ -252,4 +252,25 @@ test('a zero limit with no spend is still an exhausted 100 percent budget', asyn
       { name: '100% of weekly limit', value: '100', max: '100' },
       { name: '100% of weekly limit', value: '100', max: '100' },
     ]);
+});
+
+test('a saved member limit is acknowledged when the usage refresh fails', async () => {
+  const { server, memberId } = await workspace();
+  const studio = await renderStudio({ hash: '#/admin/assistant' });
+  const usage = studio.getByRole('region', { name: 'Usage' });
+  await usage
+    .getByRole('row', { name: /^Bea / })
+    .getByRole('button', { name: 'Set limit' })
+    .click();
+  await usage.getByRole('textbox', { name: "Bea's weekly limit, US dollars" }).fill('25');
+  network.use(
+    http.get(`${STUDIO_V1}/admin/assistant/usage`, () => HttpResponse.error(), { once: true }),
+  );
+  await usage.getByRole('button', { name: 'Save limit' }).click();
+  await expect
+    .element(usage.getByRole('alert'))
+    .toHaveTextContent('Weekly limit saved. The page could not refresh usage.');
+  expect((await (await server.request('/admin/assistant')).json()).limits).toEqual([
+    { memberId, weeklyUsd: 25 },
+  ]);
 });

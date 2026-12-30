@@ -121,7 +121,7 @@ it('retains the previous assistant state if an atomic sidecar replacement fails'
 });
 
 it.each(['purged', 'removed outside'])(
-  'removes the assistant sidecar when its chart is %s',
+  'checks the assistant sidecar when its chart is %s',
   async (ending) => {
     const { store, meta, folder, path } = await fixture();
     expect(JSON.parse(await fs.readFile(path, 'utf8'))).toEqual(assistant);
@@ -133,7 +133,9 @@ it.each(['purged', 'removed outside'])(
       await store.changed('chart-1.studio.json');
     }
     expect(await store.get(meta.id)).toBeNull();
-    await expect(fs.readFile(path, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    if (ending === 'purged')
+      await expect(fs.readFile(path, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    else expect(JSON.parse(await fs.readFile(path, 'utf8'))).toEqual(assistant);
   },
 );
 

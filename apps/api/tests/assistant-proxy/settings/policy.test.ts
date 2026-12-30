@@ -55,9 +55,13 @@ test('policy stores all settings, whole cents and null, and allows enabling with
   ).toEqual([]);
 });
 
-test.each([25.555, -1, 1_000_001])(
+test.each([
+  [25.555, 'Use at most two decimal places for cents, such as 25.50.'],
+  [-1, 'Enter a weekly limit between $0 and $1,000,000.'],
+  [1_000_001, 'Enter a weekly limit between $0 and $1,000,000.'],
+] as const)(
   'invalid default weekly limit %s leaves every setting untouched',
-  async (defaultWeeklyLimitUsd) => {
+  async (defaultWeeklyLimitUsd, message) => {
     await invalid(
       await f.request('/admin/assistant', 'PUT', {
         ...POLICY,
@@ -65,7 +69,7 @@ test.each([25.555, -1, 1_000_001])(
         defaultWeeklyLimitUsd,
       }),
       'defaultWeeklyLimitUsd',
-      'Enter a weekly limit in dollars, such as 25.',
+      message,
     );
     await success(await f.request('/admin/assistant'), DEFAULTS);
   },

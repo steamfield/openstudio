@@ -12,6 +12,7 @@ import { saveChart } from '../../src/mcp/chart-target';
 import { textResult } from '../../src/mcp/results';
 import { mcpClient } from '../helpers/mcp-client';
 import { clean, textOf } from '../helpers/mcp-results';
+import { revenueReport } from './receipt.test-support';
 import { render } from './render.test-support';
 
 test.each(['modern', 'legacy'] as const)('%s checks the complete revenue report', async (era) => {
@@ -19,7 +20,11 @@ test.each(['modern', 'legacy'] as const)('%s checks the complete revenue report'
   try {
     const project = fixture('revenue');
     await saveChart(context, 'revenue', project, { expectedRevision: null });
-    const report = formatReport(renderReport(project, reportSizes(project)));
+    const report = revenueReport(
+      'Amazon pulls away from its peers',
+      'Revenue · $ billions',
+      '2 lines',
+    );
     expect(
       clean(await client.callTool({ name: 'check_chart', arguments: { id: 'revenue' } })),
     ).toEqual(textResult('Chart: revenue', 'Revision: 1', report));
@@ -68,14 +73,8 @@ test('compute_rows refuses an invalid field', async () => {
   try {
     const project = fixture('revenue');
     await saveChart(context, 'revenue', project, { expectedRevision: null });
-    let message = '';
-    try {
-      computeRows(project, { transforms: [], columns: ['missing'] }, { sendRows: true });
-    } catch (error) {
-      if (!(error instanceof Error)) throw error;
-      message = error.message;
-    }
-    if (!message) throw new Error('Expected missing field refusal');
+    const message =
+      '“columns[0]” names unknown column “missing”. Available columns: year, revenue, company.';
     const result = await client.callTool({
       name: 'compute_rows',
       arguments: { id: 'revenue', transforms: [], columns: ['missing'] },
@@ -108,24 +107,28 @@ test.each(['modern', 'legacy'] as const)('%s lists the full entries of one area'
 });
 
 test('compute_rows names the invalid transform operand', async () => {
-  const { parseComputeInput } = await import('@openstudio/core/assistant/compute');
   const { client, context } = await mcpClient({ era: 'modern' });
   try {
     await saveChart(context, 'revenue', fixture('revenue'), { expectedRevision: null });
     const input = { transforms: [{ calculate: { op: '+', field: 'revenue' }, as: 'extra' }] };
-    let message = '';
-    try {
-      parseComputeInput(input);
-    } catch (error) {
-      if (!(error instanceof Error)) throw error;
-      message = error.message;
-    }
-    if (!message) throw new Error('Expected invalid transform');
+    const message =
+      '“transforms[0].calculate” uses + and needs one of field2 or value; it has neither. Add field2 for another column or value for a number.';
     const result = await client.callTool({
       name: 'compute_rows',
       arguments: { id: 'revenue', ...input },
     });
     expect(clean(result)).toEqual({ ...textResult(message), isError: true });
+    const corrected = await client.callTool({
+      name: 'compute_rows',
+      arguments: {
+        id: 'revenue',
+        transforms: [{ calculate: { op: '+', field: 'revenue', value: 1 }, as: 'extra' }],
+        columns: ['extra'],
+        limit: 1,
+      },
+    });
+    expect(corrected.isError).toBeUndefined();
+    expect(JSON.parse(textOf(corrected)).rows).toEqual([{ extra: 281 }]);
   } finally {
     await client.close();
   }
@@ -300,7 +303,7 @@ test.each([
   }
 });
 
-test('a write to a broken draft keeps the receipt and a fresh read gives only the diagnosis', async () => {
+test('a write to a broken draft keeps the receipt and a fresh read identifies the step to repair without rows', async () => {
   const { client, context } = await mcpClient({ era: 'legacy', render });
   try {
     const id = 'western';
@@ -316,9 +319,39 @@ test('a write to a broken draft keeps the receipt and a fresh read gives only th
         oldRows,
       ),
     );
-    expect(clean(await client.callTool({ name: 'read_chart', arguments: { id } }))).toEqual(
-      textResult(oldRows, ...receipt),
+    const read = await client.callTool({ name: 'read_chart', arguments: { id } });
+    expect(clean(read)).toEqual(
+      textResult(oldRows, 'Broken step: {"id":"west","kind":"filter"}', ...receipt),
     );
+    const [, step, chart, revision] = textOf(read).split('\n\n');
+    const target = chart.slice('Chart: '.length);
+    const { id: stepId } = JSON.parse(step.slice('Broken step: '.length));
+    const repair = await client.callTool({
+      name: 'change_chart',
+      arguments: {
+        id: target,
+        revision: Number(revision.slice('Revision: '.length)),
+        image: false,
+        operations: [{ name: 'recipe.removeStep', input: { id: stepId } }],
+      },
+    });
+    expect(repair.isError).toBeUndefined();
+    expect(textOf(repair).split('\n\n').slice(0, 3)).toEqual([
+      'Remove the step “Filtered: Region = West”',
+      'Chart: western',
+      'Revision: 3',
+    ]);
+    const computed = await client.callTool({
+      name: 'compute_rows',
+      arguments: { id: target, ...total },
+    });
+    expect(JSON.parse(textOf(computed))).toEqual({
+      columns: ['total'],
+      rows: [{ total: 24 }],
+      totalRows: 1,
+      truncated: false,
+      sources: { total: 'value' },
+    });
   } finally {
     await client.close();
   }
