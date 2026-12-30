@@ -39,10 +39,8 @@ function chromeText(spec: SupportedSpec, key: ChromeKey): string {
 }
 
 function SourceLinkField({ value }: { value: string }) {
-  const { applyInDialog, state } = useEditor();
-  const project = state.history.present;
-  const [error, setError] = useState<{ project: typeof project; message: string } | null>(null);
-  const message = error?.project === project ? error.message : undefined;
+  const { applyInDialog } = useEditor();
+  const [message, setError] = useState<string>();
   return (
     <Field
       label="Source link"
@@ -56,11 +54,11 @@ function SourceLinkField({ value }: { value: string }) {
         error={message}
         onCommit={(draft) => {
           if (draft === value) {
-            setError(null);
+            setError(undefined);
             return;
           }
           const outcome = applyInDialog({ name: 'text.setSourceLink', input: { href: draft } });
-          setError(outcome.ok ? null : { project, message: outcome.message });
+          setError(outcome.ok ? undefined : outcome.message);
         }}
       />
     </Field>

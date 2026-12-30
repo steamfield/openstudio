@@ -377,7 +377,7 @@ describe('axis drafts recover from invalid input', () => {
       .toHaveValue('500');
   });
 
-  test('changing the project resets a refused date draft with its error', async () => {
+  test('changing the grid keeps a refused date draft with its error', async () => {
     const studio = await renderStudio();
     const before = await readChartDocument(studio);
     await select(studio, /Date labels/, 'Custom format');
@@ -391,8 +391,10 @@ describe('axis drafts recover from invalid input', () => {
       .getByText('Off', { exact: true })
       .click();
     await expectUndo(studio, 'Hide gridlines on the horizontal axis');
-    await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
-    await expect.element(format).toHaveValue('%Y');
+    await expect.element(format).toHaveValue('%K%%');
+    await expect
+      .element(studio.getByRole('alert'))
+      .toHaveTextContent('“%K%%” is not a date format, such as %b %Y.');
     expect(await readChartDocument(studio)).toEqual({
       ...before,
       encoding: {
@@ -434,13 +436,22 @@ describe('axis drafts recover from invalid input', () => {
     });
   });
 
-  test('a project change clears a refused range draft and its section summary', async () => {
+  test('a refused range draft survives a title edit until Undo changes the range', async () => {
     const studio = await renderStudio();
     await typeNumber(studio, 'Range maximum', '500');
     await typeNumber(studio, 'Range minimum', '700');
     await expect
       .element(studio.getByRole('button', { name: 'Vertical axis Not applied', exact: true }))
       .toBeVisible();
+    await studio.getByRole('textbox', { name: 'Y axis title', exact: true }).fill('Sales');
+    await studio.userEvent.tab();
+    await expectUndo(studio, 'Set the vertical axis title to “Sales”');
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Range minimum', exact: true }))
+      .toHaveValue('700');
+    await expect.element(studio.getByRole('alert')).toBeVisible();
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expectUndo(studio, 'End the vertical axis at 500');
     await studio.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
     await expect

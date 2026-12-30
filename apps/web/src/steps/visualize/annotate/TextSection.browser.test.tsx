@@ -83,7 +83,7 @@ test('table alt text has no generated placeholder and does not add chart advice 
 
 /** Undo removes the source hyperlink without changing its name. */
 describe('source hyperlink undo and refusal', () => {
-  test('a project change resets a rejected source link together with its error', async () => {
+  test('a byline edit preserves a rejected source link together with its error', async () => {
     const studio = await renderStudio({ hash: '#/visualize/annotate' });
     const before = await readChartDocument(studio);
     const link = studio.getByRole('textbox', { name: 'Source link', exact: true });
@@ -94,7 +94,13 @@ describe('source hyperlink undo and refusal', () => {
       .toHaveTextContent('Enter a link that starts with http:// or https://.');
     await studio.getByRole('textbox', { name: 'Byline', exact: true }).fill('Graphics desk');
     await studio.userEvent.tab();
-    await expect.element(link).toHaveValue('');
+    await expect.element(link).toHaveValue('ftp://x');
+    await expect
+      .element(studio.getByRole('alert'))
+      .toHaveTextContent('Enter a link that starts with http:// or https://.');
+    await expect.element(link).toHaveAttribute('aria-invalid', 'true');
+    await link.fill('');
+    await studio.userEvent.tab();
     await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
     await expect.element(link).not.toHaveAttribute('aria-invalid', 'true');
     await expectUndo(studio, 'Set the byline to “Graphics desk”');
