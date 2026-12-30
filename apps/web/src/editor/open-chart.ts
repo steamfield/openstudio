@@ -116,6 +116,17 @@ export function useOpenChart(
         unavailableReason,
         assistant: opened.assistant ?? null,
       });
+      if (history.state?.newFromJson) {
+        const { newFromJson: _new, ...state } = history.state;
+        history.replaceState(state, '');
+        if (!unavailableReason)
+          dispatch({
+            type: 'noticeShown',
+            tone: 'info',
+            message:
+              'The changed rows opened in a new chart. Your original chart is in All charts.',
+          });
+      }
       applyChoice(
         chartId,
         {
