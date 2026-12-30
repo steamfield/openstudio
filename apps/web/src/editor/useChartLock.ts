@@ -18,6 +18,8 @@ export interface ChartLockHandle {
 export interface ChartLockOptions {
   /** Saves pending local edits before another tab steals ownership; a no-op before the chart opens. */
   flush(): Promise<boolean>;
+  /** Checks for edits that cannot be replaced by an automatic reload. */
+  needsRecovery(): boolean;
   /** Re-opens the chart from storage after gaining ownership. */
   reload(): Promise<void>;
   /** Stops the pending autosave when ownership is lost and reports whether edits were left unsaved. */
@@ -98,7 +100,7 @@ export function useChartLock(
             dispatch({ type: 'saveFailed', kind: 'failed', message: DROPPED_EDIT_MESSAGE });
         });
         claim.onGained(() => {
-          if (!active) return;
+          if (!active || latestOptions.current.needsRecovery()) return;
           void promoteFromStorage();
         });
         dispatch({ type: claim.role === 'owner' ? 'chartLockGained' : 'chartLockLost' });

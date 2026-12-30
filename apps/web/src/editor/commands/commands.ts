@@ -81,6 +81,7 @@ export interface CommandDeps {
     reload(): Promise<void>;
     save(overwrite?: boolean): Promise<boolean>;
     flush(): Promise<boolean>;
+    downloaded?(project: StudioProject): void;
   };
 }
 
@@ -245,6 +246,7 @@ function downloadProject(deps: CommandDeps): void {
   try {
     const project = present(deps);
     saveFile(serializeProject(project), projectFileName(chartTitle(project.spec)));
+    deps.chart?.downloaded?.(project);
   } catch (error) {
     const refused = error instanceof ProjectFormatError || error instanceof ImportRefusedError;
     if (!refused) console.error('Project download failed.', error);

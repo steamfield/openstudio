@@ -365,8 +365,8 @@ function useLeaveSave(
   // unmount this guard lasts until the cleanup below starts guarding the final write.
   useEffect(() => {
     if (!session) return;
-    return guardUnload(() => latestState.current.access === 'owner' && hasUnsavedEdits());
-  }, [session, latestState, hasUnsavedEdits]);
+    return guardUnload(hasUnsavedEdits);
+  }, [session, hasUnsavedEdits]);
   useEffect(() => {
     if (!session) return;
     return installLeaveGuard((proceed) => {
@@ -383,8 +383,7 @@ function useLeaveSave(
     return () => {
       const next = parseAppRoute(location.hash);
       if (next.name === 'chart' && next.id === session.id) return;
-      // A viewer's dropped edits were reported when the lock was lost.
-      if (latestState.current.access !== 'owner' || !hasUnsavedEdits()) return;
+      if (!hasUnsavedEdits()) return;
       const project = latestState.current.history.present;
       const stopGuarding = guardUnload(() => true);
       // A failed write's notice guards its own file before this guard stops.
@@ -403,6 +402,10 @@ export interface AutosaveHandle {
   save(overwrite?: boolean): Promise<boolean>;
   /** Saves any unsaved edit now; resolves true when nothing is left unsaved. */
   flush(): Promise<boolean>;
+  /** Whether leaving or reloading would lose an edit. */
+  needsRecovery(): boolean;
+  /** Records a successful project download while locked out of saving. */
+  downloaded(project: StudioProject): void;
   /** Stops autosave when the lock is lost and reports whether edits were left unsaved. */
   stop(): boolean;
   /** The save still being written, if any. */
@@ -420,7 +423,22 @@ export function useAutosave(
 ): AutosaveHandle {
   const { write, hasUnsavedEdits, pendingWrite } = useChartSave(session, latestState, dispatch);
   useKeptCellText(latestState);
-  useLeaveSave(session, latestState, write, hasUnsavedEdits);
+  // A download protects the viewer's copy without marking the store up to date.
+  const copy = useRef<StudioProject | null>(null);
+  const downloaded = useCallback(
+    (project: StudioProject) => {
+      if (latestState.current.access === 'viewer') copy.current = project;
+    },
+    [latestState],
+  );
+  const needsRecovery = useCallback(
+    () =>
+      hasUnsavedEdits() &&
+      (latestState.current.access === 'owner' ||
+        copy.current !== latestState.current.history.present),
+    [hasUnsavedEdits, latestState],
+  );
+  useLeaveSave(session, latestState, write, needsRecovery);
   const waiting = useRef<ChartSession | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancel = useCallback(() => {
@@ -483,5 +501,5 @@ export function useAutosave(
     cancel();
     return hasUnsavedEdits();
   }, [cancel, hasUnsavedEdits]);
-  return { save, flush, stop, pendingWrite };
+  return { save, flush, stop, pendingWrite, needsRecovery, downloaded };
 }

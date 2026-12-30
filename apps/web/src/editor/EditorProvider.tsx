@@ -138,6 +138,8 @@ export interface EditorApi extends EditorCommands {
   previewRef: RefObject<PreviewHandle | null>;
   /** The editor's command dependencies for surfaces that run operations directly. */
   commandDeps: CommandDeps;
+  /** Whether reloading would lose the only copy of an edit. */
+  needsRecovery(): boolean;
   /** Flushes the owning tab if possible, steals the edit lock and reloads the chart. */
   takeOver(): Promise<void>;
   /** The chart's publication on an accounts server, with Publish and Unpublish. */
@@ -284,7 +286,7 @@ export function EditorProvider({
     storeLocation,
     latestState,
   );
-  const { save, flush, stop, pendingWrite } = useAutosave(
+  const { save, flush, stop, pendingWrite, needsRecovery, downloaded } = useAutosave(
     state.history.present,
     state.assistant,
     session,
@@ -296,6 +298,7 @@ export function EditorProvider({
     flush,
     reload,
     stopAutosave: stop,
+    needsRecovery,
     pendingWrite,
   });
   useUndoKeys(latestState, dispatch);
@@ -355,6 +358,7 @@ export function EditorProvider({
               '',
             );
         },
+        downloaded,
         openLibrary,
         reload,
         save,
@@ -373,6 +377,7 @@ export function EditorProvider({
       save,
       flush,
       chartExports,
+      downloaded,
       dispatch,
     ],
   );
@@ -398,6 +403,7 @@ export function EditorProvider({
     reviewRecipeRef,
     commandDeps,
     takeOver,
+    needsRecovery,
     publishing,
   };
   useOpeningStep(!session);
