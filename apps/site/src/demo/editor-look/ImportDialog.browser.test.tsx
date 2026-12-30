@@ -41,7 +41,7 @@ it('matches replacement columns with the editor’s trigger names and submits al
   await expect
     .element(view.getByRole('heading', { name: 'Start with your data', exact: true }))
     .toHaveStyle('font-size: 20px; line-height: 26px');
-  const submit = view.getByRole('button', { name: 'Preview your data' });
+  const submit = view.getByRole('button', { name: 'Create new chart' });
   await expect.element(submit).toBeDisabled();
   const text = 'Month,Rides\n2024-01,50';
   await view.getByRole('textbox', { name: 'Or paste data' }).fill(text);

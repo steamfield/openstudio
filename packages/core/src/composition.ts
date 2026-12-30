@@ -52,6 +52,7 @@ export class RepeatedObservationsError extends CompositionError {
     readonly count: number,
     readonly groupby: readonly string[],
     readonly field: string,
+    readonly blankRows = 0,
   ) {
     super(`${repeatCount(count)}. Sum them, average them, or show a table.`);
   }
@@ -138,7 +139,8 @@ function observationRepeats(
         ? encoding.y?.field
         : encoding.x?.field;
   if (!field) return undefined;
-  return new RepeatedObservationsError(repeatedCategories.size, groupby, field);
+  const blanks = observations.filter((row) => row[category] == null || row[category] === '').length;
+  return new RepeatedObservationsError(repeatedCategories.size, groupby, field, blanks);
 }
 
 function observationCategory(kind: string, encoding: Encoding): string | undefined {

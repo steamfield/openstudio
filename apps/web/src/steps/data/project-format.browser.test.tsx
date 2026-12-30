@@ -18,7 +18,7 @@ async function submitFile(studio: Studio, name: string, contents: string) {
   await expect
     .element(dialog.getByRole('textbox', { name: 'Or paste data' }))
     .toHaveValue(contents);
-  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await dialog.getByRole('button', { name: 'Create new chart' }).click();
   return dialog;
 }
 

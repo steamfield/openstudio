@@ -337,6 +337,18 @@ export function reportOperationFailure(
   deps.dispatch({
     type: 'noticeShown',
     ...operationFailureNotice(result),
+    ...(error &&
+      error.blankRows > 0 &&
+      call.name === 'data.setColumnType' &&
+      error.groupby[0] === call.input.column && {
+        ...(error.blankRows > 1 && {
+          message: `${error.blankRows} rows have blank ${call.input.type === 'date' ? 'dates' : 'values'} in ${call.input.column}.`,
+        }),
+        body:
+          error.blankRows === 1
+            ? `1 row has no value in ${call.input.column}. Show a table to keep every row.`
+            : `Sum and Average combine those ${error.blankRows} rows without a ${call.input.type === 'date' ? 'date' : 'value'}. Show a table to keep them separate.`,
+      }),
     ...(clearsAfterEdit(deps, result) && { refusal: true }),
     ...(error && isRepeatRetry(call) && { repeats: { error, retry: call } }),
     ...(loss && {

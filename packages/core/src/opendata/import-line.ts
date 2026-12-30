@@ -1,22 +1,21 @@
 /** Finds an unambiguous grouped trend in the rows a replacement actually prepared. */
+import type { DataRow } from '@opendata-ai/openchart-core';
 import { profileColumns } from '../chart-types/assign';
-import type { ColumnAssignment } from '../chart-types/types';
+import type { ColumnAssignment, ColumnProfile } from '../chart-types/types';
 import type { StudioProject } from '../project';
-import { calendar, columnYears } from './source-coverage';
+import { calendar, columnYears, timeField } from './source-coverage';
 
 interface LineReview {
   assignment?: ColumnAssignment;
   notices: string[];
 }
 
-function lineFields(project: StudioProject) {
-  const { columns } = profileColumns(project.spec);
+function lineFields(columns: ColumnProfile['columns'], rows: readonly DataRow[]) {
   const times: string[] = [];
   const measures: string[] = [];
   const groups: string[] = [];
   for (const { field, type } of columns) {
-    if (project.columns?.[field]?.hidden) continue;
-    const years = columnYears(project.spec.data, field, type);
+    const years = columnYears(rows, field, type);
     if (years === 'ambiguous') return;
     if (years) times.push(field);
     else if (type === 'number') measures.push(field);
@@ -51,12 +50,27 @@ function dateGaps(periods: Map<string, Set<string>>) {
  * @throws Error when the prepared columns cannot be read.
  */
 export function importLine(project: StudioProject): LineReview {
-  const fields = lineFields(project);
+  const columns = profileColumns(project.spec).columns.filter(
+    ({ field }) => !project.columns?.[field]?.hidden,
+  );
+  return reviewLine(columns, project.spec.data);
+}
+
+/** Only treat a number as a year when it identifies time in an unambiguous grouped trend. */
+export function numericSeriesYear(columns: ColumnProfile['columns'], rows: readonly DataRow[]) {
+  const candidates = columns.filter(({ field, type }) => type === 'number' && timeField(field));
+  if (!candidates.length) return;
+  const time = reviewLine(columns, rows).assignment?.labels?.[0];
+  return candidates.find(({ field }) => field === time)?.field;
+}
+
+function reviewLine(columns: ColumnProfile['columns'], rows: readonly DataRow[]): LineReview {
+  const fields = lineFields(columns, rows);
   if (!fields) return { notices: [] };
   const { time, measure, group } = fields;
   const periods = new Map<string, Set<string>>();
   let incomplete = false;
-  for (const row of project.spec.data) {
+  for (const row of rows) {
     const name = row[group];
     if (typeof name !== 'string' || !name.trim()) return { notices: [] };
     const period = calendar(row[time]);

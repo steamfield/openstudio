@@ -14,6 +14,8 @@ Correct a value or heading in **Data** without importing the whole table again. 
 
 Double-click a cell, or select it and press Enter. Type the replacement value. Press Enter to keep it or Escape to cancel it. Leaving the text field also keeps a valid edit. Wait for **Saved** before refreshing the page.
 
+Number cells accept the same formats as pasted data. In a plain number column, `1,250` becomes `1250`, `$1,250.5` becomes `1250.5` and `12%` becomes `12`. The other cells keep their format.
+
 If an agent replaces the row or changes the column while you type, OpenStudio may close the cell and show your unsaved text in a warning. Copy the value, find the right row in the updated data and enter it again. If you switch charts, the library shows the warning with the chart’s name. Copy the text before dismissing the warning, reloading or closing the tab.
 
 In the example, changing Central's **Visits** to `12500` produces the Undo label `Edit Visits, row 1`. Escape keeps the previous value and adds no Undo step.

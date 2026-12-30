@@ -332,3 +332,36 @@ test('the keyboard drop target imports a pasted file', async () => {
   );
   await expectTable(studio, ['region', 'value'], ['West', '2', 'East', '3']);
 });
+
+test('repairs duplicate and blank headings only after showing the affected columns', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const field = studio.getByRole('textbox', { name: 'Your data' });
+  const csv = 'Place,Sales,,Sales,Sales 2\nEast,1,2,3,4';
+  await field.fill(csv);
+  await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  await expect.element(field).toHaveValue(csv);
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent(
+      'Could not create the chartRow 1 is the header. Columns 2 and 4 are both called Sales. Column 3 has no heading.Use numbered headings',
+    );
+  await studio.getByRole('button', { name: 'Use numbered headings' }).click();
+  await expectTable(
+    studio,
+    ['Place', 'Sales', 'Column 3', 'Sales 3', 'Sales 2'],
+    ['East', '1', '2', '3', '4'],
+  );
+});
+
+test('a title above the table identifies the header row without guessing another one', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const csv = 'Weekly sales\nPlace,Sales\nEast,4';
+  await studio.getByRole('textbox', { name: 'Your data' }).fill(csv);
+  await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent(
+      'Could not create the chartRow 1 is the header and has 1 column. Row 2 has 2 values. Remove any title rows above the headings.',
+    );
+  await expect.element(studio.getByRole('textbox', { name: 'Your data' })).toHaveValue(csv);
+});

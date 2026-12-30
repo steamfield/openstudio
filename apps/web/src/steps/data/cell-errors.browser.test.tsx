@@ -20,6 +20,17 @@ async function openData() {
   return studio;
 }
 
+test('the grid accepts a currency amount in a plain number column', async () => {
+  const studio = await openData();
+  await cell(studio, 'Rate', 1).dblClick();
+  await studio.getByRole('textbox', { name: 'Rate, row 1', exact: true }).fill('$1,250.5');
+  await studio.userEvent.keyboard('{Enter}');
+  await expectCell(studio, 'Rate', 1, '1250.5');
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Edit Rate, row 1');
+});
+
 async function rejectValue(studio: Studio, key = 'Enter') {
   await cell(studio, 'Rate', 6).dblClick();
   const input = studio.getByRole('textbox', { name: 'Rate, row 6', exact: true });
@@ -148,7 +159,7 @@ test('A refused paste names the row and shows the cell', async () => {
     .toHaveAccessibleDescription('Read Rate as text and paste');
 });
 
-test('Read as numbers anyway empties the unreadable values', async () => {
+test('Read as number lists and empties the unreadable values', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, 'Place,Rate\nAlder,5.3\nBirch,8.1*\nCedar,9.2*');
   await readAs(studio, 'Rate', 'Number');
@@ -164,7 +175,9 @@ test('Read as numbers anyway empties the unreadable values', async () => {
   await expect.element(cell(studio, 'Rate', 2)).toHaveFocus();
   await expect.element(header).not.toBeInTheDocument();
   await readAs(studio, 'Rate', 'Number');
-  await notice.getByRole('button', { name: 'Read as numbers anyway', exact: true }).click();
+  await notice
+    .getByRole('button', { name: 'Read as number, leave rows 2 and 3 empty', exact: true })
+    .click();
   await expect.element(notice).not.toBeInTheDocument();
   expect(
     (await downloadProject(studio)).source.map((row: Record<string, unknown>) => [

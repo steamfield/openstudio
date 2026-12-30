@@ -2,13 +2,14 @@
 import { isPendingData } from '@openstudio/core/pending-data';
 import { useRef, useState } from 'react';
 import { useEditor } from '../editor/EditorProvider';
+import { rowCount } from '../editor/state/import-divider';
 import type { FindDataRequest } from '../opendata/request';
 import { svgDataUrl } from '../shared/svg-data-url';
 import { Button, Checkbox, TextArea } from '../ui';
 import type { AssistantSession } from './assistant-session';
 import type { DataReview, ReviewedOption } from './data-review';
 import { reviewCopy } from './data-review-copy';
-import { boundedBrief, reviewBrief, rowCount } from './import-handoff';
+import { boundedBrief, reviewBrief } from './import-handoff';
 import { ScopeReview } from './ScopeReview';
 
 const actions = {

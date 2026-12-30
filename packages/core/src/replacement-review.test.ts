@@ -118,7 +118,7 @@ it('shows returned Texas aliases against real boundaries before a map is replace
     codes: [],
     notices: [],
     lines: [
-      'Preparation current. Base chart draws.',
+      'The chart can show these rows.',
       '3 source rows. 3 of 3 names matched. 1 region with values.',
       'Texas and TX match Texas. A region needs one row to show a value.',
       'Publish CSV: State, Rate.',

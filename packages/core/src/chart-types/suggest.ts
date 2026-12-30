@@ -1,6 +1,7 @@
 /** Suggestion ranking contract for gallery chart types. */
 
 import type { DataRow, DesignQuestion } from '@opendata-ai/openchart-core';
+import { numericSeriesYear } from '../opendata/import-line';
 import { autoAssign } from './assign';
 import { chartTypeDef } from './registry';
 import type { ColumnAssignment, ColumnProfile, GalleryTypeId } from './types';
@@ -28,6 +29,9 @@ export function suggestChartTypes(
   // A type change keeps compatible labels. A date elsewhere cannot order a regional axis.
   const x = autoAssign(chartTypeDef('line')!, profile, rows, keep).labels?.[0];
   const xType = profile.columns.find(({ field }) => field === x)?.type;
+  // A numeric year orders a grouped trend, unless the author already put other labels on the axis.
+  const year = numericSeriesYear(profile.columns, rows);
+  const yearSeries = year !== undefined && [undefined, year].includes(keep?.labels?.[0]);
   let suggestions: GalleryTypeId[];
   if (question) {
     const candidates =
@@ -38,7 +42,8 @@ export function suggestChartTypes(
       .filter((id) => question !== 'change' || id === 'column' || xType !== 'text')
       .filter((id) => chartTypeDef(id)?.fits(profile) === undefined)
       .slice(0, 3);
-  } else if (xType === 'date' && profile.numbers >= 1) suggestions = ['line', 'area', 'column'];
+  } else if ((xType === 'date' && profile.numbers >= 1) || yearSeries)
+    suggestions = ['line', 'area', 'column'];
   else if (profile.texts >= 1 && profile.numbers >= 1) suggestions = ['bar', 'column', 'donut'];
   else if (profile.numbers >= 2) suggestions = ['point', 'histogram'];
   else if (profile.numbers === 1) suggestions = ['histogram'];

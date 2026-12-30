@@ -201,6 +201,6 @@ test('a refused workbook clears the previous sheet and its ready replacement', a
   );
   await expect
     .element(dialog.getByRole('alert'))
-    .toHaveTextContent('Give every column a unique, nonempty heading.');
+    .toHaveTextContent('Row 1 is the header. Columns 1 and 2 are both called Rate.');
   await expectNothingHeld(dialog);
 });

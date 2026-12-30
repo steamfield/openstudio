@@ -11,7 +11,7 @@ import { fieldType, MAX_IMPORT_ROWS, sameJson } from '../document';
 import { lockedIdentityField, prepareProject, type StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import type { ColumnMeta } from '../project-format/types';
-import { columnFormat, readCell } from '../reading/cells';
+import { columnFormat, editFormat, readCell } from '../reading/cells';
 import { callInput, defineOperation, readNumber, readObject, readString } from './define';
 import { withRowIdentity } from './row-identity';
 import { emptyRows, ROW_LIMIT_SENTENCE, sourceColumnNames } from './source-rows';
@@ -126,7 +126,7 @@ function readBlock(
       : undefined,
   );
   return cells.map((row) =>
-    row.map((text, index) => readCell(text, formats[index], targets[index])),
+    row.map((text, index) => readCell(text, editFormat(text, formats[index]), targets[index])),
   );
 }
 

@@ -4,6 +4,8 @@
  * or dialog creates the chart from the pasted text.
  */
 
+import { tableFromCells } from '@openstudio/core/import/table';
+import { tableProject } from '@openstudio/core/new-chart';
 import type { StudioProject } from '@openstudio/core/project';
 import { startedInTheme } from '@openstudio/core/theme/chart-theme';
 import type { ThemeStore } from '@openstudio/library/theme-types';
@@ -11,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
 import { defaultTheme } from '../themes/theme-library';
-import { Notice } from '../ui';
+import { Button, Notice } from '../ui';
 import { ImportBox } from './ImportBox';
 import { EditorWidthNote } from './NewChartTopBar';
 import { importFormat, readChartImportFile, sheetProject } from './new-chart-import';
@@ -81,7 +83,8 @@ export function ChartIntake({ projectId, first = false }: ChartIntakeProps) {
   const hasDraft = Boolean(text.trim());
   const { themes } = useThemeStore();
   const projectName = useProjectName(projectId);
-  const { unavailableReason, start, pending, failure } = useStartChart(projectId);
+  const { unavailableReason, start, pending, failure, headings, clearFailure } =
+    useStartChart(projectId);
   const { chooseSheet, sheetPicker } = useSheetChoice();
   const { startFromPaste, review, dialog } = useStartFromPaste(start);
   usePagePaste(startFromPaste);
@@ -103,7 +106,10 @@ export function ChartIntake({ projectId, first = false }: ChartIntakeProps) {
       <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
         <ImportBox
           text={text}
-          onChange={setText}
+          onChange={(value) => {
+            setText(value);
+            if (headings) clearFailure();
+          }}
           pending={pending}
           rows={first ? 7 : 12}
           onText={startFromPaste}
@@ -118,7 +124,29 @@ export function ChartIntake({ projectId, first = false }: ChartIntakeProps) {
         <PublicDataCard disabled={pending} projectId={projectId} compact={first} />
       </div>
       {failure && (
-        <Notice tone="danger" title="Could not create the chart">
+        <Notice
+          tone="danger"
+          title="Could not create the chart"
+          actions={
+            headings && (
+              <Button
+                isDisabled={pending}
+                onPress={() =>
+                  void start(
+                    async () =>
+                      tableProject(
+                        tableFromCells(headings.numbered),
+                        (await defaultTheme(themes)) ?? undefined,
+                      ),
+                    { firstSuggestion: true },
+                  )
+                }
+              >
+                Use numbered headings
+              </Button>
+            )
+          }
+        >
           {failure}
         </Notice>
       )}

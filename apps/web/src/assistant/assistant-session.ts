@@ -20,6 +20,7 @@ import type { StudioProject } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import type { CommandDeps } from '../editor/commands/commands';
 import type { ImageRender } from '../editor/commands/image-export';
+import { importDivider } from '../editor/state/import-divider';
 import type { SessionOwner } from '../opendata/pending-owner';
 import type { FindDataRequest, FixedCohort } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
@@ -33,7 +34,6 @@ import {
   completedEdit,
   type Receipt,
   restoreReceipt,
-  rowCount,
 } from './import-handoff';
 import type { KeyLine } from './keys/vault';
 import type { MemberUsage, OrganizationTransport } from './organization';
@@ -616,6 +616,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     stop();
     state.recordVersion += 1;
     state.activeReplyId = null;
+    state.running = false;
     resetConversation();
     candidatesController.reset();
     finding.endReview(true);
@@ -626,6 +627,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     setReceipt(restoreReceipt(project(), replacement.continuation));
     state.requestMode = replacement.requestMode;
     state.transcript = replacement.transcript;
+    const last = state.transcript.entries.at(-1);
+    if (beforeImport && last?.role === 'divider')
+      reply.recordImport(last.id, last.text, beforeImport, project());
     notify();
   }
 
@@ -959,7 +963,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.findingEpoch += 1;
     resetConversation();
     const id = crypto.randomUUID();
-    const text = `Data changed: ${rowCount(before)} to ${rowCount(current)}.`;
+    const text = importDivider(before, current);
     reply.recordImport(id, text, before, current);
     state.transcript = addDivider(state.transcript, id, text);
     receiptDestination = destination(state.connection, state.organization);

@@ -41,7 +41,7 @@ The row and size numbers in the messages below are examples. Your message uses y
 | "This file is 7.2 MB and has about 48,000 rows. Studio accepts up to 5 MB and 20,000 rows." | The file exceeds the data limits | Split the data or summarize it before importing |
 | "This sheet has 48,112 rows. Studio accepts up to 20,000 rows." | A workbook sheet exceeds the row limit | Reduce the oversized sheet before importing the workbook |
 | "Studio accepts up to 20,000 rows." | The imported table has too many data rows | Keep only the rows you need, or summarize them first |
-| "Give every column a unique, nonempty heading." | A heading is missing or repeated | Give each column a different name in the first row |
+| "Row 1 is the header. Columns 2 and 4 are both called Sales." | A heading is repeated | Choose **Use numbered headings** or edit the first row. You can also number blank headings. |
 | "Rename the reserved column heading before importing." | A heading is `__proto__`, `constructor` or `prototype` | Rename that column in the source file |
 | "Add at least one data row below the headings." | There are headings but no data | Include at least one filled row below them |
 | "Row 7 has 4 values and the header has 3 columns." | A row has a different number of cells from the headings | Correct the named row, checking for extra separators in CSV or TSV |

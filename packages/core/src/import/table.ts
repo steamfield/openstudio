@@ -10,6 +10,7 @@ import type { ColumnMeta } from '../project-format/types';
 import { columnFormat, readValue } from '../reading/cells';
 import { readColumn } from '../reading/detect';
 import type { ColumnFormat } from '../reading/types';
+import { checkNames } from './headings';
 import { checkImportSize, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from './limits';
 import type { Cell, FieldType, ImportedData } from './types';
 
@@ -43,7 +44,7 @@ interface TableColumn {
  * `FALSE`. Every column gets `columns[name] = { format, importedAs }`, and every row an identity
  * from `id` under `_rowId` (or more underscores when a heading takes that name).
  * @throws {ImportRefusedError} When headings are empty, repeated or reserved
- * ("Give every column a unique, nonempty heading.", "Rename the reserved column heading before
+ * ("Rename the reserved column heading before
  * importing."), or the data is over a limit ("Studio accepts up to 20,000 rows.", "Choose a
  * document smaller than 5 MB.").
  * @throws {ProjectFormatError} When there is no data row ("Add at least one data row below the
@@ -53,7 +54,7 @@ export function tableFromCells(
   cells: readonly (readonly Cell[])[],
   id: () => string = () => crypto.randomUUID(),
 ): ImportedData {
-  const headings = checkedHeadings(cells[0] ?? []);
+  const headings = checkedHeadings(cells);
   const data = checkedDataRows(cells, headings.length);
   checkRepeatedHeadings(headings, data);
   const columns = headings.map((heading, index) =>
@@ -87,16 +88,14 @@ export function tableFromCells(
  * The trimmed headings of `header`.
  * @throws {ImportRefusedError} When a heading is empty, repeated or reserved.
  */
-function checkedHeadings(header: readonly Cell[]): string[] {
+function checkedHeadings(cells: readonly (readonly Cell[])[]): string[] {
+  const header = cells[0] ?? [];
   const headings = header.map((cell) => String(cell ?? '').trim());
-  if (
-    !headings.length ||
-    headings.some((heading) => !heading) ||
-    new Set(headings).size !== headings.length
-  )
-    throw new ImportRefusedError('Give every column a unique, nonempty heading.');
+  if (!headings.length) throw new ImportRefusedError('Add column headings in row 1.');
   if (headings.some((heading) => RESERVED_HEADINGS.has(heading)))
     throw new ImportRefusedError('Rename the reserved column heading before importing.');
+  if (headings.some((heading) => !heading) || new Set(headings).size !== headings.length)
+    checkNames(headings, cells);
   return headings;
 }
 
@@ -114,6 +113,10 @@ function checkedDataRows(cells: readonly (readonly Cell[])[], columnCount: numbe
   if (rows.length > MAX_IMPORT_ROWS)
     throw new ImportRefusedError('Studio accepts up to 20,000 rows.');
   const ragged = rows.find((row) => row.cells.length !== columnCount);
+  if (ragged && columnCount === 1 && ragged.cells.length > 1)
+    throw new ProjectFormatError(
+      `Row 1 is the header and has 1 column. Row ${ragged.number} has ${ragged.cells.length} values. Remove any title rows above the headings.`,
+    );
   if (ragged)
     throw new ProjectFormatError(
       `Row ${ragged.number} has ${ragged.cells.length} values and the header has ${columnCount} columns.`,

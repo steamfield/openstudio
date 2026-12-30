@@ -101,7 +101,7 @@ export function useAssistant(isOpen = true): { view: AssistantView; session: Ass
     if (assistant !== lastSavedRecord.current) {
       lastSavedRecord.current = assistant;
       const beforeImport =
-        assistant === null && history.past.at(-1)?.project === previousProject.current
+        history.past.at(-1)?.project === previousProject.current
           ? previousProject.current
           : undefined;
       session.replaceRecord(assistant, beforeImport);

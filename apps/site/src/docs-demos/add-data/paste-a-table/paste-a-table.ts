@@ -114,7 +114,7 @@ export const PASTE_TABLE_SCRIPT: readonly DemoChapter[] = [
   chapter(
     'Choose Replace data · keep this design to keep your colors, notes and title.',
     [
-      click({ role: 'button', name: 'Start a new chart Import action' }),
+      click({ role: 'button', name: 'Replace data · keep this design Import action' }),
       click({ role: 'option', name: 'Replace data · keep this design' }),
     ],
     { calls: [], ui: PASTED },

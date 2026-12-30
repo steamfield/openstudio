@@ -229,11 +229,18 @@ describe('table refusals are typed and say what to do', () => {
       ],
     ],
   ])('refuses %s', (_name, cells) => {
-    expectRefusal(
-      () => tableFromCells(cells),
-      ImportRefusedError,
-      'Give every column a unique, nonempty heading.',
-    );
+    const error = thrownBy(() => tableFromCells(cells));
+    expect(error).toBeInstanceOf(ImportRefusedError);
+    const duplicate = _name === 'a duplicate heading';
+    expect(error).toMatchObject({
+      message: duplicate
+        ? 'Row 1 is the header. Columns 1 and 2 are both called a.'
+        : 'Row 1 is the header. Column 2 has no heading.',
+      numbered: [
+        ['a', duplicate ? 'a 2' : 'Column 2'],
+        ['1', '2'],
+      ],
+    });
   });
 
   it('refuses a reserved heading', () => {

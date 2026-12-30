@@ -1,6 +1,7 @@
 /** Reviewing a replacement in Data before accepting or cancelling it. */
 
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { monthlyRates, springSequence } from '@openstudio/core/test/generate/sequence';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import { openStore } from '../../store/open-store';
@@ -75,7 +76,7 @@ test('mapping a new year shows both rows and needs a heading choice before a sin
     'Rename 2024 to 2025.',
     'Review 2024 in the chart text. It will stay unchanged.',
     'Removed columns: 2023.',
-    'Preparation current. Base chart draws.',
+    'The chart can show these rows.',
     'Publish CSV: 2025, State.',
     'Embed: 2025, State.',
     'Get the data: off.',
@@ -165,4 +166,28 @@ test('keeping a new column in Data changes the preview and saves the rows withou
     { State: 'Utah', '2024': 93421, '2025': 96000 },
   ]);
   expect(saved.spec.encoding.x.field).toBe('2024');
+});
+
+test('the playback preview names the affected steps without paths or IDs', async () => {
+  const project = { ...monthlyRates(), sequence: springSequence() };
+  const studio = await renderStudio({ hash: '#/data', project });
+  const remaining = project.source
+    .filter((row) => row.Region !== 'North')
+    .map(({ Date: month, Region, Rate }) => ({ Date: month, Region, Rate }));
+  await paste(document.body, dataTable(remaining).csv);
+  const preview = studio.getByRole('list', { name: 'Replacement preview' });
+  await expect.element(preview).toBeVisible();
+  expect(
+    preview
+      .getByRole('listitem')
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual([
+    'The data changed. Review the wording of point notes in Steps.',
+    'The chart can show these rows.',
+    'Playback will stop. Review “Only North” and “Zoom to spring” in Steps.',
+    'Publish CSV: Date, Region, Rate.',
+    'Embed unavailable. Review Publish before exporting.',
+    'Get the data: off.',
+  ]);
 });

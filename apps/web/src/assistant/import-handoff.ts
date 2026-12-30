@@ -6,7 +6,6 @@ import { isAttachedCopy } from '@openstudio/core/geography/reference';
 import { acceptedSource } from '@openstudio/core/opendata/accepted-source';
 import { calendar } from '@openstudio/core/opendata/source-coverage';
 import { sourceFacts, verifiedYears } from '@openstudio/core/opendata/source-facts';
-import { isPendingData } from '@openstudio/core/pending-data';
 import type { StudioProject } from '@openstudio/core/project';
 import { chartOf } from '@openstudio/core/spec-kind';
 import {
@@ -59,12 +58,6 @@ export interface Receipt {
   project: StudioProject;
   status: 'accepted' | 'changed' | 'restored' | 'withdrawn';
   sent: boolean;
-}
-
-/** The placeholder in a new table is never an imported row. */
-export function rowCount(project: StudioProject) {
-  const count = isPendingData(project) ? 0 : project.source.length;
-  return `${count.toLocaleString('en-US')} ${count === 1 ? 'row' : 'rows'}`;
 }
 
 /** Records the exact source the author approved, shared by direct and batch imports. */

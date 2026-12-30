@@ -17,6 +17,7 @@ import { StoreProvider, useThemeStore } from '../../app/StoreProvider';
 import { openStore } from '../../store/open-store';
 import { THEMES_DB } from '../../store/open-theme-store';
 import {
+  choose,
   documentAction,
   goToStep,
   importData,
@@ -88,6 +89,7 @@ test.each(['CSV', 'workbook', 'sample'] as const)(
       if (source === 'CSV') await importData(studio, csv);
       else {
         const dialog = await openImport(studio);
+        await choose(studio, 'Import action', 'Start a new chart', dialog);
         const transfer = new DataTransfer();
         transfer.items.add(
           workbookFile([
@@ -252,8 +254,9 @@ test.each(['CSV import', 'sample'])(
     if (source === 'sample') await pressSample(studio, 'Change over time');
     else {
       const dialog = await openImport(studio);
+      await choose(studio, 'Import action', 'Start a new chart', dialog);
       await dialog.getByRole('textbox', { name: 'Or paste data' }).fill(csv);
-      await dialog.getByRole('button', { name: 'Preview your data', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Create new chart', exact: true }).click();
     }
     expect(location.hash).toBe(from);
     // The import dialog is modal; changing the URL also covers leaving through browser history.

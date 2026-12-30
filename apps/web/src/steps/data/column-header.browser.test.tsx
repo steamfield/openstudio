@@ -216,3 +216,17 @@ test('a new date pattern re-reads the written dates', async () => {
     .toHaveAccessibleName('Day column, Date, as MM/DD/YYYY. Open column menu');
   expect(await sourceValues(studio, 'Day')).toEqual(['2020-03-04', '2021-05-06']);
 });
+
+test('a long heading stays inside its own column beside another heading', async () => {
+  const name = 'Wholesale partners in Europe and North America';
+  const project = pastedProject(
+    dataTable([{ Month: '2024-01', [name]: 120, Resellers: 60, Stores: 55, Online: 100 }]),
+  );
+  const studio = await renderStudio({ hash: '#/data', project });
+  const label = columnButton(grid(studio), name);
+  await expect.element(label).toBeVisible();
+  await document.fonts.ready;
+  const bounds = header(studio, name).element().getBoundingClientRect();
+  const actual = label.element().getBoundingClientRect();
+  expect(actual.left >= bounds.left && actual.right <= bounds.right).toBe(true);
+});

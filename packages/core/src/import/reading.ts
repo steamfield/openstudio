@@ -61,8 +61,7 @@ function readGrid(pasted: Grid, reading: SourceReading): Grid {
  * as data ("Column 1" onward as headings) or as the header, and with rows and columns swapped or
  * not. Each column's type and format come from reading its text again, and each row gets a new
  * identity from `id`.
- * @throws {ImportRefusedError} When the new headings are empty, repeated or reserved ("Give every
- * column a unique, nonempty heading."), or the table is over a limit.
+ * @throws {ImportRefusedError} When the new headings are empty, repeated or reserved, or the table is over a limit.
  * @throws {ProjectFormatError} When no data row is left under the headings.
  */
 export function rereadSource(

@@ -327,19 +327,16 @@ test('a reopened filter accepts a replacement column that restores its missing i
     .fill('year,Area,value\n2024,West,120\n2025,East,140\n2026,West,180');
   await choose(studio, 'Import action', 'Replace data · keep this design', dialog);
   const review = dialog.getByRole('list', { name: 'Replacement preview' });
-  await expect
-    .element(review.getByText('Filter (west) needs Region.', { exact: true }))
-    .toBeVisible();
+  await expect.element(review.getByText('Filter needs Region.', { exact: true })).toBeVisible();
   expect(
     review
       .getByRole('listitem')
       .elements()
       .map((item) => item.textContent),
   ).toEqual([
-    'Showing previous data. Filter needs Region. Repair the recipe before using these rows.',
     'Ignored incoming columns: Area.',
-    'Filter (west) needs Region.',
-    'Drawing and playback paused until preparation succeeds.',
+    'Filter needs Region.',
+    'The chart will keep showing the previous data until you fix the recipe.',
   ]);
   await choose(
     studio,
@@ -349,10 +346,10 @@ test('a reopened filter accepts a replacement column that restores its missing i
   );
   await expect.element(dialog.getByText('Use Area for Region', { exact: true })).toBeVisible();
   await expect
-    .element(review.getByText('Filter (west) needs Region.', { exact: true }))
+    .element(review.getByText('Filter needs Region.', { exact: true }))
     .not.toBeInTheDocument();
   await expect
-    .element(review.getByText('Preparation current. Base chart draws.', { exact: true }))
+    .element(review.getByText('The chart can show these rows.', { exact: true }))
     .toBeVisible();
   await dialog.getByRole('button', { name: 'Replace data', exact: true }).click();
   await expect.element(dialog).not.toBeInTheDocument();
@@ -480,4 +477,24 @@ test('a broken Columns stack links to its Values control and stays managed there
       studio.getByRole('listbox', { name: 'Values' }).getByRole('option', { name: 'Microsoft' }),
     )
     .toBeVisible();
+});
+
+test('a broken stack preview explains the missing column without a step ID', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: stackedLines() });
+  const dialog = await openImport(studio);
+  await choose(studio, 'Import action', 'Replace data · keep this design', dialog);
+  await dialog
+    .getByRole('textbox', { name: 'Or paste data' })
+    .fill('year,Microsoft,Alphabet\n2021,168,257');
+  await expect.element(dialog.getByText('Replacement preview', { exact: true })).toBeVisible();
+  expect(
+    dialog
+      .getByRole('listitem')
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual([
+    'Removed columns: Apple.',
+    'Stack needs Apple.',
+    'The chart will keep showing the previous data until you fix the recipe.',
+  ]);
 });

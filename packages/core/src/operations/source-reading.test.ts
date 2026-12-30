@@ -9,7 +9,6 @@ import type { RecipeStep } from '../recipe/types';
 
 /** Header row and swap: what they do to the source, the readings and the state they record. */
 
-const HEADING_SENTENCE = 'Give every column a unique, nonempty heading.';
 const DEFAULT_READING: SourceReading = { headerRow: true, transposed: false };
 
 /** A pasted table read as an author's paste is, with row identities r1, r2 and on. */
@@ -92,7 +91,7 @@ describe('data.setHeaderRow', () => {
     expect(run(repeated, 'data.setHeaderRow', { on: true })).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: HEADING_SENTENCE,
+      message: 'Row 1 is the header. Columns 1 and 2 are both called year.',
     });
   });
 
@@ -147,7 +146,10 @@ describe('data.transpose', () => {
     expect(run(pasted(text), 'data.transpose', {})).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: HEADING_SENTENCE,
+      message:
+        _name === 'repeats'
+          ? 'Row 1 is the header. Columns 2 and 3 are both called Apples.'
+          : 'Row 1 is the header. Column 3 has no heading.',
     });
   });
 
