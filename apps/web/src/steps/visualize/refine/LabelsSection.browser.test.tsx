@@ -5,6 +5,8 @@ import { MAX_PROJECT_BYTES, serializeProject } from '@openstudio/core/project';
 import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { refineProject, singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { describe, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { publishedCopies } from '../../../editor/commands/published-copies.test-support';
 import { mountPublishedChart } from '../../../test/published-chart';
 import { expectUndo, pressChoice, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
@@ -433,5 +435,40 @@ test('both Around values hints fit the line end fields', async () => {
     expect(context.measureText(input.placeholder).width).toBeLessThanOrEqual(
       input.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight),
     );
+  }
+});
+
+test('automatic labels and tooltips share decimals in the editor, SVG and embed', async () => {
+  const project = authored(
+    'bar',
+    (chart) => {
+      chart.animation = false;
+      chart.labels = { density: 'all' };
+      if (chart.encoding.x) chart.encoding.x.axis = false;
+    },
+    'company,revenue\nAcme,12.5\nBeta,15',
+  );
+  const studio = await renderStudio({ project });
+  const paper = await preview(studio).findElement();
+  const { image, host } = await publishedCopies(project);
+  for (const root of [paper, image, host]) {
+    await expect
+      .poll(() =>
+        Array.from(root.getElementsByTagName('text'), (text) => text.textContent).filter((text) =>
+          /^(12\.5|15)/.test(text),
+        ),
+      )
+      .toEqual(['12.5', '15.0']);
+  }
+  for (const chart of [preview(studio), page.elementLocator(host)]) {
+    for (const [company, value] of [
+      ['Acme', '12.5'],
+      ['Beta', '15.0'],
+    ]) {
+      await chart.getByLabelText(new RegExp(`^${company}:`)).hover();
+      await expect
+        .element(chart.getByRole('tooltip'))
+        .toHaveAccessibleName(`${company} revenue ${value}`);
+    }
   }
 });
