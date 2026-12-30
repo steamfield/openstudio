@@ -437,6 +437,7 @@ it.each([
       | 'sourceFields'
       | 'columns'
       | 'tableSettings'
+      | 'refineSettings'
       | 'recipe'
       | 'published'
       | 'theme'

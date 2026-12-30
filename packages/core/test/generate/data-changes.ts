@@ -105,6 +105,8 @@ export function finishedBars() {
       { name: 'colors.setHighlight', input: { values: ['Ohio'], color: '#1b6ca8' } },
       { name: 'axis.setTitle', input: { axis: 'x', title: 'Tickets' } },
       { name: 'axis.setFormat', input: { axis: 'x', format: ',.1f' } },
+      { name: 'axis.setTitle', input: { axis: 'y', title: 'Home state' } },
+      { name: 'axis.setShown', input: { axis: 'y', shown: false } },
       { name: 'labels.setDataLabels', input: { choice: 'all' } },
       { name: 'labels.setFormat', input: { format: ',.1f', prefix: '$' } },
       { name: 'bars.setSpacing', input: { percent: 23 } },

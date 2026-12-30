@@ -6,7 +6,7 @@
 
 import type { DataRow, SequencePoint, SequenceSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { pointsShareMapRows } from './geography/predicates';
-import type { GeographyRef } from './geography/types';
+import type { GeographyMatch, GeographyRef } from './geography/types';
 import { prepareSpec } from './prepare-spec';
 import type { StudioProject } from './project';
 import { isPlainObject } from './project-format/fields';
@@ -178,17 +178,47 @@ export function renamedPolicy(
   return { ...policy, columns, ...(getTheData && { getTheData }) };
 }
 
+function renamedMatch(match: GeographyMatch, rename: Rename): GeographyMatch {
+  return { ...match, columns: match.columns.map((column) => renamedName(column, rename)) };
+}
+
 /** The map's match settings with the renamed column among its place columns. */
 function renamedGeography(geography: GeographyRef, rename: Rename): GeographyRef {
   if (!geography.match) return geography;
-  const columns = geography.match.columns.map((column) => renamedName(column, rename));
-  return { ...geography, match: { ...geography.match, columns } };
+  return { ...geography, match: renamedMatch(geography.match, rename) };
+}
+
+/** What a table or a control has put away, under the new heading, so it still finds its column. */
+function renamedSaved({ tableSettings, refineSettings }: StudioProject, rename: Rename) {
+  const saved: Pick<StudioProject, 'tableSettings' | 'refineSettings'> = {};
+  if (tableSettings) {
+    const { axisTitles, geography, color } = tableSettings;
+    saved.tableSettings = {
+      ...tableSettings,
+      ...(axisTitles && { axisTitles: withRenamedKey(axisTitles, rename) }),
+      ...(geography && { geography: renamedGeography(geography, rename) }),
+      ...(color && { color: { ...color, field: renamedName(color.field, rename) } }),
+    };
+  }
+  if (refineSettings) {
+    const { matches, ...controls } = refineSettings;
+    saved.refineSettings = {
+      ...(renamedReferences(controls, rename) as typeof controls),
+      ...(matches && {
+        matches: Object.fromEntries(
+          Object.entries(matches).map(([id, match]) => [id, renamedMatch(match, rename)]),
+        ),
+      }),
+    };
+  }
+  return saved;
 }
 
 /**
  * The project with column `from` called `to` in every place that names it: the source rows,
  * `sourceFields`, `sourceColumns`, `sourceKey`, `columns` (keeping `importedAs`), every recipe
- * step, the chart's encodings and table columns, a map's place columns, and the published policy. The chart is
+ * step, the chart's encodings and table columns, a map's place columns, the settings a
+ * table or a control has put away, and the published policy. The chart is
  * prepared again from the renamed recipe. Checking that `to` is a valid, free heading is the
  * caller's job.
  * @throws {ProjectFormatError} When the renamed recipe or chart does not prepare.
@@ -209,6 +239,7 @@ export function renameColumn(project: StudioProject, from: string, to: string): 
     ...(sourceKey !== undefined && { sourceKey: renamedName(sourceKey, rename) }),
     ...(published && { published: renamedPolicy(published, (name) => renamedName(name, rename)) }),
     ...(geography && { geography: renamedGeography(geography, rename) }),
+    ...renamedSaved(project, rename),
   };
   return { ...next, spec: prepareSpec(next, next.recipe) };
 }
