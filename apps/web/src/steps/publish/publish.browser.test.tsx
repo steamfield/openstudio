@@ -180,11 +180,7 @@ test.each(['JPG', 'WebP'])(
       .getByRole('grid', { name: 'Tables and maps', exact: true })
       .getByRole('row', { name: 'Table', exact: true })
       .click();
-    // The sample has line styles a table can't keep.
-    await studio
-      .getByRole('dialog', { name: 'Switch to Table?' })
-      .getByRole('button', { name: 'Use Table', exact: true })
-      .click();
+
     await step(studio, /^Publish(, \d+ checks?)?$/).click();
     await expect.element(select(studio, 'Size')).toHaveTextContent('Chart size');
     await expect.element(radios).toHaveLength(4);

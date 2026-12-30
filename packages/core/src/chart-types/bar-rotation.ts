@@ -1,5 +1,5 @@
 /** Keep field-based edits attached to the same data when bars change orientation. */
-import type { Annotation, ChartSpec, DataRow, EncodingChannel } from '@opendata-ai/openchart-core';
+import type { Annotation, ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
 import { deriveChartType } from '../chart-type';
 
 /** Remap sort references to the opposite axis, keeping field, name and custom orders intact. */
@@ -27,23 +27,14 @@ function rotatedNote(note: Annotation): Annotation {
   };
 }
 
-function categoryColor(before: ChartSpec, category: string, rows: readonly DataRow[]) {
+function categoryColor(before: ChartSpec, category: string) {
   const color = before.encoding.color;
   if (!color || !('field' in color) || color.field !== category) return;
-  if (!color.highlight) return color;
-  const names = new Set(
-    rows.flatMap((row) => (row[category] == null ? [] : [String(row[category])])),
-  );
-  const values = typeof color.highlight === 'string' ? [color.highlight] : color.highlight;
-  const kept = values.filter((name) => names.has(name));
-  if (kept.length === values.length) return color;
-  if (kept.length) return { ...color, highlight: kept };
-  const { highlight: _highlight, ...rest } = color;
-  return color.scale ? rest : undefined;
+  return color;
 }
 
 /** Rotate only Bar and Column. A changed measure invalidates the old value sort and anchors. */
-export function barRotation(before: ChartSpec, after: ChartSpec, rows: readonly DataRow[]) {
+export function barRotation(before: ChartSpec, after: ChartSpec) {
   const from = deriveChartType(before);
   const to = deriveChartType(after);
   if (!((from === 'bar' && to === 'column') || (from === 'column' && to === 'bar'))) return;
@@ -61,6 +52,6 @@ export function barRotation(before: ChartSpec, after: ChartSpec, rows: readonly 
   }
   encoding.x = swappedSort(x);
   encoding.y = swappedSort(y);
-  encoding.color = categoryColor(before, category === 'x' ? x.field : y.field, rows);
+  encoding.color = categoryColor(before, category === 'x' ? x.field : y.field);
   return { encoding, annotations: before.annotations?.map(rotatedNote) };
 }

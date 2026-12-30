@@ -118,6 +118,8 @@ export interface StudioProjectV2 {
   sourceColumns?: TableSpec['columns'];
   /** Settings a table cannot draw, kept until the next type choice. Never holds boundaries or rows. */
   tableSettings?: {
+    chart?: Omit<ChartSpec, 'data' | 'fields'>;
+    stack?: import('../recipe/stack').StackRecipeStep;
     axisTitles?: Record<string, string>;
     geography?: GeographyRef;
     color?: { field: string; scheme?: string; scale?: ColorScaleModel };

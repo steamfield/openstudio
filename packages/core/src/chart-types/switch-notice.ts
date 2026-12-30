@@ -6,6 +6,7 @@ import { exactColors } from '../series-style';
 import { chartOf, mapOf, type SupportedSpec, tableOf } from '../spec-kind';
 import { readAssignment } from './assign';
 import { axisTitles, editableScale } from './carry-over';
+import { savedChart } from './saved-chart';
 import { markOf } from './shape';
 
 function short(value: string) {
@@ -120,7 +121,7 @@ function lostSort(before: ChartSpec, after: ChartSpec | null) {
   if (lost) return `Resets the ${short(lost.field)} sort.`;
 }
 
-/** A table keeps the titles and bundled geography. A map picker has no destination set yet. */
+/** A table keeps the chart design or bundled geography. A map picker has no destination set yet. */
 export function switchNotice(
   project: StudioProject,
   destination: SupportedSpec | null,
@@ -128,6 +129,8 @@ export function switchNotice(
   recipe: StudioProject['recipe'] = [],
 ): string | undefined {
   if (project.spec === destination) return;
+  if (destination && tableOf(destination) && chartOf(project.spec)) return;
+  project = savedChart(project) ?? project;
   const before = chartOf(project.spec);
   const after = destination && chartOf(destination);
   const table = destination && tableOf(destination);

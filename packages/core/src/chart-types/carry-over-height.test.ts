@@ -15,7 +15,7 @@ function apply(project: StudioProject, call: OperationCall) {
   return applyOk(project, call.name, call.input, context);
 }
 
-test('height follows chart and map switches until a table resets it to Auto', () => {
+test('a table remembers chart height and still resets map height to Auto', () => {
   let auto = chartProject('bar', {
     table: rankingTable({ entityNames: ['Alabama', 'California'] }),
     refine: 0,
@@ -39,11 +39,11 @@ test('height follows chart and map switches until a table resets it to Auto', ()
     const call = { name: 'chartType.choose', input: { type, geography: 'us-states' } } as const;
     const expected = apply(auto, call);
     const next = apply(saved, call);
-    if (type === 'table') height = undefined;
+    if (type === 'table' && saved.chartType === 'choropleth') height = undefined;
     expect(next.label).toBe(`Change chart type to ${label}`);
     expect(next.project.spec).toEqual({
       ...expected.project.spec,
-      ...(height === undefined ? {} : { height }),
+      ...(type === 'table' || height === undefined ? {} : { height }),
     });
     auto = expected.project;
     saved = next.project;

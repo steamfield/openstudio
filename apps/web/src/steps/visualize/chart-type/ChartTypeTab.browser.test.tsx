@@ -631,7 +631,6 @@ test('Line through Table retains the titles of both axes', async () => {
   await expectUndo(studio, 'Set the vertical axis title to “Revenue in billions”');
   await goToTab(studio, 'Chart type');
   await tile(studio, 'Tables and maps', 'Table').click();
-  await acceptLineStyleLoss(studio, 'Table');
   await expectUndo(studio, 'Change chart type to Table');
   await tile(studio, 'Lines and areas', 'Line').click();
   await expectUndo(studio, 'Change chart type to Line');
