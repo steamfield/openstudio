@@ -211,11 +211,21 @@ test('Import projects lives in the library instead of the document menu', async 
 
 test('an oversized download leads to Data where removing the extra column makes the file fit', async () => {
   // A compact saved file fits. Preparing its source rows on open doubles the large column.
+  const rows = Array.from({ length: 300 }, (_, index) => ({
+    id: `amazon-${index}`,
+    company: 'Amazon',
+    year: new Date(Date.UTC(2000, index, 1)).toISOString().slice(0, 10),
+    revenue: index,
+  }));
   const studio = await renderStudio({
     beforeMount: async () => {
       const { store } = await openStore();
       const [meta] = await store.list();
-      const source = revenueSpec.data.map((row) => ({ ...row, note: 'x'.repeat(350000) }));
+      // Keep the large cells outside the visible grid. The limit applies to the entire file.
+      const source = rows.map((row, index) => ({
+        ...row,
+        note: index < 100 ? 'Note' : 'x'.repeat(53000),
+      }));
       const body = JSON.stringify({ ...newProject(revenueSpec), source });
       await store.put({ meta, body }, { expectedRevision: meta.revision });
     },
@@ -237,5 +247,5 @@ test('an oversized download leads to Data where removing the extra column makes 
   await documentTrigger(studio).click();
   await studio.getByRole('dialog').getByRole('button', { name: 'Download project' }).click();
   expect(files.map((file) => file.name)).toEqual(['amazon-pulls-away-from-its-peers.studio.json']);
-  expect(JSON.parse(await files[0].text).source).toEqual(revenueSpec.data);
+  expect(JSON.parse(await files[0].text).source).toEqual(rows);
 });
