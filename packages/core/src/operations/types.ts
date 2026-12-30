@@ -87,7 +87,14 @@ export class OperationInputError extends Error {
 }
 
 /** The requested calculation would disclose chart rows that are currently withheld. */
-export class RowsWithheldError extends OperationInputError {}
+export class RowsWithheldError extends OperationInputError {
+  readonly canRetryWithAggregate: boolean;
+
+  constructor(message: string, options?: ErrorOptions & { canRetryWithAggregate?: boolean }) {
+    super(message, options);
+    this.canRetryWithAggregate = options?.canRetryWithAggregate ?? false;
+  }
+}
 
 /** An operation's own rule refuses the change; the message is a sentence for the notice row. */
 export class OperationRefusedError extends Error {

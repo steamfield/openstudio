@@ -79,7 +79,9 @@ function callKey(toolCall: ToolCallEvent, candidate: number | null): string {
 export type ToolCallEvent = Extract<TurnEvent, { type: 'toolCall' }>;
 
 type ToolExecution =
-  { ok: true; content: string } | { ok: false; message: string; code?: 'rowsWithheld' };
+  | { ok: true; content: string }
+  | { ok: false; message: string }
+  | { ok: false; message: string; code: 'rowsWithheld'; correctable: boolean };
 
 type CompletedTool = HostToolOutcome | Extract<ToolExecution, { ok: false }>;
 
@@ -98,7 +100,10 @@ export interface LoopState {
   consecutiveRefusals: number;
   readonly computed: ComputeResult[];
   compared?: ComparedTurn;
-  rowsNeeded?: Extract<ReplyEnding, { kind: 'failed' }>;
+  rowsNeeded?: {
+    ending: Extract<ReplyEnding, { kind: 'failed' }>;
+    correctable: boolean;
+  };
   hiddenText?: boolean;
   readonly comparisonYears: string[];
   readonly changes: ReplyChange[];
@@ -160,7 +165,12 @@ function runComputeTool(
     return { ok: true, content: JSON.stringify(table) };
   } catch (error) {
     if (error instanceof RowsWithheldError)
-      return { ok: false, code: 'rowsWithheld', message: error.message };
+      return {
+        ok: false,
+        code: 'rowsWithheld',
+        message: error.message,
+        correctable: error.canRetryWithAggregate,
+      };
     if (error instanceof OperationInputError) return { ok: false, message: error.message };
     throw error;
   }
@@ -260,7 +270,7 @@ async function runOperationTool(
   const project = options.project();
   if (!options.sendRows) {
     const refusal = sequenceRowsRefusal(call, project);
-    if (refusal) return { ok: false, ...refusal };
+    if (refusal) return { ok: false, ...refusal, correctable: true };
   }
   if (DRAFTING_OPERATIONS.includes(call.name)) {
     const figureCheck = checkDraftingCall(call, figureSource(project, options, state, upcoming));
@@ -414,7 +424,10 @@ export function settleToolCall(
 ): ToolResult | ReplyEnding {
   const { id, name } = toolCall;
   if (outcome.ok) {
-    if (state.rowsNeeded?.operation === name || name === COMPARE_TOOL.name)
+    if (
+      name === COMPARE_TOOL.name ||
+      (state.rowsNeeded?.correctable && state.rowsNeeded.ending.operation === name)
+    )
       state.rowsNeeded = undefined;
     state.refusalsByTool.clear();
     state.consecutiveRefusals = 0;
@@ -427,14 +440,13 @@ export function settleToolCall(
   if (
     'code' in outcome &&
     outcome.code === 'rowsWithheld' &&
+    state.rowsNeeded?.correctable !== false &&
     !isCandidates(options) &&
     !isFindData(options)
   ) {
     state.rowsNeeded = {
-      kind: 'failed',
-      operation: name,
-      message: outcome.message,
-      code: outcome.code,
+      ending: { kind: 'failed', operation: name, message: outcome.message, code: outcome.code },
+      correctable: outcome.correctable,
     };
   }
   state.consecutiveRefusals += 1;
@@ -446,6 +458,7 @@ export function settleToolCall(
     count >= MAX_CONSECUTIVE_REFUSALS_PER_TOOL ||
     state.consecutiveRefusals >= MAX_CONSECUTIVE_REFUSALS_PER_REPLY
   ) {
+    if (state.rowsNeeded?.correctable === false) return state.rowsNeeded.ending;
     return {
       kind: 'failed',
       operation: name,

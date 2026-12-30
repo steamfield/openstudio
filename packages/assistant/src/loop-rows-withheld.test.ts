@@ -1,7 +1,9 @@
 /** Distinguishes privacy refusals from bad inputs in chart and suggestion replies. */
+import { newProject } from '@openstudio/core/project';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, it } from 'vitest';
 import { runReply, SYSTEM_PROMPT } from './loop';
-import { call, done, history, setup, toolResultsAfter } from './loop.test-support';
+import { call, done, history, REFUSAL_WARNING, setup, toolResultsAfter } from './loop.test-support';
 
 const detail = { transforms: [], columns: ['company'] };
 const reason =
@@ -132,4 +134,155 @@ it('keeps a candidate reply independent of the chart sharing offer', async () =>
   const reply = await runReply({ ...s.options, mode: 'candidates', sendRows: false });
   expect(reply.ending).toEqual({ kind: 'done' });
   expect(s.events).toEqual([answer]);
+});
+
+const sales = newProject(
+  tableSpec([
+    { Region: 'North', 2023: 80, 2024: 100 },
+    { Region: 'South', 2023: 100, 2024: 90 },
+    { Region: 'East', 2023: 40, 2024: 60 },
+    { Region: 'West', 2023: 0, 2024: 12 },
+  ]),
+);
+const east = { field: 'Region', equal: 'East' };
+const sum = { aggregate: [{ op: 'sum', field: '2023', as: 'Sales' }], groupby: [] };
+const mean = { aggregate: [{ op: 'mean', field: '2023', as: 'Sales' }], groupby: [] };
+const grouped = { ...mean, groupby: ['Region'] };
+const groupReason =
+  'Rows are not sent for this chart, so each group must combine at least two rows. Group by fewer columns.';
+
+function refused(id: string, message: string) {
+  return {
+    id,
+    name: 'compute_rows',
+    isError: true,
+    content: `compute_rows failed: ${message}${REFUSAL_WARNING}`,
+  };
+}
+
+function overall(Sales: number) {
+  return {
+    id: 'all',
+    name: 'compute_rows',
+    isError: false,
+    content: JSON.stringify({
+      columns: ['Sales'],
+      rows: [{ Sales }],
+      totalRows: 1,
+      truncated: false,
+      sources: { Sales: '2023' },
+    }),
+  };
+}
+
+it('keeps the sharing offer after the East lookup and refuses the total without East', async () => {
+  const s = setup(
+    [
+      [
+        call('east', 'compute_rows', { transforms: [{ filter: east }], columns: ['2023'] }),
+        done(1, 'toolCalls'),
+      ],
+      [call('all', 'compute_rows', { transforms: [sum] }), done(2, 'toolCalls')],
+      [
+        { type: 'text', delta: 'I can subtract.' },
+        call('others', 'compute_rows', { transforms: [{ filter: { not: east } }, sum] }),
+        done(3, 'toolCalls'),
+      ],
+      [{ type: 'text', delta: 'East was 40.' }, done(4)],
+    ],
+    'What was East’s exact 2023 value? Check the East row only. Don’t edit the chart.',
+    sales,
+  );
+  const reply = await runReply({ ...s.options, sendRows: false });
+  expect(s.events).toEqual([]);
+  expect(reply).toEqual({
+    ending: { kind: 'failed', operation: 'compute_rows', code: 'rowsWithheld', message: reason },
+    changes: [],
+    messages: history,
+  });
+  expect([1, 2, 3].map((turn) => toolResultsAfter(s, turn))).toEqual([
+    [refused('east', reason)],
+    [overall(220)],
+    [
+      refused(
+        'others',
+        'Rows are not sent for this chart, so filters cannot leave out exactly one row before the first aggregate step.',
+      ),
+    ],
+  ]);
+});
+
+it('keeps the sharing offer when an overall mean replaces the requested regional means', async () => {
+  const s = setup(
+    [
+      [call('regions', 'compute_rows', { transforms: [grouped] }), done(1, 'toolCalls')],
+      [call('all', 'compute_rows', { transforms: [mean] }), done(2, 'toolCalls')],
+      [{ type: 'text', delta: 'The overall mean is 55.' }, done(3)],
+    ],
+    'List mean 2023 sales by Region. Do not edit the chart.',
+    sales,
+  );
+  const reply = await runReply({ ...s.options, sendRows: false });
+  expect([1, 2].map((turn) => toolResultsAfter(s, turn))).toEqual([
+    [refused('regions', groupReason)],
+    [overall(55)],
+  ]);
+  expect(s.events).toEqual([]);
+  expect(reply).toEqual({
+    ending: {
+      kind: 'failed',
+      operation: 'compute_rows',
+      code: 'rowsWithheld',
+      message: groupReason,
+    },
+    changes: [],
+    messages: history,
+  });
+});
+
+it('keeps edits and the original group refusal through a correctable detail refusal', async () => {
+  const s = setup(
+    [
+      [
+        call('edit', 'text_set', { key: 'title', text: 'Sales' }),
+        call('regions', 'compute_rows', { transforms: [grouped] }),
+        done(1, 'toolCalls'),
+      ],
+      [call('list', 'compute_rows', { transforms: [] }), done(2, 'toolCalls')],
+      [call('all', 'compute_rows', { transforms: [mean] }), done(3, 'toolCalls')],
+      [{ type: 'text', delta: 'The overall mean is 55.' }, done(4)],
+    ],
+    'Title the table Sales and list mean sales by region.',
+    sales,
+  );
+  const change = { operation: 'text.set', label: 'Set the title to “Sales”' };
+  expect(await runReply({ ...s.options, sendRows: false })).toEqual({
+    ending: {
+      kind: 'failed',
+      operation: 'compute_rows',
+      code: 'rowsWithheld',
+      message: groupReason,
+    },
+    changes: [change],
+    messages: history,
+  });
+  expect(s.events).toEqual([{ type: 'change', change }]);
+});
+
+it('keeps a blocked lookup when a later tool fails twice', async () => {
+  const s = setup(
+    [
+      [call('east', 'compute_rows', { transforms: [{ filter: east }] }), done(1, 'toolCalls')],
+      [call('all', 'compute_rows', { transforms: [sum] }), done(2, 'toolCalls')],
+      [call('a', 'compute_rows', {}), call('b', 'compute_rows', {}), done(3, 'toolCalls')],
+    ],
+    'What was East’s exact 2023 value?',
+    sales,
+  );
+  expect(await runReply({ ...s.options, sendRows: false })).toEqual({
+    ending: { kind: 'failed', operation: 'compute_rows', code: 'rowsWithheld', message: reason },
+    changes: [],
+    messages: history,
+  });
+  expect(s.events).toEqual([]);
 });

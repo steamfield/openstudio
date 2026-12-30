@@ -498,7 +498,7 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
         typeof input.question === 'string' &&
         input.question.trim()
       ) {
-        if (state.rowsNeeded) return halt(state.rowsNeeded);
+        if (state.rowsNeeded) return halt(state.rowsNeeded.ending);
         const note = !toolCalls.some((call) =>
           options.tools.some((tool) => tool.name === call.name),
         )
@@ -514,7 +514,7 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
       }
     }
     if (toolCalls.length === 0) {
-      if (state.rowsNeeded) return halt(state.rowsNeeded);
+      if (state.rowsNeeded) return halt(state.rowsNeeded.ending);
       if (state.compared)
         return comparisonReply(options, request, state.compared.comparison, changes);
       return { ending: { kind: 'done' }, messages: completedMessages(done.native), changes };
