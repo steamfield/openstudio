@@ -156,7 +156,7 @@ it('a table column replaces the chart title as the only selection sent', async (
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(studio.getByText('Read it.', { exact: true })).toBeVisible();
   expect(studio.getByRole('article', { name: 'Your request' }).element().textContent).toBe(
-    'Selected: column:YearWhich column?',
+    'Selected: the Year columnWhich column?',
   );
   expect(bodies.flatMap(sentSelections)).toEqual(['Selected: "column:Year"']);
 });
@@ -207,4 +207,21 @@ it('editing a failed request restores its original column and rechecks it before
     )
     .toBeVisible();
   expect(bodies).toHaveLength(1);
+});
+
+it('the sent request names the selected series as the composer does', async () => {
+  stubCustomModel([() => modelText('Read it.')]);
+  const studio = await renderStudio();
+  await connectEndpoint(studio);
+  await preview(studio)
+    .getByRole('list', { name: 'Endpoint labels' })
+    .getByText('Amazon', { exact: true })
+    .click();
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toHaveAccessibleDescription('Selected: the Amazon series');
+  await request.fill('Which line?');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .element(studio.getByRole('article', { name: 'Your request' }))
+    .toHaveTextContent('Selected: the Amazon seriesWhich line?');
 });

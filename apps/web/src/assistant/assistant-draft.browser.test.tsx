@@ -220,9 +220,9 @@ it('stores only the edited review text and removes it on discard while retaining
     .toBeVisible();
 });
 
-it('Enter on the chart shortcut sends a chat turn and never starts suggestions', async () => {
+it('Enter on the chart shortcut waits for the author and starts one suggestion run', async () => {
   await findDataKeys();
-  const model = stubFindDataModel([() => modelText('A line would work.')]);
+  const model = stubFindDataModel(candidates());
   const studio = await renderStudio({ hash: '#/data' });
   await button(studio, 'Assistant').click();
   await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
@@ -231,10 +231,19 @@ it('Enter on the chart shortcut sends a chat turn and never starts suggestions',
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   const prompt = 'Suggest charts that show what this data says, each with a title and description.';
   await expect.element(request).toHaveValue(prompt);
+  expect(model.bodies).toEqual([]);
   await studio.userEvent.keyboard('{Enter}');
-  await expect.element(studio.getByRole('log')).toHaveTextContent(`${prompt}A line would work.`);
+  const choices = studio.getByRole('group', { name: 'Suggested charts' });
+  await expect.element(choices.getByRole('button', { name: 'Table', exact: true })).toBeEnabled();
+  expect(
+    choices
+      .getByRole('button')
+      .elements()
+      .map((button) => button.textContent),
+  ).toEqual(['ComparisonCompares companies', 'RankingRanks companies', 'TableLists companies']);
   expect(model.bodies.map((body) => body.messages.map((message) => message.role))).toEqual([
     ['system', 'user'],
+    ['system', 'user', 'assistant', ...Array(6).fill('tool')],
   ]);
 });
 

@@ -380,14 +380,20 @@ it('the header provider menu shows the key and cost, changes provider, cancels a
   await connectEndpoint(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  await studio.getByRole('separator', { name: 'Resize assistant' }).click();
+  await studio.userEvent.keyboard('{Home}');
   await request.fill('Show cost');
   await panel.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(panel.getByRole('log', { name: 'Conversation' }))
     .toHaveTextContent('Show costReady.');
-  await expect
-    .element(panel.getByRole('status', { name: 'Usage this session' }))
-    .toHaveTextContent('Usage this session · 8 tokens · $0.125');
+  const meter = panel.getByRole('status', { name: 'Usage this session' });
+  await expect.element(meter).toBeVisible();
+  await document.fonts.ready;
+  expect(meter.element().clientHeight).toBeLessThanOrEqual(
+    Number.parseFloat(getComputedStyle(meter.element()).lineHeight),
+  );
+  await expect.element(meter).toHaveTextContent('8 tokens · $0.125');
   const trigger = panel.getByRole('button', { name: 'Provider, key and cost', exact: true });
   expect(
     Boolean(

@@ -30,8 +30,9 @@ import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { StudioProject } from '@openstudio/core/project';
 import {
   type AssistantReply,
-  applyWithNotice,
+  applyOperationResult,
   loadBoundariesForAssistant,
+  reportOperationFailure,
 } from '../editor/commands/run-operation';
 import type { EditorState } from '../editor/state/state';
 import type { FixedCohort } from '../opendata/request';
@@ -60,6 +61,14 @@ function progressAfterTool(name: string, ok: boolean): ReplyProgress {
   if (name === SUGGEST_TOOL.name) return 'Thinking';
   return 'Working on the chart';
 }
+
+// A tool's field identifies where the text would go, not what the author asked to choose.
+const textRequests = {
+  title: /\b(titles?|headlines?)\b/i,
+  description: /\b(descriptions?|subtitles?)\b/i,
+  note: /\b(notes?|footers?)\b/i,
+  alt: /\balt(ernative)?[ -]?text\b/i,
+};
 
 function suggestionOperation(field: SuggestInput['field'], option: string): TypedOperationCall {
   if (field === 'alt') return { name: 'text.setAltText', input: { text: option } };
@@ -224,9 +233,16 @@ export function createSessionReply(
       case 'change':
         state.transcript = addReplyChange(state.transcript, replyId, event.change);
         break;
-      case 'suggestions':
-        suggestions = { replyId, field: event.field, options: event.options };
+      case 'suggestions': {
+        const request = state.transcript.entries.at(-2);
+        if (
+          request?.role === 'you' &&
+          textRequests[event.field].test(request.text) &&
+          !/\b(?:charts|chart (?:ideas|types|options|suggestions))\b/i.test(request.text)
+        )
+          suggestions = { replyId, field: event.field, options: event.options };
         break;
+      }
       default:
         return;
     }
@@ -689,10 +705,20 @@ export function createSessionReply(
       deps.commands.getState().access === 'viewer'
     )
       return;
-    if (applyWithNotice(deps.commands, suggestionOperation(suggestions.field, option))) {
-      suggestions = undefined;
-      host.notify();
+    if (state.running || !suggestions.options.includes(option)) return;
+    const call = suggestionOperation(suggestions.field, option);
+    const result = applyOperationResult(deps.commands, call);
+    if (!result.ok) {
+      reportOperationFailure(deps.commands, call, result);
+      return;
     }
+    state.transcript = addReplyChange(state.transcript, suggestions.replyId, {
+      operation: call.name,
+      label: result.label,
+    });
+    suggestions = undefined;
+    host.persistRecord();
+    host.notify();
   }
 
   function preview(request: string, context?: SendContext): SentPreview {
