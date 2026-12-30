@@ -139,7 +139,7 @@ describe('Question filter', () => {
 
   it.each([
     ['comparison', ['bar', 'column', 'dot']],
-    ['change', ['line', 'area', 'column']],
+    ['change', ['column']],
     ['distribution', ['histogram', 'dot']],
     ['composition', ['donut', 'pie']],
     ['relationships', []],

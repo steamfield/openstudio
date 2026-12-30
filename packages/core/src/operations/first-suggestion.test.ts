@@ -105,3 +105,22 @@ describe('First suggestion', () => {
     });
   });
 });
+
+it('keeps a regional bar when a date is present but the labels are regions', () => {
+  const table = pastedProject(
+    dataTable([
+      { Region: 'North', Sales: '80', Day: '2024-01-01' },
+      { Region: 'South', Sales: '100', Day: '2024-02-01' },
+    ]),
+  );
+  const bar = run(table, 'chartType.choose', {
+    type: 'bar',
+    assignment: { labels: ['Region'], values: ['Sales'] },
+  });
+  if (!bar.ok) throw new Error(bar.message);
+  expect(run(bar.project, 'chartType.applyFirstSuggestion', {})).toEqual({
+    ok: true,
+    project: bar.project,
+    label: 'Change chart type to Bar',
+  });
+});
