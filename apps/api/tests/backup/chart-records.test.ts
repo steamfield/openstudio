@@ -11,6 +11,7 @@ import { createFileStore } from '../../src/file-store/file-store';
 import { diskPublications } from '../../src/file-store/publications';
 import { editions, publication, recordEdition } from '../../src/publish/records';
 import { addMember, setUp } from '../helpers/accounts';
+import { mcpClient } from '../helpers/mcp-client';
 import { cleanups, diskAccounts, fixture, NOW, temp } from './backup.test-support';
 
 const id = 'one';
@@ -145,6 +146,34 @@ test.each([
   if (journey === 'restart') await reopen();
   await store.changed('one.studio.json');
   await check();
+});
+
+test('a new chart cannot take a missing chart’s id, and the chart returns with its records', async () => {
+  const f = await setup();
+  const { folder, store } = f;
+  const published = [publication(f.db, id), editions(f.db, id)];
+  await unlink(join(folder, 'charts/one.studio.json'));
+  await store.changed('one.studio.json');
+  const { client } = await mcpClient({ era: 'modern', store });
+  cleanups.push(() => client.close());
+  const create = (chart: string) =>
+    client.callTool({
+      name: 'create_chart',
+      arguments: { id: chart, csv: 'name,value\nA,1\nB,2' },
+    });
+  expect(await create(id)).toMatchObject({
+    isError: true,
+    content: [
+      {
+        text: 'one belongs to a chart whose file is missing from this folder. Bring the file back, or choose another id.',
+      },
+    ],
+  });
+  expect((await create('two')).isError).toBeUndefined();
+  await store.delete('two', NOW);
+  await writeFile(join(folder, 'charts/one.studio.json'), f.body);
+  await store.changed('one.studio.json');
+  await checkRecords(f, published, false);
 });
 
 async function checkRecords(

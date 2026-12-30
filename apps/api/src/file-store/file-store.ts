@@ -41,6 +41,7 @@ import {
   writeIndex,
 } from './index-file';
 import { atomicWrite, hasCode, readProjectText, remove, withSpaceError } from './io';
+import { MissingChartError } from './missing-chart';
 import { type PersonParts, PersonPartsFile } from './person-parts';
 import { CATALOGUE_FILE, CatalogueFile } from './projects';
 import { upgradeSearch } from './search-index';
@@ -716,11 +717,7 @@ class DiskStore implements FileStore {
       const { body, bytes } = projectFileWithSize(project);
       await this.refuseCaseCollision(id);
       const previous = await this.refresh(id, expectedRevision !== undefined);
-      if (
-        expectedRevision !== undefined &&
-        (expectedRevision !== (previous?.revision ?? null) || previous?.deletedAt !== undefined)
-      )
-        throw new StaleWriteError('The chart changed before it could be saved.', previous);
+      this.checkRevision(id, previous, expectedRevision);
       const meta = {
         ...withThumbnail(
           recordFor(project, previous, this.now(), bytes),
@@ -740,6 +737,14 @@ class DiskStore implements FileStore {
         assistant: sidecarOption,
       });
     });
+  }
+
+  private checkRevision(id: string, previous: ChartMeta | null, expected?: number | null): void {
+    if (expected === undefined) return;
+    if (expected !== (previous?.revision ?? null) || previous?.deletedAt !== undefined)
+      throw new StaleWriteError('The chart changed before it could be saved.', previous);
+    // A new chart would take over the conversation and filing kept for the missing one.
+    if (expected === null && this.missing(id)) throw new MissingChartError(id);
   }
 
   /**

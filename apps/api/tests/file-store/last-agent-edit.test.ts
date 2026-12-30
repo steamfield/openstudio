@@ -149,9 +149,7 @@ test('a chart removed outside the store starts without a summary when its id is 
   await store.put(chartFixture(), { expectedRevision: null, origin: THEME });
   await fs.unlink(chartPath(folder));
   expect(await store.getMeta('chart-1')).toBeNull();
-  await store.put(chartFixture('chart-1', {}, body('A different chart')), {
-    expectedRevision: null,
-  });
+  await store.put(chartFixture('chart-1', {}, body('A different chart')));
   expect([(await store.getMeta('chart-1'))?.revision, store.lastAgentEdit('chart-1')]).toEqual([
     3,
     null,
