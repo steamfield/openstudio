@@ -1,9 +1,14 @@
 /** Bar spacing gestures and stack choices write named, bounded edits. */
 
+import {
+  applied,
+  moveNote,
+  PORTRAIT,
+} from '@openstudio/core/operations/social-layout.test-support';
 import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
-import { goToTab, preview } from '../../../test/data-step';
+import { downloadProject, goToTab, preview } from '../../../test/data-step';
 import {
   expectUndo,
   pressChoice,
@@ -138,7 +143,9 @@ test('Percent sets amounts aside without stretching the share axis or losing the
   await expect.element(chart.getByText('Goal', { exact: true })).toBeVisible();
   await pressChoice(studio, 'Stack mode', 'Percent');
   await expectUndo(studio, 'Show columns as share of total');
-  expect((await readChartDocument(studio)).annotations).toEqual([before.annotations?.[1]]);
+  expect((await readChartDocument(studio)).annotations).toEqual([
+    { id: 'year', type: 'refline', label: 'Next year', x: '2024-01-01' },
+  ]);
   await expect.element(chart.getByText('100%', { exact: true })).toBeVisible();
   await expect.element(chart.getByText('Goal', { exact: true })).not.toBeInTheDocument();
   await expect
@@ -184,10 +191,3 @@ test('Percent asks before removing a saved note position and Undo restores both'
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   expect(await downloadProject(studio)).toEqual(before);
 });
-
-import {
-  applied,
-  moveNote,
-  PORTRAIT,
-} from '@openstudio/core/operations/social-layout.test-support';
-import { downloadProject } from '../../../test/data-step';

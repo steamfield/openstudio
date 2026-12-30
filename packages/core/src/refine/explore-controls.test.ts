@@ -235,8 +235,7 @@ test('every switchable Refine control has a return trip', () => {
 });
 const reopen = (project: Parameters<typeof serializeProject>[0]) =>
   parseProject(serializeProject(project));
-function resetPosition(kind: 'stacked-bar' | 'stacked-area') {
-  const project = styledChart(kind);
+function resetPosition(project: ReturnType<typeof styledChart>) {
   const reset = applyOk(project, 'social.reset', {
     targetId: 'builtin:instagram-portrait',
     field: 'note',
@@ -249,7 +248,8 @@ function resetPosition(kind: 'stacked-bar' | 'stacked-area') {
 test.each(choices)(
   '%s reopens with every setting after trying %s',
   (kind, name, away, label, back, restore) => {
-    const start = reopen(name === 'mark.setStack' ? resetPosition(kind) : styledChart(kind));
+    const project = styledChart(kind);
+    const start = reopen(name === 'mark.setStack' ? resetPosition(project) : project);
     const before = structuredClone(start);
     const changed = applyOk(start, name, away);
     expect(changed.label).toBe(label);
@@ -267,7 +267,7 @@ test.each(choices)(
 );
 
 test('a newer choice of format while showing percentages wins', () => {
-  const before = resetPosition('stacked-bar');
+  const before = resetPosition(styledChart('stacked-bar'));
   const percent = applyOk(before, 'mark.setStack', { choice: 'percent' });
   const edited = applyOk(percent.project, 'axis.setFormat', { axis: 'x', format: '.1f' });
   expect(edited.label).toBe('Set the horizontal axis format to “.1f”');
@@ -292,7 +292,7 @@ test.each([
 });
 
 test('currency returns even if the axis was hidden while leaving percent', () => {
-  const start = reopen(resetPosition('stacked-bar'));
+  const start = reopen(resetPosition(styledChart('stacked-bar')));
   const percent = applyOk(start, 'mark.setStack', { choice: 'percent' });
   const off = applyOk(percent.project, 'axis.setShown', { axis: 'x', shown: false });
   const stacked = applyOk(reopen(off.project), 'mark.setStack', { choice: 'stacked' });

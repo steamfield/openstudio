@@ -54,8 +54,10 @@ export function exchangePositions(
   }
   if (saved?.range || Object.keys(scale).length) channel.scale = { ...scale, ...saved?.range };
   else delete channel.scale;
-  if (config.tickStep !== undefined) outgoing.tickStep = config.tickStep;
-  delete config.tickStep;
+  if (typeof config.tickStep === 'number') {
+    outgoing.tickStep = config.tickStep;
+    delete config.tickStep;
+  }
   if (saved?.tickStep !== undefined) {
     delete config.tickCount;
     config.tickStep = saved.tickStep;

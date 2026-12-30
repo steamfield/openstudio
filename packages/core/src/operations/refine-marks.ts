@@ -1,5 +1,5 @@
 /** Stack, spacing and line style edits for Refine. */
-import type { ChartSpec, MarkDef } from '@opendata-ai/openchart-core';
+import type { ChartSpec, EncodingChannel, MarkDef } from '@opendata-ai/openchart-core';
 import { markOf } from '../chart-type';
 import { seriesField } from '../chart-types/shape';
 import { encodingRows } from '../composition';
@@ -63,7 +63,7 @@ function withStack(project: StudioProject, choice: 'stacked' | 'grouped' | 'perc
   const channel = chart.encoding[axis];
   if (!channel) throw new OperationRefusedError('Choose a Group by column in Chart type first.');
   const stack = choice === 'grouped' ? null : choice === 'percent' ? 'normalize' : 'zero';
-  const next = { ...channel, stack };
+  const next: EncodingChannel = { ...channel, stack };
   const hidden = project.refineSettings?.[axis];
   const visible = channel.axis !== false && channel.axis !== null;
   const config = !visible && hidden?.field === channel.field ? hidden.axis : axisConfigOf(channel);

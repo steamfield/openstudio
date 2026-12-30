@@ -134,19 +134,24 @@ test('a saved Table returns to all three lines without asking to discard their d
   );
 });
 
-test('merging a highlighted category with Sum keeps its hand-picked bar color', async () => {
-  const studio = await renderStudio({ project: finishedBars() });
-  await checkBar(studio, 'Ohio');
-  await goToStep(studio, 'Data');
-  await editCell(studio, 'State', 1, 'Iowa');
-  await studio.getByRole('button', { name: 'Sum', exact: true }).click();
-  await history(
-    studio,
-    'Sum repeated categories',
-    () => checkBar(studio, 'Ohio'),
-    () => checkBar(studio, 'Iowa'),
-  );
-});
+test.each(['current', 'legacy'])(
+  'merging a highlighted category with Sum keeps its hand-picked bar color in a %s chart',
+  async (version) => {
+    const project = finishedBars();
+    if (version === 'legacy') delete project.refineSettings?.picked;
+    const studio = await renderStudio({ project });
+    await checkBar(studio, 'Ohio');
+    await goToStep(studio, 'Data');
+    await editCell(studio, 'State', 1, 'Iowa');
+    await studio.getByRole('button', { name: 'Sum', exact: true }).click();
+    await history(
+      studio,
+      'Sum repeated categories',
+      () => checkBar(studio, 'Ohio'),
+      () => checkBar(studio, 'Iowa'),
+    );
+  },
+);
 
 test('a block paste merging grouped lines keeps the destination dash and the source width and color', async () => {
   const project = chartProject('line', {
