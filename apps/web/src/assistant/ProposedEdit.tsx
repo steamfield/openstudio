@@ -13,6 +13,7 @@ export function ColorReview({
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-2">
       <p className="type-body-strong wrap-anywhere">{edit.label}</p>
+      {!edit.stale && edit.notice && <p className="type-body wrap-anywhere">{edit.notice}</p>}
       {edit.following.map((label, index) => (
         <p key={`${index}:${label}`} className="type-body-strong wrap-anywhere">
           {label}

@@ -12,6 +12,8 @@ import type { ColumnFormat } from '../reading/types';
 import { PERIOD_UNITS } from '../recipe/summarize';
 import { retainedCredit } from '../replace-source';
 import type { ReplacementInput } from '../replacement-review';
+import { chartOf } from '../spec-kind';
+import { AXES, AXIS_NAMES } from './axes';
 import {
   type ColumnTypeChange,
   columnTypeEdit,
@@ -41,7 +43,12 @@ import {
   readString,
 } from './define';
 import { defineImportOpenData, replacedData } from './import-open-data';
-import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
+import {
+  type AnyOperationDef,
+  type NoticedProject,
+  OperationInputError,
+  OperationRefusedError,
+} from './types';
 
 const FIELD_TYPES = ['text', 'number', 'date'] as const;
 const SUMMARY_OPS = ['sum', 'mean', 'min', 'max', 'count'] as const;
@@ -213,7 +220,10 @@ function editSource(
  * @throws {Error} When the recipe or chart no longer fits.
  * @throws {TypeError} When values cannot be converted to text or serialized.
  */
-function setColumnType(project: StudioProject, change: ColumnTypeChange): StudioProject {
+function setColumnType(
+  project: StudioProject,
+  change: ColumnTypeChange,
+): StudioProject | NoticedProject {
   const { column } = change;
   if (
     project.sourceFields?.[column]?.role === 'identity' ||
@@ -222,7 +232,7 @@ function setColumnType(project: StudioProject, change: ColumnTypeChange): Studio
     throw new OperationRefusedError(`“${column}” is not an editable source column.`);
   }
   const { columns, sourceColumns, spec, ...edit } = columnTypeEdit(project, change);
-  return editSource(
+  const edited = editSource(
     {
       ...project,
       ...(columns && { columns }),
@@ -231,6 +241,19 @@ function setColumnType(project: StudioProject, change: ColumnTypeChange): Studio
     },
     edit,
   );
+  const chart = chartOf(edited.spec);
+  if (!chart) return edited;
+  const messages: string[] = [];
+  for (const axis of AXES) {
+    const channel = chart.encoding[axis];
+    if (channel?.field !== column) continue;
+    const type =
+      channel.type === 'temporal' ? 'date' : channel.type === 'quantitative' ? 'number' : 'text';
+    if (type === change.type) continue;
+    const as = type === 'text' ? 'categories' : `${type}s`;
+    messages.push(`The ${AXIS_NAMES[axis]} will still show ${column} as ${as}.`);
+  }
+  return messages.length ? { project: edited, notice: messages.join(' ') } : edited;
 }
 
 /** Every operation in this area, in the order the registry lists them. */

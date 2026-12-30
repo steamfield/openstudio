@@ -649,3 +649,47 @@ it('a long approval lists every edit through the final credit and Cancel leaves 
     );
   expect(await savedProject()).toEqual(before);
 });
+
+it('a later type approval explains what happens to the time axis before Apply', async () => {
+  const project = chartProject('line', {
+    refine: 0,
+    table: dataTable(
+      [
+        { Month: '2024-01-01', Bus: 10, Rail: 20 },
+        { Month: '2024-03-01', Bus: 15, Rail: 12 },
+        { Month: '2024-04-01', Bus: 20, Rail: 10 },
+      ],
+      { roles: { labels: ['Month'], values: ['Bus', 'Rail'] } },
+    ),
+  });
+  const studio = await connected(
+    [
+      () => modelTools([highlight('Bus')]),
+      () => modelTools([{ name: 'data_setColumnType', input: { column: 'Month', type: 'text' } }]),
+      () => modelText('Done.'),
+    ],
+    project,
+  );
+  const before = await savedProject();
+  const words = 'Make Bus stand out and read Month as text.';
+  await send(studio, words);
+  const apply = studio.log.getByRole('button', { name: 'Apply' });
+  await apply.click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      `${words}Highlight BusRead Month as textThe horizontal axis will still show Month as dates.ApplyCancel`,
+    );
+  await apply.click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(`${words}Done.Highlight BusRead Month as textAppliedUndo`);
+  await expect
+    .poll(async () => {
+      const saved = await savedProject();
+      return [saved.sourceFields?.Month?.type, chartOf(saved.spec)?.encoding.x?.type];
+    })
+    .toEqual(['text', 'temporal']);
+  await studio.log.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(savedProject).toEqual(before);
+});
