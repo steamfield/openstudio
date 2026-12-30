@@ -1,7 +1,7 @@
 /** The clicked bar's own actions on Refine: Highlight it, note it, and keep both on the right bar. */
 import { expect, test } from 'vitest';
 import { bar, selectedMark } from '../../../test/branches';
-import { goToTab } from '../../../test/data-step';
+import { goToStep, goToTab } from '../../../test/data-step';
 import { branchesProject } from '../../../test/fixtures/branches-projects';
 import { emulateReducedMotion } from '../../../test/reduced-motion';
 import { expectUndo, pressChoice, readChartDocument } from '../../../test/refine-controls';
@@ -168,6 +168,25 @@ test('a draft written for Central never appears on Valley', async () => {
   await bar(studio, 'Valley: 6.7k').click();
   await expect.element(group.getByRole('textbox', { name: 'Note on Valley' })).toHaveValue('');
   await expect.element(group.getByRole('button', { name: 'Add note to Valley' })).toBeDisabled();
+  await goToStep(studio, 'Data');
+  await goToStep(studio, 'Visualize');
+  await clickCentral(studio);
+  await goToTab(studio, 'Layout');
+  await goToTab(studio, 'Refine');
+  await expect.element(group.getByRole('textbox', { name: 'Note on Central' })).toHaveValue(NOTE);
+});
+
+test('Enter adds the selected bar note and clears its draft', async () => {
+  const studio = await renderStudio({ project: branchesProject() });
+  await clickCentral(studio);
+  const field = selectedMark(studio).getByRole('textbox', { name: 'Note on Central' });
+  await field.fill(NOTE);
+  await studio.userEvent.keyboard('{Enter}');
+  await expectUndo(studio, `Add the note “${NOTE}”`);
+  await expect.element(field).toHaveValue('');
+  expect((await readChartDocument(studio)).annotations).toEqual([
+    { id: expect.any(String), type: 'text', x: 8700, y: 'Central', text: NOTE },
+  ]);
 });
 
 test('highlighting a bar replaces value colors and Undo restores the full scale', async () => {

@@ -203,6 +203,8 @@ export interface EditorState {
    * cleared by any other selection, and kept through an edit only while it names one mark.
    */
   selectedMark: SelectedMark | null;
+  /** Unsubmitted notes by category field, category and measure, for this chart only. */
+  markDrafts: ReadonlyMap<string, string>;
   /** Whether the visible assistant setup owns the primary action. */
   assistantSetupVisible: boolean;
   /** The assistant change whose inspector section is revealed; each press has a fresh key. */
@@ -289,6 +291,7 @@ export function initialEditorState(width: number = DEFAULT_CHART_WIDTH): EditorS
     selectedPart: null,
     requestTarget: null,
     selectedMark: null,
+    markDrafts: new Map(),
     assistantSetupVisible: false,
     markedChange: null,
     changeReveal: null,
@@ -365,6 +368,7 @@ export type EditorAction =
   | { type: 'mapReviewRequested'; group: 'Several rows' | 'Not matched' | 'Matches two regions' }
   | { type: 'focusRequestHandled'; key: string }
   | { type: 'partDeselected'; part: ChartRef }
+  | { type: 'markDraftChanged'; key: string; text: string }
   | { type: 'markSelected'; mark: SelectedMark | null }
   | { type: 'placementReported'; ids: string[] }
   | { type: 'ticksReported'; ticks: DrawnTicks }
@@ -587,6 +591,12 @@ function withChangedColumn(
 
 /** Which part of the chart the inspector is set to. Not an edit, so it never arms autosave. */
 const inspectorReducers = {
+  markDraftChanged: (state, { key, text }) => {
+    const markDrafts = new Map(state.markDrafts);
+    if (text) markDrafts.set(key, text);
+    else markDrafts.delete(key);
+    return { ...state, markDrafts };
+  },
   findDataRequested: (state, { request }) => ({ ...state, findDataRequest: request }),
   findDataCleared: (state) => ({ ...state, findDataRequest: null }),
   assistantRequested: (state, { text, checks, reviewSizes }) => ({
