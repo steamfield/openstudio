@@ -213,6 +213,13 @@ it('Change provider keeps the conversation hidden while the new endpoint is chec
   await expect
     .element(panel.getByRole('log'))
     .toHaveTextContent('Say helloHello.Custom endpoint · other-model');
+  await request.fill('Say more');
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(panel.getByRole('log'))
+    .toHaveTextContent(
+      'Say helloHello.Custom endpoint · other-modelEarlier messages weren’t sent.Say moreHello.',
+    );
 });
 
 it('Change provider’s Cancel is disabled while an OpenRouter sign-in key is checked', async () => {

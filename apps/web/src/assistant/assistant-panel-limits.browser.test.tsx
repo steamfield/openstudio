@@ -1,5 +1,6 @@
 /** Exercises Continue after the provider's answer length limit, with and without edits. */
 
+import { SYSTEM_PROMPT } from '@openstudio/assistant/loop';
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { parseProject } from '@openstudio/core/project';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -7,6 +8,8 @@ import { App } from '../app/App';
 import { openStore } from '../store/open-store';
 import { forgetProvider, seeSentPreview } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
+import { importData } from '../test/data-step';
+import { modelText } from '../test/network/models';
 import {
   delta,
   editorHistoryButton,
@@ -182,6 +185,71 @@ it('Continue after a length-limited reply with edits sends the typed request and
     .toHaveValue('Annual revenue, 2019–2024 · $ billions');
 });
 
+it.each(['model', 'reopen', 'replace'])(
+  'explains once when earlier messages stay private after %s',
+  async (kind) => {
+    const studio = await panel(
+      [
+        editRound([{ key: 'title', text: 'Revenue' }]),
+        () => modelText('Changed.'),
+        () => modelText('Shorter.'),
+        () => modelText('Done.'),
+      ],
+      undefined,
+      true,
+    );
+    const button = (name: string) => studio.getByRole('button', { name, exact: true });
+    const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+    const log = studio.getByRole('log');
+    const line = 'Earlier messages weren’t sent.';
+    await request.fill('Set the title to Revenue');
+    await button('Send').click();
+    await expect.element(log.getByText('Changed.', { exact: true })).toBeVisible();
+    await expect.element(log.getByText(line)).not.toBeInTheDocument();
+    if (kind === 'model') {
+      await button('Model: test-model').click();
+      await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('larger');
+      await studio.userEvent.keyboard('{Escape}');
+    } else if (kind === 'reopen') {
+      await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+      await studio.getByRole('link', { name: 'Revenue', exact: true }).click();
+      await button('Assistant').click();
+    } else {
+      await studio.getByRole('link', { name: 'Data', exact: true }).click();
+      await importData(
+        studio,
+        'year,company,revenue\n2025-01-01,Apple,400\n2026-01-01,Apple,450',
+        {},
+      );
+    }
+    await expect.element(request).toBeEnabled();
+    await expect.element(log.getByText(line)).not.toBeInTheDocument();
+    const words = 'Make it shorter';
+    await request.fill(words);
+    await seeSentPreview(studio);
+    const preview = JSON.parse(
+      studio.getByRole('region', { name: 'Request body', exact: true }).element().textContent ?? '',
+    );
+    await button('Close').click();
+    await button('Send').click();
+    await expect.element(log.getByText('Shorter.', { exact: true })).toBeVisible();
+    const message = lastUserContent(studio.bodies[2]);
+    expect(historyOf(studio.bodies[2])).toEqual([{ role: 'system', content: SYSTEM_PROMPT }]);
+    expect(message).toContain(words);
+    expect(studio.bodies[2]).toEqual(preview);
+    await expect.element(log.getByText(line, { exact: true })).toBeVisible();
+    await request.fill('Thanks');
+    await button('Send').click();
+    await expect.element(log.getByText('Done.', { exact: true })).toBeVisible();
+    expect(log.getByText(line, { exact: true }).elements()).toHaveLength(1);
+    expect(historyOf(studio.bodies[3])).toEqual([
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: message },
+      { role: 'assistant', content: 'Shorter.' },
+    ]);
+  },
+);
+
 it('Continue on a limit reply is absent for a viewer', async () => {
   const studio = await tokenLimitedReply();
   const { store } = await openStore();
@@ -207,6 +275,10 @@ it('Continue on a token limit needs no edits and disappears when disconnected', 
   await expect
     .element(reply.getByRole('button', { name: 'Continue', exact: true }))
     .not.toBeInTheDocument();
+  await reply.getByRole('button', { name: 'Edit request', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue('Explain this chart');
 });
 
 it('Continue disappears after remounting the saved limit transcript', async () => {
@@ -229,10 +301,14 @@ it('Continue disappears after remounting the saved limit transcript', async () =
     .element(studio.getByRole('button', { name: 'Model: test-model', exact: true }))
     .toBeVisible();
   const reply = studio.getByRole('log').getByRole('article', { name: 'Assistant reply' });
-  await expect.element(reply).toHaveTextContent(TOKEN_LIMIT_COPY);
+  await expect.element(reply).toHaveTextContent(`${TOKEN_LIMIT_COPY}Edit request`);
   await expect
     .element(reply.getByRole('button', { name: 'Continue', exact: true }))
     .not.toBeInTheDocument();
+  await reply.getByRole('button', { name: 'Edit request', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue('Explain this chart');
 });
 
 it('Continue disappears after choosing another model', async () => {
@@ -247,10 +323,14 @@ it('Continue disappears after choosing another model', async () => {
     .element(studio.getByRole('button', { name: 'Model: another-model', exact: true }))
     .toBeVisible();
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
-  await expect.element(reply).toHaveTextContent(TOKEN_LIMIT_COPY);
+  await expect.element(reply).toHaveTextContent(`${TOKEN_LIMIT_COPY}Edit request`);
   await expect
     .element(reply.getByRole('button', { name: 'Continue', exact: true }))
     .not.toBeInTheDocument();
+  await reply.getByRole('button', { name: 'Edit request', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+    .toHaveValue('Explain this chart');
 });
 
 it('Continue leaves pending publish checks in the composer and sends none of them', async () => {

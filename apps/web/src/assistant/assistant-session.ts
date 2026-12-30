@@ -1022,9 +1022,16 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     resolveProposedEdit: reply.resolveProposedEdit,
     retry,
     failedRequest() {
-      const answer = state.transcript.entries.at(-1);
-      if (
-        answer?.role !== 'assistant' ||
+      const last = state.transcript.entries.at(-1);
+      const answer =
+        last?.role === 'divider'
+          ? state.transcript.entries.findLast((entry) => entry.role === 'assistant')
+          : last;
+      if (answer?.role !== 'assistant') return;
+      if (answer.status === 'limit') {
+        if (view().continueReplyId) return;
+      } else if (
+        answer !== last ||
         !['failed', 'providerError', 'refused', 'stopped'].includes(answer.status)
       )
         return;

@@ -17,6 +17,7 @@ import {
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
 import {
+  addDivider,
   addReplyChange,
   addRequest,
   appendReplyText,
@@ -540,6 +541,19 @@ export function createSessionReply(
     state.running = true;
     progress = 'Thinking';
     suggestions = undefined;
+    if (
+      !history.native.length &&
+      state.transcript.entries.some(
+        (entry) =>
+          entry.role === 'divider' ||
+          (entry.role === 'assistant' && !entry.id.startsWith('comparison:')),
+      )
+    )
+      state.transcript = addDivider(
+        state.transcript,
+        crypto.randomUUID(),
+        'Earlier messages weren’t sent.',
+      );
     state.transcript = startReply(
       addRequest(state.transcript, crypto.randomUUID(), turn.author, context?.selected),
       replyId,

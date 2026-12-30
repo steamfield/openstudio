@@ -41,6 +41,9 @@ it('includes the unfinished title when the author replaces the prefill with a re
   await button('Send').click();
   await expect.element(studio.getByText('Ready.', { exact: true })).toBeVisible();
   expect(bodies[3]).toEqual(preview);
+  await expect
+    .element(studio.getByRole('log').getByText('Earlier messages weren’t sent.', { exact: true }))
+    .toBeVisible();
   expect(bodies[3].messages.at(-1)?.content).toContain(
     `${reference}\n\nAuthor request:\n${followUp}`,
   );

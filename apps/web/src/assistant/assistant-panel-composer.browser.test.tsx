@@ -411,7 +411,9 @@ it('Stop restores the unfinished request and retry after reopening', async () =>
   await button('Try again').click();
   await expect
     .element(studio.log)
-    .toHaveTextContent(`${prompt}Here are${STOPPED}${prompt}Here are two options.`);
+    .toHaveTextContent(
+      `${prompt}Here are${STOPPED}Earlier messages weren’t sent.${prompt}Here are two options.`,
+    );
 });
 
 it('an ordinary chart ideas request cannot apply a list as descriptions', async () => {

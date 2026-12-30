@@ -403,6 +403,7 @@ it('a verified token rotation preserves the member record through the next Send'
     transcript: {
       entries: [
         ...before.transcript.entries,
+        { id: expect.any(String), role: 'divider', text: 'Earlier messages weren’t sent.' },
         { id: expect.any(String), role: 'you', text: 'Are we ready?' },
         { id: expect.any(String), role: 'assistant', text: 'Ready.', status: 'done', changes: [] },
       ],
