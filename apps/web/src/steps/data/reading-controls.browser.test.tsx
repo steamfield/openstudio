@@ -167,7 +167,9 @@ test.each([false, true])(
     await expect
       .element(notification(studio))
       .toHaveTextContent(
-        swap ? `${NOTICE} Removes the note “First quarter”. Removes East from tooltips.` : NOTICE,
+        swap
+          ? `${NOTICE} Removes the note “First quarter”. Removes the tooltip field East.`
+          : NOTICE,
       );
     await expect
       .element(undoButton(studio))

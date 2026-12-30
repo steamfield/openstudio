@@ -12,6 +12,8 @@ import type { PreviewHandle, PreviewProps } from './preview-contract';
 
 test('a failed interaction change reports an error while the preview stays mounted', async () => {
   onTestFinished(cleanup);
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => logged.mockRestore());
   const ref = createRef<PreviewHandle>();
   const props = {
     spec: revenueSpec,
@@ -26,12 +28,17 @@ test('a failed interaction change reports an error while the preview stays mount
   await expect.element(view.getByRole('img').first()).toBeVisible();
   ref.current?.setPlacementTool({ type: 'text' });
   await view.rerender(<Preview darkMode="off" {...props} ref={ref} interaction="read" />);
-  await expect.element(view.getByRole('alert')).toHaveTextContent('Placement cancellation failed.');
+  await expect.element(view.getByRole('alert')).toHaveTextContent('The chart could not be drawn');
+  expect(logged.mock.calls).toEqual([
+    ['The preview could not be drawn.', 'Placement cancellation failed.'],
+  ]);
   await expect.element(view.getByRole('img').first()).toBeVisible();
 });
 
 test('a failed controlled selection reports an error while the preview stays mounted', async () => {
   onTestFinished(cleanup);
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => logged.mockRestore());
   const props = {
     spec: revenueSpec,
     replay: 0,
@@ -51,7 +58,8 @@ test('a failed controlled selection reports an error while the preview stays mou
       selectedElement={{ type: 'chrome', key: 'title', path: '/chrome/title' }}
     />,
   );
-  await expect.element(view.getByRole('alert')).toHaveTextContent('Selection failed.');
+  await expect.element(view.getByRole('alert')).toHaveTextContent('The chart could not be drawn');
+  expect(logged.mock.calls).toEqual([['The preview could not be drawn.', 'Selection failed.']]);
   await expect.element(view.getByRole('img').first()).toBeVisible();
 });
 

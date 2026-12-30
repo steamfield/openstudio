@@ -49,7 +49,13 @@ it.each([
       ],
     });
     expect(commands.applyAll(fix.calls, fix.undoLabel)).toBe(true);
-    expect(state.history.past).toEqual([{ project: original, label: undoLabel }]);
+    expect(state.history.past).toEqual([
+      {
+        project: original,
+        label: undoLabel,
+        notice: 'Removes line styles for Amazon, Apple and Alphabet. Removes end labels.',
+      },
+    ]);
     expect(state.history.present.chartType).toBe('bar');
     expect(readAssignment(state.history.present.spec)).toEqual({
       labels: ['year'],

@@ -1,6 +1,7 @@
 /** Checks for labels hidden by text notes on the drawn chart. */
 import { expect, test } from 'vitest';
 import { bar } from '../../test/branches';
+import { RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { branchesProject } from '../../test/fixtures/branches-projects';
 import { renderStudio } from '../../test/studio';
 import { goToStep, preview } from '../../test/visualize-step';
@@ -47,8 +48,12 @@ test('Instagram portrait names a note covering a data label in the live and expo
   );
   await expect.element(warning).toBeVisible();
   await goToStep(studio, 'Publish');
+  // The export preview is an image rendered off screen.
   await expect
-    .element(studio.getByRole('img', { name: 'Instagram portrait export preview' }))
+    .element(
+      studio.getByRole('img', { name: 'Instagram portrait export preview' }),
+      RENDERED_DOWNLOAD,
+    )
     .toBeVisible();
   await expect.element(warning).toBeVisible();
 });

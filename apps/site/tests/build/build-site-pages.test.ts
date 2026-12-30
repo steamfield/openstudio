@@ -365,7 +365,7 @@ describe('the whole site', () => {
       ),
     ).toEqual([
       expect.stringMatching(
-        new RegExp(`^Line chart showing ${title} across 10 categories with 5 series`),
+        new RegExp(`^Line chart showing ${title} from 2015 to 2024 with 5 series`),
       ),
     ]);
   });

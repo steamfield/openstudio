@@ -52,12 +52,7 @@ function remap(channel: EncodingChannel, headings: Map<string, string>) {
   return { ...channel, field: headings.get(channel.field) ?? channel.field };
 }
 
-function chartDesign(
-  old: ChartSpec,
-  next: ChartSpec,
-  headings: Map<string, string>,
-  losses: string[],
-) {
+function chartDesign(old: ChartSpec, next: ChartSpec, headings: Map<string, string>) {
   const previous = { ...old };
   const encoding = { ...old.encoding };
   previous.encoding = encoding;
@@ -91,14 +86,7 @@ function chartDesign(
     encoding[key] = channel;
     built.encoding[key] = channel;
   }
-  const spec = carryOver(previous, built);
-  const kept = chartOf(spec)?.encoding.tooltip;
-  const fields = new Set(
-    (Array.isArray(kept) ? kept : kept ? [kept] : []).map(({ field }) => field),
-  );
-  for (const { field } of tips)
-    if (!fields.has(headings.get(field) ?? field)) losses.push(`Removes ${field} from tooltips.`);
-  return { previous, spec };
+  return { previous, spec: carryOver(previous, built) };
 }
 
 /**
@@ -130,7 +118,7 @@ export function readingDesign(before: StudioProject, table: StudioProject, built
   const old = chartOf(before.spec),
     chart = chartOf(built);
   if (old && chart) {
-    const { previous, spec } = chartDesign(old, chart, headings, losses);
+    const { previous, spec } = chartDesign(old, chart, headings);
     const notice = switchNotice({ ...before, spec: previous }, spec);
     if (notice) losses.unshift(notice);
     return { table, spec, losses };

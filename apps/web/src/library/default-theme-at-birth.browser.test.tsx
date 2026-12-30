@@ -190,7 +190,8 @@ test('a missing default opens CSV in Clarity and warns once across births', asyn
   await studio.getByRole('link', { name: 'New chart', exact: true }).click();
   await paste(document.body, csv);
   await expectTheme(studio);
-  expect(warn.mock.calls).toEqual([
+  // In development React Aria also warns when a disabled option's tooltip mounts on an inert page.
+  expect(warn.mock.calls.filter(([message]) => /default theme/.test(message))).toEqual([
     ['The default theme “missing-newsroom” is missing or cannot be read. Using no default theme.'],
   ]);
 });
