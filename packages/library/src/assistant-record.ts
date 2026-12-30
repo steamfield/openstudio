@@ -215,6 +215,9 @@ function entry(value: unknown, index: number): TranscriptEntry {
     ...(detail === undefined ? {} : { detail }),
     ...(item.retryable === true ? { retryable: true } : {}),
     ...(item.needs === 'rows' && { needs: item.needs }),
+    ...((item.reversal === 'undone' ||
+      item.reversal === 'redone' ||
+      item.reversal === 'partial') && { reversal: item.reversal }),
     ...(item.comparison === 'local' && { comparison: item.comparison }),
   };
 }

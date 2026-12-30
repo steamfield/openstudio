@@ -97,7 +97,7 @@ export function useAssistant(isOpen = true): { view: AssistantView; session: Ass
     void editor.state.findDataRequest;
     void editor.state.signedOut;
     void editor.state.unsavedSince;
-    session.editorChanged();
+    // Following Undo can save a new record. Adopt any incoming record before that write.
     if (assistant !== lastSavedRecord.current) {
       lastSavedRecord.current = assistant;
       const beforeImport =
@@ -106,6 +106,7 @@ export function useAssistant(isOpen = true): { view: AssistantView; session: Ass
           : undefined;
       session.replaceRecord(assistant, beforeImport);
     }
+    session.editorChanged();
     previousProject.current = history.present;
   }, [
     session,

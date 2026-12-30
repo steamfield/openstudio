@@ -27,6 +27,7 @@ export interface ProposedEdit {
   replyId: string;
   label: string;
   effect: string;
+  stale?: string;
 }
 
 /** A single pending tool call. Only the descriptive fields go into the conversation. */
@@ -145,8 +146,17 @@ export function runReplyEdit(
 export class ColorReviews {
   private pending?: PendingColor;
 
-  get proposal() {
-    return this.pending?.proposal;
+  get replyId() {
+    return this.pending?.reply.id;
+  }
+
+  /** Keep the snapshot stable until the reason for withholding Apply changes. */
+  read(editor: EditorState, connection: Connection) {
+    const pending = this.pending;
+    if (!pending) return;
+    const stale = staleProposal(pending, editor, connection);
+    if (stale !== pending.proposal.stale) pending.proposal = { ...pending.proposal, stale };
+    return pending.proposal;
   }
 
   clear() {

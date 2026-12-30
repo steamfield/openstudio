@@ -6,6 +6,7 @@
 import '@opendata-ai/openchart-core/styles.css';
 import '../styles/app.css';
 import { afterEach, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { DEFAULT_PANEL_WIDTH } from '../editor/state/browser-settings';
 import { tokenColor } from '../test/token-color';
@@ -214,6 +215,10 @@ it('renders a markdown table with headers and keeps wide columns inside the repl
   const frame = answer.getByRole('group', { name: 'Reply table' }).element();
   expect(frame.scrollWidth).toBeGreaterThan(frame.clientWidth);
   expect(answer.element().scrollWidth).toBe(answer.element().clientWidth);
+  expect(frame.tabIndex).toBe(0);
+  frame.focus();
+  await userEvent.keyboard('{ArrowRight}');
+  await expect.poll(() => frame.scrollLeft).toBeGreaterThan(0);
 });
 
 it('sets emphasis in italic, numbers ordered lists and rules block quotes', async () => {

@@ -141,6 +141,8 @@ export function createSessionReply(
   let progress: ReplyProgress = 'Thinking';
   let suggestions: AssistantView['suggestions'];
   let comparisons: AssistantView['comparisons'];
+  // The table reads the prepared rows, which a recipe can change without touching the source.
+  let comparedRows: WeakRef<StudioProject['spec']['data']> | undefined;
   let steps = new ReplySteps();
   const reviews = new ColorReviews();
   let earlyEnding: EarlyEndingRecord | null = null;
@@ -176,16 +178,23 @@ export function createSessionReply(
 
   const sentContexts = new Map<string, SendContext | undefined>();
   /** Follows editor Undo and Redo without rewriting history after unrelated edits. */
-  function followEarlyEndingStep(state: EditorState): void {
-    if (outdatedShare(state.history.present)) clearHistory();
-    const statuses = steps.read(host.state.transcript, state.history);
+  function followHistory(editor: EditorState): void {
+    if (outdatedShare(editor.history.present)) clearHistory();
+    if (editor.access !== 'viewer') {
+      const transcript = steps.withReversals(state.transcript, editor.history);
+      if (transcript !== state.transcript) {
+        state.transcript = transcript;
+        host.persistRecord();
+      }
+    }
     if (!earlyEnding) return;
-    const status = statuses.get(earlyEnding.replyId);
+    const status = steps.read(state.transcript, editor.history).get(earlyEnding.replyId);
     if (status?.kind === 'undone') setEarlyEndingOutcome(earlyEnding.replyId, 'undone');
     if (status?.kind === 'redone') setEarlyEndingOutcome(earlyEnding.replyId, 'kept');
   }
 
   function showComparison(replyId: string, comparison: Comparison, local: boolean) {
+    comparedRows = new WeakRef(deps.commands.getState().history.present.spec.data);
     comparisons = new Map(comparisons).set(replyId, comparison);
     state.transcript = {
       entries: state.transcript.entries.map((entry) => {
@@ -586,7 +595,7 @@ export function createSessionReply(
     if (state.disposed || state.running || editor.access === 'viewer') return false;
     if (steps.read(state.transcript, editor.history).get(replyId)?.action !== action) return false;
     deps.commands.dispatch({ type: action === 'undo' ? 'undone' : 'redone' });
-    followEarlyEndingStep(deps.commands.getState());
+    followHistory(deps.commands.getState());
     host.notify();
     return true;
   }
@@ -595,7 +604,7 @@ export function createSessionReply(
   }
 
   function resolveProposedEdit(approve: boolean) {
-    const id = reviews.proposal?.replyId;
+    const id = reviews.replyId;
     if (!id) return;
     const decision = reviews.resolve(host, steps, approve, sentContexts.get(id));
     if (!decision) return;
@@ -744,8 +753,10 @@ export function createSessionReply(
       !state.running && latestReply?.status === 'limit' && earlyEnding?.replyId === latestReply.id
         ? latestReply.id
         : undefined;
+    if (comparisons && comparedRows?.deref() !== editorState.history.present.spec.data)
+      comparisons = undefined;
     const replyStatus = steps.read(state.transcript, editorState.history);
-    const proposedEdit = state.running ? undefined : reviews.proposal;
+    const proposedEdit = state.running ? undefined : reviews.read(editorState, state.connection);
     const undoReplyId =
       !state.running && editorState.access !== 'viewer'
         ? [...replyStatus].find(([, status]) => status.action === 'undo')?.[0]
@@ -760,8 +771,10 @@ export function createSessionReply(
       proposedEdit,
     };
   }
-  function forgetSteps() {
-    steps = new ReplySteps();
+
+  function clearRequests() {
+    sentContexts.clear();
+    state.requestMode = undefined;
   }
 
   return {
@@ -780,7 +793,7 @@ export function createSessionReply(
     applySuggestion,
     compare,
     preview,
-    followEarlyEndingStep,
+    followHistory,
     reset,
     read,
     previous: (id: string) =>
@@ -793,11 +806,13 @@ export function createSessionReply(
             state.continuation,
             state.requestMode,
           ),
-    forgetSteps,
+    recordImport(id: string, text: string, before: StudioProject, after: StudioProject) {
+      steps.recordImport(id, text, before, after);
+      clearRequests();
+    },
     clearContexts: () => {
-      sentContexts.clear();
-      state.requestMode = undefined;
-      forgetSteps();
+      clearRequests();
+      steps = new ReplySteps();
     },
   };
 }

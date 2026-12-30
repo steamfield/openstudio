@@ -3,6 +3,7 @@
 import { REPLY_LIMITS, type ReplyEnding } from '@openstudio/assistant/loop';
 import { ProviderError, type ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
+import { assistantTools, toolOperation } from '@openstudio/core/assistant/tools';
 import type { EndingDetail } from '@openstudio/core/assistant/transcript';
 import { KeyStorageError } from './keys/vault';
 
@@ -25,9 +26,16 @@ const CONTEXT_LENGTH_COPY =
 
 /** Names the tool that kept failing in the author's words; the exact refusal goes to the detail. */
 function failedCopy(tool: string): string {
-  if (tool === 'compute_rows') return 'It couldn’t finish: its data query kept failing.';
+  if (tool === 'compute_rows')
+    return 'The calculation kept failing. Check the columns and try again.';
+  if (tool === 'compare_values')
+    return 'The comparison kept failing. Check the columns and try again.';
+  if (tool === 'render_chart') return 'The assistant couldn’t draw the chart for review.';
+  if (tool === 'revise_opendata') return 'The assistant couldn’t request new data.';
   if (tool === 'suggest_text') return 'It couldn’t finish: its suggestions kept failing.';
-  return 'It couldn’t finish: a chart change kept failing.';
+  return toolOperation(tool, assistantTools())
+    ? 'It couldn’t finish: a chart change kept failing.'
+    : 'The assistant couldn’t complete this request.';
 }
 
 /** Provider failures that may pass on a second try, unlike a refused key or an empty balance. */

@@ -120,6 +120,7 @@ export const AssistantRecordSchema = z
             retryable: z.boolean().optional(),
             needs: z.literal('rows').optional(),
             comparison: z.literal('local').optional(),
+            reversal: z.enum(['undone', 'redone', 'partial']).optional(),
           }),
         ]),
       ),

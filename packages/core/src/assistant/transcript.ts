@@ -38,6 +38,8 @@ export type TranscriptEntry =
       needs?: 'rows';
       /** Marks an answer calculated in the browser and never sent. Its values are not saved. */
       comparison?: 'local';
+      /** Last known reversal of this reply's edits. History actions stay in the editor. */
+      reversal?: 'undone' | 'redone' | 'partial';
     }
   | { role: 'divider'; id: string; text: string };
 
