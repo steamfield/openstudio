@@ -236,12 +236,15 @@ export function createSessionReply(
         break;
       case 'suggestions': {
         const request = state.transcript.entries.at(-2);
-        if (
+        const textChoice =
           request?.role === 'you' &&
           textRequests[event.field].test(request.text) &&
-          !/\b(?:charts|chart (?:ideas|types|options|suggestions))\b/i.test(request.text)
-        )
-          suggestions = { replyId, field: event.field, options: event.options };
+          !/\b(?:charts|chart (?:ideas|types|options|suggestions))\b/i.test(request.text);
+        suggestions = {
+          replyId,
+          field: textChoice ? event.field : undefined,
+          options: event.options,
+        };
         break;
       }
       default:
@@ -681,7 +684,7 @@ export function createSessionReply(
       state.disposed ||
       state.connection.state !== 'connected' ||
       !state.connection.model ||
-      !suggestions ||
+      !suggestions?.field ||
       deps.commands.getState().access === 'viewer'
     )
       return;

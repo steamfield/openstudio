@@ -411,6 +411,8 @@ it('an ordinary chart ideas request cannot apply a list as descriptions', async 
   await expect
     .element(studio.log)
     .toHaveTextContent('Suggest charts with titles and descriptions.Here are two chart ideas.');
+  await expect.element(studio.getByText('A table of both measures', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('A bar chart of revenue', { exact: true })).toBeVisible();
   expect(
     studio
       .getByRole('button', { name: 'Use this', exact: true })

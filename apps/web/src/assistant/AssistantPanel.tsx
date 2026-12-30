@@ -647,12 +647,14 @@ export default function AssistantPanel({
           {view.suggestions.options.map((option, index) => (
             <div key={`${index}:${option}`} className="flex items-start gap-2">
               <p className="type-body flex-1 text-ink">{option}</p>
-              <Button
-                isDisabled={view.readOnly || view.running}
-                onPress={() => session.applySuggestion(option)}
-              >
-                Use this
-              </Button>
+              {view.suggestions?.field && (
+                <Button
+                  isDisabled={view.readOnly || view.running}
+                  onPress={() => session.applySuggestion(option)}
+                >
+                  Use this
+                </Button>
+              )}
             </div>
           ))}
         </div>

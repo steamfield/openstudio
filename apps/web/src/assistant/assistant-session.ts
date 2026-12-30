@@ -147,7 +147,8 @@ export interface AssistantView {
   proposedEdit?: ProposedEdit;
   /** Latest limit reply whose early-ending context is still held in this conversation. */
   continueReplyId?: string;
-  suggestions?: { replyId: string; field: SuggestInput['field']; options: string[] };
+  /** Only choices for a text field the author requested can be applied. */
+  suggestions?: { replyId: string; field?: SuggestInput['field']; options: string[] };
   usage?: SessionUsage;
   activity?: Activity;
   readOnly: boolean;
