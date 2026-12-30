@@ -5,13 +5,11 @@ import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { downloadSocial, socialPng } from './commands/social-download';
 import { useEditor } from './EditorProvider';
-import { selectImageSource } from './state/selectors';
 
 /** A retained proof can be shown while updating only if it belongs to this same frame. */
 function useProof(active: SocialTarget, show: boolean) {
-  const { state, previewSpec, themeFonts, chartId } = useEditor();
+  const { state, imageSource: source, themeFonts, chartId } = useEditor();
   const project = state.history.present;
-  const source = selectImageSource(state, previewSpec);
   const mode = exportDarkMode(darkModeOf(project));
   const render = useMemo(
     () => themeFonts && { darkMode: mode, fonts: themeFonts.fonts },

@@ -41,6 +41,7 @@ import {
   type SaveBadge,
   selectFailedChecks,
   selectHasData,
+  selectImageSource,
   selectIsChart,
   selectIsTable,
   selectPreviewSpec,
@@ -96,6 +97,8 @@ export interface EditorApi extends EditorCommands {
   spec: SupportedSpec;
   /** The spec the canvas shows; the same object as `spec` when nothing is filtered. */
   previewSpec: SupportedSpec;
+  /** The filtered rows with only the authored chrome, shared by measurement and social previews. */
+  imageSource: SupportedSpec;
   /** The visualization's title text. */
   title: string;
   /** Whether the visualization is a chart, not a map or a table. */
@@ -153,6 +156,7 @@ type DerivedValues = Pick<
   EditorApi,
   | 'spec'
   | 'previewSpec'
+  | 'imageSource'
   | 'years'
   | 'title'
   | 'isChart'
@@ -180,6 +184,10 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   const { previewYear, diagnostics, history } = state;
   const years = useMemo(() => selectYears(spec), [spec]);
   const previewSpec = useMemo(() => selectPreviewSpec(spec, previewYear), [spec, previewYear]);
+  const imageSource = useMemo(
+    () => selectImageSource({ history, previewYear }, previewSpec),
+    [history, previewYear, previewSpec],
+  );
   const title = selectTitle(spec);
   const isChart = selectIsChart(spec);
   const isTable = selectIsTable(spec);
@@ -203,6 +211,7 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   return {
     spec,
     previewSpec,
+    imageSource,
     years,
     title,
     isChart,

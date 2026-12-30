@@ -18,11 +18,7 @@ import { canEncodeWebp, type ImageMeasurement } from '../../editor/commands/imag
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { SocialMode } from '../../editor/SocialToolbar';
-import {
-  effectiveImageOptions,
-  selectActionVariant,
-  selectImageSource,
-} from '../../editor/state/selectors';
+import { effectiveImageOptions, selectActionVariant } from '../../editor/state/selectors';
 import {
   Button,
   Checkbox,
@@ -138,7 +134,7 @@ function SingleImage({
     isTable,
     primaryAction,
     navigate,
-    previewSpec,
+    imageSource: source,
     hasData,
     outputProblem,
     exportImage,
@@ -156,7 +152,7 @@ function SingleImage({
     error: measurementError,
     clearError: clearMeasurementError,
   } = useImageMeasurement(
-    selectImageSource(state, previewSpec),
+    source,
     options,
     // A preset with its own width measures the same at any preview width.
     imageSize(options).width ?? state.previewWidth,

@@ -24,13 +24,15 @@ test('An image uses the preview year changed after selecting its size', async ()
   await pressChoice(studio, 'Format', 'SVG');
   const before = await exportedSvg(studio);
   const subtitle = (svg: Document) =>
-    Array.from(svg.querySelectorAll('text tspan'), (node) => node.textContent).join(' ');
-  expect(subtitle(before)).not.toContain('Preview through 2021');
+    Array.from(svg.getElementsByTagName('text'), (node) => node.textContent).filter((text) =>
+      /Annual revenue|Preview through/.test(text ?? ''),
+    );
+  expect(subtitle(before)).toEqual(['Annual revenue, 2019–2024 · $ billions']);
   await select(studio, /Preview through year$/, '2021');
   const after = await exportedSvg(studio);
-  expect(subtitle(after)).toContain('Preview through 2021');
+  expect(subtitle(after)).toEqual(['Annual revenue, 2019–2024 · $ billions']);
   expect(
-    Array.from(after.querySelectorAll('text'), (node) => node.textContent).filter((value) =>
+    Array.from(after.getElementsByTagName('text'), (node) => node.textContent).filter((value) =>
       /^20\d{2}$/.test(value ?? ''),
     ),
   ).toEqual(['2019', '2020', '2021']);
@@ -396,4 +398,18 @@ test('a sequence measures and exports the full chart when previewing an earlier 
   await expect
     .element(studio.getByText('Image uses the full base chart.', { exact: true }))
     .toBeVisible();
+});
+
+test('an image without an authored subtitle omits the preview note', async () => {
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: newProject({ ...revenueSpec, chrome: { title: 'Annual sales' } }),
+  });
+  await select(studio, /Preview through year$/, '2021');
+  await pressChoice(studio, 'Format', 'SVG');
+  const svg = await exportedSvg(studio);
+  const words = Array.from(svg.getElementsByTagName('text'), (node) => node.textContent);
+  expect(words.filter((text) => /Annual sales|Preview through|^20\d{2}$/.test(text ?? ''))).toEqual(
+    ['2019', '2020', '2021', 'Annual sales'],
+  );
 });
