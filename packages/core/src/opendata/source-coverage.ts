@@ -19,7 +19,7 @@ export function calendar(value: unknown): string | null {
 }
 
 /** A numeric Time may be a duration. Only calendar values make it a period. */
-export function columnYears(rows: DataRow[], field: string, type: FieldType) {
+export function columnYears(rows: readonly DataRow[], field: string, type: FieldType) {
   if (type !== 'date' && !timeField(field)) return;
   const years = new Set<string>();
   for (const row of rows) {

@@ -1,6 +1,7 @@
 /** Suggestion ranking contract for gallery chart types. */
 
 import type { DataRow, DesignQuestion } from '@opendata-ai/openchart-core';
+import { numericSeriesYear } from '../opendata/import-line';
 import { autoAssign } from './assign';
 import { chartTypeDef } from './registry';
 import type { ColumnProfile, GalleryTypeId } from './types';
@@ -33,7 +34,11 @@ export function suggestChartTypes(
     suggestions = candidates
       .filter((id) => chartTypeDef(id)?.fits(profile) === undefined)
       .slice(0, 3);
-  } else if (profile.dates >= 1 && profile.numbers >= 1) suggestions = ['line', 'area', 'column'];
+  } else if (
+    (profile.dates >= 1 && profile.numbers >= 1) ||
+    (rows && numericSeriesYear(profile.columns, rows))
+  )
+    suggestions = ['line', 'area', 'column'];
   else if (profile.texts >= 1 && profile.numbers >= 1) suggestions = ['bar', 'column', 'donut'];
   else if (profile.numbers >= 2) suggestions = ['point', 'histogram'];
   else if (profile.numbers === 1) suggestions = ['histogram'];

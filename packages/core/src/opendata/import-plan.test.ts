@@ -83,7 +83,16 @@ function bars(extra = false) {
   ]);
 }
 
-function review(project: StudioProject, call: ImportCall, trend = false, notice?: string) {
+function review(
+  project: StudioProject,
+  call: ImportCall,
+  trend = false,
+  notice?: string,
+  dateField?: string,
+) {
+  const source = call.input.imported.rows.map((row) =>
+    dateField && row[dateField] != null ? { ...row, [dateField]: String(row[dateField]) } : row,
+  );
   const snapshot = structuredClone(project);
   const plan = planImport(project, call, context, { trend });
   expect(project).toEqual(snapshot);
@@ -96,7 +105,7 @@ function review(project: StudioProject, call: ImportCall, trend = false, notice?
       notice,
     });
     expect(option.project.dataOrigin).toEqual(call.input.origin);
-    expect(option.project.source).toEqual(call.input.imported.rows);
+    expect(option.project.source).toEqual(source);
   }
   return { ...plan, options: plan.options.map(({ project: _preview, ...choice }) => choice) };
 }
@@ -249,7 +258,7 @@ it('flags duplicate periods instead of joining or combining them', () => {
 
 it('keeps a compatible table first and flags gaps and single points on the requested line', () => {
   const call = proposal([columns, start, end, ['Ohio', 7, null], ['Texas', 5, 2024]]);
-  expect(review(pending, call, true)).toEqual({
+  expect(review(pending, call, true, undefined, 'year')).toEqual({
     options: [
       direct(call),
       {
@@ -292,7 +301,7 @@ it('requires the map boundaries before reviewing any option', () => {
 it('keeps an existing grouped trend without offering a redundant rebuild', () => {
   const call = proposal([columns, start, end]);
   const chart = applied(pending, [call, line]);
-  expect(review(chart, call, true)).toEqual({
+  expect(review(chart, call, true, undefined, 'year')).toEqual({
     options: [
       {
         ...direct(call, ['Ohio is missing 2023.']),
@@ -364,7 +373,7 @@ it('plots elapsed time against years and reports table settings lost only on con
     { name: 'table.setSort', input: { column: 'Time', direction: 'desc' } },
   ]);
   const assignment = { labels: ['Year'], values: ['Time'], groupBy: ['Runner'] };
-  expect(review(project, call, true)).toEqual({
+  expect(review(project, call, true, undefined, 'Year')).toEqual({
     options: [
       {
         ...direct(call),

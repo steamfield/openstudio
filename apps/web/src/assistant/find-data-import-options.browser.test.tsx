@@ -14,6 +14,7 @@ import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { onGeographyLoaded } from '../charts/geography';
 import { editorOver } from '../charts/geography-editor.test-support';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import { downloadProject } from '../test/data-step';
 import {
   buildFindDataChart,
   DATASET,
@@ -27,7 +28,7 @@ import {
   sendSessionFindData,
 } from '../test/find-data';
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
-import { stubOpenData } from '../test/opendata';
+import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { renderStudio } from '../test/studio';
 import { createAssistantSession } from './assistant-session';
 import { openDataNetwork } from './find-data-panel.test-support';
@@ -371,4 +372,43 @@ it('a size-only editor cannot approve an import until the author chooses Global'
   session.editorChanged();
   expect(session.view().findData?.review?.reason).toBe('2 categories repeat.');
   expect(await session.useProposal(line, true)).toBe(false);
+});
+
+it('an OpenData table with integer years suggests and draws a grouped line by hand', async () => {
+  await findDataKeys();
+  stubFindDataModel(proposalAnswers());
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/query': () =>
+      Response.json({
+        columns: ['year', 'series', 'rent'],
+        types: ['INTEGER', 'VARCHAR', 'INTEGER'],
+        rows: rows.map(([state, rent, year]) => [year, state, rent]),
+        row_count: 4,
+        truncated: false,
+        warnings: [],
+      }),
+  });
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  await studio.getByRole('button', { name: 'Use this data', exact: true }).click();
+  await expect.element(studio.getByRole('grid', { name: 'Data editor' })).toBeVisible();
+  const grid = studio.getByRole('grid', { name: 'Suggested for your data' });
+  expect(
+    grid
+      .getByRole('row')
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual(['Line', 'Area', 'TableIn use']);
+  await grid.getByRole('row', { name: 'Line', exact: true }).click();
+  const chart = chartOf((await downloadProject(studio)).spec);
+  expect(chart?.encoding).toEqual({
+    key: { field: '_rowId', type: 'nominal' },
+    x: { field: 'year', type: 'temporal' },
+    y: { field: 'rent', type: 'quantitative' },
+    color: { field: 'series', type: 'nominal' },
+  });
+  expect(chart?.data.map(({ year, series, rent }) => [year, series, rent])).toEqual(
+    rows.map(([state, rent, year]) => [String(year), state, rent]),
+  );
 });

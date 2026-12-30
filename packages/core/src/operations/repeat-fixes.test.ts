@@ -3,9 +3,11 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import { dataTable } from '../../test/generate/tables-custom';
-import { readAssignment } from '../chart-types/assign';
+import { profileColumns, readAssignment } from '../chart-types/assign';
+import { suggestChartTypes } from '../chart-types/suggest';
 import { RepeatedObservationsError, repeatedObservations } from '../composition';
-import { newChartFromText } from '../new-chart';
+import { newChartFromText, tableProject } from '../new-chart';
+import { importedFromResult } from '../opendata/columnar';
 import { newProject } from '../project';
 import { applyOperation, applyOperations } from './apply';
 import type { TypedOperationCall } from './registry';
@@ -172,4 +174,46 @@ it('offers all three working fixes for a revenue Line to Bar choice without chan
     expect(applyOperations(line.project, fix.calls, context, fix.undoLabel).ok).toBe(true);
   }
   expect(line.project).toEqual(before);
+});
+
+it('offers to read a numeric year before summing a saved series table', () => {
+  const project = tableProject(
+    importedFromResult({
+      columns: ['year', 'series', 'life'],
+      rows: [
+        [2019, 'Japan', 84],
+        [2020, 'Japan', 85],
+        [2019, 'Brazil', 75],
+        [2020, 'Brazil', 76],
+      ],
+    }),
+  );
+  const retry = { name: 'chartType.choose', input: { type: 'line' } } as const;
+  const refused = applyOperation(project, retry, context);
+  const repeated = !refused.ok && repeatsCause(refused.cause);
+  if (!repeated) throw new Error('Expected a repeat refusal');
+  const fixes = availableRepeatFixes(project, repeated, retry);
+  expect(fixes.map((fix) => fix.label)).toEqual([
+    'Read year as a date',
+    'Sum',
+    'Average',
+    'Show a table',
+  ]);
+  expect(suggestChartTypes(profileColumns(project.spec), undefined, project.source)).toEqual([
+    'line',
+    'area',
+    'column',
+  ]);
+  const [fix] = fixes;
+  const applied = applyOperations(project, fix.calls, context, fix.undoLabel);
+  if (!applied.ok) throw new Error(applied.message);
+  expect(applied.label).toBe('Read year as a date and choose Line');
+  expect(applied.project.chartType).toBe('line');
+  expect(applied.project.recipe).toEqual([]);
+  expect(applied.project.spec.data.map(({ year, series, life }) => [year, series, life])).toEqual([
+    ['2019', 'Japan', 84],
+    ['2020', 'Japan', 85],
+    ['2019', 'Brazil', 75],
+    ['2020', 'Brazil', 76],
+  ]);
 });
