@@ -1,5 +1,6 @@
 /** A control's return trip includes the version saved while the setting was off. */
 import { expect, test } from 'vitest';
+import { LOADED_SETS } from '../../test/fixtures/map-geographies';
 import { applyOk } from '../../test/fixtures/operation-assertions';
 import { refineProject } from '../../test/fixtures/refine-projects';
 import { styledChart } from '../../test/generate/styled-charts';
@@ -327,3 +328,23 @@ test.each(mapChoices)(
     expect(reopen(restored.project)).toEqual(before);
   },
 );
+
+test('a symbol map reopens with its size, opacity and shape after trying a different shape', () => {
+  const context = { geography: LOADED_SETS };
+  const start = applyOk(
+    refineProject('symbolMap'),
+    'map.setSymbols',
+    { shape: 'square', opacity: 0.6, radius: [4, 18] },
+    context,
+  );
+  expect(start.label).toBe('Set symbol radius to 4 to 18 px');
+  const before = reopen(start.project);
+  const away = applyOk(before, 'map.setSymbols', { shape: 'diamond' }, context);
+  expect(away.label).toBe('Draw symbols as diamonds');
+  expect(away.notice).toBeUndefined();
+  expect(reopen(away.project)).not.toEqual(before);
+  const back = applyOk(reopen(away.project), 'map.setSymbols', { shape: 'square' }, context);
+  expect(back.label).toBe('Draw symbols as squares');
+  expect(back.notice).toBeUndefined();
+  expect(reopen(back.project)).toEqual(before);
+});
