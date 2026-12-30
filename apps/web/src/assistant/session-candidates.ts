@@ -9,12 +9,13 @@ import type { ProviderId } from '@openstudio/assistant/model-client';
 import { pickedCandidateLabel } from '@openstudio/core/assistant/labels';
 import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import { runOperations } from '../editor/commands/run-operation';
-import { endingCopy } from './assistant-copy';
-import { buildTurnMessage } from './assistant-preview';
-import type { AssistantView } from './assistant-session';
+import { endingCopy, ROWS_NEEDED } from './assistant-copy';
+import { buildSentPreview, buildTurnMessage } from './assistant-preview';
+import type { AssistantView, SentPreview } from './assistant-session';
 import { type CandidateBuilder, createCandidateBuilder } from './candidate-builder';
 import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
 import type { CandidatesHost } from './session-host';
+import { addUsage } from './session-usage';
 /** Shown when a suggestion run hits any of its limits; candidates never enter history, so there is nothing to undo or continue. */
 export const CANDIDATES_LIMIT_COPY =
   'The assistant reached its limit before finishing. Only the charts it finished are shown.';
@@ -29,6 +30,17 @@ function candidatesEndingCopy(ending: ReplyEnding, provider: ProviderId): string
   if (ending.kind === 'limit') return CANDIDATES_LIMIT_COPY;
   if (ending.kind === 'failed') return CANDIDATES_FAILED_COPY;
   return endingCopy(ending, provider);
+}
+
+function candidateTools(request: string) {
+  const tools = editorAssistantTools();
+  if (request !== NEXT_STEP_SUGGEST_REQUEST) return { mode: 'candidates' as const, tools };
+  return {
+    mode: 'quick-candidates' as const,
+    tools: tools.filter(
+      ({ operation }) => operation === 'chartType.choose' || operation === 'text.set',
+    ),
+  };
 }
 
 /** Creates the chart-candidate controller for a chart session. */
@@ -105,6 +117,17 @@ export function createSessionCandidates(host: CandidatesHost) {
       await host.discardRejectedKey(provider);
       if (!current()) return;
     }
+    if (ending.kind === 'failed' && ending.code === 'rowsWithheld') {
+      updateCandidates({
+        running: false,
+        building: undefined,
+        error: host.rowRestriction() ?? ROWS_NEEDED,
+        body: CANDIDATES_UNCHANGED_COPY,
+        detail: ending.message,
+        tone: 'warning',
+      });
+      return;
+    }
     const error = candidatesEndingCopy(ending, provider);
     updateCandidates({
       running: false,
@@ -123,7 +146,7 @@ export function createSessionCandidates(host: CandidatesHost) {
     });
   }
 
-  function suggestCharts(request: string, withRows = host.effectiveRows()): void {
+  function suggestCharts(request: string): void {
     const trimmed = request.trim();
     if (!trimmed) return;
     const target = host.replyTarget();
@@ -143,9 +166,10 @@ export function createSessionCandidates(host: CandidatesHost) {
       },
       controller.signal,
     );
-    // Candidates never touch history, so only a lost chart lock interrupts them.
+    const sendRows = host.effectiveRows();
     state.checkInterruption = () => {
-      if (deps.commands.getState().access === 'viewer') controller.abort();
+      if (deps.commands.getState().access === 'viewer' || (sendRows && host.rowRestriction()))
+        controller.abort();
       return controller.signal.aborted;
     };
     state.activeAbort = controller;
@@ -153,29 +177,35 @@ export function createSessionCandidates(host: CandidatesHost) {
     candidates = { request: trimmed, items: [], running: true };
     host.notify();
 
-    const quick = trimmed === NEXT_STEP_SUGGEST_REQUEST;
+    const { mode, tools } = candidateTools(trimmed);
     let heading: { title: string; caption: string } | undefined;
-    const tools = editorAssistantTools();
+    const observed = host.observe(controller, (event) => {
+      if (!current() || controller.signal.aborted) return;
+      if (event.type === 'candidate') {
+        heading = event;
+        builder.open(event.title, event.caption);
+        updateCandidates({ building: event.title });
+      }
+    });
     void runReply({
-      mode: quick ? 'quick-candidates' : 'candidates',
+      mode,
       client,
       model,
       system: SYSTEM_PROMPT,
       messages: [],
-      request: buildTurnMessage(
-        requestProject,
-        withRows && state.organization?.rows !== false,
-        trimmed,
-      ).text,
-      tools: quick
-        ? tools.filter(
-            ({ operation }) => operation === 'chartType.choose' || operation === 'text.set',
-          )
-        : tools,
+      request: buildTurnMessage(requestProject, sendRows, trimmed, undefined, host.sourceAccepted())
+        .text,
+      tools,
       project: builder.project,
       async apply(call) {
         const choice = await builder.apply(call);
-        if (!choice.ok || !quick || !heading || call.name !== 'chartType.choose') return choice;
+        if (
+          !choice.ok ||
+          mode !== 'quick-candidates' ||
+          !heading ||
+          call.name !== 'chartType.choose'
+        )
+          return choice;
         // start_candidate already checked both strings against the request's figures.
         for (const [key, text] of [
           ['title', heading.title],
@@ -186,16 +216,15 @@ export function createSessionCandidates(host: CandidatesHost) {
         }
         return choice;
       },
-      sendRows: withRows && state.organization?.rows !== false,
+      sendRows,
+      acceptedPublicSource: state.acceptedPublicSource,
       signal: controller.signal,
-      ...host.observe(controller, (event) => {
-        if (!current() || controller.signal.aborted) return;
-        if (event.type === 'candidate') {
-          heading = event;
-          builder.open(event.title, event.caption);
-          updateCandidates({ building: event.title });
-        }
-      }),
+      ...observed,
+      onEvent(event) {
+        observed.onEvent(event);
+        if (event.type === 'usage' && current() && !controller.signal.aborted && candidates)
+          updateCandidates({ usage: addUsage(candidates.usage, event) });
+      },
     })
       .then(
         (result) => {
@@ -274,8 +303,25 @@ export function createSessionCandidates(host: CandidatesHost) {
     updateCandidates({});
   }
 
+  /** The first request a suggestion run would send for `request`. */
+  function preview(request: string): SentPreview {
+    const { mode, tools } = candidateTools(request.trim());
+    const editor = deps.commands.getState();
+    return buildSentPreview({
+      candidateMode: mode,
+      tools,
+      request,
+      nativeMessages: [],
+      connection: state.connection,
+      project: editor.history.present,
+      sourceAccepted: host.sourceAccepted(),
+      sendRows: editor.access !== 'viewer' && host.effectiveRows(),
+    });
+  }
+
   return {
     suggestCharts,
+    preview,
     pickCandidate,
     dismissCandidateError,
     clearCandidates,

@@ -156,7 +156,7 @@ it.each(['OpenRouter', 'Google Gemini', 'sign-in'] as const)(
     await studio.userEvent.keyboard('{Enter}');
     await expect.element(request).toHaveValue(QUESTION);
     await expect.element(request).toHaveAccessibleDescription('Choose a model to send');
-    for (const action of ['Send', 'Suggest charts']) {
+    for (const action of ['Send', 'Suggest from this request']) {
       const button = composer.getByRole('button', { name: action, exact: true });
       await expect.element(button).toBeDisabled();
       await expect.element(button).toHaveAccessibleDescription('Choose a model to send');
@@ -165,7 +165,7 @@ it.each(['OpenRouter', 'Google Gemini', 'sign-in'] as const)(
   },
 );
 
-it('choosing a model preserves the question, waits, remembers it across forget and restores it', async () => {
+it('choosing a model preserves the edited question, waits, remembers it across forget and restores it', async () => {
   await findDataKeys({ model: false });
   const model = listedNetwork();
   network();
@@ -210,7 +210,7 @@ it('choosing a model preserves the question, waits, remembers it across forget a
     .toBeVisible();
   expect(model.bodies).toEqual([]);
   await pasteProvider(studio);
-  await waiting(studio, model, LABEL);
+  await waiting(studio, model, LABEL, 'Only rents in 2025');
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected chart');
   await forgetProvider(studio);
@@ -220,7 +220,7 @@ it('choosing a model preserves the question, waits, remembers it across forget a
   await expect.element(studio.getByText('Reloading', { exact: true })).toBeVisible();
   await studio.rerender(<App />);
   await studio.getByRole('button', { name: 'Resume search', exact: true }).click();
-  await waiting(studio, model, LABEL);
+  await waiting(studio, model, LABEL, 'Only rents in 2025');
   await forgetProvider(studio);
 });
 

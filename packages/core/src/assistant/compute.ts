@@ -3,11 +3,11 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { runTransforms } from '@opendata-ai/openchart-engine';
 import { type FieldType, fieldType } from '../document';
-import { OperationInputError } from '../operations/types';
+import { OperationInputError, RowsWithheldError } from '../operations/types';
 import { preparationProblem } from '../preparation';
 import type { StudioProject } from '../project';
 import { sortRows } from '../recipe/sort';
-import type { ParsedTransform } from '../recipe/transform-parse';
+import { type ParsedTransform, TRANSFORM_KEYS } from '../recipe/transform-parse';
 import { columnsAfterTransform, transformReads, transformWrites } from '../recipe/transforms';
 import { mapOf } from '../spec-kind';
 import { parseComputeInput } from './compute-parse';
@@ -84,15 +84,49 @@ function columnsAfter(
   return next;
 }
 
-function smallestGroup(rows: DataRow[], groupby: readonly string[]): number {
-  const sizes = new Map<string, number>();
-  for (const row of rows) {
-    const key = JSON.stringify(groupby.map((field) => row[field]));
-    sizes.set(key, (sizes.get(key) ?? 0) + 1);
+// OpenChart accepts finite numbers and nonblank numeric strings in numeric aggregates.
+function usableNumber(value: unknown): boolean {
+  return typeof value === 'number'
+    ? Number.isFinite(value)
+    : typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value));
+}
+
+function checkPrivateStep(step: ComputeTransform, rows: DataRow[], sourceCount: number): void {
+  if ('filter' in step || 'calculate' in step || 'timeUnit' in step || 'bin' in step) return;
+  if (!('aggregate' in step)) {
+    const name = TRANSFORM_KEYS.find((key) => key in step);
+    throw new RowsWithheldError(
+      `Rows are not sent for this chart, so ${name} must follow the first aggregate step.`,
+    );
   }
-  let smallest = Number.POSITIVE_INFINITY;
-  for (const size of sizes.values()) if (size < smallest) smallest = size;
-  return smallest;
+  // The difference between this total and the whole table would give the missing value.
+  if (rows.length > 0 && sourceCount - rows.length === 1)
+    throw new RowsWithheldError(
+      'Rows are not sent for this chart, so filters cannot leave out exactly one row before the first aggregate step.',
+    );
+  // Match OpenChart's group key, including the distinction between null and a missing field.
+  const groups = Map.groupBy(rows, (row) =>
+    JSON.stringify(step.groupby.map((field) => [typeof row[field], row[field] ?? null])),
+  );
+  for (const group of groups.values()) {
+    if (group.length < 2)
+      throw new RowsWithheldError(
+        'Rows are not sent for this chart, so each group must combine at least two rows. Group by fewer columns.',
+      );
+    for (const { field, op } of step.aggregate) {
+      // Both count and distinct include rows with missing values.
+      if (op === 'count' || op === 'distinct') continue;
+      let usable = 0;
+      for (const row of group) {
+        if (usableNumber(row[field])) usable++;
+        if (usable === 2) break;
+      }
+      if (usable === 1)
+        throw new RowsWithheldError(
+          `Rows are not sent for this chart, so a group cannot use just one number from “${field}”. Group by fewer columns.`,
+        );
+    }
+  }
 }
 
 function checkOutputs(step: ComputeTransform, path: string, withheld: Set<string>): void {
@@ -145,6 +179,7 @@ function sortedRows(rows: DataRow[], input: ComputeInput): DataRow[] {
 
 /**
  * Computes bounded rows, validating each step against the columns it receives.
+ * @throws {RowsWithheldError} When a calculation would reveal a withheld row.
  * @throws {OperationInputError} When a field is malformed, unavailable or has an incompatible type.
  */
 export function computeRows(
@@ -155,10 +190,6 @@ export function computeRows(
   const problem = preparationProblem(project);
   if (problem) throw new OperationInputError(problem);
   const parsed = parseComputeInput(input);
-  if (!options.sendRows && !parsed.transforms.some((step) => 'aggregate' in step))
-    throw new OperationInputError(
-      'Rows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.',
-    );
   const table = parsed.table ?? 'rows';
   const points = mapOf(project.spec)?.points;
   if (table === 'points' && !points)
@@ -176,21 +207,14 @@ export function computeRows(
       .filter((field) => !withheld.has(field))
       .map((field) => [field, { type: fieldType(rows, field, fieldMeta), source: field }]),
   );
+  const sourceCount = rows.length;
   let combined = options.sendRows;
   for (const [index, step] of parsed.transforms.entries()) {
     checkReferences(transformReads(step, `transforms[${index}]`), available, withheld);
     checkOutputs(step, `transforms[${index}]`, withheld);
-    if (!combined && 'fold' in step)
-      throw new OperationInputError(
-        'Rows are not sent for this chart, so fold must follow the first aggregate step.',
-      );
-    if (!combined && 'aggregate' in step) {
-      // The first aggregate sees source rows; a group of one would return that row as is.
-      if (smallestGroup(rows, step.groupby) < 2)
-        throw new OperationInputError(
-          'Rows are not sent for this chart, so each group must combine at least two rows. Group by fewer columns.',
-        );
-      combined = true;
+    if (!combined) {
+      checkPrivateStep(step, rows, sourceCount);
+      combined = 'aggregate' in step;
     }
     rows = runTransforms(rows, [step]);
     available = columnsAfter(available, step, rows);
@@ -205,6 +229,11 @@ export function computeRows(
     available,
     withheld,
   );
+  if (!combined)
+    throw new RowsWithheldError(
+      'Rows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.',
+      { canRetryWithAggregate: rows.length >= 2 },
+    );
   rows = sortedRows(rows, parsed);
   const columns = (
     parsed.columns ?? [...available.keys()].filter((field) => !withheld.has(field))

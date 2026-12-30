@@ -49,6 +49,7 @@ const dirty = {
   diagnostics: [diagnostic],
   tableColumn: { field: 'revenue', index: 1 },
   selectedPart: { kind: 'chrome', key: 'title' },
+  requestTarget: { kind: 'column', field: 'revenue' },
   selectedMark: { field: 'company', category: 'Amazon' },
   assistantSetupVisible: true,
   markedChange: { operation: 'chrome.setTitle', key: 'mark', replyId: 'reply', changeIndex: 0 },
@@ -137,6 +138,7 @@ const cleared = {
   selectionResets: 5,
   tableColumn: null,
   selectedPart: null,
+  requestTarget: null,
   selectedMark: null,
   markedChange: null,
   changeReveal: null,
@@ -193,4 +195,12 @@ it('opening a chart resets or deliberately keeps every editor field', () => {
 
 it('importing data resets or deliberately keeps every editor field', () => {
   checkEveryField({ type: 'imported' }, importKeeps, cleared);
+});
+
+it('accepting a proposal keeps the member record through the import reset', () => {
+  checkEveryField(
+    { type: 'proposalAccepted' },
+    { ...importKeeps, assistant: 'The transcript stays with the accepted data.' },
+    cleared,
+  );
 });

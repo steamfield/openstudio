@@ -70,14 +70,32 @@ describe('assistant-copy', () => {
   it('names the failing tool in plain words and keeps the exact refusal as detail', () => {
     const message = '“transforms[0].filter” has 2 tests (gt, lt) and a filter holds one.';
     expect(
-      ['compute_rows', 'suggest_text', 'text_set'].map((operation) => [
+      [
+        'compute_rows',
+        'compare_values',
+        'render_chart',
+        'revise_opendata',
+        'suggest_text',
+        'text_set',
+        'unknown',
+      ].map((operation) => [
         endingCopy({ kind: 'failed', operation, message }, 'openrouter'),
         endingDetail({ kind: 'failed', operation, message }),
       ]),
     ).toEqual([
-      ['It couldn’t finish: its data query kept failing.', { detail: message, retryable: true }],
+      [
+        'The calculation kept failing. Check the columns and try again.',
+        { detail: message, retryable: true },
+      ],
+      [
+        'The comparison kept failing. Check the columns and try again.',
+        { detail: message, retryable: true },
+      ],
+      ['The assistant couldn’t draw the chart for review.', { detail: message, retryable: true }],
+      ['The assistant couldn’t request new data.', { detail: message, retryable: true }],
       ['It couldn’t finish: its suggestions kept failing.', { detail: message, retryable: true }],
       ['It couldn’t finish: a chart change kept failing.', { detail: message, retryable: true }],
+      ['The assistant couldn’t complete this request.', { detail: message, retryable: true }],
     ]);
     expect(
       (

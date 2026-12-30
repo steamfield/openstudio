@@ -58,7 +58,7 @@ it.each(['setup', 'Visualize', 'Data', 'suggestions', 'viewer'] as const)(
       await request.fill(REQUEST);
       await studio
         .getByRole('region', { name: 'Assistant request', exact: true })
-        .getByRole('button', { name: 'Suggest charts', exact: true })
+        .getByRole('button', { name: 'Suggest from this request', exact: true })
         .click();
       await readyCandidates(studio);
     }
@@ -108,14 +108,14 @@ it.each(['OpenData setup', 'model setup', 'running', 'plan', 'reply', 'error'] a
       await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
     }
     await expect
-      .element(panel.getByRole('button', { name: 'Suggest charts', exact: true }))
+      .element(panel.getByRole('button', { name: 'Suggest from this request', exact: true }))
       .not.toBeInTheDocument();
     await singleRequest(studio, true, state !== 'model setup');
     if (state === 'running') await panel.getByRole('button', { name: 'Stop', exact: true }).click();
   },
 );
 
-it('Suggest charts clears the shared draft and adds candidates above it without a transcript entry; Send adds a reply', async () => {
+it('Suggest from this request clears the shared draft and adds candidates above it without a transcript entry; Send adds a reply', async () => {
   await findDataKeys({ model: false });
   const model = stubFindDataModel([
     ...candidates(),
@@ -128,7 +128,7 @@ it('Suggest charts clears the shared draft and adds candidates above it without 
   await request.fill(REQUEST);
   await studio
     .getByRole('region', { name: 'Assistant request', exact: true })
-    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .getByRole('button', { name: 'Suggest from this request', exact: true })
     .click();
   const group = studio.getByRole('group', { name: 'Suggested charts' });
   await expect.element(group.getByRole('button', { name: 'Table', exact: true })).toBeEnabled();
@@ -157,7 +157,8 @@ it('Suggest charts clears the shared draft and adds candidates above it without 
   await studio.getByRole('button', { name: 'Clear suggestions', exact: true }).click();
   await expect.element(group).not.toBeInTheDocument();
   await expect.element(request).toHaveFocus();
-  await request.fill(REQUEST);
+  await studio.getByRole('button', { name: 'Edit request', exact: true }).click();
+  await expect.element(request).toHaveValue(REQUEST);
   await studio.userEvent.keyboard('{Enter}');
   await expect
     .element(studio.getByRole('log', { name: 'Conversation' }))
@@ -180,17 +181,12 @@ it('rows and request preview stay with both composer actions', async () => {
     .element(options.getByRole('switch', { name: 'Send rows for this chart' }))
     .toBeChecked();
   await expect
-    .element(
-      options.getByText(
-        'Rows are sent for this chart. A suggestion sends the column names and types and rows.',
-        { exact: true },
-      ),
-    )
+    .element(options.getByText('Rows are sent for this chart.', { exact: true }))
     .toBeVisible();
   await studio.userEvent.keyboard('{Escape}');
   await singleRequest(studio, true, false);
   const content = `${renderContext(buildAssistantContext(project, { sendRows: true }))}\n\nAuthor request:\n${REQUEST}`;
-  for (const action of ['Suggest charts', 'Send']) {
+  for (const action of ['Suggest from this request', 'Send']) {
     await request.fill(REQUEST);
     await seeSentPreview(studio);
     const body = studio.getByRole('region', { name: 'Request body', exact: true });
@@ -201,7 +197,7 @@ it('rows and request preview stay with both composer actions', async () => {
     ]);
     await studio.getByRole('button', { name: 'Close', exact: true }).click();
     await composer.getByRole('button', { name: action, exact: true }).click();
-    if (action === 'Suggest charts') {
+    if (action === 'Suggest from this request') {
       await readyCandidates(studio);
       expect(model.bodies[0].messages.filter(({ role }) => role === 'user')).toEqual(
         expected.messages.filter(({ role }: { role: string }) => role === 'user'),
@@ -232,11 +228,17 @@ it('Fix with assistant on Publish fills and focuses the foot composer', async ()
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(request).toHaveValue(message);
   await expect.element(request).toHaveFocus();
+  await request.fill('Keep this request');
+  await row.getByRole('button', { name: 'Fix with assistant', exact: true }).click();
+  await expect.element(request).toHaveValue('Keep this request');
+  await studio.getByRole('button', { name: 'Use suggestion', exact: true }).click();
+  await expect.element(request).toHaveValue(message);
+  await expect.element(request).toHaveFocus();
   await expect
     .element(
       studio
         .getByRole('region', { name: 'Assistant' })
-        .getByRole('button', { name: 'Suggest charts', exact: true }),
+        .getByRole('button', { name: 'Suggest from this request', exact: true }),
     )
     .not.toBeInTheDocument();
   await singleRequest(studio, true, false);
@@ -331,7 +333,7 @@ it('What is sent exposes row sharing, exact preview and Escape returns focus to 
   await expect
     .element(options)
     .toHaveTextContent(
-      'Send rows for this chartNo rows are sent. A suggestion sends the column names and types.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.See exactly what is sent',
+      'Send routes your chart request directly to Custom endpoint.Send rows for this chartCurrent chart rows: off.Chart settings, field names, types, ranges and up to 50 category values per field can be sent even with rows off. Suggestions use the same row setting. Earlier replies and chart text may still contain values.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.Share rows for public OpenData chartsOnly for new charts in this library on this device. Existing charts and images stay unchanged. People using this browser profile share this setting. In private browsing, this choice lasts until the private session ends.See exactly what is sent',
     );
   await options.getByText('Send rows for this chart', { exact: true }).click();
   await expect
@@ -340,7 +342,7 @@ it('What is sent exposes row sharing, exact preview and Escape returns focus to 
   await expect
     .element(options)
     .toHaveTextContent(
-      'Send rows for this chartRows are sent for this chart. A suggestion sends the column names and types and rows.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.See exactly what is sent',
+      'Send routes your chart request directly to Custom endpoint.Send rows for this chartRows are sent for this chart.Chart settings, field names, types, ranges and up to 50 category values per field can be sent even with rows off. Suggestions use the same row setting. Earlier replies and chart text may still contain values.Share images for this chartThe assistant can request PNG or SVG until you turn this off. Labels and values may be visible even with rows off.Share rows for public OpenData chartsOnly for new charts in this library on this device. Existing charts and images stay unchanged. People using this browser profile share this setting. In private browsing, this choice lasts until the private session ends.See exactly what is sent',
     );
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(options).not.toBeInTheDocument();
@@ -384,8 +386,8 @@ it('the header provider menu shows the key and cost, changes provider, cancels a
     .element(panel.getByRole('log', { name: 'Conversation' }))
     .toHaveTextContent('Show costReady.');
   await expect
-    .element(panel.getByRole('status', { name: 'Conversation usage' }))
-    .toHaveTextContent('8 tokens · $0.125');
+    .element(panel.getByRole('status', { name: 'Usage this session' }))
+    .toHaveTextContent('Usage this session · 8 tokens · $0.125');
   const trigger = panel.getByRole('button', { name: 'Provider, key and cost', exact: true });
   expect(
     Boolean(
@@ -399,7 +401,7 @@ it('the header provider menu shows the key and cost, changes provider, cancels a
   await expect
     .element(provider)
     .toHaveTextContent(
-      'Custom endpointCustom endpoint, this tab onlyThis conversation5 input · 3 output$0.125Change providerForget key',
+      'Custom endpointCustom endpoint, this tab onlyUsage this session5 input · 3 output$0.125Change providerForget key',
     );
   await provider.getByRole('button', { name: 'Change provider', exact: true }).click();
   await expect

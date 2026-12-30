@@ -1,6 +1,12 @@
 /** Coordinates shared conversation state, controller resets and cached views for one chart. */
-import type { ModelInfo, ProviderId } from '@openstudio/assistant/model-client';
+import {
+  type ModelClient,
+  type ModelInfo,
+  ProviderError,
+  type ProviderId,
+} from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
+import type { CompareInput, Comparison } from '@openstudio/core/assistant/compare';
 import type { QueryParam } from '@openstudio/core/assistant/find-data';
 import type { SuggestInput } from '@openstudio/core/assistant/suggest';
 import {
@@ -9,21 +15,45 @@ import {
   endReply,
   type Transcript,
 } from '@openstudio/core/assistant/transcript';
+import { isPendingData } from '@openstudio/core/pending-data';
+import type { StudioProject } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import type { CommandDeps } from '../editor/commands/commands';
 import type { ImageRender } from '../editor/commands/image-export';
-import type { FindDataRequest } from '../opendata/request';
+import type { SessionOwner } from '../opendata/pending-owner';
+import type { FindDataRequest, FixedCohort } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
-
-import { endingCopy } from './assistant-copy';
+import { endingCopy, ROWS_BLOCKED } from './assistant-copy';
 import type { ChartCandidate } from './candidate-builder';
+import type { DataReview, ReviewedOption } from './data-review';
+import { destination } from './data-review';
+import {
+  acceptedReceipt,
+  afterChartChange,
+  completedEdit,
+  type Receipt,
+  restoreReceipt,
+  rowCount,
+} from './import-handoff';
 import type { KeyLine } from './keys/vault';
 import type { MemberUsage, OrganizationTransport } from './organization';
+import type { ProposedEdit } from './proposed-edit';
 import { type Activity, observeReply } from './reply-activity';
+import type { ReplyStatus } from './reply-status';
+import type { RequestOperation } from './request-disclosure';
+import type { openingDefault } from './row-default';
+import {
+  chartGrants,
+  guardedClient,
+  ROWS_UNAVAILABLE,
+  rowDestination,
+  rowRestriction as workspaceRowRestriction,
+} from './row-grant';
+import { matchesScope, type RowSharing, resolveRows } from './row-permission';
 import { createSessionCandidates } from './session-candidates';
 import { createSessionConnection } from './session-connection';
 import { createSessionFindData } from './session-find-data';
-import type { SessionHost } from './session-host';
+import type { DataRevision, SessionHost } from './session-host';
 import { assistantGroup, createSessionReply } from './session-reply';
 import type { SessionUsage } from './session-usage';
 
@@ -53,9 +83,17 @@ export interface FindDataStep {
 /** A pending public-data request, its progress and the plan the author can accept. */
 export interface FindDataView {
   request: FindDataRequest;
+  previous?: string[];
   steps: FindDataStep[];
   running: boolean;
   proposal?: ProposedData;
+  /** Setup starts open. A hidden search and a hidden result share the same request. */
+  visibility?: 'open' | 'hidden';
+  review?: DataReview;
+  replacement?: FindDataRequest;
+  draft?: string;
+  pendingFollowUp?: string;
+  checking?: boolean;
   reply?: string;
   /** A successful reply ended without a data plan, so the author can ask again. */
   completed?: boolean;
@@ -81,6 +119,7 @@ export interface OrganizationView {
 export interface AssistantView {
   organization?: OrganizationView;
   findData?: FindDataView;
+  receipt?: Receipt;
   /** True while the kept connection is being restored. */
   restoring: boolean;
   connection: Connection;
@@ -92,19 +131,28 @@ export interface AssistantView {
   /** While a reply runs, what it is doing, in the author's words: "Thinking", "Retrying"… */
   progress?: ReplyProgress;
   sendRows: boolean;
+  /** The row choice beside Send, and why it holds. */
+  rowSharing: RowSharing;
   /**
    * Whether rendered images and SVG of this chart may go to the model now: the chart's switch is
    * on, the workspace allows rows and this tab can edit.
    */
   sendImages: boolean;
+  rowRestriction?: string;
   imageRestriction?: string;
   undoReplyId?: string;
+  /** What is true of each reply's edits now, by reply. Never saved. */
+  replyStatus?: ReadonlyMap<string, ReplyStatus>;
+  /** An edit waiting for the author's Apply or Cancel. */
+  proposedEdit?: ProposedEdit;
   /** Latest limit reply whose early-ending context is still held in this conversation. */
   continueReplyId?: string;
   suggestions?: { replyId: string; field: SuggestInput['field']; options: string[] };
   usage?: SessionUsage;
   activity?: Activity;
   readOnly: boolean;
+  /** Comparisons calculated in this tab, by reply. Local ones are never saved. */
+  comparisons?: ReadonlyMap<string, Comparison>;
   /** The latest suggestion run's finished candidates, kept until picked, cleared or the chart's record is replaced. */
   candidates?: {
     request: string;
@@ -116,6 +164,8 @@ export interface AssistantView {
     detail?: string;
     tone?: 'warning' | 'danger';
     retry?: 'tryAgain' | 'suggestAgain';
+    /** This run's tokens and cost, apart from the session's. */
+    usage?: SessionUsage;
   };
 }
 
@@ -138,7 +188,16 @@ export interface SendContext {
   reviewSizes?: boolean;
   selected?: string;
   checks?: readonly string[];
+  /** The request finishes an accepted data change, so the reply only edits the chart. */
+  continuation?: { rows: number; columns: number; reworded?: boolean };
+  /** Groups to keep if this request leads to a data change. */
+  cohort?: FixedCohort;
+  trend?: true;
 }
+
+/** A retry can undo the previous edits or share the current rows once. */
+export type RetryOptions =
+  { undo?: boolean; shareRows?: false } | { undo?: false; shareRows: true };
 
 /** The session's commands, used by the panel through `useAssistant`. */
 export interface AssistantSession {
@@ -149,9 +208,22 @@ export interface AssistantSession {
   retryFindData(): void;
   /** Leaves a revision without applying any of its data. */
   cancelDataRevision(): void;
-  useProposal(): Promise<boolean>;
+  leaveReview(): void;
+  useProposal(option?: ReviewedOption, approved?: boolean): Promise<boolean>;
+  /** Rechecks the library owner and editor scope before a review can be applied. */
+  reviewContextChanged(owner: SessionOwner | null): void;
+  hideReview(): void;
+  openReview(): void;
+  editReview(text: string): void;
+  confirmBrief(brief: string[]): void;
+  clearContinuation(): void;
+  checkReview(): Promise<void>;
+  resolveReplacement(discard: boolean): void;
   reviseProposal(text: string): void;
-  connectOpenData(key: string, remember: boolean): Promise<void>;
+  /** Rechecks setup for the current request without replacing its plan or sending it. */
+  resumeFindData(): void;
+  /** Ends the current search and clears its private rows when access is revoked. */
+  openDataDisconnected(): void;
   view(): AssistantView;
   subscribe(listener: () => void): () => void;
   restore(): Promise<void>;
@@ -163,6 +235,12 @@ export interface AssistantSession {
   forget(): Promise<void>;
   chooseModel(id: string): void;
   setSendRows(on: boolean): void;
+  /** Changes this member's default for new public-data charts on this device. */
+  setRowDefault(on: boolean): void;
+  /** Refreshes the switch after a different tab changed the device preference. */
+  defaultsChanged(): void;
+  /** Confirms the chart's saved row choice for the current destination and source. */
+  confirmRows(): void;
   /**
    * Sets the chart's image and SVG sharing switch, saved with the chart for this member. Turning
    * it on is ignored while the workspace withholds rows; any change is ignored in a viewer tab.
@@ -170,24 +248,37 @@ export interface AssistantSession {
    */
   setSendImages(on: boolean): void;
   send(request: string, context?: SendContext): void;
+  continueReply(): void;
   stop(): void;
   /** Checks committed editor changes for an external edit or lost chart lock. */
   editorChanged(): void;
   /** Adopts an externally replaced chart record and starts a fresh native conversation. */
-  replaceRecord(record: AssistantRecord | null): void;
+  replaceRecord(record: AssistantRecord | null, beforeImport?: StudioProject): void;
   /**
    * Reverts the latest reply's step. When that reply ended early, the history the next request
    * sends then says its changes were undone instead of kept.
    */
   undo(replyId: string): boolean;
+  /** Restores the reply's step when it is the editor's next Redo. */
+  redo(replyId: string): boolean;
+  /** Applies the waiting edit after rechecking it, or drops it without an undo step. */
+  resolveProposedEdit(apply: boolean): void;
   /**
    * Sends a finished reply's request again with the context it was sent with. With `undo`,
    * first reverts that reply's changes, and sends nothing when they can no longer be undone.
-   * Does nothing, and undoes nothing, unless a reply could be sent now.
+   * Does nothing, and undoes nothing, unless a reply could be sent now. With `shareRows`, that one
+   * reply may read chart rows; the chart's saved choice doesn't change.
    */
-  retry(replyId: string, options?: { undo?: boolean }): void;
+  retry(replyId: string, options?: RetryOptions): void;
+  /** The latest failed or stopped model request with the same scope a retry would use. */
+  failedRequest(): { text: string; context?: SendContext } | undefined;
+  /** Dismisses a reply's offer to share rows, without a request, an edit or a saved change. */
+  keepRowsOff(replyId: string): void;
   applySuggestion(option: string): void;
-  preview(request: string, context?: SendContext): SentPreview;
+  /** What a press would send now, without the key. */
+  preview(request: string, context?: SendContext, operation?: RequestOperation): SentPreview;
+  /** Compares values of the open chart in this tab, without a model. */
+  compare(input: CompareInput): void;
   /**
    * Runs a candidates-mode reply against scratch copies of the present project; never touches
    * history. Ignored while running, read-only, not connected, or for an empty request.
@@ -218,6 +309,7 @@ export interface SessionDeps {
   organization?: { host: string; transport: OrganizationTransport };
   commands: CommandDeps;
   record: AssistantRecord | null;
+  rowDefaults?: ReturnType<typeof openingDefault>;
   saveRecord(record: AssistantRecord): void;
   hostname: string;
 }
@@ -243,17 +335,25 @@ function dividerText(provider: ProviderId, model: string): string {
 /** Creates the framework-free assistant session for one open chart. @throws Never. */
 export function createAssistantSession(deps: SessionDeps): AssistantSession {
   const initial = readInitialRecord(deps.record);
+  const project = () => deps.commands.getState().history.present;
+  const grants = chartGrants(deps, initial);
+  let grant: boolean | undefined;
+  let receipt = restoreReceipt(project(), initial.continuation);
+  // Stored receipts have no destination. Only an explicit Send can share those words again.
+  let receiptDestination: string | undefined;
   const state: SessionHost['state'] = {
     organization: undefined,
     connection: NONE_CONNECTION,
     transcript: initial.transcript,
-    sendRows: initial.sendRows,
-    sendImages: initial.sendImages === true,
+    get acceptedPublicSource() {
+      return grants.record.acceptedPublicSource;
+    },
+    continuation: receipt?.request,
+    requestMode: initial.requestMode,
     running: false,
     usage: undefined,
     activity: undefined,
     activeClient: null,
-    nativeMessages: [],
     activeAbort: null,
     activeReplyId: null,
     connectAbort: null,
@@ -267,7 +367,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     checkInterruption: null,
   };
   let cachedView: AssistantView | null = null;
-  let imagesGranted = effectiveImages();
+  let sharingFailure: { replyId: string; message: string } | undefined;
+  let imagesGranted = false;
+  let rowsAllowed = false;
   const listeners = new Set<() => void>();
   const host: SessionHost = {
     state,
@@ -277,9 +379,28 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     persistRecord,
     stop,
     nextConnectAttempt,
-    observe: (controller, deliver, settled) => observeReply(host, controller, deliver, settled),
+    observe(controller, deliver, settled) {
+      let before = project();
+      return observeReply(
+        host,
+        controller,
+        (event) => {
+          if (event.type === 'change' && state.activeReplyId && !state.checkInterruption?.()) {
+            // Only these tools reinterpret existing columns. Imports and enrichments need fresh consent.
+            const operation = event.change.operation;
+            if (operation === 'data.setColumnType' || operation === 'data.renameColumn')
+              grants.followSource(rowContext(), rowContext(before));
+            before = project();
+          }
+          deliver(event);
+        },
+        settled,
+      );
+    },
     resetConversationForSwitch,
     effectiveRows,
+    rowRestriction,
+    sourceAccepted: () => rowContext().verified,
     effectiveImages,
     replyTarget,
     refreshUsage: () => connectionController.refreshUsage(),
@@ -296,18 +417,35 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       resetConversation();
       finding.modelDisconnected();
     },
+    memberLeft() {
+      state.activeAbort?.abort();
+      candidatesController.reset();
+      state.activeReplyId = null;
+      clearConversation();
+      grants.replace({ sendRows: false });
+    },
     proposalImported,
+    completeContinuation,
     replyFinished,
   };
   const connectionController = createSessionConnection(host);
-  const reply = createSessionReply(host);
+  const reply = createSessionReply(host, unfinishedRequest);
   const candidatesController = createSessionCandidates(host);
   const finding = createSessionFindData(host);
 
   function view(): AssistantView {
     const editorState = deps.commands.getState();
-    const readOnly = editorState.access === 'viewer';
-    const { progress, suggestions, continueReplyId, undoReplyId } = reply.read(editorState);
+    const readOnly = editorState.access === 'viewer' || !finding.memberCurrent();
+    const {
+      progress,
+      suggestions,
+      continueReplyId,
+      undoReplyId,
+      comparisons,
+      replyStatus,
+      proposedEdit,
+    } = reply.read(editorState);
+    const rowSharing = rowState(state.running ? grant : undefined);
     const { restoring, connectError } = connectionController.read();
     const candidates = candidatesController.read();
     const findDataView = finding.read();
@@ -321,14 +459,23 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       cachedView.recordVersion === state.recordVersion &&
       cachedView.running === state.running &&
       cachedView.progress === (state.running ? progress : undefined) &&
-      cachedView.sendRows === effectiveRows() &&
+      cachedView.sendRows === rowSharing.send &&
+      cachedView.rowSharing.state === rowSharing.state &&
+      cachedView.rowSharing.defaultOn === rowSharing.defaultOn &&
+      cachedView.rowSharing.temporary === rowSharing.temporary &&
+      cachedView.rowSharing.confirm === rowSharing.confirm &&
+      cachedView.rowSharing.ask === rowSharing.ask &&
       cachedView.sendImages === effectiveImages() &&
       cachedView.undoReplyId === undoReplyId &&
+      cachedView.replyStatus === replyStatus &&
+      cachedView.proposedEdit === proposedEdit &&
       cachedView.continueReplyId === continueReplyId &&
       cachedView.suggestions === suggestions &&
+      cachedView.comparisons === comparisons &&
       cachedView.usage === state.usage &&
       cachedView.activity === (state.running ? state.activity : undefined) &&
       cachedView.readOnly === readOnly &&
+      cachedView.receipt === receipt &&
       cachedView.findData === findDataView &&
       cachedView.candidates === candidates
     ) {
@@ -336,6 +483,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     }
     cachedView = {
       ...(state.organization ? { organization: state.organization } : {}),
+      ...(receipt && { receipt }),
       ...(findDataView === undefined ? {} : { findData: findDataView }),
       restoring,
       connection: state.connection,
@@ -344,12 +492,17 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       recordVersion: state.recordVersion,
       running: state.running,
       ...(state.running ? { progress } : {}),
-      sendRows: effectiveRows(),
+      sendRows: rowSharing.send,
+      rowSharing,
       sendImages: effectiveImages(),
+      rowRestriction: rowRestriction(),
       imageRestriction: imageRestriction(),
       ...(undoReplyId === undefined ? {} : { undoReplyId }),
+      ...(replyStatus && { replyStatus }),
+      ...(proposedEdit && { proposedEdit }),
       ...(continueReplyId === undefined ? {} : { continueReplyId }),
       ...(suggestions === undefined ? {} : { suggestions }),
+      ...(comparisons === undefined ? {} : { comparisons }),
       ...(state.usage && { usage: state.usage }),
       ...(state.running && state.activity && { activity: state.activity }),
       readOnly,
@@ -360,10 +513,23 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function notify(): void {
     if (state.disposed) return;
+    if (!state.running && grants.followSource(rowContext())) persistRecord();
     // Stop the whole reply so an image already rendered cannot be sent after revocation.
-    const sharing = effectiveImages();
-    if (imagesGranted && !sharing) stop();
-    imagesGranted = sharing;
+    const images = effectiveImages();
+    if (imagesGranted && !images) {
+      stop();
+      reply.rowsRevoked();
+    }
+    imagesGranted = images;
+    const rows = effectiveRows();
+    if (!state.running) grant = undefined;
+    if (rowsAllowed && !rows) {
+      if (candidatesController.read()?.running) stop();
+      reply.rowsRevoked();
+    }
+    rowsAllowed = rows;
+    if (candidatesController.read()?.running) state.checkInterruption?.();
+    finding.sync();
     const previous = cachedView;
     const next = view();
     if (previous === next) return;
@@ -371,10 +537,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function persistRecord(): void {
-    if (!state.disposed)
+    if (!state.disposed && finding.memberCurrent())
       deps.saveRecord({
-        sendRows: state.sendRows,
-        ...(state.sendImages ? { sendImages: true } : {}),
+        ...grants.savedFields(),
+        ...(state.requestMode && { requestMode: state.requestMode }),
+        ...(state.continuation ? { continuation: state.continuation } : {}),
         transcript: state.transcript,
       });
   }
@@ -388,6 +555,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function stop(): void {
+    if (!state.running) finding.stopPending();
     state.activeAbort?.abort();
   }
 
@@ -412,6 +580,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       state.running = false;
       persistRecord();
     }
+    finding.reset();
     state.disposed = true;
     state.checkInterruption = null;
     state.connectEpoch += 1;
@@ -421,7 +590,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function resetConversation(): void {
     state.conversation += 1;
-    state.nativeMessages = [];
     reply.reset();
     state.usage = undefined;
     state.activity = undefined;
@@ -443,18 +611,20 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     }
   }
 
-  function replaceRecord(record: AssistantRecord | null): void {
+  function replaceRecord(record: AssistantRecord | null, beforeImport?: StudioProject): void {
     if (state.disposed) return;
     stop();
     state.recordVersion += 1;
     state.activeReplyId = null;
     resetConversation();
     candidatesController.reset();
-    finding.reset();
-    state.findingEpoch += 1;
+    finding.endReview(true);
     const replacement = readInitialRecord(record);
-    state.sendRows = replacement.sendRows;
-    state.sendImages = replacement.sendImages === true;
+    grants.replace(replacement, beforeImport);
+    reply.clearContexts();
+    receiptDestination = undefined;
+    setReceipt(restoreReceipt(project(), replacement.continuation));
+    state.requestMode = replacement.requestMode;
     state.transcript = replacement.transcript;
     notify();
   }
@@ -462,12 +632,13 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function clearConversation(): void {
     resetConversation();
     reply.clearContexts();
+    setReceipt(undefined);
     state.transcript = emptyTranscript();
     state.recordVersion += 1;
   }
 
   function newConversation(): void {
-    if (state.disposed || state.running || deps.commands.getState().access === 'viewer') return;
+    if (state.disposed || state.running || view().readOnly) return;
     finding.cancelRevision();
     clearConversation();
     persistRecord();
@@ -476,12 +647,16 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function editorChanged(): void {
     if (state.disposed) return;
+    if (grants.edited(isPendingData(project()) && finding.memberCurrent(), project()))
+      persistRecord();
     const requested = deps.commands.getState().findDataRequest;
     if (state.openingRequest && requested === null) {
       state.openingRequest = null;
-      stop();
-      state.findingEpoch += 1;
-      finding.reset();
+      if (finding.read()?.proposal) finding.hideReview();
+      else {
+        stop();
+        finding.reset();
+      }
     }
     if (requested && requested !== state.openingRequest) {
       if (state.running) stop();
@@ -489,28 +664,63 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     }
     state.checkInterruption?.();
     finding.editorChanged();
-    if (!state.running) reply.followEarlyEndingStep(deps.commands.getState());
+    checkReceipt();
+    if (!state.running) reply.followHistory(deps.commands.getState());
     notify();
   }
 
-  function effectiveRows(): boolean {
-    return state.sendRows && state.organization?.rows !== false;
+  function rowRestriction() {
+    return workspaceRowRestriction(Boolean(deps.organization), state.organization);
+  }
+
+  function rowContext(current = project(), once?: boolean) {
+    return grants.context(current, state.connection, rowRestriction(), once);
+  }
+
+  function rowState(once?: boolean): RowSharing {
+    const allowed = finding.memberCurrent() && deps.commands.getState().access !== 'viewer';
+    const context = rowContext(project(), allowed ? once : false);
+    const rows = resolveRows(context);
+    return {
+      ...rows,
+      local: !deps.organization,
+      ask: grants.ask && allowed && !rows.send && !context.policy,
+      canDefault: !!deps.rowDefaults && allowed,
+    };
+  }
+
+  function defaultsChanged() {
+    grants.refreshDefault();
+    notify();
+  }
+
+  function setRowDefault(on: boolean) {
+    if (state.disposed || view().readOnly || !deps.rowDefaults) return;
+    const target = rowDestination(state.connection);
+    if (on && (!target || rowRestriction())) return;
+    deps.rowDefaults.write(on ? target : undefined);
+    defaultsChanged();
+  }
+
+  function effectiveRows(grant?: boolean): boolean {
+    return rowState(grant).send;
   }
 
   function imageRestriction(): string | undefined {
-    if (!deps.organization) return;
-    const policy = state.organization;
-    if (!policy) return 'Loading workspace sharing settings.';
-    if (policy.status === 'unavailable' || policy.error)
+    const restriction = rowRestriction();
+    if (restriction === ROWS_UNAVAILABLE)
       return 'Image sharing is paused until workspace settings are available. Reopen the assistant to try again.';
-    if (!policy.rows)
+    if (restriction === ROWS_BLOCKED)
       return 'Workspace settings block chart images because they can reveal row values.';
+    return restriction;
   }
 
   function effectiveImages(): boolean {
     return (
       !state.disposed &&
-      state.sendImages &&
+      grants.record.sendImages === true &&
+      matchesScope(grants.record.imageScope, rowContext()) &&
+      finding.memberCurrent() &&
       !imageRestriction() &&
       deps.commands.getState().access !== 'viewer'
     );
@@ -527,22 +737,102 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     )
       return;
     const editor = deps.commands.getState();
-    if (editor.access === 'viewer' || finding.read()?.request.revision) return;
-    return { client: activeClient, model: connection.model, project: editor.history.present };
+    const search = finding.read();
+    if (
+      editor.access === 'viewer' ||
+      !finding.memberCurrent() ||
+      ((search?.request.revision || search?.proposal) && search.visibility !== 'hidden') ||
+      search?.running ||
+      search?.replacement
+    )
+      return;
+    const current = editor.history.present;
+    const rows = effectiveRows(grant);
+    const images = effectiveImages();
+    const once = grant === true;
+    const source = rows ? rowContext().source : undefined;
+    if (!rows && !images)
+      return { client: activeClient, model: connection.model, project: current };
+    const client = sharingClient(activeClient, rows, images, once, source);
+    return { client, model: connection.model, project: current };
+  }
+
+  function sharingClient(
+    activeClient: ModelClient,
+    rows: boolean,
+    images: boolean,
+    once: boolean,
+    source?: string,
+  ) {
+    let sent = false;
+    return guardedClient(activeClient, async (signal) => {
+      const allowed = await connectionController.sharingAllowed(signal);
+      if (signal.aborted) return false;
+      const choice =
+        allowed === true ? await savedChoiceCurrent(rows && !once, images, signal) : allowed;
+      if (signal.aborted) return false;
+      if (choice === 'unavailable') {
+        const setting =
+          allowed === 'unavailable' ? 'workspace’s sharing settings' : 'chart’s sharing choice';
+        const outcome = sent ? 'the reply stopped' : 'nothing was sent';
+        const message = `Couldn’t check this ${setting}, so ${outcome}. Try again.`;
+        if (state.activeReplyId) sharingFailure = { replyId: state.activeReplyId, message };
+        throw new ProviderError('organization', activeClient.provider, message);
+      }
+      if (!choice) {
+        stop();
+        return false;
+      }
+      // An edit reply tracks its own operations in checkInterruption.
+      // Suggestions always use the snapshot they started with.
+      const followsOwnEdits = state.activeReplyId !== null;
+      sent =
+        !state.checkInterruption?.() &&
+        finding.memberCurrent() &&
+        (!rows || (effectiveRows(grant) && (followsOwnEdits || source === rowContext().source))) &&
+        (!images || effectiveImages());
+      return sent;
+    });
+  }
+
+  async function savedChoiceCurrent(rows: boolean, images: boolean, signal: AbortSignal) {
+    const open = deps.commands.chart;
+    if (!open?.isOpen || (!rows && !images)) return true;
+    let latest: AssistantRecord | null;
+    try {
+      latest = await open.store.getAssistant(open.id);
+    } catch (cause) {
+      console.warn('Could not check sharing permissions.', {
+        errorClass: cause instanceof Error ? cause.name : typeof cause,
+      });
+      return 'unavailable';
+    }
+    if (signal.aborted) return false;
+    const context = rowContext();
+    const unsaved = deps.commands.getState().unsavedSince !== null;
+    const rowChanged =
+      rows && !(grants.pendingRows && unsaved) && !grants.savedRows(latest?.rowScope, context);
+    const imageChanged =
+      images &&
+      !(grants.pendingImages && unsaved) &&
+      !grants.savedImages(latest?.imageScope, context);
+    if (!rowChanged && !imageChanged) return true;
+    // A later autosave of this request must not restore a permission revoked in another tab.
+    if (rowChanged) setSendRows(false);
+    if (imageChanged) setSendImages(false);
+    return false;
   }
 
   function setSendRows(on: boolean): void {
-    if (state.disposed || state.organization?.rows === false || state.sendRows === on) return;
-    state.sendRows = on;
+    if (state.disposed || view().readOnly || (on && rowRestriction())) return;
+    if (!grants.choose(rowContext(), 'rows', on)) return;
     persistRecord();
     notify();
   }
 
   function setSendImages(on: boolean): void {
-    if (state.disposed || state.sendImages === on) return;
-    if (deps.commands.getState().access === 'viewer') return;
-    if (on && imageRestriction()) return;
-    state.sendImages = on;
+    if (state.disposed || view().readOnly || (on && imageRestriction())) return;
+    if (!grants.choose(rowContext(), 'images', on)) return;
     persistRecord();
     notify();
   }
@@ -553,35 +843,131 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (requested && requested !== state.openingRequest) finding.findData(requested);
   }
 
-  function replyFinished(replyId: string, recordVersion: number, dataQuestion?: string): void {
-    deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
+  function replyFinished(replyId: string, recordVersion: number, revision?: DataRevision): void {
     state.checkInterruption = null;
     state.activeAbort = null;
     state.activeReplyId = null;
     state.running = false;
+    // A pending approval can still extend this reply's last edit.
+    if (
+      state.disposed ||
+      state.recordVersion !== recordVersion ||
+      reply.read(deps.commands.getState()).proposedEdit?.replyId !== replyId
+    )
+      deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
     void connectionController.refreshUsage();
     startRequestedFindData();
     if (state.disposed || state.recordVersion !== recordVersion) {
       if (!state.disposed) notify();
       return;
     }
+    if (sharingFailure?.replyId === replyId) {
+      state.transcript = endReply(state.transcript, replyId, 'failed', sharingFailure.message, {
+        retryable: true,
+      });
+      sharingFailure = undefined;
+    }
+    completeContinuation(replyId);
     persistRecord();
-    if (dataQuestion && !finding.read()) finding.reviseData(dataQuestion);
+    if (revision) finding.startRevision(revision, (text) => reply.reviewMessage(replyId, text));
     notify();
   }
 
-  function proposalImported(): void {
+  function completeContinuation(replyId: string) {
+    if (state.requestMode?.kind !== 'continuation' || state.requestMode.replyId !== replyId) return;
+    const answer = state.transcript.entries.find((entry) => entry.id === replyId);
+    if (completedEdit(answer)) setReceipt(undefined);
+  }
+
+  function setReceipt(next?: Receipt) {
+    receipt = next;
+    state.continuation = next?.status === 'withdrawn' ? undefined : next?.request;
+  }
+
+  function checkReceipt() {
+    if (!receipt) return;
+    const next = afterChartChange(receipt, project());
+    if (next === receipt) return;
+    const previous = state.continuation;
+    // A reply that reinterprets a column retires the receipt without interrupting itself.
+    if (next?.status === 'withdrawn' && (!state.activeReplyId || state.checkInterruption?.())) {
+      resetConversation();
+    }
+    setReceipt(next);
+    if (previous !== state.continuation && deps.commands.getState().access !== 'viewer')
+      persistRecord();
+  }
+
+  function clearContinuation() {
+    if (state.disposed || state.running || view().readOnly) return;
+    setReceipt(undefined);
+    persistRecord();
+    notify();
+  }
+
+  function canContinue() {
+    finding.sync();
+    checkReceipt();
+    return state.continuation && destination(state.connection, state.organization);
+  }
+
+  function unfinishedRequest(request: string, context?: SendContext) {
+    if (!receipt || receipt.sent || !receiptDestination || context?.reviewSizes) return;
+    if (context?.continuation && !context.continuation.reworded) return;
+    if (canContinue() !== receiptDestination) return;
+    const brief = state.continuation?.brief.join('\n\n').trim();
+    return brief && !request.includes(brief) ? brief : undefined;
+  }
+
+  function retry(replyId: string, options?: RetryOptions) {
+    if (state.disposed || state.running) return;
+    const previous = reply.previous(replyId);
+    if (!previous || (previous.context?.continuation && !canContinue())) return;
+    grant = options?.shareRows || undefined;
+    reply.retry(previous, options);
+    if (!state.running) grant = undefined;
+  }
+
+  function sendContext(request: string, context?: SendContext) {
+    const id = request.trim() === 'Continue' && view().continueReplyId;
+    return id ? reply.previous(id)?.context : context;
+  }
+
+  function send(request: string, supplied?: SendContext) {
+    if (state.disposed || state.running) return;
+    const context = sendContext(request, supplied);
+    if (context?.continuation && !canContinue()) return;
+    reply.send(request, context);
+    if (context?.continuation && receipt && state.activeReplyId) {
+      setReceipt({ ...receipt, sent: true });
+      notify();
+    }
+  }
+
+  function proposalImported(before: StudioProject, brief: string[], columns: number): void {
+    const current = project();
+    const accepted = acceptedReceipt(current, brief, columns);
+    grants.accept(
+      rowContext(before),
+      current,
+      !!finding.read()?.request.revision,
+      isPendingData(before),
+    );
     candidatesController.reset();
     finding.reset();
     state.openingRequest = null;
     state.findingEpoch += 1;
-    clearConversation();
-    deps.commands.dispatch({ type: 'imported' });
+    resetConversation();
+    const id = crypto.randomUUID();
+    const text = `Data changed: ${rowCount(before)} to ${rowCount(current)}.`;
+    reply.recordImport(id, text, before, current);
+    state.transcript = addDivider(state.transcript, id, text);
+    receiptDestination = destination(state.connection, state.organization);
+    setReceipt(accepted.receipt);
+    deps.commands.dispatch({ type: 'proposalAccepted' });
     deps.commands.navigate({ name: 'data' });
-    state.sendRows = false;
-    state.sendImages = false;
+
     persistRecord();
-    deps.commands.dispatch({ type: 'assistantRequested', text: '', checks: [] });
     notify();
   }
 
@@ -589,10 +975,20 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     findData: finding.findData,
     sendFindData: finding.sendFindData,
     retryFindData: finding.retryFindData,
-    cancelDataRevision: finding.cancelRevision,
+    cancelDataRevision: () => finding.cancelRevision(),
+    leaveReview: () => finding.cancelRevision(true),
     useProposal: finding.useProposal,
+    reviewContextChanged: finding.reviewContextChanged,
+    hideReview: finding.hideReview,
+    openReview: finding.openReview,
+    editReview: finding.editReview,
+    confirmBrief: finding.confirmBrief,
+    clearContinuation,
+    resolveReplacement: finding.resolveReplacement,
+    checkReview: finding.checkReview,
     reviseProposal: finding.reviseProposal,
-    connectOpenData: finding.connectOpenData,
+    resumeFindData: finding.resumeFindData,
+    openDataDisconnected: finding.openDataDisconnected,
     view,
     subscribe(listener) {
       listeners.add(listener);
@@ -600,22 +996,50 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         listeners.delete(listener);
       };
     },
-    restore: connectionController.restore,
+    restore() {
+      grants.open();
+      return connectionController.restore();
+    },
     useOrganization: connectionController.useOrganization,
     connect: connectionController.connect,
     clearConnectError: connectionController.clearConnectError,
     forget: connectionController.forget,
     chooseModel: connectionController.chooseModel,
     setSendRows,
+    setRowDefault,
+    defaultsChanged,
+    confirmRows: () => setSendRows(true),
     setSendImages,
-    send: reply.send,
+    send,
+    continueReply() {
+      if (view().continueReplyId) send('Continue');
+    },
     stop,
     editorChanged,
     replaceRecord,
     undo: reply.undo,
-    retry: reply.retry,
+    redo: reply.redo,
+    resolveProposedEdit: reply.resolveProposedEdit,
+    retry,
+    failedRequest() {
+      const answer = state.transcript.entries.at(-1);
+      if (
+        answer?.role !== 'assistant' ||
+        !['failed', 'providerError', 'refused', 'stopped'].includes(answer.status)
+      )
+        return;
+      const previous = reply.previous(answer.id);
+      if (!previous || (previous.context?.continuation && !state.continuation)) return;
+      return { text: previous.request.text, context: previous.context };
+    },
+    keepRowsOff: reply.keepRowsOff,
     applySuggestion: reply.applySuggestion,
-    preview: reply.preview,
+    preview(request, context, operation = 'edit') {
+      if (operation === 'edit') return reply.preview(request, sendContext(request, context));
+      if (operation === 'suggest') return candidatesController.preview(request);
+      return finding.preview(request);
+    },
+    compare: reply.compare,
     suggestCharts: candidatesController.suggestCharts,
     pickCandidate: candidatesController.pickCandidate,
     dismissCandidateError: candidatesController.dismissCandidateError,

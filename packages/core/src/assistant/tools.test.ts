@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { operations, registryOf } from '../operations/registry';
+import { CANDIDATE_TOOL } from './candidate';
+import { COMPUTE_TOOL } from './compute-schema';
+import { FIND_DATA_TOOLS } from './find-data';
 import type { ToolSpec, ToolSpecs } from './json-schema';
+import { SUGGEST_TOOL } from './suggest';
+import { COMPARE_TOOL } from './tool-specs/compare';
 import { mergeToolSpecs, TOOL_SPECS } from './tool-specs/index';
 import {
   assistantTools,
@@ -124,4 +129,25 @@ describe('assistant tools', () => {
     );
     expect(unaccounted).toEqual([]);
   });
+});
+
+/** Every `pattern` in a schema, at any depth. */
+function patternsIn(value: unknown): string[] {
+  if (value === null || typeof value !== 'object') return [];
+  return Object.entries(value).flatMap(([key, child]) =>
+    key === 'pattern' && typeof child === 'string' ? [child] : patternsIn(child),
+  );
+}
+
+it('anchors every tool pattern, because constrained decoding makes it the whole string', () => {
+  const schemas = [
+    ...Object.values(TOOL_SPECS).map((spec) => spec?.input),
+    ...[CANDIDATE_TOOL, COMPUTE_TOOL, SUGGEST_TOOL, COMPARE_TOOL, ...FIND_DATA_TOOLS].map(
+      (tool) => tool.input,
+    ),
+  ];
+  const patterns = patternsIn(schemas);
+  expect(patterns.length).toBeGreaterThan(5);
+  // An unanchored “\S” made DeepSeek send one-letter searches, SQL and chart titles.
+  expect(patterns.filter((pattern) => !/^\^.*\$$/s.test(pattern))).toEqual([]);
 });

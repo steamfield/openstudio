@@ -1,7 +1,7 @@
 /** Defines the `start_candidate` tool that opens one chart candidate in a candidates-mode reply. */
 import { readString } from '../operations/define';
 import { OperationInputError } from '../operations/types';
-import type { JsonSchema } from './json-schema';
+import { type JsonSchema, NOT_BLANK } from './json-schema';
 
 /** Validated input to `start_candidate`: the candidate's short title and caption. */
 export interface CandidateInput {
@@ -23,14 +23,14 @@ export const CANDIDATE_TOOL: { name: 'start_candidate'; description: string; inp
         type: 'string',
         minLength: 1,
         maxLength: LIMITS.title,
-        pattern: '\\S',
+        pattern: NOT_BLANK,
         description: 'A short name for the candidate, such as "Revenue by company".',
       },
       caption: {
         type: 'string',
         minLength: 1,
         maxLength: LIMITS.caption,
-        pattern: '\\S',
+        pattern: NOT_BLANK,
         description: 'A few words on what this candidate shows best.',
       },
     },

@@ -63,7 +63,7 @@ const DESCRIPTIONS: Readonly<Record<OperationName, string>> = {
   'colors.setHighlight': 'Changed the highlight',
   'colors.setHighlightColor': 'Changed the highlight color',
   'colors.setPalette': 'Changed the color palette',
-  'colors.setSeriesColor': 'Changed a series color',
+  'colors.setSeriesColor': 'Changed a series or category color',
   'colors.setSingleColor': 'Changed the color',
   'columns.set': 'Changed the chart columns',
   'columns.setSmallMultiples': 'Changed the small multiples',

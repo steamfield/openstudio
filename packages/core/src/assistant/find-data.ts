@@ -3,7 +3,7 @@
  * their parsers. The web app executes the tools against OpenData; this module only describes them.
  */
 import { OperationInputError } from '../operations/types';
-import type { JsonSchema } from './json-schema';
+import { type JsonSchema, NOT_BLANK } from './json-schema';
 import { LINE_SAMPLE_SCHEMA, sampleLineQuery } from './line-query';
 
 /** A positional value bound to one `?` placeholder in a query. */
@@ -58,7 +58,7 @@ const SQL_SCHEMA: JsonSchema = {
   type: 'string',
   minLength: 1,
   maxLength: FIND_DATA_FIELD_LIMITS.sql,
-  pattern: '\\S',
+  pattern: NOT_BLANK,
   description:
     'One DuckDB SELECT (or WITH ... SELECT). Reference tables as provider/dataset, unquoted (FROM hud/fair-market-rents), or a named view in double quotes (FROM "bls/cpi-u:enriched"). Use ? placeholders for literal values from the author.',
 };
@@ -67,7 +67,7 @@ const DESCRIPTION_SCHEMA: JsonSchema = {
   type: 'string',
   minLength: 1,
   maxLength: FIND_DATA_FIELD_LIMITS.description,
-  pattern: '\\S',
+  pattern: NOT_BLANK,
   description:
     'One plain-English sentence for a non-technical reader saying what this query looks for, shown to the author. Present tense, no SQL terms or column names. Rewrite it whenever the SQL changes.',
 };
@@ -97,7 +97,7 @@ export const FIND_DATASETS_TOOL: { name: 'find_datasets'; description: string; i
             type: 'string',
             minLength: 1,
             maxLength: FIND_DATA_FIELD_LIMITS.queries.length,
-            pattern: '\\S',
+            pattern: NOT_BLANK,
           },
           description: 'One to five search phrases.',
         },
@@ -158,7 +158,7 @@ export const PROPOSE_DATA_TOOL: { name: 'propose_data'; description: string; inp
         type: 'string',
         minLength: 1,
         maxLength: FIND_DATA_FIELD_LIMITS.title,
-        pattern: '\\S',
+        pattern: NOT_BLANK,
         description:
           'A short name for the table, such as "Two-bedroom rent by state, 2015 and 2024".',
       },

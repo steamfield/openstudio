@@ -98,8 +98,8 @@ function assistantGroup(replyId: string): string {
   return `${ASSISTANT_GROUP_PREFIX}${replyId}`;
 }
 
-/** The refusal for an edit from a viewer tab, or null while this tab owns the chart. */
-function editRefusal(
+/** The current viewer or size-scope refusal, or null if these edits can run. */
+export function editRefusal(
   deps: CommandDeps,
   calls: readonly OperationCall[],
 ): Extract<OperationResult, { ok: false }> | null {
@@ -203,12 +203,14 @@ function withMapReplacementNotice(result: OperationResult): OperationResult {
  * extending it, sets `reply.recorded` when history changes, and moves later calls onto
  * `'assistant:' + id + ':split'` if another change closed the reply's group.
  * Returns any operation notice in the outcome instead of dispatching it to the notice row.
- * @throws Never.
+ * @param review - Checks the validated edit before commit. A message ends the turn without writing.
+ * @throws If the supplied review callback throws.
  */
 export function applyAssistantCall(
   deps: CommandDeps,
   call: OperationCall,
   reply: AssistantReply,
+  review?: (project: StudioProject, label: string) => string | undefined,
 ): ApplyOutcome {
   const refusal = editRefusal(deps, [call]);
   if (refusal) return { ok: false, message: refusal.message };
@@ -219,6 +221,8 @@ export function applyAssistantCall(
   );
   logUnexpected(call.name, applied);
   if (!applied.ok) return { ok: false, message: applied.message };
+  const pending = review?.(applied.project, applied.label);
+  if (pending) return { ok: false, end: true, cause: 'review', message: pending };
   const baseGroup = assistantGroup(reply.id);
   const split = reply.recorded && history.group !== baseGroup;
   const group = split ? `${baseGroup}${ASSISTANT_SPLIT_SUFFIX}` : baseGroup;
@@ -427,6 +431,9 @@ export function applyBatchResult(
     refusal ??
     applyWithBoundaries(project, () => applyOperations(project, calls, OPERATION_CONTEXT, label));
   logUnexpected(calls.map(({ name }) => name).join(', '), applied);
-  commit(deps, applied, project, { acknowledgedNotice });
-  return applied;
+  const result = calls.some((call) => call.name === 'data.importOpenData')
+    ? withMapReplacementNotice(applied)
+    : applied;
+  commit(deps, result, project, { acknowledgedNotice });
+  return result;
 }

@@ -1,5 +1,6 @@
 /** Compare authored edits with the actual destination of a chart type change. */
 import type { Annotation, ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
+import { exactColors } from '../series-style';
 import { chartOf, type SupportedSpec } from '../spec-kind';
 
 function short(value: string) {
@@ -39,6 +40,18 @@ function lostHighlights(before: ChartSpec, after: ChartSpec | null) {
   return `Removes the highlight on ${short(missing[0]) || 'the blank category'}${extra}.`;
 }
 
+/** Names saved colors lost when switching chart types or reassigning columns. */
+export function lostIndividualColors(before: ChartSpec | null, after: ChartSpec | null) {
+  if (!before) return;
+  const names = (chart: ChartSpec) =>
+    exactColors(chart)?.map(({ test }) => String(test.equal ?? '')) ?? [];
+  const kept = new Set(after ? names(after) : []);
+  const missing = names(before).filter((name) => !kept.has(name));
+  if (!missing.length) return;
+  const extra = missing.length > 1 ? ` and ${missing.length - 1} more` : '';
+  return `Removes the individual color on ${short(missing[0]) || 'the blank category'}${extra}.`;
+}
+
 /** Axis references must still resolve to the same measure after an orientation change. */
 function sortTarget(chart: ChartSpec, channel: EncodingChannel) {
   const sort = channel.sort;
@@ -70,6 +83,7 @@ export function switchNotice(
     [
       lostNotes(before.annotations ?? [], after?.annotations ?? []),
       lostHighlights(before, after),
+      lostIndividualColors(before, after),
       lostSort(before, after),
     ]
       .filter(Boolean)

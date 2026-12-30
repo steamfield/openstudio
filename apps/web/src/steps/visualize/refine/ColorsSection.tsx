@@ -1,6 +1,5 @@
 /** Color modes and palette controls admitted by the chart's type. */
 import { type ChartSpec, resolveTheme } from '@opendata-ai/openchart-core';
-import { formatRef } from '@openstudio/core/chart-ref';
 import { deriveChartType, markOf } from '@openstudio/core/chart-type';
 import { seriesField } from '@openstudio/core/chart-types/shape';
 import { encodingRows } from '@openstudio/core/composition';
@@ -15,14 +14,14 @@ import {
   seriesNames,
   singleColorOf,
 } from '@openstudio/core/series-style';
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { markTargetOf } from '../../../editor/state/selected-mark';
 import { ColorField, Field, PalettePicker, Section } from '../../../ui';
 import { ContrastNote } from './ContrastNote';
 import { ColorModeControls } from './HighlightRows';
 import { MarkActions } from './MarkActions';
-import { RefineRowMarkContext } from './refine-mark';
+import { SeriesColorRow } from './SeriesColorRow';
 import { ValueColors } from './ValueColors';
 
 /** Color section inputs. @throws Never. */
@@ -33,10 +32,13 @@ export interface ColorsSectionProps {
 
 function useSeriesColors(chart: ChartSpec, readSingle: boolean) {
   const palette = useMemo(() => {
+    let colors: Map<string, string> | undefined;
     try {
-      return { colors: seriesColors(chart), single: readSingle ? singleColorOf(chart) : undefined };
+      colors = seriesColors(chart);
+      return { colors, single: readSingle ? singleColorOf(chart) : undefined };
     } catch (cause) {
-      return { cause };
+      // Saved colors can still be reset when no mark supplies the base color.
+      return { colors, cause };
     }
   }, [chart, readSingle]);
   useEffect(() => {
@@ -54,6 +56,7 @@ function colorSummary(chart: ChartSpec, count: number): string {
     return highlighted.length === 1
       ? `${highlighted[0]} highlighted`
       : `${highlighted.length} highlighted`;
+  if (mode === 'exact') return 'Individual colors';
   if (mode === 'single') return 'One color';
   if (mode === 'category') return `${count} categories`;
   if (mode === 'value') return `By value, ${paletteName(paletteOf(chart))} palette`;
@@ -81,7 +84,7 @@ export function ColorsSection({ chart, operations }: ColorsSectionProps) {
     markOf(chart) !== 'arc' &&
     mode !== 'highlight' &&
     mode !== 'value' &&
-    (mode === 'single' || names.length <= MAX_SERIES_ROWS);
+    (mode === 'single' || mode === 'exact' || names.length <= MAX_SERIES_ROWS);
   const { colors, single } = useSeriesColors(chart, canUseSingle);
   const target = state.selectedMark && markTargetOf(chart, state.selectedMark);
   const change: typeof applyInDialog = (call) => {
@@ -130,12 +133,12 @@ export function ColorsSection({ chart, operations }: ColorsSectionProps) {
           <ColorRows {...{ chart, operations, names, colors, single, bar, mode, change }} />
         )}
       </ColorModeControls>
-      {mode !== 'value' && names.length > 12 && (
+      {mode !== 'value' && mode !== 'exact' && names.length > 12 && (
         <p className="type-caption text-muted">
           Colors repeat after 12. Consider highlighting a few.
         </p>
       )}
-      {mode !== 'value' && names.length > MAX_SERIES_ROWS && (
+      {mode !== 'value' && mode !== 'exact' && names.length > MAX_SERIES_ROWS && (
         <p className="type-caption text-muted">
           Rows for single colors stop at {MAX_SERIES_ROWS} series; this chart has {names.length}{' '}
           {bar ? 'categories' : 'series'}.
@@ -160,16 +163,18 @@ type ControlsProps = ColorsSectionProps & {
 };
 
 function ColorRows({ chart, operations, names, colors, single, bar, mode, change }: ControlsProps) {
-  const marked = useContext(RefineRowMarkContext);
+  const rows = mode === 'exact' && colors ? [...colors.keys()] : names;
+  const available = mode === 'exact' ? new Set(names) : null;
   const swatches = paletteSwatches(chart, null);
   const hasSeries = Boolean(seriesField(chart)) || markOf(chart) === 'arc';
   return (
     <>
-      {(mode === 'category' || hasSeries) && operations.includes('colors.setPalette') && (
-        <PaletteRow chart={chart} change={change} />
-      )}
+      {(mode === 'category' || mode === 'exact' || hasSeries) &&
+        operations.includes('colors.setPalette') && (
+          <PaletteRow chart={chart} change={change} colors={colors} />
+        )}
       {!hasSeries &&
-        (mode === 'single' || names.length <= MAX_SERIES_ROWS) &&
+        (mode === 'single' || mode === 'exact' || names.length <= MAX_SERIES_ROWS) &&
         operations.includes('colors.setSingleColor') &&
         (single ? (
           <Field label={bar ? 'Bar color' : 'Chart color'}>
@@ -189,51 +194,39 @@ function ColorRows({ chart, operations, names, colors, single, bar, mode, change
         ) : (
           <output className="type-caption text-muted">The chart color could not be read.</output>
         ))}
-      {names.length <= MAX_SERIES_ROWS &&
+      {(mode === 'exact' || rows.length <= MAX_SERIES_ROWS) &&
         operations.includes('colors.setSeriesColor') &&
-        names.map((name) => {
+        rows.map((name) => {
           const color = colors?.get(name);
           return color ? (
-            <fieldset
+            <SeriesColorRow
               key={name}
-              aria-label={name || 'Blank series'}
-              aria-current={marked === name ? 'true' : undefined}
-              className={marked === name ? 'bg-panel px-2' : undefined}
-            >
-              <Field label={name || 'Blank series'}>
-                <div className="grid gap-1">
-                  <ColorField
-                    label={name ? `${name} color` : 'Blank series color'}
-                    value={color.toLowerCase()}
-                    swatches={swatches}
-                    onChange={(color) =>
-                      change({
-                        name: 'colors.setSeriesColor',
-                        input: { ref: formatRef({ kind: 'series', name }), color },
-                      })
-                    }
-                  />
-                  <ContrastNote
-                    color={color}
-                    background={resolveTheme(chart.theme).colors.background}
-                  />
-                </div>
-              </Field>
-            </fieldset>
+              name={name}
+              color={color}
+              chart={chart}
+              exact={mode === 'exact'}
+              resetOnly={available !== null && !available.has(name)}
+              change={change}
+            />
           ) : null;
         })}
     </>
   );
 }
 
-function PaletteRow({ chart, change }: Pick<ControlsProps, 'chart' | 'change'>) {
+function PaletteRow({ chart, change, colors }: Pick<ControlsProps, 'chart' | 'change' | 'colors'>) {
   const palettes = PALETTES.map(({ scheme, name }) => ({
     id: scheme ?? 'theme',
     name,
     colors: paletteSwatches(chart, scheme),
   }));
   const color = chart.encoding.color;
-  const range = color && 'field' in color ? color.scale?.range : undefined;
+  const range =
+    color && 'condition' in color && colors
+      ? [...colors.values()]
+      : color && 'field' in color
+        ? color.scale?.range
+        : undefined;
   const matching = palettes.find(
     ({ colors }) =>
       range?.length === colors.length &&

@@ -1,7 +1,8 @@
 /** Color transitions through the operation interface. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { compileChart } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
-import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { applyOk, expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { refineProject } from '../../test/fixtures/refine-projects';
 import { pastedProject } from '../../test/generate/projects';
 import { dataTable } from '../../test/generate/tables-custom';
@@ -131,6 +132,84 @@ describe('palette and single color', () => {
 });
 
 describe('highlight', () => {
+  it('replaces a value scale with a category highlight', () => {
+    const start = applyOk(bar, 'colors.setByValue', { scheme: 'blue' }).project;
+    expectEdit(
+      start,
+      { name: 'colors.setHighlight', input: { values: ['Beta'] } },
+      colored(start, { field: 'company', type: 'nominal', legend: null, highlight: ['Beta'] }),
+      'Highlight Beta',
+    );
+    refusal(
+      start,
+      'colors.setHighlight',
+      { values: ['Zeta'] },
+      'There is no Zeta bar in this chart.',
+    );
+  });
+
+  it('keeps a requested light palette color in dark mode', () => {
+    const input = { values: ['Acme'], color: '#005f9a' };
+    const result = applyOk(bar, 'colors.setHighlight', input);
+    expect(result.label).toBe('Highlight Acme in #005f9a');
+    const { marks } = compileChart(chart(result.project), {
+      width: 768,
+      height: 500,
+      onWarn: () => {},
+      darkMode: true,
+    });
+    expect(marks.map((mark) => ('fill' in mark ? mark.fill : undefined))).toEqual([
+      '#005f9a',
+      '#52525b',
+      '#52525b',
+    ]);
+  });
+
+  it('paints every highlighted bar in the requested color in both themes', () => {
+    const input = { values: ['Acme', 'Beta'], color: '#F80' };
+    const result = applyOk(bar, 'colors.setHighlight', input);
+    expect(result).toEqual({
+      ok: true,
+      label: 'Highlight 2 bars in #ff8800',
+      project: colored(bar, {
+        field: 'company',
+        type: 'nominal',
+        legend: null,
+        highlight: input.values,
+        scale: { domain: ['Acme', 'Beta', 'Core'], range: ['#ff8800', '#ff8800', '#00a282'] },
+      }),
+    });
+    const spec = chart(result.project);
+    expect(COLOR_CONTROLS['colors.setHighlight'].read(spec, input)).toEqual({
+      values: input.values,
+      color: '#ff8800',
+    });
+    for (const darkMode of [false, true]) {
+      const { marks } = compileChart(structuredClone(spec), {
+        width: 768,
+        height: 500,
+        onWarn: () => {},
+        darkMode,
+      });
+      expect(marks.map((mark) => ('fill' in mark ? mark.fill : undefined))).toEqual([
+        '#ff8800',
+        '#ff8800',
+        darkMode ? '#52525b' : '#d4d4d8',
+      ]);
+    }
+  });
+
+  it.each([
+    [{ values: [], color: '#ff8800' }, 'Omit “color” when turning off highlight.'],
+    [
+      { values: ['Acme'], color: 'orange' },
+      '“color” must be a hex color: # followed by three or six hex digits.',
+    ],
+    [{ values: ['Acme'], color: null }, '“color” must be text.'],
+  ])('rejects invalid highlight color input %j', (input, message) => {
+    expect(run(bar, 'colors.setHighlight', input)).toEqual({ ok: false, reason: 'input', message });
+  });
+
   it.each([
     [['Acme'], 'Highlight Acme'],
     [['Acme', 'Beta'], 'Highlight 2 series'],

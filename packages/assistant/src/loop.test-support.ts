@@ -1,6 +1,7 @@
 /** Scripted-client setup and message builders shared by the assistant reply loop tests. */
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute';
 import { SUGGEST_TOOL } from '@openstudio/core/assistant/suggest';
+import { COMPARE_TOOL } from '@openstudio/core/assistant/tool-specs/compare';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { applyOperations } from '@openstudio/core/operations/apply';
 import { parseProject, type StudioProject } from '@openstudio/core/project';
@@ -90,6 +91,7 @@ export const request = (messages: NativeMessage[]) => ({
     ),
     expect.objectContaining(COMPUTE_TOOL),
     expect.objectContaining(SUGGEST_TOOL),
+    expect.objectContaining(COMPARE_TOOL),
   ]),
   maxTokens: MAX_OUTPUT_TOKENS,
 });
@@ -99,6 +101,7 @@ export function expectRequests(actual: readonly TurnRequest[], expected: readonl
     ...assistantTools().map((tool) => tool.name),
     COMPUTE_TOOL.name,
     SUGGEST_TOOL.name,
+    COMPARE_TOOL.name,
   ].sort();
   for (const entry of actual) expect(entry.tools.map((tool) => tool.name).sort()).toEqual(names);
   expect(actual).toEqual(expected);

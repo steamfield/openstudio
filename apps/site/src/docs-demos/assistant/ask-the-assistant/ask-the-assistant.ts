@@ -4,7 +4,11 @@ import type { DemoMeta } from '../../../demo/registry';
 import type { OperationCall } from '../../../lib/studio-demo';
 export const ASK_ID = 'docs/assistant/ask-the-assistant';
 export const ASK_TITLE = 'Ask the assistant';
-export const LABELS = { request: 'Request', send: 'Send', suggest: 'Suggest charts' } as const;
+export const LABELS = {
+  request: 'Request',
+  send: 'Send',
+  suggest: 'Suggest from this request',
+} as const;
 export const SAMPLE = 'Company\tRevenue\nApple\t391\nAmazon\t638\nMicrosoft\t245';
 export const REQUESTS = [
   'Make this a bar chart sorted by value.',
@@ -46,7 +50,7 @@ export const ASK_SCRIPT: readonly DemoChapter[] = [
     { calls: [...END_CALLS, HIGHLIGHT], ui: { step: 'data', turn: '2', request: '' } },
   ),
   chapter(
-    'Enter a request and press Suggest charts to compare three candidates.',
+    'Enter a request and press Suggest from this request to compare three candidates.',
     [paste(request, REQUESTS[2]), click({ role: 'button', name: LABELS.suggest }), settle()],
     { calls: END_CALLS, ui: { step: 'data', turn: '3', request: '' } },
   ),

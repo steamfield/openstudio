@@ -228,6 +228,11 @@ describe('createAssistantSession', () => {
     expect(session.view().undoReplyId).toBe(reply.id);
     expect(session.undo(reply.id)).toBe(true);
     expect(harness.state().history.present).toEqual(initial);
+    session.replaceRecord(harness.savedRecords.at(-1) ?? null);
+    expect(session.view().replyStatus?.get(reply.id)).toEqual({
+      kind: 'undone',
+      text: 'Stopped. 1 change was applied. · Undone',
+    });
   });
 
   it('keeps earlier changes, names the failing tool and tells the model when an operation repeats its refusal', async () => {

@@ -81,6 +81,15 @@ export function describeChartStore(
       const record = chartFixture();
       const first: AssistantRecord = {
         sendRows: false,
+        rowChoice: 'on',
+        rowScope: {
+          version: 1,
+          owner: 'browser',
+          chart: record.meta.id,
+          destination: 'openai',
+          source: 'snapshot',
+          via: 'public',
+        },
         transcript: {
           entries: [
             { role: 'you', id: 'request', text: 'Private conversation', context: 'Selected title' },
@@ -97,6 +106,8 @@ export function describeChartStore(
       const read = (await store.get(meta.id))!;
       if (read.assistant) read.assistant.transcript.entries[0].text = 'Changed by reader';
       const kept = {
+        rowChoice: first.rowChoice,
+        rowScope: first.rowScope,
         sendRows: false,
         transcript: {
           entries: [

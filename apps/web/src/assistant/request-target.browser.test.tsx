@@ -1,0 +1,210 @@
+/** Exercises the target through the real composer, editor and saved request path. */
+import { newProject } from '@openstudio/core/project';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
+import { afterEach, expect, it } from 'vitest';
+import { connectEndpoint, recordedReply } from '../test/assistant';
+import { type ModelBody, modelText, stubCustomModel } from '../test/network/models';
+import { renderStudio } from '../test/studio';
+import { preview, readDocument } from '../test/visualize-step';
+import {
+  connectedSession,
+  expectTranscript,
+  liveEditorDeps,
+  TEST_MODEL,
+} from './assistant-session.test-support';
+import { forgetKey } from './keys/vault';
+
+afterEach(async () => {
+  await forgetKey('custom');
+});
+
+const spec = tableSpec([{ Year: '2024', Income: 104828 }], { chrome: { title: 'Income by year' } });
+const project = newProject(spec);
+
+async function openTable() {
+  const studio = await renderStudio({ project, viewport: { width: 1440, height: 900 } });
+  await connectEndpoint(studio);
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toBeEnabled();
+  const composer = studio.getByRole('region', { name: 'Assistant request' });
+  const header = preview(studio).getByRole('button', { name: 'Year', exact: true });
+  return { studio, request, composer, header };
+}
+
+function sentSelections({ messages }: ModelBody) {
+  return messages
+    .filter(({ role }) => role === 'user')
+    .flatMap(({ content }) =>
+      String(content)
+        .split('\n')
+        .filter((line) => line.startsWith('Selected:')),
+    );
+}
+
+it('a pointer selection sends only the latest target after focus moves to the request', async () => {
+  const { bodies } = stubCustomModel(
+    recordedReply({
+      name: 'tableColumn.setHeading',
+      input: { ref: 'column:Year', heading: 'Survey year' },
+    }),
+  );
+  const { studio, request, composer, header } = await openTable();
+  await preview(studio).getByRole('button', { name: 'Income', exact: true }).click();
+  await expect.element(composer.getByText('Selected: Income', { exact: true })).toBeVisible();
+  await header.click();
+  await request.fill('Rename this column to Survey year.');
+  await expect.element(request).toHaveAccessibleDescription('Selected: Year');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(composer.getByText('Selected: Survey year', { exact: true })).toBeVisible();
+  expect(sentSelections(bodies[0])).toEqual(['Selected: "column:Year"']);
+  expect(await readDocument(studio)).toEqual({
+    ...spec,
+    columns: [{ key: 'Year', label: 'Survey year' }, { key: 'Income' }],
+  });
+  const undo = studio
+    .getByRole('main', { name: 'Canvas' })
+    .getByRole('button', { name: 'Undo', exact: true });
+  await expect
+    .element(undo)
+    .toHaveAccessibleDescription('Assistant: Set the Year column heading to “Survey year”');
+});
+
+it('removal keeps the inspector open and keyboard selection of the same column restores it', async () => {
+  stubCustomModel([]);
+  const { studio, request, composer, header } = await openTable();
+  await header.click();
+  const label = composer.getByText('Selected: Year', { exact: true });
+  await expect.element(label).toBeVisible();
+  await composer.getByRole('button', { name: 'Remove Year from request' }).click();
+  await expect.element(request).toHaveFocus();
+  await expect.element(label).not.toBeInTheDocument();
+  await expect.element(header).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(studio.getByRole('textbox', { name: 'Column heading' })).toHaveValue('Year');
+  const year = studio
+    .getByRole('grid', { name: 'Columns' })
+    .getByRole('button', { name: 'Year', exact: true });
+  (await year.findElement()).focus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(label).toBeVisible();
+});
+
+it('Retry refuses an unreadable saved target before contacting the model', async () => {
+  const { bodies } = stubCustomModel([() => modelText()], {
+    models: () => Response.json({ data: [{ id: TEST_MODEL }] }),
+  });
+  const session = await connectedSession(liveEditorDeps(project));
+  const request = { role: 'you', text: 'Rename this column', context: 'column:' } as const;
+  const failed = {
+    role: 'assistant' as const,
+    text: '',
+    status: 'failed' as const,
+    changes: [],
+    error: 'Offline',
+  };
+  session.replaceRecord({
+    sendRows: false,
+    transcript: {
+      entries: [
+        { ...request, id: 'question' },
+        { ...failed, id: 'answer' },
+      ],
+    },
+  });
+  session.retry('answer');
+  await expect.poll(() => session.view().running).toBe(false);
+  expectTranscript(session, [
+    request,
+    failed,
+    request,
+    {
+      ...failed,
+      error: 'That selection is no longer available. Select it again.',
+    },
+  ]);
+  expect(bodies).toEqual([]);
+});
+
+it('a table column replaces the chart title as the only selection sent', async () => {
+  const { bodies } = stubCustomModel([() => modelText('Read it.')]);
+  const chart = chartProject('line', {
+    title: 'Income by year',
+    refine: 0,
+    table: dataTable(
+      [
+        { Year: '2023', Income: 102000 },
+        { Year: '2024', Income: 104828 },
+      ],
+      {
+        roles: { labels: ['Year'], values: ['Income'] },
+      },
+    ),
+  });
+  const studio = await renderStudio({ project: chart, viewport: { width: 1440, height: 900 } });
+  await connectEndpoint(studio);
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toBeEnabled();
+  await preview(studio).getByText('Income by year', { exact: true }).click();
+  await expect.element(request).toHaveAccessibleDescription('Selected: the title');
+  await studio.getByRole('tab', { name: 'Chart type' }).click();
+  await studio
+    .getByRole('grid', { name: 'Tables and maps' })
+    .getByRole('row', { name: 'Table', exact: true })
+    .click();
+  await preview(studio).getByRole('button', { name: 'Year', exact: true }).click();
+  await request.fill('Which column?');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.getByText('Read it.', { exact: true })).toBeVisible();
+  expect(studio.getByRole('article', { name: 'Your request' }).element().textContent).toBe(
+    'Selected: column:YearWhich column?',
+  );
+  expect(bodies.flatMap(sentSelections)).toEqual(['Selected: "column:Year"']);
+});
+
+it('hiding the draft column stops Send before the provider sees the request', async () => {
+  const { bodies } = stubCustomModel([() => modelText()]);
+  const { studio, request, composer, header } = await openTable();
+  await header.click();
+  await request.fill('Rename this column.');
+  const show = studio.getByRole('checkbox', { name: 'Show Year', exact: true });
+  (await show.findElement()).focus();
+  await studio.userEvent.keyboard(' ');
+  await expect
+    .element(composer.getByText('Selected: Year (unavailable)', { exact: true }))
+    .toBeVisible();
+  await composer.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(
+      studio.getByText('That column is no longer in the table. Select it again.', { exact: true }),
+    )
+    .toBeVisible();
+  expect(bodies).toEqual([]);
+});
+
+it('editing a failed request restores its original column and rechecks it before sending', async () => {
+  const { bodies } = stubCustomModel([
+    () => Response.json({ error: { message: 'Invalid request' } }, { status: 400 }),
+  ]);
+  const { studio, request, composer, header } = await openTable();
+  await header.click();
+  await request.fill('Rename this column.');
+  await studio.userEvent.keyboard('{Enter}');
+  const edit = studio.getByRole('button', { name: 'Edit request', exact: true });
+  await expect.element(edit).toBeEnabled();
+  await composer.getByRole('button', { name: 'Remove Year from request' }).click();
+  await edit.click();
+  await expect.element(request).toHaveAccessibleDescription('Selected: Year');
+  const show = studio.getByRole('checkbox', { name: 'Show Year', exact: true });
+  (await show.findElement()).focus();
+  await studio.userEvent.keyboard(' ');
+  await expect
+    .element(composer.getByText('Selected: Year (unavailable)', { exact: true }))
+    .toBeVisible();
+  await composer.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(
+      studio.getByText('That column is no longer in the table. Select it again.', { exact: true }),
+    )
+    .toBeVisible();
+  expect(bodies).toHaveLength(1);
+});

@@ -2,17 +2,20 @@
 
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
+import { queryOrigin } from '@openstudio/core/opendata/query-origin';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import { assistantChart } from '../test/assistant-projects';
 import { buildFindDataChart, findDataKeys, QUESTION, sendFindData } from '../test/find-data';
-import { modelText, stubFindDataModel } from '../test/network/models';
+import { modelText, stubCustomModel, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
+import { delta, STOP_FRAME } from './assistant-panel.test-support';
+import { connectedSession, liveEditorDeps } from './assistant-session.test-support';
 import { connected, held } from './conversation.test-support';
 import { forgetKey } from './keys/vault';
 
 /** One finished turn that calls a single tool. */
-function toolTurn(id: string, name: string, args: unknown) {
+function toolTurn(id: string, name: string, args: unknown, text = '') {
   const call = {
     choices: [
       {
@@ -28,6 +31,7 @@ function toolTurn(id: string, name: string, args: unknown) {
   };
   return () =>
     sseResponse([
+      ...(text ? [delta(text)] : []),
       `data: ${JSON.stringify(call)}\n\n`,
       'data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}\n\ndata: [DONE]\n\n',
     ]);
@@ -267,4 +271,59 @@ it('renders the find-data reply as markdown through the real data session', asyn
       .map((item) => item.textContent),
   ).toEqual(['State', 'Year']);
   expect(answer.getByRole('code').element().textContent).toBe('#FFF');
+});
+
+it('separates visible rounds across a tool-only turn and preserves a character split across deltas', async () => {
+  const studio = await connected([
+    toolTurn('t', 'text_set', { key: 'title', text: 'Revenue' }, 'First.'),
+    toolTurn('s', 'text_set', { key: 'subtitle', text: 'Annual sales' }),
+    () => sseResponse([delta(''), delta('Now \ud835'), delta('\udc00 is ready.'), STOP_FRAME]),
+  ]);
+  await studio.request.fill('Title and description');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.log.getByText('Now 𝐀 is ready.', { exact: true })).toBeVisible();
+  await expect.element(studio.request).toHaveFocus();
+  await expect.element(studio.log).toHaveAttribute('aria-live', 'polite');
+  await expect.element(studio.log.getByRole('status')).not.toBeInTheDocument();
+  const { store } = await openStore();
+  const [chart] = await store.list();
+  await expect
+    .poll(async () => (await store.get(chart.id))?.assistant?.transcript.entries.at(-1)?.text)
+    .toBe('First.\n\nNow 𝐀 is ready.');
+});
+
+it('a model refusal keeps the exact provider message inside Details', async () => {
+  const studio = await connected([
+    () =>
+      sseResponse([
+        'data: {"choices":[{"index":0,"delta":{"refusal":"Cannot run colors_setHighlight."},"finish_reason":"content_filter"}]}\n\ndata: [DONE]\n\n',
+      ]),
+  ]);
+  await studio.request.fill('Highlight a bar');
+  await studio.userEvent.keyboard('{Enter}');
+  const details = studio.log.getByRole('button', { name: 'Details' });
+  await expect.element(details).toHaveAttribute('aria-expanded', 'false');
+  const exact = studio.log.getByText('Cannot run colors_setHighlight.', { exact: true });
+  await expect.element(exact).not.toBeVisible();
+  await details.click();
+  await expect.element(exact).toBeVisible();
+});
+
+it('the host OpenData handoff and its replacement stay separate from model prose', async () => {
+  const origin = queryOrigin(
+    { sql: 'SELECT * FROM "hud/fair-market-rents" WHERE year >= ?', params: [2023] },
+    0,
+  );
+  if (!origin.ok) throw new Error(origin.reason);
+  const harness = liveEditorDeps({ ...assistantChart(), dataOrigin: origin.origin });
+  stubCustomModel([
+    toolTurn('q', 'revise_opendata', { question: 'Add 2022' }, 'I need an earlier year.'),
+  ]);
+  const session = await connectedSession(harness);
+  session.send('Extend the table.');
+  await expect.poll(() => session.view().findData?.needs).toBe('opendata');
+  const text = () => session.view().transcript.entries.at(-1)?.text;
+  expect(text()).toBe('I need an earlier year.\n\nI’ll check OpenData for a revised table.');
+  session.cancelDataRevision();
+  expect(text()).toBe('I need an earlier year.\n\nThe OpenData result was discarded.');
 });

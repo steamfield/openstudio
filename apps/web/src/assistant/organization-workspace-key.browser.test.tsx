@@ -3,6 +3,7 @@
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { afterEach, beforeAll, expect, it, onTestFinished, vi } from 'vitest';
+import { openStore } from '../store/open-store';
 import {
   openProviderMenu,
   openSentOptions,
@@ -10,7 +11,8 @@ import {
   warmAssistantPanel,
 } from '../test/assistant';
 import { network } from '../test/network/browser';
-import { holdStudioRequest } from '../test/network/studio-server';
+import { holdStudioRequest, refuseRequests } from '../test/network/studio-server';
+import { openedChartId } from '../test/opened-chart-id';
 import { json, OPENROUTER_KEY, textFrames } from '../test/organization-assistant';
 import { forgetKey, keyLines } from './keys/vault';
 import {
@@ -76,7 +78,7 @@ it('edits through the proxy and shows the whole weekly usage menu', async () => 
   await send(studio, 'Retitle it');
   await expect
     .element(studio.getByRole('log'))
-    .toHaveTextContent('Retitle itUpdated the title.Set the title to “Assistant title”Undo');
+    .toHaveTextContent('Retitle itUpdated the title.Set the title to “Assistant title”AppliedUndo');
   await expect
     .element(studio.getByRole('button', { name: 'Assistant title, document menu', exact: true }))
     .toBeVisible();
@@ -104,7 +106,7 @@ it('edits through the proxy and shows the whole weekly usage menu', async () => 
   await expect
     .element(menu)
     .toHaveTextContent(
-      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 303 tokens. The week starts again Monday 00:00 UTC.This conversation280 input · 23 output<$0.001Change provider`,
+      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.00No weekly limit. 303 tokens. The week starts again Monday 00:00 UTC.Usage this session280 input · 23 output<$0.001Change provider`,
     );
 });
 
@@ -122,7 +124,7 @@ it('moves usage from near the weekly limit to reached and preserves the refusal 
   await expect
     .element(menu)
     .toHaveTextContent(
-      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.45 of $0.50$0.05 left, 110k tokens. Resets Monday 00:00 UTC.This conversation100,000 input · 10,000 output$0.45Change provider`,
+      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.45 of $0.50$0.05 left, 110k tokens. Resets Monday 00:00 UTC.Usage this session100,000 input · 10,000 output$0.45Change provider`,
     );
   await studio.userEvent.keyboard('{Escape}');
   const members = await ada.request('/admin/members');
@@ -148,7 +150,7 @@ it('moves usage from near the weekly limit to reached and preserves the refusal 
   await expect
     .element(menu)
     .toHaveTextContent(
-      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.45 of $0.40110k tokens this week.${LIMIT}This conversation100,000 input · 10,000 output$0.45Change provider`,
+      `AssistantThrough ${server.folder}, on this workspace's key.This week: $0.45 of $0.40110k tokens this week.${LIMIT}Usage this session100,000 input · 10,000 output$0.45Change provider`,
     );
 });
 
@@ -232,7 +234,7 @@ it('stops a workspace reply and hangs up the provider request', async () => {
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect
     .element(studio.getByRole('log'))
-    .toHaveTextContent('WaitStill thinking.StoppedChanges so far are one undo step.');
+    .toHaveTextContent('WaitStill thinking.Stopped. Nothing changed.');
   expect(
     requests
       .filter(({ path }) => path.endsWith('/assistant/turn'))
@@ -302,6 +304,108 @@ it('offers chart help before opening the assistant when the workspace provides t
     );
   await expect
     .element(studio.getByRole('button', { name: 'Model: DeepSeek V4.1 Flash' }))
+    .toBeVisible();
+  expect((await server.provider.requests()).filter(({ path }) => path === CHAT)).toEqual([]);
+});
+
+it('rechecks workspace policy before sharing from an already open panel', async () => {
+  const { server, studio } = await setup();
+  await open(studio);
+  const options = await openSentOptions(studio);
+  await options.getByText('Send rows for this chart', { exact: true }).click();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(studio.getByText('Rows on for this chart', { exact: true })).toBeVisible();
+  expect((await policy(server, { sendRows: false })).status).toBe(200);
+  await send(studio);
+  await expect
+    .element(studio.getByText('Rows blocked by workspace', { exact: true }))
+    .toBeVisible();
+  expect((await server.provider.requests()).filter(({ path }) => path === CHAT)).toEqual([]);
+});
+
+it.each([
+  [1, 'chart', 'Couldn’t check this chart’s sharing choice, so nothing was sent. Try again.'],
+  [2, 'chart', 'Couldn’t check this chart’s sharing choice, so the reply stopped. Try again.'],
+  [
+    1,
+    'workspace',
+    'Couldn’t check this workspace’s sharing settings, so nothing was sent. Try again.',
+  ],
+  [
+    2,
+    'workspace',
+    'Couldn’t check this workspace’s sharing settings, so the reply stopped. Try again.',
+  ],
+] as const)(
+  'reports a failed sharing read before round %i for the %s and sends nothing on that round',
+  async (round, scope, message) => {
+    const { server, studio } = await setup();
+    await server.provider.queue(CHAT, {
+      frames: title.exchanges[0].events.map(({ frame }) => frame),
+    });
+    await open(studio);
+    const options = await openSentOptions(studio);
+    await options.getByText('Send rows for this chart', { exact: true }).click();
+    await studio.userEvent.keyboard('{Escape}');
+    await expect.element(studio.getByText('Rows on for this chart', { exact: true })).toBeVisible();
+    let reads = 0;
+    network.use(
+      refuseRequests(
+        'GET',
+        (path) =>
+          scope === 'workspace'
+            ? path === '/_studio/v1/assistant'
+            : path.startsWith('/_studio/v1/charts/') && path.endsWith('/assistant'),
+        { status: 503 },
+        () => ++reads === round,
+      ),
+    );
+    await send(studio, 'Retitle it');
+    const log = studio.getByRole('log');
+    await expect.element(log.getByText(message, { exact: true })).toBeVisible();
+    await expect.element(log.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+    const { store } = await openStore();
+    const id = openedChartId();
+    await expect
+      .poll(async () => (await store.getAssistant(id))?.transcript.entries.at(-1))
+      .toMatchObject({
+        status: 'failed',
+        error: message,
+        retryable: true,
+        changes:
+          round === 1
+            ? []
+            : [{ operation: 'text.set', label: 'Set the title to “Assistant title”' }],
+      });
+    expect(
+      (await server.provider.requests())
+        .filter(({ path }) => path === CHAT)
+        .map(({ body }) => body),
+    ).toEqual(round === 1 ? [] : [expect.objectContaining({ model: DEEPSEEK, stream: true })]);
+  },
+);
+
+it('reports unavailable workspace sharing settings before suggesting charts and pauses rows', async () => {
+  const { server, studio } = await setup();
+  await studio.getByRole('link', { name: 'Data', exact: true }).click();
+  const panel = await open(studio);
+  const options = await openSentOptions(studio);
+  await options.getByText('Send rows for this chart', { exact: true }).click();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(panel.getByText('Rows on for this chart', { exact: true })).toBeVisible();
+  network.use(refuseRequests('GET', (path) => path === '/_studio/v1/assistant', { status: 503 }));
+  await panel.getByRole('textbox', { name: 'Request', exact: true }).fill('Show the trend');
+  await panel.getByRole('button', { name: 'Suggest from this request', exact: true }).click();
+  await expect
+    .element(
+      panel.getByText(
+        'Couldn’t check this workspace’s sharing settings, so nothing was sent. Try again.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(panel.getByRole('button', { name: 'What is sent: no rows', exact: true }))
     .toBeVisible();
   expect((await server.provider.requests()).filter(({ path }) => path === CHAT)).toEqual([]);
 });

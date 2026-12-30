@@ -1,19 +1,29 @@
 /** Exercises the request an assistant session sends and what it refuses to send: the preview, empty text, suggested titles, viewer tabs, a lost chart lock and editor resets. */
 
 import { SYSTEM_PROMPT } from '@openstudio/assistant/loop';
+import anthropicModels from '@openstudio/assistant/test/recordings/anthropic/acceptance-models.json';
+import anthropicText from '@openstudio/assistant/test/recordings/anthropic/text.json';
+import geminiModels from '@openstudio/assistant/test/recordings/gemini/acceptance-models.json';
+import geminiText from '@openstudio/assistant/test/recordings/gemini/text.json';
 import key401Recording from '@openstudio/assistant/test/recordings/openai/acceptance-key-401.json';
 import modelsRecording from '@openstudio/assistant/test/recordings/openai/acceptance-models.json';
 import suggestTitleRecording from '@openstudio/assistant/test/recordings/openai/session-suggest-title.json';
 import twiceFailedRecording from '@openstudio/assistant/test/recordings/openai/session-twice-failed.json';
 import twoParallelCallsRecording from '@openstudio/assistant/test/recordings/openai/two-parallel-calls.json';
+import { pendingTableProject } from '@openstudio/core/new-chart';
+import { queryOrigin } from '@openstudio/core/opendata/query-origin';
 import { brokenFilterChart } from '@openstudio/core/test/fixtures/broken-recipe';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { deleteDB } from 'idb';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { editorReducer, initialEditorState } from '../editor/state/state';
+import { openStore } from '../store/open-store';
 import { assistantChart } from '../test/assistant-projects';
+import { FIND_REQUEST, findDataKeys, OD_KEY, QUESTION } from '../test/find-data';
+import { accountsServer } from '../test/local-server';
+import { enableAssistant, textFrames } from '../test/organization-assistant';
 import { UNEXPECTED_STOP_COPY } from './assistant-copy';
-import { createAssistantSession } from './assistant-session';
+import { type AssistantSession, createAssistantSession } from './assistant-session';
 import {
   ANNOTATION_TEXT_REFUSAL,
   CUSTOM_BASE_URL,
@@ -30,7 +40,11 @@ import {
   TEST_MODEL,
   userText,
 } from './assistant-session.test-support';
+import { NEXT_STEP_SUGGEST_REQUEST } from './chart-request';
 import { KEYS_DATABASE } from './keys/vault-names';
+import { createOrganizationTransport } from './organization';
+import { CHAT, traffic } from './organization.test-support';
+import { type RequestOperation, requestDisclosure } from './request-disclosure';
 
 function crashingStream(): Response {
   return new Response(
@@ -80,6 +94,7 @@ describe('createAssistantSession', () => {
       'Columns',
       'Rows',
       'Tools',
+      'Selection',
     ]);
     expect(preview.body).not.toContain(TEST_KEY);
 
@@ -342,9 +357,15 @@ describe('reply failures and requests across provider connections', () => {
       parts: [
         { label: 'Your words', text: 'The request you are writing' },
         { label: 'The chart', text: 'Its settings: type, title, colors, axes, labels and notes' },
-        { label: 'Columns', text: beforeConnect.parts[2]?.text },
-        { label: 'Rows', text: beforeConnect.parts[3]?.text },
-        { label: 'Tools', text: 'Every edit it can make, described so the model can call it' },
+        {
+          label: 'Columns',
+          text: 'year, date, 2023-01-01 to 2024-01-01; revenue, number, 383 to 638; company, text, 2 category values',
+        },
+        { label: 'Rows', text: 'Current chart rows: off.' },
+        {
+          label: 'Tools',
+          text: 'Available edits and calculations. Results may follow during the reply.',
+        },
       ],
     });
 
@@ -380,6 +401,119 @@ it('describes the withheld chart when a filter breaks', () => {
     },
     { label: 'Columns', text: 'None' },
     { label: 'Rows', text: 'Not sent.' },
-    { label: 'Tools', text: 'Every edit it can make, described so the model can call it' },
+    {
+      label: 'Tools',
+      text: 'Available edits and calculations. Results may follow during the reply.',
+    },
   ]);
+});
+
+/** Follow a source from discovery to a saved revision, then finish and suggest with the same adapter. */
+async function previewJourney(
+  harness: ReturnType<typeof liveEditorDeps>,
+  session: AssistantSession,
+  posted: () => unknown[],
+) {
+  const previews: unknown[] = [];
+  async function press(operation: RequestOperation, text: string) {
+    const view = session.view();
+    const disclosure = requestDisclosure({
+      operation,
+      view,
+      preview: session.preview(text, undefined, operation),
+    });
+    expect(disclosure.body).toBeDefined();
+    expect(disclosure.body).not.toContain(TEST_KEY);
+    expect(disclosure.body).not.toContain(OD_KEY);
+    previews.push(sentBody(disclosure));
+    if (operation === 'suggest') session.suggestCharts(text);
+    else if (operation === 'edit') session.send(text);
+    else session.sendFindData(text);
+    await expect
+      .poll(() => session.view().running || !!session.view().findData?.running)
+      .toBe(false);
+    expect(posted()).toEqual(previews);
+  }
+  session.findData(FIND_REQUEST);
+  await expect.poll(() => session.view().findData?.needs).toBe('send');
+  await press('findData', QUESTION);
+
+  const saved = queryOrigin(
+    { sql: 'SELECT * FROM "hud/fair-market-rents" WHERE year >= ?', params: [2023] },
+    0,
+  );
+  if (!saved.ok) throw Error(saved.reason);
+  const project = { ...assistantChart(), dataOrigin: saved.origin };
+  harness.dispatch({ type: 'chartOpened', project, revision: 1, assistant: null });
+  session.replaceRecord(null);
+  session.findData({ ...FIND_REQUEST, revision: true });
+  await expect.poll(() => session.view().findData?.needs).toBe('send');
+  await press('reviseData', 'Include 2022');
+  session.hideReview();
+  await press('edit', 'Retitle the chart');
+  session.setSendRows(true);
+  await press('suggest', 'Compare companies');
+  await press('suggest', NEXT_STEP_SUGGEST_REQUEST);
+}
+
+it.each([
+  { provider: 'custom', models: modelsRecording, text: twoParallelCallsRecording.exchanges[1] },
+  { provider: 'openai', models: modelsRecording, text: twoParallelCallsRecording.exchanges[1] },
+  { provider: 'anthropic', models: anthropicModels, text: anthropicText.exchanges[0] },
+  { provider: 'gemini', models: geminiModels, text: geminiText.exchanges[0] },
+] as const)(
+  'matches the first POST of each operation with a personal $provider key',
+  async ({ provider, models, text }) => {
+    await findDataKeys({ model: false });
+    const { requests } = stubProviderFetch((request, signal) =>
+      replayExchange(request.method === 'GET' ? models.exchanges[0] : text, signal),
+    );
+    const harness = liveEditorDeps(pendingTableProject('Rent'));
+    const session = createAssistantSession({
+      commands: harness.deps,
+      record: null,
+      saveRecord: harness.saveRecord,
+      hostname: 'localhost',
+    });
+    registerSessionCleanup(session);
+    await session.connect({
+      provider,
+      key: TEST_KEY,
+      model: models.model,
+      remember: false,
+      ...(provider === 'custom' && { baseUrl: CUSTOM_BASE_URL }),
+    });
+    await previewJourney(harness, session, () =>
+      requests.filter((r) => r.method === 'POST').map((r) => r.body),
+    );
+  },
+);
+
+it('matches each workspace operation to the browser envelope before proxy translation', async () => {
+  const server = await accountsServer({ as: 'member', provider: true });
+  await enableAssistant(server, { ownKeys: false });
+  const opened = await openStore();
+  if (!opened.token) throw Error('Expected a workspace token.');
+  await findDataKeys({ model: false });
+  const requests = traffic();
+  const harness = liveEditorDeps(pendingTableProject('Rent'));
+  const session = createAssistantSession({
+    commands: harness.deps,
+    record: null,
+    saveRecord: harness.saveRecord,
+    hostname: location.hostname,
+    organization: {
+      host: location.host,
+      transport: createOrganizationTransport(opened.token, (input, init) =>
+        globalThis.fetch(input, init),
+      ),
+    },
+  });
+  onTestFinished(() => session.dispose());
+  for (let i = 0; i < 5; i++)
+    await server.provider.queue(CHAT, { frames: textFrames('Done.', 1, 1) });
+  await session.restore();
+  await previewJourney(harness, session, () =>
+    requests.filter((r) => r.path.endsWith('/assistant/turn')).map((r) => r.body),
+  );
 });

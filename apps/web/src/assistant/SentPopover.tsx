@@ -1,17 +1,24 @@
 /** Discloses row sharing and opens the exact request preview from the composer. */
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button, Popover, Switch } from '../ui';
 import { AssistantAction } from './AssistantAction';
-import { REVISION_PRIVACY_COPY } from './assistant-copy';
+import { REVISION_PRIVACY_COPY, ROWS_BLOCKED } from './assistant-copy';
+import { ConfirmRows, PublicDefault, RowStatus } from './RowSharing';
+import type { RequestDisclosure } from './request-disclosure';
+import type { RowSharing } from './row-permission';
 
 /** Shows the current row-sharing choice without adding controls under the request. */
 export function SentPopover({
+  rowSharing,
+  onRowDefault,
+  onConfirmRows,
+  disclosure,
   sendRows,
   sendImages,
   imageRestriction,
   onImages,
   openData,
-  rowsBlocked = false,
+  rowRestriction,
   disabled,
   suggesting,
   onRows,
@@ -21,66 +28,111 @@ export function SentPopover({
   sendImages?: boolean;
   imageRestriction?: string;
   onImages?(on: boolean): void;
-  rowsBlocked?: boolean;
+  rowRestriction?: string;
+  disclosure: RequestDisclosure;
   openData?: boolean;
   disabled: boolean;
   suggesting: boolean;
+  /** Why rows are or aren't sent. */
+  rowSharing: RowSharing;
   onRows(on: boolean): void;
+  /** Changes the default for new public-data charts on this device. */
+  onRowDefault(on: boolean): void;
+  /** Confirms the saved choice for this destination and source. */
+  onConfirmRows(): void;
   onPreview(): void;
 }) {
   const [open, setOpen] = useState(false);
+  const dataRequest = disclosure.operation === 'findData' || disclosure.operation === 'reviseData';
+  const editing = disclosure.operation === 'edit';
+  const rows = !dataRequest && sendRows && !rowRestriction;
+  const once = rows && rowSharing.state === 'off';
+  useEffect(() => {
+    if (rowSharing.ask && !dataRequest) setOpen(true);
+  }, [rowSharing.ask, dataRequest]);
   return (
-    <Popover
-      label="What is sent"
-      isOpen={open}
-      onOpenChange={setOpen}
-      trigger={
-        <AssistantAction
-          name={`What is sent: ${sendRows && !rowsBlocked ? 'rows' : 'no rows'}${sendImages ? ', images' : ''}`}
-          tooltip={sendImages ? 'What is sent · Images on' : 'What is sent'}
-          icon="rows"
-        />
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <Switch
-          label="Send rows for this chart"
-          value={sendRows && !rowsBlocked}
-          onChange={onRows}
-          isDisabled={disabled || rowsBlocked}
-        />
-        <p className="type-caption text-muted">
-          {rowsBlocked
-            ? "This workspace doesn't send rows to the assistant."
-            : sendRows
-              ? 'Rows are sent for this chart.'
-              : openData
-                ? 'No current chart rows are sent.'
-                : 'No rows are sent.'}
-          {suggesting &&
-            !rowsBlocked &&
-            ` A suggestion sends the column names and types${sendRows ? ' and rows' : ''}.`}
-        </p>
-        {onImages && (
-          <ImagePermission
-            value={!!sendImages}
-            blocked={imageRestriction}
-            disabled={disabled}
-            onChange={onImages}
+    <>
+      <RowStatus
+        sharing={dataRequest ? { ...rowSharing, state: 'off', send: false } : rowSharing}
+      />
+      <Popover
+        label="What is sent"
+        isOpen={open}
+        onOpenChange={setOpen}
+        trigger={
+          <AssistantAction
+            name={`What is sent: ${rows ? 'rows' : 'no rows'}${editing && sendImages ? ', images' : ''}`}
+            tooltip={editing && sendImages ? 'What is sent · Images on' : 'What is sent'}
+            icon="rows"
           />
-        )}
-        {openData && <p className="type-caption text-muted">{REVISION_PRIVACY_COPY}</p>}
-        <Button
-          variant="text"
-          onPress={() => {
-            setOpen(false);
-            onPreview();
-          }}
-        >
-          See exactly what is sent
-        </Button>
-      </div>
-    </Popover>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p className="type-body text-ink">{disclosure.summary}</p>
+          {dataRequest ? (
+            <p className="type-caption text-muted">
+              No current chart rows, chart images or chat history.
+            </p>
+          ) : (
+            <>
+              <ConfirmRows
+                sharing={rowSharing}
+                disabled={disabled || !!rowRestriction}
+                confirm={onConfirmRows}
+                decline={() => onRows(false)}
+              />
+              <Switch
+                label="Send rows for this chart"
+                value={rows && !once}
+                onChange={onRows}
+                isDisabled={disabled || !!rowRestriction}
+              />
+              <p className="type-caption text-muted">
+                {rowRestriction === ROWS_BLOCKED
+                  ? "This workspace doesn't send rows to the assistant."
+                  : (rowRestriction ??
+                    (once
+                      ? 'Sharing rows for this reply only.'
+                      : rows
+                        ? 'Rows are sent for this chart.'
+                        : 'Current chart rows: off.'))}
+              </p>
+              <p className="type-caption text-muted">
+                Chart settings, field names, types, ranges and up to 50 category values per field
+                can be sent even with rows off.
+                {suggesting && ' Suggestions use the same row setting.'} Earlier replies and chart
+                text may still contain values.
+              </p>
+              {editing && onImages && (
+                <ImagePermission
+                  value={!!sendImages}
+                  blocked={imageRestriction}
+                  disabled={disabled}
+                  onChange={onImages}
+                />
+              )}
+              {editing && openData && (
+                <p className="type-caption text-muted">{REVISION_PRIVACY_COPY}</p>
+              )}
+            </>
+          )}
+          <PublicDefault
+            sharing={rowSharing}
+            disabled={disabled || !!rowRestriction}
+            change={onRowDefault}
+          />
+          <Button
+            variant="text"
+            onPress={() => {
+              setOpen(false);
+              onPreview();
+            }}
+          >
+            See exactly what is sent
+          </Button>
+        </div>
+      </Popover>
+    </>
   );
 }
 

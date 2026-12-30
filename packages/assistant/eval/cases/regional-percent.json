@@ -1,0 +1,9 @@
+{
+  "name": "Regional percentage gain with a zero baseline",
+  "project": "../../../../assistant/eval/fixtures/regional.studio.json",
+  "request": "Which region had the largest percentage gain from 2023 to 2024? Give the number. Do not edit anything.",
+  "tags": ["compute"],
+  "expect": {
+    "unchanged": true
+  }
+}

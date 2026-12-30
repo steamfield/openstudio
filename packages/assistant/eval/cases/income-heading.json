@@ -1,0 +1,23 @@
+{
+  "name": "Rename only the selected income heading",
+  "project": "../../../../assistant/eval/fixtures/income-year.studio.json",
+  "request": "Rename just the column I currently have selected to “Survey year”. Keep the underlying field name unchanged.",
+  "selected": "column:year",
+  "tags": ["text"],
+  "expect": {
+    "pointers": {
+      "/spec/columns": [
+        {
+          "key": "state_name"
+        },
+        {
+          "key": "year",
+          "label": "Survey year"
+        },
+        {
+          "key": "median_household_income"
+        }
+      ]
+    }
+  }
+}

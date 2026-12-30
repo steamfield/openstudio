@@ -73,6 +73,7 @@ function servedLibrary(tag: ServerTag, token: StoreToken) {
       token,
     }),
     token,
+    ...(tag.mode === 'accounts' && tag.memberId && { memberId: tag.memberId }),
     unavailableReason: null,
     location:
       tag.mode === 'accounts'
@@ -87,7 +88,15 @@ function injectedToken(tag: ServerTag, onFolderChange?: () => void): StoreToken 
     tag.token,
     async (signal) => {
       const refreshed = await refreshServerTag(tag.folder, fetch, signal);
-      if (refreshed.status === 'ready') return { status: 'ready', token: refreshed.tag.token };
+      if (refreshed.status === 'ready') {
+        const next = refreshed.tag;
+        if (next.mode !== tag.mode) return { status: 'changed' };
+        if (tag.mode === 'accounts') {
+          if (!tag.memberId || !next.memberId) return { status: 'unavailable' };
+          if (next.memberId !== tag.memberId) return { status: 'changed' };
+        }
+        return { status: 'ready', token: next.token };
+      }
       return { status: refreshed.status === 'different-folder' ? 'changed' : 'unavailable' };
     },
     onFolderChange,
@@ -119,6 +128,7 @@ export async function openStore(
   unavailableReason: string | null;
   location: StoreLocation;
   token?: StoreToken;
+  memberId?: string;
 }> {
   const { present, tag } = readDocumentServerTag();
   if (present) {
@@ -134,7 +144,10 @@ export async function openStore(
   const session = await fetchDemoSession(globalThis.fetch.bind(globalThis));
   if (session.status === 'unavailable') throw new DemoSessionUnavailableError(session.reason);
   if (session.status === 'member')
-    return servedLibrary(session.tag, demoToken(session, options?.onFolderChange));
+    return servedLibrary(
+      { ...session.tag, memberId: session.member.id },
+      demoToken(session, options?.onFolderChange),
+    );
   forgetMember();
   return openBrowserStore(factory, options);
 }

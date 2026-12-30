@@ -31,6 +31,7 @@ import {
   TEST_MODEL,
 } from './assistant-session.test-support';
 import { KEYS_DATABASE } from './keys/vault-names';
+import { sharingSource } from './row-permission';
 import { useAssistant } from './useAssistant';
 
 async function resetBrowserStorage(): Promise<void> {
@@ -125,7 +126,16 @@ describe('useAssistant and editor autosave persistence', () => {
     expect(stored.status).toBe('ready');
     if (stored.status !== 'ready') throw new Error('Expected ready chart.');
     expect(stored.assistant).toEqual({
-      sendRows: true,
+      sendRows: false,
+      rowChoice: 'on',
+      rowScope: {
+        version: 1,
+        owner: '["browser"]',
+        chart: meta.id,
+        destination: CUSTOM_BASE_URL,
+        source: sharingSource(ready().editor.state.history.present),
+        via: 'chart',
+      },
       transcript: ready().view.transcript,
     });
 
@@ -301,7 +311,19 @@ describe('useAssistant and editor autosave persistence', () => {
       id: meta.id,
       project: ready().editor.state.history.present,
       revision: (await store.getMeta(meta.id))?.revision,
-      assistant: { sendRows: true, transcript: ready().view.transcript },
+      assistant: {
+        sendRows: false,
+        rowChoice: 'on',
+        rowScope: {
+          version: 1,
+          owner: '["browser"]',
+          chart: meta.id,
+          destination: CUSTOM_BASE_URL,
+          source: sharingSource(ready().editor.state.history.present),
+          via: 'chart',
+        },
+        transcript: ready().view.transcript,
+      },
     });
 
     const imported = importDelimited(

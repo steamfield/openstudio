@@ -105,7 +105,7 @@ const EXPECTED: Record<string, (ChartRef | undefined)[]> = {
   'colors.setByValue': [undefined, undefined],
   'colors.setHighlightColor': [undefined, undefined],
   'colors.setField': [undefined, undefined],
-  'colors.setSeriesColor': [REF.series_Acme, REF.series_],
+  'colors.setSeriesColor': [REF.series_Acme, REF.series_, REF.series_Acme, REF.series_Acme],
   'colors.setPalette': [undefined, undefined],
   'colors.setSingleColor': [undefined, undefined],
   'colors.setHighlight': [undefined, undefined],

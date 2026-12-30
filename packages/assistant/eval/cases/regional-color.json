@@ -1,0 +1,21 @@
+{
+  "name": "Recolor South without muting any other bar",
+  "project": "../../../../assistant/eval/fixtures/regional.studio.json",
+  "request": "Make just South orange (#ff8800). Leave everything else unchanged.",
+  "tags": ["settings"],
+  "expect": {
+    "pointers": {
+      "/spec/encoding/color": {
+        "condition": [
+          {
+            "test": {
+              "field": "Region",
+              "equal": "South"
+            },
+            "value": "#ff8800"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -486,3 +486,80 @@ describe('render results with a PNG', () => {
     },
   );
 });
+
+it('keeps split tool tags out of streamed text and history without touching SQL', async () => {
+  const sql = "SELECT date FROM rates WHERE date >= '2019-01-01' AND date <= '2021-12-31'";
+  const tool = {
+    id: 'preview',
+    type: 'function',
+    function: { name: 'preview_query', arguments: JSON.stringify({ sql }) },
+  };
+  const events = await collectFrames(
+    [
+      frame({ content: 'Checking <function_calls /' }),
+      frame({ content: '><｜DS' }),
+      frame({ content: 'ML｜function_calls><invoke name="preview_query"><para' }),
+      frame({ content: 'meter name="sql"></parameter></inv' }),
+      frame({ content: 'oke></｜DSML｜invoke></function_calls>date <' }),
+      frame({ content: '= today. <inv' }),
+      frame({ content: 'oked> <b>OK</b> 2 < 3 <par' }),
+      frame({ tool_calls: [tool] }, 'tool_calls'),
+      terminal,
+    ],
+    'openrouter',
+  );
+  expect(events).toEqual([
+    { type: 'text', delta: 'Checking ' },
+    { type: 'text', delta: 'date ' },
+    { type: 'text', delta: '<= today. ' },
+    { type: 'text', delta: '<invoked> <b>OK</b> 2 < 3 ' },
+    { type: 'text', delta: '<par' },
+    { type: 'toolCall', id: 'preview', name: 'preview_query', input: { sql } },
+    totals,
+    {
+      type: 'done',
+      stop: 'toolCalls',
+      native: {
+        provider: 'openrouter',
+        message: {
+          role: 'assistant',
+          content: 'Checking date <= today. <invoked> <b>OK</b> 2 < 3 <par',
+          tool_calls: [tool],
+        },
+      },
+    },
+  ]);
+});
+
+it('ends a flood of tool tags before waiting for the provider to finish', async () => {
+  const frames = Array.from({ length: 20 }, () =>
+    frame({ content: '</｜DSML｜invoke>\n</parameter>\n', tool_calls: [] }),
+  );
+  await expect(collectFrames(frames, 'openrouter')).rejects.toMatchObject({
+    kind: 'network',
+    provider: 'openrouter',
+    message: 'The provider kept sending tool markup without a tool call.',
+  });
+});
+
+it('keeps comparisons with tool-like names and releases split attributes in order', async () => {
+  const events = await collectFrames([
+    frame({ content: '<invoke na' }),
+    frame({ content: 'me="check">if (x<parameter && y>0) ' }),
+    frame({ content: 'return x;</invoke>' }, 'stop'),
+    terminal,
+  ]);
+  expect(events).toEqual([
+    { type: 'text', delta: 'if (x<parameter && y>0) ' },
+    { type: 'text', delta: 'return x;' },
+    totals,
+    {
+      type: 'done',
+      stop: 'end',
+      native: {
+        provider: 'openai',
+        message: { role: 'assistant', content: 'if (x<parameter && y>0) return x;' },
+      },
+    },
+  ]);
+});

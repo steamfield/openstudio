@@ -3,6 +3,7 @@
 import { REPLY_LIMITS, type ReplyEnding } from '@openstudio/assistant/loop';
 import { ProviderError, type ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
+import { assistantTools, toolOperation } from '@openstudio/core/assistant/tools';
 import type { EndingDetail } from '@openstudio/core/assistant/transcript';
 import { KeyStorageError } from './keys/vault';
 
@@ -13,6 +14,11 @@ export const UNEXPECTED_REPLY_COPY =
 /** Sentence shown under a reply that hit an unexpected adapter or loop failure; its changes stay. */
 export const UNEXPECTED_STOP_COPY = 'The assistant hit an error. Changes so far are kept.';
 
+/** A calculation or chart operation would reveal individual rows. */
+export const ROWS_NEEDED = 'This needs individual chart rows. They are off.';
+/** A workspace restriction cannot be lifted from the chart. */
+export const ROWS_BLOCKED = 'Your workspace does not send rows.';
+
 const STOPPED_COPY = 'Stopped. Changes so far are one undo step.';
 const REFUSED_COPY = 'The model declined this request. Rephrase it, or make the change by hand.';
 const CONTEXT_LENGTH_COPY =
@@ -20,9 +26,16 @@ const CONTEXT_LENGTH_COPY =
 
 /** Names the tool that kept failing in the author's words; the exact refusal goes to the detail. */
 function failedCopy(tool: string): string {
-  if (tool === 'compute_rows') return 'It couldn’t finish: its data query kept failing.';
+  if (tool === 'compute_rows')
+    return 'The calculation kept failing. Check the columns and try again.';
+  if (tool === 'compare_values')
+    return 'The comparison kept failing. Check the columns and try again.';
+  if (tool === 'render_chart') return 'The assistant couldn’t draw the chart for review.';
+  if (tool === 'revise_opendata') return 'The assistant couldn’t request new data.';
   if (tool === 'suggest_text') return 'It couldn’t finish: its suggestions kept failing.';
-  return 'It couldn’t finish: a chart change kept failing.';
+  return toolOperation(tool, assistantTools())
+    ? 'It couldn’t finish: a chart change kept failing.'
+    : 'The assistant couldn’t complete this request.';
 }
 
 /** Provider failures that may pass on a second try, unlike a refused key or an empty balance. */
@@ -95,7 +108,7 @@ export function endingCopy(ending: ReplyEnding, provider: ProviderId): string | 
     case 'refused':
       return REFUSED_COPY;
     case 'failed':
-      return failedCopy(ending.operation);
+      return ending.code === 'rowsWithheld' ? ROWS_NEEDED : failedCopy(ending.operation);
     case 'limit':
       return limitCopy(ending.which);
     case 'providerError':
@@ -111,6 +124,8 @@ export function endingCopy(ending: ReplyEnding, provider: ProviderId): string | 
  * @throws Never.
  */
 export function endingDetail(ending: ReplyEnding): EndingDetail {
+  if (ending.kind === 'failed' && ending.code === 'rowsWithheld')
+    return { needs: 'rows', detail: ending.message };
   if (ending.kind === 'failed')
     return { ...(ending.message.trim() ? { detail: ending.message.trim() } : {}), retryable: true };
   if (ending.kind === 'providerError')
@@ -154,10 +169,12 @@ export function connectCopy(error: unknown, provider: ProviderId, baseUrl?: stri
 }
 
 /** Public-data setup and plan labels, shared by the panel and its acceptance tests. */
-export const OPENDATA_PASTE_COPY = 'Paste an OpenData key';
-export const OPENDATA_KEY_COPY = 'OpenData key';
-export const REMEMBER_DEVICE_COPY = 'Remember on this device';
-export const OPENDATA_GET_KEY_COPY = 'Get a key';
+export {
+  OPENDATA_GET_KEY_COPY,
+  OPENDATA_KEY_COPY,
+  OPENDATA_PASTE_COPY,
+  REMEMBER_DEVICE_COPY,
+} from './keys/opendata-copy';
 export const FIND_DATA_MODEL_COPY = 'Model';
 export const USE_DATA_COPY = 'Use this data';
 export const DATA_SHAPING_COPY = 'How it was shaped';
@@ -179,11 +196,26 @@ export const FIND_DATA_REQUEST_COPY = 'Data request';
 
 /** A new public preview is separate from sharing the chart's current rows. */
 export const REVISION_PRIVACY_COPY =
-  'For data changes, the model can review the saved query and up to 50 public preview rows. OpenData receives searches and queries.';
+  'A data change can send saved SQL and parameters to the model. OpenData may receive searches and SQL. The model may see up to 50 public preview rows.';
 
-/** Names the services that receive a find-data request and what each receives. */
-export function findDataPrivacyCopy(provider: string): string {
-  return `Your question, the dataset names and the queries the assistant writes go to OpenData. Your question, the dataset's columns and up to 50 preview rows go to ${provider}.`;
+/** Separates the initial data question from optional public searches and previews. */
+export function findDataPrivacyCopy(
+  provider: string,
+  {
+    workspace,
+    revision,
+    followUp,
+  }: { workspace?: boolean; revision?: boolean; followUp?: boolean } = {},
+): string {
+  const destination = workspace
+    ? `to ${provider} through this workspace’s server`
+    : `directly to ${provider}`;
+  const first = followUp
+    ? 'Send passes your follow-up and any retained review history'
+    : revision
+      ? 'Reviewing a data change sends your question, saved SQL and parameters'
+      : 'Find data sends your question, dataset facts, column names and types';
+  return `${first} ${destination}. OpenData may receive searches and SQL. The model may then see metadata, up to 5 samples per column and up to 50 public preview rows.`;
 }
 
 /** Find-data endings describe the search and never imply chart edits or row sharing. */

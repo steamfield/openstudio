@@ -6,16 +6,28 @@ import { readAssignment } from '../chart-types/assign';
 import { fieldType } from '../document';
 import { decimalsIn } from '../number-format';
 import { operations } from '../operations/registry';
-import type { OperationCall, OperationName } from '../operations/types';
+import {
+  type OperationCall,
+  OperationInputError,
+  type OperationName,
+  OperationRefusedError,
+} from '../operations/types';
 import { preparationProblem } from '../preparation';
 import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import type { ComputeResult } from './compute';
+import { type DraftField, periodClaims, periodFields } from './period-claims';
+import { withheldColumns } from './withheld';
 
 /** Rows and computations available to support drafted figures. */
 export interface FigureSource {
   project: StudioProject;
   computed: readonly ComputeResult[];
+  /** The project after the batch's proposed mapping changes. */
+  proposed?: StudioProject;
+  sourceAccepted?: boolean;
+  /** Only year inputs of successful comparisons from this reply. */
+  comparisonYears?: readonly string[];
 }
 /** The first unsupported figure, or approval when all figures have support. */
 export type FigureCheck = { ok: true } | { ok: false; figure: string; message: string };
@@ -32,6 +44,10 @@ interface FigureColumn {
 }
 const FIGURE =
   /(?:(?<![\p{L}\p{N}])[+−-])?(?:\d{1,3}(?:,\d{3})+|\d+|\.\d+)(?:\.\d+)?(?:e[+-]?\d+)?%?/giu;
+/** Capitals joined to one or two digits name something (QA2, CO2, G20), except a quarter, half or fiscal year. */
+const NAMED_DIGITS =
+  /(?<![\p{L}\p{N}])(?!(?:[QHR]|FY|CY)\d)\p{Lu}{1,5}\d{1,2}(?![\p{L}\p{N}%]|[.,]\d)/gu;
+const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 const DOCUMENT_AREA = 'document';
 
 function numericValue(value: unknown): number {
@@ -74,25 +90,17 @@ function preparedColumns(
   rows: DataRow[],
   project: StudioProject,
   formats: Map<string, DisplayFormat[]>,
+  periods: Set<string>,
 ): Map<string, FigureColumn> {
   const columns = new Map<string, FigureColumn>();
   for (const field of new Set(rows.flatMap(Object.keys))) {
     const type = fieldType(rows, field, project.spec.fields);
-    const values = rows
-      .flatMap((row) => {
-        const value = row[field];
-        if (
-          type === 'date' &&
-          (typeof value === 'string' || typeof value === 'number' || value instanceof Date)
-        )
-          return [new Date(value).getUTCFullYear()];
-        return type === 'number' ? [numericValue(value)] : [];
-      })
-      .filter(Number.isFinite);
+    if (periods.has(field) || type !== 'number') continue;
+    const values = rows.map((row) => numericValue(row[field])).filter(Number.isFinite);
     columns.set(field, {
       values,
       decimals: decimalsIn(values),
-      formats: type === 'number' ? (formats.get(field) ?? []) : [],
+      formats: formats.get(field) ?? [],
     });
   }
   return columns;
@@ -101,17 +109,20 @@ function preparedColumns(
 function computedColumns(
   table: ComputeResult,
   prepared: Map<string, FigureColumn>,
+  periods: Set<string>,
 ): FigureColumn[] {
-  return table.columns.map((field) => {
-    const values = table.rows.map((row) => numericValue(row[field])).filter(Number.isFinite);
-    const parent =
-      table.sources?.[field] === undefined ? undefined : prepared.get(table.sources[field]);
-    return {
-      values,
-      decimals: parent?.decimals ?? decimalsIn(values),
-      formats: parent?.formats ?? [],
-    };
-  });
+  return table.columns
+    .filter((field) => !periods.has(table.sources?.[field] ?? field))
+    .map((field) => {
+      const values = table.rows.map((row) => numericValue(row[field])).filter(Number.isFinite);
+      const parent =
+        table.sources?.[field] === undefined ? undefined : prepared.get(table.sources[field]);
+      return {
+        values,
+        decimals: parent?.decimals ?? decimalsIn(values),
+        formats: parent?.formats ?? [],
+      };
+    });
 }
 
 function boundedText(text: string, phrases: Iterable<string>): string {
@@ -123,18 +134,29 @@ function boundedText(text: string, phrases: Iterable<string>): string {
   return text;
 }
 
-function claims(text: string, project: StudioProject, rows: DataRow[]): string[] {
+function claims(
+  text: string,
+  project: StudioProject,
+  rows: DataRow[],
+  periods?: Set<string>,
+): string[] {
   const names = [...project.source.flatMap(Object.keys), ...rows.flatMap(Object.keys)].filter(
     (name) => !/^\d+$/.test(name),
   );
   const categories: string[] = [];
   for (const field of new Set(rows.flatMap(Object.keys))) {
-    if (fieldType(rows, field, project.spec.fields) !== 'text') continue;
-    for (const row of rows) if (typeof row[field] === 'string') categories.push(row[field]);
+    if (periods?.has(field) || fieldType(rows, field, project.spec.fields) !== 'text') continue;
+    for (const row of rows)
+      if (
+        typeof row[field] === 'string' &&
+        (!/^\d{4}$/.test(row[field]) || text.trim() === row[field])
+      )
+        categories.push(row[field]);
   }
-  return [...boundedText(boundedText(text, names), categories).matchAll(FIGURE)].map(
-    ([figure]) => figure,
+  const unnamed = boundedText(boundedText(text, names), categories).replace(NAMED_DIGITS, (name) =>
+    CURRENCIES.has(name.replace(/\d+$/, '')) ? name : ' ',
   );
+  return [...unnamed.matchAll(FIGURE)].map(([figure]) => figure);
 }
 
 function rounded(value: number, decimals: number): number {
@@ -174,21 +196,43 @@ function supports(figure: string, column: FigureColumn): boolean {
  * Checks drafted figures at every column's display precision, including computed source lineage.
  * @throws Never for a valid source.
  */
-export function checkFigures(text: string, source: FigureSource): FigureCheck {
-  const { project, computed } = source;
+export function checkFigures(text: string, source: FigureSource, draft?: DraftField): FigureCheck {
+  const project = source.proposed ?? source.project;
+  const { computed } = source;
   const problem = preparationProblem(project);
   if (problem) {
     const [figure] = claims(text, project, []);
     return figure ? { ok: false, figure, message: problem } : { ok: true };
   }
+  if (!/\d/.test(text)) return { ok: true };
   const points = 'points' in project.spec ? (project.spec.points?.data ?? []) : [];
   const rows = [...project.spec.data, ...points];
-  const figures = claims(text, project, rows);
+  const { fields: excluded, labels } = periodFields(project);
+  const withheld = withheldColumns(project);
+  for (const name of withheld.points) excluded.add(name);
+  // Match complete names like FY2024 and 2019-2022 before parsing their digits as calendar years.
+  const names: string[] = [];
+  for (const field of labels) {
+    if (withheld.points.has(field)) continue;
+    for (const row of rows) {
+      const value = row[field];
+      if (typeof value === 'string' && !Number.isFinite(numericValue(value))) names.push(value);
+    }
+  }
+  const checked = periodClaims(boundedText(text, names), source, draft);
+  if (checked.ambiguous)
+    return {
+      ok: false,
+      figure: checked.ambiguous,
+      message: `“${text.trim()}” is ambiguous. Write “sales in ${checked.ambiguous}” to refer to the year.`,
+    };
+  if (!/\d/.test(checked.text)) return { ok: true };
+  const figures = claims(checked.text, project, rows, excluded);
   if (!figures.length) return { ok: true };
-  const prepared = preparedColumns(rows, project, columnFormats(project));
+  const prepared = preparedColumns(rows, project, columnFormats(project), excluded);
   const columns = [
     ...prepared.values(),
-    ...computed.flatMap((table) => computedColumns(table, prepared)),
+    ...computed.flatMap((table) => computedColumns(table, prepared, excluded)),
   ];
   for (const figure of figures) {
     if (!columns.some((column) => supports(figure, column)))
@@ -215,41 +259,46 @@ export const DRAFTING_OPERATIONS: readonly OperationName[] = [
   `${DOCUMENT_AREA}.rename`,
 ];
 
-function draftingText(name: OperationName, input: unknown): string[] {
-  // The registry erases each parser's output type; narrow its parsed result here.
-  if (typeof input === 'string') return [input];
+function prose(field: string, text: unknown) {
+  return typeof text === 'string' ? [{ field, text }] : [];
+}
+
+function draftingText(name: OperationName, input: unknown): { field: string; text: string }[] {
+  if (typeof input === 'string') return prose('title', input);
   if (!isPlainObject(input)) return [];
-  if (name === 'text.set' && (input.key === 'source' || input.key === 'byline')) return [];
+  if (name === 'text.set' && typeof input.key === 'string')
+    return input.key === 'source' || input.key === 'byline' ? [] : prose(input.key, input.text);
+  if (name === 'axis.setTitle') return prose(String(input.axis), input.title);
+  if (
+    name === 'tableColumn.setHeading' &&
+    isPlainObject(input.target) &&
+    isPlainObject(input.target.ref)
+  )
+    return prose(String(input.target.ref.field), input.value);
   if (name === 'sequence.set' || name === 'sequence.edit') {
     const sequence = isPlainObject(input.sequence) ? input.sequence : input;
     const names = Array.isArray(sequence.steps)
-      ? sequence.steps.flatMap((step) => (isPlainObject(step) ? [step.name ?? step.id] : []))
-      : [sequence.name ?? (sequence.insert ? sequence.stepId : undefined)];
+      ? sequence.steps.flatMap((step) =>
+          isPlainObject(step) ? prose('name', step.name ?? step.id) : [],
+        )
+      : prose('name', sequence.name ?? (sequence.insert ? sequence.stepId : undefined));
     const notes = Array.isArray(sequence.annotations) ? sequence.annotations : [];
     return [
       ...names,
-      ...notes.flatMap((a) => (isPlainObject(a) ? [a.text, a.label, a.subtitle] : [])),
-    ].filter((value): value is string => typeof value === 'string');
+      ...notes.flatMap((note) =>
+        isPlainObject(note)
+          ? ['text', 'label', 'subtitle'].flatMap((key) => prose(key, note[key]))
+          : [],
+      ),
+    ];
   }
-  if (name === 'tooltip.set')
-    return Array.isArray(input.fields)
-      ? input.fields.flatMap((field) =>
-          isPlainObject(field) && typeof field.title === 'string' ? [field.title] : [],
-        )
-      : [];
-  if (name === 'annotation.update') {
-    const changes = input.changes;
-    return isPlainObject(changes)
-      ? [changes.text, changes.label].filter((text): text is string => typeof text === 'string')
-      : [];
-  }
-  const text =
-    name === 'tableColumn.setHeading'
-      ? input.value
-      : name === 'axis.setTitle'
-        ? input.title
-        : input.text;
-  return typeof text === 'string' ? [text] : [];
+  if (name === 'tooltip.set' && Array.isArray(input.fields))
+    return input.fields.flatMap((field) =>
+      isPlainObject(field) ? prose('title', field.title) : [],
+    );
+  if (name === 'annotation.update' && isPlainObject(input.changes))
+    return [...prose('text', input.changes.text), ...prose('label', input.changes.label)];
+  return prose(name === 'text.setAltText' ? 'alt' : 'text', input.text);
 }
 
 /** Checks parsed prose before applying a drafting call; invalid input is left for apply. */
@@ -258,12 +307,14 @@ export function checkDraftingCall(call: OperationCall, source: FigureSource): Fi
   let parsed: unknown;
   try {
     parsed = operations[call.name].parse(call.input);
-  } catch {
+  } catch (cause) {
+    if (!(cause instanceof OperationInputError || cause instanceof OperationRefusedError))
+      throw cause;
     // Apply reports parse failures through the operation error path.
     return { ok: true };
   }
-  for (const text of draftingText(call.name, parsed)) {
-    const checked = checkFigures(text, source);
+  for (const { text, field } of draftingText(call.name, parsed)) {
+    const checked = checkFigures(text, source, { operation: call.name, field });
     if (!checked.ok) return checked;
   }
   return { ok: true };

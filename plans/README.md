@@ -33,7 +33,7 @@ Live data, import and teams follow phase 2 for a full alternative to Datawrapper
 
 | Plan | Progress and remaining work |
 | --- | --- |
-| [39 · Assistant tray repairs](39-assistant-tray/README.md) | Six draft plans cover the Docker connection, sharing, data review, chart suggestions, source accuracy and editing. Each links to a matching RFC. |
+| [39 · Assistant tray follow-ups](archive/39-assistant-tray/delivery.md#follow-ups) | All 21 findings are fixed. Checking the facts in prose answers, chart ideas on monthly tables, a real OpenData consent on Docker and four code splits remain open. |
 | [37 · Embed performance](37-embed-performance/README.md) | Measure reader downloads and compare OpenChart packaging, font and fallback changes before rollout. |
 | [11 · Export and embed](11-export-and-embed-bundle.md) · [RFC](technical/11-export-and-embed-bundle.md#phases) | Downloads, dark mode and theme fonts shipped. Hosted tables include an HTML fallback. Downloaded tables still use PNG. Static HTML tables remain open. |
 | [21 · OpenChart engine](21-openchart-engine-work.md) and [23 · Animated changes](23-animated-chart-changes.md) | Land engine changes before their consumers. Check ordinary transitions against the installed OpenChart version. Timed playback shipped separately. |
@@ -47,6 +47,7 @@ Phase 3 includes [17 · Stories and scrollytelling](17-stories-and-scrollytellin
 
 ## Recent deliveries
 
+- **29 December** · [Assistant tray repairs](archive/39-assistant-tray/delivery.md): connecting OpenData returns to the waiting draft, row sharing can be allowed once, imports keep the author’s request, chart ideas can fetch a trend, claims are checked against their source, and risky color edits wait for approval.
 - **29 December** · [Editing recovery and large charts](archive/safer-reloads.md) keeps reload warnings active for unsaved work and upgrades OpenChart to 10.0.2.
 - **26 December** · [Chart links that open well](archive/deliver-link-friction.md): years in linked tables get line, area and column suggestions, phones can copy the link, and the sign-in page says a chart is waiting.
 - **25 December** · [Hosting for an organization](archive/34-enterprise-hosting.md), version 0.2.0: staff sign in with the organization's account, charts publish to its own bucket and CDN, backups and an audit log run on their own, and the docs cover a team server, Kubernetes and AWS. A hosted service, where offered, is [one instance per customer](../docs/hosting-for-customers.md).

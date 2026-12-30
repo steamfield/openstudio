@@ -6,9 +6,20 @@ import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { beforeAll, expect, it, onTestFinished } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
-import { openSentOptions, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import {
+  openSentOptions,
+  seeSentPreview,
+  WARM_ASSISTANT_TIMEOUT,
+  warmAssistantPanel,
+} from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
-import { buildFindDataChart, findDataKeys, proposalAnswers, sendFindData } from '../test/find-data';
+import {
+  buildFindDataChart,
+  findDataKeys,
+  proposalAnswers,
+  QUESTION,
+  sendFindData,
+} from '../test/find-data';
 // Authored note ids (peak/later) are the saved change refs these cases exercise.
 import { annotatedProject } from '../test/fixtures/annotate-projects';
 import {
@@ -44,7 +55,7 @@ const EXAMPLES = [
   'Write a title and description that say what the data shows',
 ];
 
-it('Use this data clears the composer and leaves the empty chat guidance', async () => {
+it('Clearing the request kept by Use this data leaves the empty chat guidance', async () => {
   await findDataKeys();
   stubFindDataModel([...proposalAnswers()]);
   openData();
@@ -56,12 +67,16 @@ it('Use this data clears the composer and leaves the empty chat guidance', async
   await expect.element(use).toBeEnabled();
   await request.fill('Only rents in 2025');
   await expect.element(request).toHaveValue('Only rents in 2025');
+  await panel.getByRole('button', { name: 'Use reviewed request', exact: true }).click();
   await use.click();
   await expect
     .element(
       studio.getByRole('grid', { name: 'Data editor' }).getByText('Illinois', { exact: true }),
     )
     .toBeVisible();
+  await expect.element(request).toHaveValue(QUESTION);
+  await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+  await panel.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect.element(request).toHaveValue('');
   await expect.element(panel.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   const next = panel.getByRole('region', { name: 'Next step', exact: true });
@@ -69,14 +84,14 @@ it('Use this data clears the composer and leaves the empty chat guidance', async
   await expect
     .poll(() => next.element().textContent)
     .toBe(
-      `${HEADING}${SENTENCE}Suggest chartsChoose a chart typeOr ask for something specific${EXAMPLES.join('')}`,
+      `${HEADING}${SENTENCE}Explore chart ideasChoose a chart typeOr ask for something specific${EXAMPLES.join('')}`,
     );
   expect(
     next
       .getByRole('button')
       .elements()
       .map((button) => button.textContent),
-  ).toEqual(['Suggest charts', 'Choose a chart type', ...EXAMPLES]);
+  ).toEqual(['Explore chart ideas', 'Choose a chart type', ...EXAMPLES]);
 });
 
 /** Opens the assistant on a rent table's Data step, where the empty chat shows its guidance. */
@@ -89,7 +104,7 @@ async function rentGuidance() {
   await expect
     .poll(() => next.element().textContent)
     .toBe(
-      `${HEADING}${SENTENCE}Suggest chartsChoose a chart typeOr ask for something specific${EXAMPLES.join('')}`,
+      `${HEADING}${SENTENCE}Explore chart ideasChoose a chart typeOr ask for something specific${EXAMPLES.join('')}`,
     );
   return { studio, panel, request, next };
 }
@@ -106,7 +121,64 @@ it('an example request fills and focuses the composer without sending', async ()
   expect(model.bodies).toEqual([]);
 });
 
-it('Choose a chart type opens the Chart type tab and drops Suggest charts from the guidance', async () => {
+it('an example request waits beside a draft the author has edited', async () => {
+  await findDataKeys();
+  stubFindDataModel([]);
+  const { studio, request, next } = await rentGuidance();
+  await next.getByRole('button', { name: EXAMPLES[0], exact: true }).click();
+  await request.fill(`${EXAMPLES[0]}, highest first`);
+  await next.getByRole('button', { name: EXAMPLES[1], exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Use suggestion', exact: true }))
+    .toBeVisible();
+  await expect.element(request).toHaveValue(`${EXAMPLES[0]}, highest first`);
+  await studio.getByRole('button', { name: 'Use suggestion', exact: true }).click();
+  await expect.element(request).toHaveValue(EXAMPLES[1]);
+});
+
+it('What is sent previews the exact request behind the Next step’s Explore chart ideas', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([() => modelText('Done.')]);
+  const { studio, next } = await rentGuidance();
+  await seeSentPreview(studio);
+  await studio
+    .getByRole('radiogroup', { name: 'Preview action' })
+    .getByText('Explore chart ideas', { exact: true })
+    .click();
+  const body = studio.getByRole('region', { name: 'Request body', exact: true });
+  await expect.element(body).toBeVisible();
+  const preview = JSON.parse(body.element().textContent ?? '');
+  expect(model.bodies).toEqual([]);
+  await studio.getByRole('button', { name: 'Close', exact: true }).click();
+  await next.getByRole('button', { name: 'Explore chart ideas', exact: true }).click();
+  await expect.poll(() => model.bodies).toEqual([preview]);
+});
+
+it('What is sent has no Next step request once the guidance only offers examples', async () => {
+  await findDataKeys();
+  stubFindDataModel([]);
+  const { studio, next } = await rentGuidance();
+  await next.getByRole('button', { name: 'Choose a chart type', exact: true }).click();
+  await studio
+    .getByRole('grid', { name: 'Bars', exact: true })
+    .getByRole('row', { name: 'Bar', exact: true })
+    .click();
+  await studio.getByRole('link', { name: 'Data', exact: true }).click();
+  await expect.element(next.getByRole('list', { name: 'Example requests' })).toBeVisible();
+  await expect
+    .element(next.getByRole('button', { name: 'Explore chart ideas' }))
+    .not.toBeInTheDocument();
+  await seeSentPreview(studio);
+  const actions = studio.getByRole('radiogroup', { name: 'Preview action' });
+  await expect
+    .element(actions.getByText('Suggest from this request', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(actions.getByText('Explore chart ideas', { exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it('Choose a chart type opens the Chart type tab and drops Explore chart ideas from the guidance', async () => {
   await findDataKeys();
   const model = stubFindDataModel([]);
   const { studio, next } = await rentGuidance();
@@ -116,7 +188,7 @@ it('Choose a chart type opens the Chart type tab and drops Suggest charts from t
     .toHaveAttribute('aria-selected', 'true');
   await expect.element(next).toBeVisible();
   await expect
-    .element(next.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .element(next.getByRole('button', { name: 'Explore chart ideas', exact: true }))
     .not.toBeInTheDocument();
   await expect
     .poll(() => next.element().textContent)
@@ -143,7 +215,7 @@ it('a chat draft survives Choose a chart type and moving between steps', async (
   expect(model.bodies).toEqual([]);
 });
 
-it('Suggest charts sends the saved chart with its request and lists the suggested charts', async () => {
+it('Explore chart ideas sends the saved chart with its request and lists the suggested charts', async () => {
   await findDataKeys();
   const model = stubFindDataModel(candidates());
   const { panel, request, next } = await rentGuidance();
@@ -152,7 +224,8 @@ it('Suggest charts sends the saved chart with its request and lists the suggeste
   const { store } = await openStore();
   const saved = await store.get(route.id);
   if (!saved) throw new Error('Expected saved chart');
-  await next.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await request.fill('Leave my draft alone');
+  await next.getByRole('button', { name: 'Explore chart ideas', exact: true }).click();
   const group = panel.getByRole('group', { name: 'Suggested charts' });
   await expect.element(group.getByRole('button', { name: 'Table', exact: true })).toBeEnabled();
   expect(
@@ -162,7 +235,7 @@ it('Suggest charts sends the saved chart with its request and lists the suggeste
       .map((button) => button.textContent),
   ).toEqual(['ComparisonCompares companies', 'RankingRanks companies', 'TableLists companies']);
   await expect.element(next).not.toBeInTheDocument();
-  await expect.element(request).toHaveValue('');
+  await expect.element(request).toHaveValue('Leave my draft alone');
   expect(model.bodies[0].messages.filter(({ role }) => role === 'user')).toEqual([
     {
       role: 'user',
@@ -211,7 +284,9 @@ it('empty guidance disappears after Send and stays absent for a restored convers
   if (!empty) throw new Error('Expected empty chart');
   location.hash = `#/chart/${empty.id}/data`;
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  await expect
+    .element(panel.getByText('This chart is waiting for data.', { exact: true }))
+    .toBeVisible();
   await expect.element(next).not.toBeInTheDocument();
   expect(model.bodies).toEqual(sent);
 });
@@ -242,10 +317,10 @@ it('empty guidance explains a missing model and is removed in a viewer', async (
   const next = panel.getByRole('region', { name: 'Next step', exact: true });
   await expect.element(next.getByRole('heading', { name: HEADING, exact: true })).toBeVisible();
   await expect
-    .element(next.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .element(next.getByRole('button', { name: 'Explore chart ideas', exact: true }))
     .toBeDisabled();
   await expect
-    .element(next.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .element(next.getByRole('button', { name: 'Explore chart ideas', exact: true }))
     .toHaveAccessibleDescription('Choose a model to send');
   await expect.element(next.getByText('Choose a model to send', { exact: true })).toBeVisible();
   expect(model.bodies).toEqual([]);
@@ -286,7 +361,7 @@ it('After picking a suggested chart, the next step no longer asks to choose a ch
       `${HEADING}${CHOOSE_SENTENCE}Choose a chart typeOr ask for something specificShow Rate by year as a line chartWrite a title and description that say what the data shows`,
     );
   await studio.getByRole('link', { name: 'Data', exact: true }).click();
-  await next.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await next.getByRole('button', { name: 'Explore chart ideas', exact: true }).click();
   const suggestions = panel.getByRole('group', { name: 'Suggested charts' });
   await suggestions.getByRole('button', { name: 'Rates over time', exact: true }).click();
   await expect
@@ -336,7 +411,11 @@ it('choosing a chart type and writing its description leaves only row-sharing of
   await expect
     .poll(() => next.element().textContent)
     .toBe('Next stepOr ask for something specificPoint out the highest Rate');
+  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  await request.fill('Keep this request');
   await next.getByRole('button', { name: 'Point out the highest Rate', exact: true }).click();
+  await expect.element(request).toHaveValue('Keep this request');
+  await panel.getByRole('button', { name: 'Use suggestion', exact: true }).click();
   await expect
     .element(panel.getByRole('textbox', { name: 'Request', exact: true }))
     .toHaveValue('Point out the highest Rate');
@@ -500,7 +579,7 @@ it('a truncated default suggestion still offers a local chart without changing t
       ),
   ]);
   const { studio, panel, next } = await rentGuidance();
-  await next.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await next.getByRole('button', { name: 'Explore chart ideas', exact: true }).click();
   const section = panel.getByRole('region', { name: 'Chart suggestions' });
   await expect
     .element(section.getByRole('status'))
@@ -527,7 +606,7 @@ it('a prose-only default suggestion offers a local chart and dismissal leaves it
   await findDataKeys();
   stubFindDataModel([() => modelText('Try a bar chart.')]);
   const { panel, next } = await rentGuidance();
-  await next.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await next.getByRole('button', { name: 'Explore chart ideas', exact: true }).click();
   const section = panel.getByRole('region', { name: 'Chart suggestions' });
   await expect
     .element(section.getByRole('status'))
@@ -546,7 +625,7 @@ it('dismissing a suggestion warning lets a running chat reply finish', async () 
   onTestFinished(() => answer.resolve(modelText()));
   stubFindDataModel([() => modelText('Try a bar chart.'), () => answer.promise]);
   const { panel, request, next } = await rentGuidance();
-  await next.getByRole('button', { name: 'Suggest charts', exact: true }).click();
+  await next.getByRole('button', { name: 'Explore chart ideas', exact: true }).click();
   const dismiss = panel.getByRole('button', { name: 'Dismiss notification' });
   await expect.element(dismiss).toBeVisible();
   await request.fill('Which states are in the table?');
@@ -571,7 +650,7 @@ it('a text-only table without a local suggestion offers retry and leaves the tab
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await panel
     .getByRole('region', { name: 'Next step' })
-    .getByRole('button', { name: 'Suggest charts' })
+    .getByRole('button', { name: 'Explore chart ideas' })
     .click();
   const section = panel.getByRole('region', { name: 'Chart suggestions' });
   await expect
@@ -589,7 +668,7 @@ it('a text-only table without a local suggestion offers retry and leaves the tab
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });
 
-it('Send on the Data shortcut previews chart choices without editing the chart', async () => {
+it('Exploring ideas on the Data shortcut previews chart choices without editing the chart', async () => {
   const model = stubFindDataModel(candidates());
   await findDataKeys({ model: false, openData: false });
   const studio = await renderStudio({ hash: '#/data' });
@@ -599,9 +678,9 @@ it('Send on the Data shortcut previews chart choices without editing the chart',
   await studio.getByRole('button', { name: 'Close the assistant' }).click();
   await studio.getByRole('button', { name: 'Ask the assistant to suggest charts' }).click();
   const next = studio.getByRole('region', { name: 'Next step' });
-  await expect.element(next.getByRole('button', { name: 'Suggest charts' })).toBeEnabled();
+  await expect.element(next.getByRole('button', { name: 'Explore chart ideas' })).toBeEnabled();
   expect(model.bodies).toEqual([]);
-  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await next.getByRole('button', { name: 'Explore chart ideas', exact: true }).click();
   const group = studio.getByRole('group', { name: 'Suggested charts' });
   await expect.element(group.getByRole('button', { name: 'Table', exact: true })).toBeEnabled();
   expect(

@@ -212,7 +212,7 @@ it('keeps the text, line and range shapes of an annotation draft for Gemini', ()
           kind: { type: 'string', enum: ['text'] },
           x: anchor,
           y: anchor,
-          text: { type: 'string', pattern: '\\S' },
+          text: { type: 'string', pattern: '^\\s*\\S[\\s\\S]*$' },
           axis: { type: 'string', enum: ['x', 'y'] },
         },
         required: ['kind', 'x', 'y', 'text'],

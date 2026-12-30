@@ -1,5 +1,6 @@
 import { type Download, expect, type Locator, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
+import { RENDERED_DOWNLOAD } from '../../apps/web/src/test/document-menu';
 import { bytesOf, choose, downloadOf } from './fixtures';
 import { goToStep } from './shell';
 import { inspector } from './sheet';
@@ -64,7 +65,8 @@ export async function downloadSocial(
   label: 'Download PNG' | 'Download ZIP',
 ): Promise<Download> {
   const button = page.getByRole('button', { name: label, exact: true });
-  await expect(button).toBeEnabled();
+  // The size in view renders as an image before its download is offered.
+  await expect(button).toBeEnabled(RENDERED_DOWNLOAD);
   return downloadOf(page, () => button.click());
 }
 

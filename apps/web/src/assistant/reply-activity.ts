@@ -17,6 +17,8 @@ const operations = new Set(editorAssistantTools().map((tool) => tool.name));
 /** Never put a model-supplied tool name or arguments into the live status. */
 function task(name: string) {
   switch (name) {
+    case 'compare_values':
+      return 'Comparing values';
     case 'compute_rows':
       return 'Calculating values';
     case 'suggest_text':

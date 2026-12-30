@@ -1,0 +1,86 @@
+{
+  "format": "openchart-studio",
+  "version": 2,
+  "writtenBy": "0.2.0",
+  "chartType": "table",
+  "spec": {
+    "type": "table",
+    "data": [
+      {
+        "state_name": "Massachusetts",
+        "year": 2024,
+        "median_household_income": 104828
+      },
+      {
+        "state_name": "New Jersey",
+        "year": 2024,
+        "median_household_income": 104294
+      },
+      {
+        "state_name": "Maryland",
+        "year": 2024,
+        "median_household_income": 102905
+      },
+      {
+        "state_name": "Hawaii",
+        "year": 2024,
+        "median_household_income": 100745
+      },
+      {
+        "state_name": "California",
+        "year": 2024,
+        "median_household_income": 100149
+      }
+    ],
+    "columns": [
+      {
+        "key": "state_name"
+      },
+      {
+        "key": "year"
+      },
+      {
+        "key": "median_household_income"
+      }
+    ]
+  },
+  "source": [
+    {
+      "state_name": "Massachusetts",
+      "year": 2024,
+      "median_household_income": 104828
+    },
+    {
+      "state_name": "New Jersey",
+      "year": 2024,
+      "median_household_income": 104294
+    },
+    {
+      "state_name": "Maryland",
+      "year": 2024,
+      "median_household_income": 102905
+    },
+    {
+      "state_name": "Hawaii",
+      "year": 2024,
+      "median_household_income": 100745
+    },
+    {
+      "state_name": "California",
+      "year": 2024,
+      "median_household_income": 100149
+    }
+  ],
+  "sourceColumns": [
+    {
+      "key": "state_name"
+    },
+    {
+      "key": "year"
+    },
+    {
+      "key": "median_household_income"
+    }
+  ],
+  "recipe": []
+}

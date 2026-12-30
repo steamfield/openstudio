@@ -6,18 +6,18 @@ import {
   DESCRIBE_DATA_COPY,
   FIND_DATA_EXAMPLES_COPY,
   FIND_DATA_REQUEST_COPY,
-  findDataPrivacyCopy,
 } from './assistant-copy';
 import { exampleRequests } from './example-requests';
 
 export function DescribeData({
   summary,
-  provider,
+  privacy,
   disabled,
   onRequest,
 }: {
   summary: DatasetSummary;
-  provider: string;
+  /** Where Send takes the question, in one sentence. */
+  privacy: string;
   disabled: boolean;
   onRequest(text: string): void;
 }) {
@@ -85,7 +85,7 @@ export function DescribeData({
           </ul>
         </div>
       )}
-      <p className="type-caption text-muted">{findDataPrivacyCopy(provider)}</p>
+      <p className="type-caption text-muted">{privacy}</p>
     </section>
   );
 }

@@ -4,12 +4,14 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * `src/core/` runs with no browser: it imports only its own files, the two
- * OpenChart packages and d3-dsv, and touches no browser global or React.
+ * OpenChart packages, d3-dsv and @noble/hashes, and touches no browser global or React.
  */
 
 const CORE = import.meta.dirname;
 const PACKAGE = path.resolve(import.meta.dirname, '..');
 const ALLOWED_PACKAGES = new Set([
+  '@noble/hashes/sha2.js',
+  '@noble/hashes/utils.js',
   '@opendata-ai/openchart-core',
   '@opendata-ai/openchart-engine',
   'd3-dsv',
@@ -118,7 +120,7 @@ describe('core boundary', () => {
     );
   });
 
-  it('imports nothing outside src/core but OpenChart and d3-dsv, and uses no browser global or React', () => {
+  it('imports nothing outside src/core but OpenChart, d3-dsv and @noble/hashes, and uses no browser global or React', () => {
     expect(sourceFiles(CORE).flatMap(violations)).toEqual([]);
   });
 

@@ -5,6 +5,7 @@ import { Button, Checkbox, Field, Notice, NumberField, Select } from '../ui';
 import type { AssistantSession, AssistantView } from './assistant-session';
 import { DEFAULT_SIGN_IN_LIMITS } from './keys/openrouter-pkce';
 import { rememberAllowed } from './keys/vault';
+import { pendingOperation, requestDisclosure } from './request-disclosure';
 import { SetupForms } from './SetupForms';
 import { useSignIn } from './useSignIn';
 
@@ -39,6 +40,7 @@ export function SetupCard({
   /** Leaves `change` setup with the current provider still connected. */
   onCancel?(): void;
 }) {
+  const disclosure = requestDisclosure({ operation: pendingOperation(view), view });
   const WaitingHeading = intro === 'findData' ? 'h4' : 'h3';
   const [page, setPage] = useState<'first' | 'paste' | 'endpoint'>('first');
   const [remember, setRemember] = useState(false);
@@ -107,6 +109,7 @@ export function SetupCard({
         </>
       ) : page === 'first' ? (
         <>
+          {intro !== 'first' && <p className="type-caption text-muted">{disclosure.summary}</p>}
           {intro === 'first' ? (
             <>
               <h3 className="type-headline-small text-ink">Ask for a change in plain words</h3>
@@ -115,12 +118,12 @@ export function SetupCard({
                 each change under its reply, and Undo takes it back.
               </p>
               <p className="type-body-large text-ink-2">
-                Each request goes from this browser straight to the provider you connect, with the
-                chart’s settings, column names and types, number ranges and category values.
+                {disclosure.summary} Chart settings, column names, types, ranges and up to 50
+                category values per field can be included even with rows off.
               </p>
               <p className="type-body-large text-ink-2">
-                No rows are sent unless you turn that on for a chart, and OpenStudio never sees your
-                key or your requests.
+                You choose whether to share current chart rows and images separately in What is
+                sent.
               </p>
               <h4 className="type-label-strong border-t border-line-strong pt-3 text-ink">
                 Connect a provider

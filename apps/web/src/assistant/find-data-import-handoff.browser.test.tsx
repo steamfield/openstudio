@@ -25,7 +25,9 @@ import {
 import { renderFindDataImportSession } from '../test/find-data-import';
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData, untilAborted } from '../test/opendata';
+import { pasteSessionKey } from '../test/opendata-connect';
 import AssistantPanel from './AssistantPanel';
+import { sentBody } from './assistant-session.test-support';
 import { forgetOpenDataKey, keepOpenDataKey } from './keys/vault';
 
 async function readyPlan() {
@@ -39,7 +41,7 @@ async function readyPlan() {
   return studio;
 }
 
-it('a regular data import retires the earlier public-data plan', async () => {
+it('a regular data import leaves the earlier plan read-only until the chart closes', async () => {
   await findDataKeys();
   const model = stubFindDataModel(proposalAnswers());
   stubOpenData({ '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }) });
@@ -55,7 +57,13 @@ it('a regular data import retires the earlier public-data plan', async () => {
     .getByRole('dialog', { name: 'Start with your data' })
     .getByRole('button', { name: 'Replace data', exact: true })
     .click();
-  await expect.poll(() => studio.read().view.findData).toBeUndefined();
+  await expect
+    .poll(() => studio.read().view.findData?.review?.reason)
+    .toBe('The source changed. Start a new data request.');
+  expect(studio.read().view.findData?.visibility).toBe('hidden');
+  studio.read().session.openReview();
+  await studio.read().session.checkReview();
+  expect(studio.read().view.findData?.review?.status).toBe('stale');
   const history = studio.read().editor.commandDeps.getState().history;
   expect(history).toEqual({
     past: [{ project: studio.project, label: 'Replace data' }],
@@ -107,6 +115,7 @@ it('acceptance builds three complete candidates without adding edits to the impo
     .toEqual({
       request: QUESTION,
       running: false,
+      usage: { inputTokens: 0, outputTokens: 0, missingRounds: 2, rounds: 2, pricedRounds: 0 },
       items: titles.map((title, index) => ({
         title,
         caption: captions[index],
@@ -118,7 +127,9 @@ it('acceptance builds three complete candidates without adding edits to the impo
       })),
     });
   expect(studio.read().editor.commandDeps.getState().history).toEqual(history);
-  expect(studio.read().view.transcript.entries).toEqual([]);
+  expect(studio.read().view.transcript.entries).toEqual([
+    { id: expect.any(String), role: 'divider', text: 'Data changed: 0 rows to 9 rows.' },
+  ]);
   // Replace the session probe with the real panel while retaining the open editor.
   await studio.rerender(
     <StoreProvider>
@@ -129,8 +140,8 @@ it('acceptance builds three complete candidates without adding edits to the impo
   );
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(request).toBeEnabled();
-  await expect.element(request).toHaveValue('');
-  await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  await expect.element(request).toHaveValue(QUESTION);
+  await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
 });
 
 it('importing other data aborts a held public-data query and leaves only the replacement edit', async () => {
@@ -421,7 +432,7 @@ it('an OpenData follow-up waits for Send after reconnect and cannot replace an e
   await forgetOpenDataKey();
   session.send(TREND);
   await expect.poll(() => studio.read().view.findData?.needs).toBe('opendata');
-  await session.connectOpenData(OD_KEY, false);
+  await pasteSessionKey(session);
   await expect.poll(() => studio.read().view.findData?.needs).toBe('send');
   expect(model.bodies.map(({ messages }) => messages.at(-1)?.role)).toEqual([
     'user',
@@ -435,7 +446,10 @@ it('an OpenData follow-up waits for Send after reconnect and cannot replace an e
     .toEqual(proposedData().proposal);
   await expect.poll(() => studio.read().view.running).toBe(false);
   editor.dispatch({ type: 'undone' });
-  await expect.poll(() => studio.read().view.findData).toBeUndefined();
+  await expect
+    .poll(() => session.view().findData?.review?.reason)
+    .toBe('The source changed. Start a new data request.');
+  await session.checkReview();
   expect(await session.useProposal()).toBe(false);
   expect(editor.commandDeps.getState().history.present).toEqual(studio.project);
 });
@@ -475,7 +489,18 @@ it('a revision missing a mapped column explains the refusal and keeps the origin
   await expect.poll(() => studio.read().view.findData?.proposal?.proposal).toEqual(proposal);
   await expect.poll(() => studio.read().view.running).toBe(false);
   expect(await session.useProposal()).toBe(false);
-  expect(session.view().findData?.error).toBe('Map the replacement fields: Rent.');
+  expect(session.view().findData?.review).toEqual({
+    status: 'refused',
+    reason: 'Map the replacement fields: Rent.',
+    options: [],
+    scope: [
+      { kind: 'groups', text: '9 states now, 1 in this result.' },
+      { kind: 'rows', text: '9 rows now, 1 in this result.' },
+      { kind: 'dates', text: 'No dates now, 2024 in this result.' },
+      { kind: 'measure', text: 'Measure changed from Rent to none.', changed: true },
+      { kind: 'units', text: 'Units not reported.' },
+    ],
+  });
   expect(editor.commandDeps.getState().history).toEqual(before);
 });
 
@@ -499,10 +524,100 @@ it('a mixed data and chart request explains that other edits were deferred and k
     .poll(() => studio.read().view.findData?.proposal?.proposal)
     .toEqual(proposedData().proposal);
   await expect.poll(() => studio.read().view.running).toBe(false);
+  expect(session.view().findData?.request.brief).toEqual(['Change the title and fetch more years']);
   session.cancelDataRevision();
   expect(session.view().transcript.entries.at(-1)).toMatchObject({
     role: 'assistant',
-    text: 'I’ll check OpenData first. I haven’t applied the other chart edits.',
+    text: 'The OpenData result was discarded. I haven’t applied the other chart edits.',
   });
   expect(editor.commandDeps.getState().history).toEqual(before);
+});
+
+it.each(['before', 'after'])(
+  'sends the final review message when rows go off %s the result',
+  async (when) => {
+    await findDataKeys();
+    const gate = Promise.withResolvers<void>();
+    const model = stubFindDataModel([
+      ...proposalAnswers(),
+      () =>
+        modelTools([
+          { name: 'text_set', input: { key: 'title', text: 'New title' } },
+          { name: 'revise_opendata', input: { question: TREND } },
+        ]),
+      async () => {
+        await gate.promise;
+        return modelTools([{ name: 'propose_data', input: proposedData().proposal }]);
+      },
+      () => modelText(),
+      () => modelText('Done.'),
+    ]);
+    const studio = await readyPlan();
+    const { session } = studio.read();
+    expect(await session.useProposal()).toBe(true);
+    const request = 'Change the title and fetch more years';
+    const next = 'What happened?';
+    const initial = sentBody(session.preview(next));
+    session.setSendRows(true);
+    session.send(request);
+    try {
+      await expect.poll(() => model.bodies.length).toBe(5);
+      if (when === 'before') session.setSendRows(false);
+    } finally {
+      gate.resolve();
+    }
+    await expect.poll(() => session.view().findData?.review?.status).toBe('current');
+    if (when === 'after') session.setSendRows(false);
+    session.hideReview();
+    const final =
+      'The OpenData result is ready for review. I haven’t applied the other chart edits.';
+    expect(session.view().transcript.entries.at(-1)).toMatchObject({
+      role: 'assistant',
+      text: final,
+    });
+    session.send(next);
+    await expect.poll(() => session.view().running).toBe(false);
+    const [system, current] = initial.messages;
+    expect(model.bodies.slice(6)).toEqual([
+      {
+        ...initial,
+        messages: [
+          system,
+          { role: 'user', content: request },
+          { role: 'assistant', content: final },
+          current,
+        ],
+      },
+    ]);
+  },
+);
+
+it('a continuation tells the model the data is in place and offers no data revision', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([...proposalAnswers(), () => modelText('Done.')]);
+  const studio = await readyPlan();
+  const { session } = studio.read();
+  expect(await session.useProposal()).toBe(true);
+  const request = 'Title it “Rent by state”';
+  const context = { continuation: { rows: 48, columns: 2 } };
+  const ordinary = sentBody(session.preview(request));
+  const preview = sentBody(session.preview(request, context));
+  session.send(request, context);
+  await expect.poll(() => session.view().running).toBe(false);
+  expect(model.bodies.slice(3)).toEqual([preview]);
+  const names = (body: (typeof model.bodies)[number]) =>
+    body.tools.map((tool) => tool.function.name);
+  const all = names(JSON.parse(session.preview(request).body ?? '{}'));
+  expect(all).toContain('revise_opendata');
+  expect(names(model.bodies[3])).toEqual(all.filter((name) => name !== 'revise_opendata'));
+  // Ordinary chat also quotes the saved request, which the continuation itself doesn't repeat.
+  const saved =
+    '\\n\\nThis earlier request is unfinished. Use it only if the author refers to it.\\n“How does rent compare across states?”';
+  expect(JSON.stringify(ordinary.messages.at(-1))).toContain(saved);
+  expect(JSON.stringify(preview.messages.at(-1))).toBe(
+    JSON.stringify(ordinary.messages.at(-1)).replace(
+      `${saved}\\n\\nAuthor request:`,
+      '\\n\\nThe data change is complete: 48 rows and 2 columns are in the chart. Edit the chart with them.\\n\\nAuthor request:',
+    ),
+  );
 });

@@ -12,6 +12,13 @@ let currentTime = Date.now() - 301_000;
 const deps = accountsDeps({ now: () => currentTime });
 currentTime = Date.now();
 const records: Record<string, unknown>[] = [];
+const callbacks = ['/opendata-callback.html', '/openrouter-callback.html'];
+const assets = new Map(
+  ['/index.html', ...callbacks].map((path) => [
+    path,
+    new TextEncoder().encode(`<head></head>${path}`),
+  ]),
+);
 const app = createApp({
   mode: 'accounts',
   accounts: deps,
@@ -20,7 +27,7 @@ const app = createApp({
   folder: '/charts',
   version: 'test',
   store: createMemoryStore(),
-  assets: { embedded: new Map([['/index.html', new TextEncoder().encode('<head></head>')]]) },
+  assets: { embedded: assets },
   logger: createLogger('info', {
     write: (line: string) => {
       records.push(JSON.parse(line));
@@ -30,6 +37,10 @@ const app = createApp({
 });
 let browser: Browser;
 beforeAll(async () => {
+  for (const path of callbacks) {
+    const response = await request(path);
+    expect([response.status, response.headers.get('location')]).toEqual([303, '/setup']);
+  }
   await setUp(deps);
   await addMember(deps, { name: 'Bea', email: 'bea@example.org' });
   browser = await signIn(deps, 'bea@example.org');
@@ -287,5 +298,34 @@ test.each(['signed-in POST without Content-Length', 'agent GET on an MCP miss'])
       { error: { code: 'not_found', message: 'Resource not found.', requestId: 'guard-test' } },
       [],
     ]);
+  },
+);
+
+test.each(callbacks)(
+  'signed-out access to %s requires an exact GET and returns no workspace settings',
+  async (path) => {
+    const page = await request(path);
+    expect([page.status, page.headers.getSetCookie(), await page.text()]).toEqual([
+      200,
+      [],
+      `<head></head>${path}`,
+    ]);
+    for (const [method, url] of [
+      ['POST', path],
+      ['HEAD', path],
+      ['GET', `/nested${path}`],
+      ['GET', path.replace('o', '%6f')],
+      ['GET', `${path}.bak`],
+      ['GET', '/index.html'],
+      ['GET', '/assets/script.js'],
+    ] as const) {
+      const response = await request(url, { method });
+      expect([method, url, response.status, response.headers.get('location')]).toEqual([
+        method,
+        url,
+        303,
+        '/sign-in',
+      ]);
+    }
   },
 );

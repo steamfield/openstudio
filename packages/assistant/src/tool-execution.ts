@@ -18,6 +18,7 @@ import {
 import {
   checkDraftingCall,
   checkFigures,
+  DRAFTING_OPERATIONS,
   type FigureSource,
 } from '@openstudio/core/assistant/figures';
 import {
@@ -25,11 +26,19 @@ import {
   SUGGEST_TOOL,
   type SuggestInput,
 } from '@openstudio/core/assistant/suggest';
+import { COMPARE_TOOL } from '@openstudio/core/assistant/tool-specs/compare';
 import { toolOperation } from '@openstudio/core/assistant/tools';
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { sequenceRowsRefusal } from '@openstudio/core/assistant/withheld';
-import { type OperationCall, OperationInputError } from '@openstudio/core/operations/types';
+import { matchesAcceptedSource } from '@openstudio/core/opendata/accepted-source';
+import { applyOperation } from '@openstudio/core/operations/apply';
+import {
+  type OperationCall,
+  OperationInputError,
+  RowsWithheldError,
+} from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
+import { type ComparedTurn, runComparison, upcomingYears } from './compare-tool';
 import type { HostTool, HostToolOutcome, ReplyEnding, ReplyOptions } from './loop';
 import type { ToolResult, TurnEvent } from './model-client';
 import { checkRenderOutput } from './render-output';
@@ -69,10 +78,15 @@ function callKey(toolCall: ToolCallEvent, candidate: number | null): string {
 /** One tool call the model made in a turn. */
 export type ToolCallEvent = Extract<TurnEvent, { type: 'toolCall' }>;
 
-type ToolExecution = { ok: true; content: string } | { ok: false; message: string };
+type ToolExecution =
+  | { ok: true; content: string }
+  | { ok: false; message: string }
+  | { ok: false; message: string; code: 'rowsWithheld'; correctable: boolean };
+
+type CompletedTool = HostToolOutcome | Extract<ToolExecution, { ok: false }>;
 
 /** What one tool call produced, or that the reply was aborted while a host tool ran. */
-type CallOutcome = HostToolOutcome | { stopped: true };
+type CallOutcome = CompletedTool | { stopped: true };
 
 const STOPPED: CallOutcome = { stopped: true };
 
@@ -81,10 +95,19 @@ const UNKNOWN_TOOL_MESSAGE = 'Unknown tool. Call one of the tools in this reques
 /** What a reply's tool calls have done so far: counts, failures, computed tables and changes. */
 export interface LoopState {
   toolCallsExecuted: number;
-  readonly refusalsByTool: Map<string, { count: number; message: string }>;
+  /** The model turn whose calls are running, counted from 1. */
+  turn: number;
+  readonly refusalsByTool: Map<string, { count: number; message: string; turn: number }>;
   readonly successfulCalls: Map<StudioProject | null, Set<string>>;
   consecutiveRefusals: number;
   readonly computed: ComputeResult[];
+  compared?: ComparedTurn;
+  rowsNeeded?: {
+    ending: Extract<ReplyEnding, { kind: 'failed' }>;
+    correctable: boolean;
+  };
+  hiddenText?: boolean;
+  readonly comparisonYears: string[];
   readonly changes: ReplyChange[];
   /** Candidates opened so far; always 0 in edit mode. */
   candidates: number;
@@ -143,15 +166,53 @@ function runComputeTool(
     computed.push(table);
     return { ok: true, content: JSON.stringify(table) };
   } catch (error) {
+    if (error instanceof RowsWithheldError)
+      return {
+        ok: false,
+        code: 'rowsWithheld',
+        message: error.message,
+        correctable: error.canRetryWithAggregate,
+      };
     if (error instanceof OperationInputError) return { ok: false, message: error.message };
     throw error;
   }
 }
 
+/** Replays mapping edits on a disposable copy, up to the next candidate. */
+function figureSource(
+  project: StudioProject,
+  options: ReplyOptions,
+  state: LoopState,
+  upcoming: readonly ToolCallEvent[],
+): FigureSource {
+  let proposed = project;
+  let id = 0;
+  const preview = { newId: () => `preview-${++id}`, now: () => 0 };
+  for (const call of upcoming) {
+    if (call.name === CANDIDATE_TOOL.name) break;
+    const name = toolOperation(call.name, options.tools);
+    if (name !== 'columns.set' && name !== 'chartType.choose') continue;
+    const edit = applyOperation(proposed, { name, input: call.input }, preview);
+    if (edit.ok) proposed = edit.project;
+    else if (edit.reason === 'unexpected') throw new Error(edit.message, { cause: edit.cause });
+  }
+  return {
+    project,
+    proposed,
+    computed: state.computed,
+    comparisonYears:
+      options.sendRows && !isCandidates(options)
+        ? [...state.comparisonYears, ...upcomingYears(proposed, upcoming)]
+        : [],
+    sourceAccepted: matchesAcceptedSource(proposed, options.acceptedPublicSource),
+  };
+}
+
 function runSuggestTool(
   input: unknown,
+  upcoming: readonly ToolCallEvent[],
   options: ReplyOptions,
-  computed: readonly ComputeResult[],
+  state: LoopState,
 ): ToolExecution {
   let parsed: SuggestInput;
   try {
@@ -160,16 +221,24 @@ function runSuggestTool(
     if (error instanceof OperationInputError) return { ok: false, message: error.message };
     throw error;
   }
-  const source: FigureSource = { project: options.project(), computed };
+  const source = figureSource(options.project(), options, state, upcoming);
   for (const option of parsed.options) {
-    const figureCheck = checkFigures(option, source);
+    const figureCheck = checkFigures(option, source, {
+      operation: SUGGEST_TOOL.name,
+      field: parsed.field,
+    });
     if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
   }
   options.onEvent({ type: 'suggestions', field: parsed.field, options: parsed.options });
   return { ok: true, content: 'Suggestions shown to the author.' };
 }
 
-function runCandidateTool(input: unknown, options: ReplyOptions, state: LoopState): ToolExecution {
+function runCandidateTool(
+  input: unknown,
+  options: ReplyOptions,
+  state: LoopState,
+  upcoming: readonly ToolCallEvent[],
+): ToolExecution {
   if (state.candidates >= MAX_CANDIDATES) return { ok: false, message: CANDIDATE_LIMIT_MESSAGE };
   let parsed: CandidateInput;
   try {
@@ -178,12 +247,12 @@ function runCandidateTool(input: unknown, options: ReplyOptions, state: LoopStat
     if (error instanceof OperationInputError) return { ok: false, message: error.message };
     throw error;
   }
-  const source: FigureSource = {
-    project: state.requestProject ?? options.project(),
-    computed: state.computed,
-  };
-  for (const text of [parsed.title, parsed.caption]) {
-    const figureCheck = checkFigures(text, source);
+  const source = figureSource(state.requestProject ?? options.project(), options, state, upcoming);
+  for (const field of ['title', 'caption'] as const) {
+    const figureCheck = checkFigures(parsed[field], source, {
+      operation: CANDIDATE_TOOL.name,
+      field,
+    });
     if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
   }
   state.candidates += 1;
@@ -197,24 +266,26 @@ function runCandidateTool(input: unknown, options: ReplyOptions, state: LoopStat
 async function runOperationTool(
   call: OperationCall,
   options: ReplyOptions,
-  computed: readonly ComputeResult[],
-  changes: ReplyChange[],
+  state: LoopState,
+  upcoming: readonly ToolCallEvent[],
 ): Promise<ToolExecution> {
   const project = options.project();
   if (!options.sendRows) {
-    const message = sequenceRowsRefusal(call, project);
-    if (message) return { ok: false, message };
+    const refusal = sequenceRowsRefusal(call, project);
+    if (refusal) return { ok: false, ...refusal, correctable: true };
   }
-  const figureCheck = checkDraftingCall(call, { project, computed });
-  if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
+  if (DRAFTING_OPERATIONS.includes(call.name)) {
+    const figureCheck = checkDraftingCall(call, figureSource(project, options, state, upcoming));
+    if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
+  }
   const outcome = await options.apply(call);
-  if (!outcome.ok) return { ok: false, message: outcome.message };
+  if (!outcome.ok) return outcome;
   const change: ReplyChange = {
     operation: call.name,
     label: outcome.label,
     ...(outcome.ref === undefined ? {} : { ref: outcome.ref }),
   };
-  changes.push(change);
+  state.changes.push(change);
   options.onEvent({ type: 'change', change });
   const content =
     outcome.notice === undefined ? outcome.label : `${outcome.label}\n${outcome.notice}`;
@@ -225,19 +296,24 @@ function executeChartToolCall(
   toolCall: ToolCallEvent,
   options: ReplyOptions,
   state: LoopState,
+  upcoming: readonly ToolCallEvent[],
 ): ToolExecution | Promise<ToolExecution> {
   const candidates = isCandidates(options);
   if (toolCall.name === COMPUTE_TOOL.name && options.mode !== 'quick-candidates') {
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
     return runComputeTool(toolCall.input, options, state.computed);
   }
+  if (!candidates && toolCall.name === COMPARE_TOOL.name) {
+    if (typeof toolCall.input === 'string') return invalidJsonFailure();
+    return runComparison(toolCall.input, options, state, upcoming);
+  }
   if (!candidates && toolCall.name === SUGGEST_TOOL.name) {
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
-    return runSuggestTool(toolCall.input, options, state.computed);
+    return runSuggestTool(toolCall.input, upcoming, options, state);
   }
   if (candidates && toolCall.name === CANDIDATE_TOOL.name) {
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
-    return runCandidateTool(toolCall.input, options, state);
+    return runCandidateTool(toolCall.input, options, state, upcoming);
   }
   if (options.mode === 'opendata-edit' && toolCall.name === 'revise_opendata')
     return {
@@ -249,12 +325,7 @@ function executeChartToolCall(
   if (candidates && state.candidates === 0) return { ok: false, message: CANDIDATE_FIRST_MESSAGE };
   // Adapters pass the raw argument string when streamed JSON fails to parse.
   if (typeof toolCall.input === 'string') return invalidJsonFailure();
-  return runOperationTool(
-    { name: operation, input: toolCall.input },
-    options,
-    state.computed,
-    state.changes,
-  );
+  return runOperationTool({ name: operation, input: toolCall.input }, options, state, upcoming);
 }
 
 /**
@@ -301,6 +372,8 @@ function renderToolFor(toolCall: ToolCallEvent, options: ReplyOptions): HostTool
 /**
  * Runs one tool call: a host tool in find-data mode, the render tool where it is offered,
  * otherwise a chart or auxiliary tool.
+ * @param upcoming - The rest of this turn's calls, used to preview the proposed mapping.
+ * @throws {Error} When a mapping operation fails unexpectedly during preview.
  * @throws Whatever a host tool rejects with other than the reply's abort.
  * @throws {InvalidRenderOutputError} When a host tool's success carries an unreadable PNG.
  */
@@ -308,6 +381,7 @@ export async function executeToolCall(
   toolCall: ToolCallEvent,
   options: ReplyOptions,
   state: LoopState,
+  upcoming: readonly ToolCallEvent[],
 ): Promise<CallOutcome> {
   // Raw strings are the adapters' unparsed JSON arguments; preserve their invalid-JSON refusal.
   const candidate =
@@ -326,7 +400,7 @@ export async function executeToolCall(
     ? await runHostToolCall(hostToolFor(toolCall, options), toolCall, options)
     : renderTool
       ? await runHostToolCall(renderTool, toolCall, options)
-      : await executeChartToolCall(toolCall, options, state);
+      : await executeChartToolCall(toolCall, options, state, upcoming);
   if (key !== undefined && !('stopped' in outcome) && outcome.ok) {
     recordSuccess(state, project, key);
     // Operations return a new project even when nothing changed, so a call that left the
@@ -346,11 +420,17 @@ export async function executeToolCall(
  */
 export function settleToolCall(
   toolCall: ToolCallEvent,
-  outcome: HostToolOutcome,
+  outcome: CompletedTool,
   state: LoopState,
+  options: Pick<ReplyOptions, 'mode'>,
 ): ToolResult | ReplyEnding {
   const { id, name } = toolCall;
   if (outcome.ok) {
+    if (
+      state.rowsNeeded?.correctable &&
+      (name === COMPARE_TOOL.name || state.rowsNeeded.ending.operation === name)
+    )
+      state.rowsNeeded = undefined;
     state.refusalsByTool.clear();
     state.consecutiveRefusals = 0;
     const png = outcome.pngBase64 === undefined ? {} : { pngBase64: outcome.pngBase64 };
@@ -359,16 +439,36 @@ export function settleToolCall(
   if ('end' in outcome) {
     return { kind: 'hostEnded', tool: name, message: outcome.message, cause: outcome.cause };
   }
+  if (
+    'code' in outcome &&
+    outcome.code === 'rowsWithheld' &&
+    state.rowsNeeded?.correctable !== false &&
+    !isCandidates(options) &&
+    !isFindData(options)
+  ) {
+    state.rowsNeeded = {
+      ending: { kind: 'failed', operation: name, message: outcome.message, code: outcome.code },
+      correctable: outcome.correctable,
+    };
+  }
   state.consecutiveRefusals += 1;
   const previous = state.refusalsByTool.get(name);
   const count = (previous?.count ?? 0) + 1;
-  state.refusalsByTool.set(name, { count, message: outcome.message });
+  state.refusalsByTool.set(name, { count, message: outcome.message, turn: state.turn });
+  // A response that forgets start_candidate repeats the mistake in every call before it can hear of it.
+  const unseen = outcome.message === CANDIDATE_FIRST_MESSAGE && previous?.turn === state.turn;
   if (
-    previous?.message === outcome.message ||
+    (previous?.message === outcome.message && !unseen) ||
     count >= MAX_CONSECUTIVE_REFUSALS_PER_TOOL ||
     state.consecutiveRefusals >= MAX_CONSECUTIVE_REFUSALS_PER_REPLY
   ) {
-    return { kind: 'failed', operation: name, message: outcome.message };
+    if (state.rowsNeeded?.correctable === false) return state.rowsNeeded.ending;
+    return {
+      kind: 'failed',
+      operation: name,
+      message: outcome.message,
+      ...('code' in outcome && { code: outcome.code }),
+    };
   }
   return {
     id,
@@ -382,10 +482,12 @@ export function settleToolCall(
 export function createLoopState(options: ReplyOptions, changes: ReplyChange[]): LoopState {
   return {
     toolCallsExecuted: 0,
+    turn: 0,
     refusalsByTool: new Map(),
     successfulCalls: new Map(),
     consecutiveRefusals: 0,
     computed: [],
+    comparisonYears: [],
     changes,
     candidates: 0,
     imagesRefused: false,

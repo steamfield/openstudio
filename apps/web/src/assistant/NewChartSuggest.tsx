@@ -10,6 +10,7 @@ import { svgDataUrl } from '../shared/svg-data-url';
 import { Button, Disclosure, Notice } from '../ui';
 import type { AssistantSession, AssistantView, ChartCandidate } from './assistant-session';
 import { ReplyActivity } from './ReplyActivity';
+import { usageSummary } from './session-usage';
 
 /** The panel's existing session and its current view, shared with the conversation. */
 export interface NewChartSuggestProps {
@@ -118,10 +119,12 @@ export default function NewChartSuggest({
     onPicked();
   }
   if (!candidates) return null;
+  const count = candidates.items.length;
+  const usage = usageSummary(candidates.usage);
   return (
     <section
       aria-label="Chart suggestions"
-      className="flex max-h-1/2 shrink-0 flex-col gap-3 overflow-hidden p-3"
+      className="flex max-h-1/2 shrink-0 flex-col gap-3 overflow-y-auto p-3"
     >
       <div className="flex items-center justify-between gap-2">
         <p className="type-label-strong text-ink">Suggested charts</p>
@@ -136,6 +139,11 @@ export default function NewChartSuggest({
           Clear suggestions
         </Button>
       </div>
+      <p aria-live="polite" className="sr-only">
+        {count > 0 &&
+          (count === 1 ? '1 chart suggestion ready.' : `${count} chart suggestions ready.`)}
+      </p>
+      {usage && <p className="type-caption text-muted">This run · {usage}</p>}
       {view.connection.state !== 'connected' && (
         <p className="type-body text-muted">Connect a provider to suggest charts.</p>
       )}
@@ -172,7 +180,7 @@ export default function NewChartSuggest({
           }
         />
       )}
-      <div className="min-h-0 overflow-y-auto">
+      <div className="shrink-0">
         <CandidateChoices items={candidates.items} disabled={view.readOnly} onPick={pick} />
         {candidates.items.length > 0 && (
           <p className="type-caption text-muted">Pick a chart to open it in the editor.</p>

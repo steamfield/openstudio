@@ -3,8 +3,15 @@
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import twiceFailed from '@openstudio/assistant/test/recordings/openai/session-twice-failed.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
+import { newProject } from '@openstudio/core/project';
+import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it, vi } from 'vitest';
-import { forgetProvider } from '../test/assistant';
+import { forgetProvider, openSentOptions } from '../test/assistant';
+import { findDataKeys } from '../test/find-data';
+import { network } from '../test/network/browser';
+import { modelText, modelTools, stubCustomModel } from '../test/network/models';
+import { refuseRequests, STUDIO_V1 } from '../test/network/studio-server';
+import { renderStudio } from '../test/studio';
 import {
   delta,
   editorHistoryButton,
@@ -15,6 +22,7 @@ import {
   STOP_FRAME,
 } from './assistant-panel.test-support';
 import { forgetKey } from './keys/vault';
+import { CHAT, close, open, send, setup } from './organization.test-support';
 
 /** A reply that sets the title, then gets the same empty-note refusal twice. */
 const FAILING_REPLY = [replay(twiceFailed.exchanges[0]), replay(twiceFailed.exchanges[1])];
@@ -55,7 +63,7 @@ it('a failed reply keeps its change and shows the plain sentence, what was kept,
   await expect
     .element(reply)
     .toHaveTextContent(
-      'Set the title to “Temporary change”It couldn’t finish: a chart change kept failing.The changes above are kept as one step you can undo.DetailsEnter text for the annotation.Try againUndo and try againUndo',
+      'Changed 1 setting.Set the title to “Temporary change”It couldn’t finish: a chart change kept failing.DetailsEnter text for the annotation.Try againUndo and try againPartially appliedUndo',
     );
   const details = reply.getByRole('button', { name: 'Details', exact: true });
   await expect.element(details).toHaveAttribute('aria-expanded', 'false');
@@ -128,7 +136,7 @@ it('a failed reply offers no retry once the key is forgotten, and its kept chang
   await expect
     .element(reply)
     .toHaveTextContent(
-      'Set the title to “Temporary change”It couldn’t finish: a chart change kept failing.The changes above are kept.DetailsEnter text for the annotation.',
+      'Changed 1 setting.Set the title to “Temporary change”It couldn’t finish: a chart change kept failing.DetailsEnter text for the annotation.Partially appliedUndo',
     );
   await expect
     .element(reply.getByRole('button', { name: 'Try again', exact: true }))
@@ -164,7 +172,7 @@ it('New conversation clears the transcript and the model history but keeps the c
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log)
-    .toHaveTextContent('FirstUpdated the title.Set the title to “Assistant title”Undo');
+    .toHaveTextContent('FirstUpdated the title.Set the title to “Assistant title”AppliedUndo');
   const firstReplyRequests = studio.bodies.length;
 
   await options.click();
@@ -184,6 +192,152 @@ it('New conversation clears the transcript and the model history but keeps the c
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log)
-    .toHaveTextContent('SecondUpdated again.Set the title to “Second title”Undo');
+    .toHaveTextContent('SecondUpdated again.Set the title to “Second title”AppliedUndo');
   expect(historyOf(studio.bodies[firstReplyRequests])).toEqual(historyOf(studio.bodies[0]));
 });
+
+const rowsCall = { name: 'compute_rows', input: { transforms: [] } };
+const needsRows = 'This needs individual chart rows. They are off.';
+const scope =
+  'Custom endpoint will receive all rows up to 5,000, otherwise the first 200, for this reply and its tool calls. Later requests may include values in the answer or chart text.';
+const share = 'Share once and retry';
+
+it('offers a single share below the applied edits and retries only unfinished work', async () => {
+  const studio = await panel([
+    () =>
+      modelTools([
+        { name: 'text_set', input: { key: 'title', text: 'Annual revenue' } },
+        rowsCall,
+        rowsCall,
+      ]),
+    () => modelText('Finished.'),
+  ]);
+  await send(studio, 'Title and list companies');
+  const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
+  await expect
+    .element(reply)
+    .toHaveTextContent(
+      `Changed 1 setting.Set the title to “Annual revenue”${needsRows}The changes above were applied. The rest of the request is unfinished.${scope}DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.${share}Keep rows offUndo and try againPartially appliedUndo`,
+    );
+  await reply.getByRole('button', { name: share, exact: true }).click();
+  await expect.element(studio.log.getByText('Finished.', { exact: true })).toBeVisible();
+  expect(String(lastUserContent(studio.bodies[1])).split('Author request:\n').at(-1)).toBe(
+    'Title and list companies\n\nComplete only the unfinished work. Keep these applied changes: Set the title to “Annual revenue”.',
+  );
+  await expect.element(studio.log.getByRole('button', { name: share })).not.toBeInTheDocument();
+});
+
+it('Keep rows off closes the offer without a generic retry', async () => {
+  const studio = await panel([() => modelTools([rowsCall, rowsCall])]);
+  await send(studio, 'List companies');
+  await studio.log.getByRole('button', { name: 'Keep rows off' }).click();
+  await expect
+    .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
+    .toHaveTextContent(
+      `${needsRows}Nothing was changed.DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.`,
+    );
+  await expect
+    .element(studio.log.getByRole('button', { name: /retry|try again|keep rows off/i }))
+    .not.toBeInTheDocument();
+  expect(studio.bodies).toHaveLength(1);
+});
+
+it('gives the workspace reason without offering a share or retry', async () => {
+  const { server, studio } = await setup({ sendRows: false });
+  const frames = (await modelTools([rowsCall, rowsCall]).text())
+    .split('\n\n')
+    .filter(Boolean)
+    .map((frame) => `${frame}\n\n`);
+  await server.provider.queue(CHAT, { frames });
+  await open(studio);
+  await send(studio, 'List companies');
+  await expect
+    .element(studio.getByRole('article', { name: 'Assistant reply' }))
+    .toHaveTextContent(
+      'Your workspace does not send rows.DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.',
+    );
+  await expect
+    .element(
+      studio.getByRole('log').getByRole('button', { name: /retry|try again|keep rows off/i }),
+    )
+    .not.toBeInTheDocument();
+});
+
+it('withdraws the share offer and explains when workspace settings become unavailable', async () => {
+  const { server, studio } = await setup();
+  const frames = (await modelTools([rowsCall, rowsCall]).text())
+    .split('\n\n')
+    .filter(Boolean)
+    .map((frame) => `${frame}\n\n`);
+  await server.provider.queue(CHAT, { frames });
+  await open(studio);
+  await send(studio, 'List companies');
+  const reply = studio.getByRole('article', { name: 'Assistant reply' });
+  const offer = reply.getByRole('button', { name: share });
+  await expect.element(offer).toBeVisible();
+  await close(studio);
+  network.use(refuseRequests('GET', (path) => path === `${STUDIO_V1}/assistant`, { status: 500 }));
+  await open(studio);
+  const reason =
+    'Row sharing is paused until workspace settings are available. Reopen the assistant to try again.';
+  await expect.element(reply.getByText(reason, { exact: true })).toBeVisible();
+  await expect.element(offer).not.toBeInTheDocument();
+  const options = await openSentOptions(studio);
+  await expect
+    .element(options.getByRole('switch', { name: 'Send rows for this chart' }))
+    .toBeDisabled();
+  await expect.element(options.getByText(reason, { exact: true })).toBeVisible();
+});
+
+it.each([
+  {
+    request: 'What was South’s exact 2023 value? Check the South row only.',
+    transforms: [
+      { filter: { field: 'Region', equal: 'South' } },
+      { aggregate: [{ op: 'max', field: '2023', as: 'Sales' }], groupby: [] },
+    ],
+    rows: [{ Sales: 100 }],
+    answer: 'South had 100 in 2023.',
+  },
+  {
+    request: 'List mean 2023 sales by Region.',
+    transforms: [{ aggregate: [{ op: 'mean', field: '2023', as: 'Sales' }], groupby: ['Region'] }],
+    rows: [
+      { Region: 'North', Sales: 80 },
+      { Region: 'South', Sales: 100 },
+    ],
+    answer: 'North averaged 80 and South averaged 100.',
+  },
+])(
+  'offers one-time sharing after a single refusal for $request',
+  async ({ request, transforms, rows, answer }) => {
+    await findDataKeys({ openData: false });
+    const advice = 'Tell me the values so I can answer.';
+    const compute = () => modelTools([{ name: 'compute_rows', input: { transforms } }]);
+    const { bodies } = stubCustomModel([
+      compute,
+      () => modelText(advice),
+      compute,
+      () => modelText(answer),
+    ]);
+    const project = newProject(
+      tableSpec([
+        { Region: 'North', 2023: 80 },
+        { Region: 'South', 2023: 100 },
+      ]),
+    );
+    const studio = await renderStudio({ project });
+    await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+    await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+    await send(studio, request);
+    const log = studio.getByRole('log', { name: 'Conversation' });
+    await expect.element(log.getByText(needsRows, { exact: true })).toBeVisible();
+    await expect.element(log.getByText(advice)).not.toBeInTheDocument();
+    await expect.element(log.getByRole('button', { name: 'Keep rows off' })).toBeVisible();
+    await log.getByRole('button', { name: share }).click();
+    await expect.element(log.getByText(answer, { exact: true })).toBeVisible();
+    expect(JSON.stringify(bodies[2])).not.toContain(advice);
+    expect(JSON.parse(String(bodies[3].messages.at(-1)?.content)).rows).toEqual(rows);
+    await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+  },
+);

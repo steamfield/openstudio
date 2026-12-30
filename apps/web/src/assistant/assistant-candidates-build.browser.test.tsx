@@ -5,6 +5,11 @@ import setTitleRecording from '@openstudio/assistant/test/recordings/openai/sess
 import { editorAssistantTools } from '@openstudio/core/assistant/tools';
 import { describe, expect, it } from 'vitest';
 import { assistantChart } from '../test/assistant-projects';
+import { accountsServer } from '../test/local-server';
+import { network } from '../test/network/browser';
+import { MODEL_BASE, type ModelBody, modelText, stubCustomModel } from '../test/network/models';
+import { refuseRequests, STUDIO_V1 } from '../test/network/studio-server';
+import { enableAssistant, textFrames } from '../test/organization-assistant';
 import {
   applied,
   connectedSession,
@@ -19,6 +24,10 @@ import {
   TURN_3,
 } from './assistant-candidates.test-support';
 import { buildTurnMessage } from './assistant-preview';
+import { createAssistantSession } from './assistant-session';
+import { registerSessionCleanup, TEST_KEY } from './assistant-session.test-support';
+import { createOrganizationTransport } from './organization';
+import { CHAT } from './organization.test-support';
 
 const VIEWER_REFUSAL = 'This chart is open in another tab. Take over to edit here.';
 
@@ -38,6 +47,7 @@ describe('assistant candidates', () => {
       request: REQUEST,
       items: expectedItems(initial),
       running: false,
+      usage: { inputTokens: 1200, outputTokens: 136, costUsd: 0.0035, rounds: 3, pricedRounds: 3 },
     });
     expect(harness.state().history).toBe(historyBefore);
     expect(session.view().transcript.entries).toEqual([]);
@@ -136,6 +146,7 @@ describe('assistant candidates', () => {
       request: REQUEST,
       items: expectedItems(initial),
       running: false,
+      usage: { inputTokens: 1200, outputTokens: 136, costUsd: 0.0035, rounds: 3, pricedRounds: 3 },
     });
     expect(session.pickCandidate(1)).toBe(true);
     expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
@@ -184,9 +195,72 @@ describe('assistant candidates', () => {
       request: REQUEST,
       items: expectedItems(initial, [0]),
       running: false,
+      usage: { inputTokens: 300, outputTokens: 90, costUsd: 0.002, rounds: 1, pricedRounds: 1 },
     });
     expect(session.pickCandidate(0)).toBe(false);
     expect(harness.state().history.present).toBe(initial);
     expect(session.view().candidates?.body).toBe(VIEWER_REFUSAL);
   });
+});
+
+function workspaceSession(server: Awaited<ReturnType<typeof accountsServer>>) {
+  const harness = editorHarness(assistantChart());
+  const session = createAssistantSession({
+    organization: {
+      host: location.host,
+      transport: createOrganizationTransport(
+        { currentToken: () => server.token, refreshToken: async () => null },
+        (input, init) => globalThis.fetch(input, init),
+      ),
+    },
+    commands: harness.deps,
+    record: { sendRows: true, transcript: { entries: [] } },
+    saveRecord: harness.saveRecord,
+    hostname: 'localhost',
+  });
+  registerSessionCleanup(session);
+  return session;
+}
+
+function suggestionRows(body: unknown) {
+  const content = (body as ModelBody).messages.at(-1)?.content;
+  for (const rows of [true, false]) {
+    if (content === buildTurnMessage(assistantChart(), rows, REQUEST).text) return rows;
+  }
+  throw new Error('Unexpected suggestion request.');
+}
+
+it('withholds saved rows from suggestions when workspace settings are unavailable', async () => {
+  const server = await accountsServer({ as: 'member' });
+  const session = workspaceSession(server);
+  network.use(refuseRequests('GET', (path) => path === `${STUDIO_V1}/assistant`, { status: 500 }));
+  await session.restore();
+  expect(session.view().organization?.status).toBe('unavailable');
+  const { bodies } = stubCustomModel([() => modelText('Done.')]);
+  await session.connect({
+    provider: 'custom',
+    baseUrl: MODEL_BASE,
+    model: 'test-model',
+    key: TEST_KEY,
+    remember: false,
+  });
+  await suggested(session);
+  expect(bodies.map(suggestionRows)).toEqual([false]);
+});
+
+it('withholds explicit rows from suggestions after a previously allowed policy fails to refresh', async () => {
+  const server = await accountsServer({ as: 'member', provider: true });
+  await enableAssistant(server);
+  const session = workspaceSession(server);
+  await session.restore();
+  session.setSendRows(true);
+  await server.provider.queue(CHAT, { frames: textFrames('Done.', 1, 1) });
+  await suggested(session);
+  network.use(refuseRequests('GET', (path) => path === `${STUDIO_V1}/assistant`, { status: 500 }));
+  await session.restore();
+  expect(session.view().organization?.error).toBeTruthy();
+  await server.provider.queue(CHAT, { frames: textFrames('Done.', 1, 1) });
+  await suggested(session);
+  const chats = (await server.provider.requests()).filter(({ path }) => path === CHAT);
+  expect(chats.map(({ body }) => suggestionRows(body))).toEqual([true, false]);
 });

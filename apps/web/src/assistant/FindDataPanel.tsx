@@ -1,106 +1,25 @@
 /** Setup, progress and review for a public-data request. */
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import { outlineQuery } from '@openstudio/core/opendata/query-outline';
+import { isPendingData } from '@openstudio/core/pending-data';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatAppRoute } from '../app/routes';
+import { useChartStore } from '../app/StoreProvider';
+import { useEditor } from '../editor/EditorProvider';
+import { stageOpeningSearch } from '../opendata/opening-search';
 import type { useConnectOpenData } from '../opendata/useConnectOpenData';
-import { Button, Checkbox, Disclosure, Field, Icon, Notice, TextField } from '../ui';
-import {
-  OPENDATA_GET_KEY_COPY,
-  OPENDATA_KEY_COPY,
-  OPENDATA_PASTE_COPY,
-  REMEMBER_DEVICE_COPY,
-} from './assistant-copy';
+import { Button, Disclosure, Icon, Notice } from '../ui';
 import type { AssistantSession, AssistantView } from './assistant-session';
 import { ConnectionModelPicker } from './ConnectionModelPicker';
 import { DataPlanCard } from './DataPlanCard';
 import { DescribeData } from './DescribeData';
 import { FindDataSteps } from './FindDataSteps';
-import { rememberAllowed } from './keys/vault';
+import { ImportOptions } from './ImportOptions';
+import { OpenDataKeyForm, OpenDataWait } from './keys/OpenDataKeyForm';
 import { ReplyText } from './ReplyText';
+import { pendingOperation, requestDisclosure } from './request-disclosure';
 import { SetupCard } from './SetupCard';
 import { SetupStep } from './SetupStep';
-
-/** Connects an OpenData key without exposing it in the request. */
-function OpenDataKeyForm({
-  view,
-  session,
-  onConnecting,
-  onConnected,
-}: {
-  view: AssistantView;
-  session: AssistantSession;
-  onConnecting(): void;
-  onConnected(): Promise<void>;
-}) {
-  const [key, setKey] = useState('');
-  const [remember, setRemember] = useState(true);
-  const [connecting, setConnecting] = useState(false);
-  // The session validates submissions; an earlier refusal must allow a corrected key.
-  return (
-    <form
-      noValidate
-      className="flex flex-col gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!key.trim() || connecting || view.readOnly) return;
-        setConnecting(true);
-        onConnecting();
-        void session
-          .connectOpenData(key.trim(), remember && rememberAllowed(location.hostname))
-          .then(() => {
-            if (session.view().findData?.needs !== 'opendata') setKey('');
-            return onConnected();
-          })
-          .finally(() => setConnecting(false));
-      }}
-    >
-      <p className="type-body">{OPENDATA_PASTE_COPY}</p>
-      <Field
-        label={OPENDATA_KEY_COPY}
-        layout="stack"
-        error={view.findData?.error}
-        help={
-          <Button
-            variant="text"
-            href="https://tryopendata.ai/settings/api-keys?name=OpenStudio"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {OPENDATA_GET_KEY_COPY}
-          </Button>
-        }
-      >
-        <TextField
-          label={OPENDATA_KEY_COPY}
-          type="password"
-          value={key}
-          onChange={setKey}
-          isMono
-          isDisabled={connecting || view.readOnly}
-        />
-      </Field>
-      {rememberAllowed(location.hostname) && (
-        <Checkbox
-          label={REMEMBER_DEVICE_COPY}
-          value={remember}
-          onChange={setRemember}
-          isDisabled={connecting || view.readOnly}
-          description="Off, the key is gone when this tab closes. On, it stays in this browser, encrypted, until you forget it."
-        />
-      )}
-      <div>
-        <Button
-          variant="secondary"
-          type="submit"
-          isDisabled={!key.trim() || connecting || view.readOnly}
-        >
-          {connecting ? 'Connecting' : 'Use this key'}
-        </Button>
-      </div>
-    </form>
-  );
-}
 
 /** Guides setup and renders progress, model prose and the proposed public-data plan. */
 export function FindDataPanel({
@@ -115,6 +34,7 @@ export function FindDataPanel({
   onDisconnect,
   onModelChosen,
   onRequest,
+  focusReview,
 }: {
   openData: ReturnType<typeof useConnectOpenData>;
   view: AssistantView;
@@ -127,8 +47,14 @@ export function FindDataPanel({
   onDisconnect(): void;
   onModelChosen(): void;
   onRequest(text?: string): void;
+  focusReview: boolean;
 }) {
-  const [importing, setImporting] = useState(false);
+  const { chartId, state } = useEditor();
+  const { pendingOwner } = useChartStore();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusReview) heading.current?.focus();
+  }, [focusReview]);
   const [pasting, setPasting] = useState(false);
   const stepsRef = useRef<HTMLElement>(null);
   const focusAfterConnect = useRef(false);
@@ -164,18 +90,35 @@ export function FindDataPanel({
   const setup = Boolean(data.needs && data.needs !== 'send') || changing;
   const stepOneReadOnly =
     !ready && (!done || data.needs === 'opendata') && !openData.finishing && view.readOnly;
-  const keyFormVisible = pasting && !view.readOnly && !openData.finishing && !openData.waiting;
+  const keyFormVisible =
+    data.needs === 'opendata' &&
+    pasting &&
+    !view.readOnly &&
+    !openData.finishing &&
+    !openData.waiting;
   return (
     <div className="min-h-0 flex-1 overflow-auto border-b border-line">
-      {data.request.revision && (
+      {(data.request.revision || data.running || data.proposal || data.visibility) && (
         <div className="flex flex-col items-start gap-2 border-b border-line p-3">
-          <Button variant="text" onPress={session.cancelDataRevision}>
-            Back to chat
-          </Button>
-          <p className="type-body-strong text-ink">{data.request.question}</p>
-          <p className="type-caption text-muted">
-            Review the new rows before replacing your chart’s data. You can undo the replacement.
-          </p>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="text" onPress={session.hideReview}>
+              Back to chat
+            </Button>
+            {data.proposal && (
+              <Button variant="text" onPress={session.cancelDataRevision}>
+                Discard
+              </Button>
+            )}
+          </div>
+          {data.request.revision && (
+            <>
+              <p className="type-body-strong text-ink">{data.request.question}</p>
+              <p className="type-caption text-muted">
+                Review the new rows before replacing your chart’s data. You can undo the
+                replacement.
+              </p>
+            </>
+          )}
         </div>
       )}
       {ready ? (
@@ -219,15 +162,13 @@ export function FindDataPanel({
                         A free OpenData account finds and queries public datasets.
                       </p>
                       {openData.waiting ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="type-body text-ink-2">Waiting for OpenData</p>
-                          <Button onPress={openData.cancel}>Cancel</Button>
-                        </div>
+                        <OpenDataWait connect={openData} onPaste={() => setPasting(true)} />
                       ) : (
                         <div>
                           <Button
                             variant={modelSetup ? 'secondary' : 'primary'}
                             onPress={() => {
+                              setPasting(false);
                               focusAfterConnect.current = true;
                               void openData.start();
                             }}
@@ -243,15 +184,15 @@ export function FindDataPanel({
                         <Disclosure
                           label="Paste a key instead"
                           isExpanded={pasting}
-                          onExpandedChange={setPasting}
+                          onExpandedChange={(expanded) => {
+                            if (expanded) focusAfterConnect.current = true;
+                            setPasting(expanded);
+                          }}
                         >
                           <OpenDataKeyForm
-                            view={view}
-                            session={session}
-                            onConnected={openData.refresh}
-                            onConnecting={() => {
-                              focusAfterConnect.current = true;
-                            }}
+                            connect={openData}
+                            defaultRemember
+                            error={keyFormVisible ? (openData.error ?? data.error) : undefined}
                           />
                         </Disclosure>
                       )}
@@ -262,8 +203,12 @@ export function FindDataPanel({
                   )}
                 </>
               )}
-              {openData.notice && <p className="type-caption text-muted">{openData.notice}</p>}
-              {openData.error && <Notice tone="danger" title={openData.error} />}
+              {openData.notice && (
+                <p aria-live="polite" className="type-caption text-muted">
+                  {openData.notice}
+                </p>
+              )}
+              {openData.error && !keyFormVisible && <Notice tone="danger" title={openData.error} />}
             </SetupStep>
             <SetupStep
               number={2}
@@ -313,7 +258,9 @@ export function FindDataPanel({
         <p className="type-caption p-3 text-muted">This chart is read-only in this tab.</p>
       )}
       {ready && openData.notice && (
-        <p className="type-caption px-3 text-muted">{openData.notice}</p>
+        <p aria-live="polite" className="type-caption px-3 text-muted">
+          {openData.notice}
+        </p>
       )}
       {ready && openData.error && (
         <div className="px-3">
@@ -329,7 +276,7 @@ export function FindDataPanel({
       {ready && (data.needs === 'send' || noPlan) && (
         <DescribeData
           summary={data.request.summary}
-          provider={provider}
+          privacy={requestDisclosure({ operation: pendingOperation(view), view }).summary}
           disabled={view.readOnly}
           onRequest={onRequest}
         />
@@ -339,22 +286,35 @@ export function FindDataPanel({
           <Button isDisabled={view.readOnly || setup} onPress={() => onRequest()}>
             Ask differently
           </Button>
-          <Button
-            variant="text"
-            isDisabled={view.readOnly}
-            href={formatAppRoute({ name: 'new', view: 'find', q: data.request.question })}
-          >
-            Find other data
-          </Button>
+          {isPendingData(state.history.present) ? (
+            <Button
+              variant="text"
+              isDisabled={view.readOnly}
+              onPress={() => {
+                location.hash = formatAppRoute({ name: 'new', view: 'find', chartId });
+                stageOpeningSearch(chartId, data.request, pendingOwner);
+              }}
+            >
+              Find other data
+            </Button>
+          ) : (
+            <Button
+              variant="text"
+              isDisabled={view.readOnly}
+              href={formatAppRoute({ name: 'new', view: 'find', q: data.request.question })}
+            >
+              Find other data
+            </Button>
+          )}
         </div>
       )}
-      {data.error && data.needs !== 'opendata' && (
+      {data.error && !(view.readOnly && data.review) && data.needs !== 'opendata' && (
         <div className="px-3">
           <Notice
             tone="danger"
             title={data.error}
             actions={
-              !data.needs ? (
+              !data.needs && data.review?.status !== 'stale' ? (
                 <Button isDisabled={view.readOnly || data.running} onPress={session.retryFindData}>
                   Retry
                 </Button>
@@ -365,17 +325,26 @@ export function FindDataPanel({
           </Notice>
         </div>
       )}
-      {data.proposal && (
+      {data.proposal && data.review && (
         <DataPlanCard
+          heading={heading}
           proposed={data.proposal}
           outline={outline}
-          busy={importing || data.running || view.readOnly || setup}
-          primary={!setup}
-          onUse={() => {
-            setImporting(true);
-            void session.useProposal().finally(() => setImporting(false));
-          }}
-        />
+          review={data.review}
+          busy={data.running || !!data.checking}
+        >
+          <ImportOptions
+            review={data.review}
+            request={data.request}
+            previous={data.previous}
+            rows={data.proposal.result.rows.length}
+            session={session}
+            busy={view.running || data.running || view.readOnly || setup || !!data.checking}
+            draft={data.draft}
+            primary={!setup && !data.draft?.trim()}
+            onEdit={(text) => onRequest(text ?? (data.draft || undefined))}
+          />
+        </DataPlanCard>
       )}
     </div>
   );

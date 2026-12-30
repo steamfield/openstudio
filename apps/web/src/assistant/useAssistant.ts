@@ -48,6 +48,7 @@ export function useAssistant(isOpen = true): { view: AssistantView; session: Ass
           }
         : {}),
       commands,
+      rowDefaults: store.rowDefaults,
       imageRender() {
         const { themeFonts } = latestEditor.current;
         const project = commands.getState().history.present;
@@ -73,6 +74,11 @@ export function useAssistant(isOpen = true): { view: AssistantView; session: Ass
     setStarting(false);
   }, [session]);
 
+  useEffect(
+    () => store.rowDefaults?.subscribe(session.defaultsChanged),
+    [store.rowDefaults, session],
+  );
+
   const wasOpen = useRef(isOpen);
   useLayoutEffect(() => {
     const reopened = isOpen && !wasOpen.current;
@@ -84,16 +90,33 @@ export function useAssistant(isOpen = true): { view: AssistantView; session: Ass
   useLayoutEffect(() => () => session.dispose(), [session]);
 
   const { history, access, assistant } = editor.state;
+  const previousProject = useRef(history.present);
   useEffect(() => {
     void history;
     void access;
     void editor.state.findDataRequest;
-    session.editorChanged();
+    void editor.state.signedOut;
+    void editor.state.unsavedSince;
+    // Following Undo can save a new record. Adopt any incoming record before that write.
     if (assistant !== lastSavedRecord.current) {
       lastSavedRecord.current = assistant;
-      session.replaceRecord(assistant);
+      const beforeImport =
+        assistant === null && history.past.at(-1)?.project === previousProject.current
+          ? previousProject.current
+          : undefined;
+      session.replaceRecord(assistant, beforeImport);
     }
-  }, [session, history, access, assistant, editor.state.findDataRequest]);
+    session.editorChanged();
+    previousProject.current = history.present;
+  }, [
+    session,
+    history,
+    access,
+    assistant,
+    editor.state.findDataRequest,
+    editor.state.signedOut,
+    editor.state.unsavedSince,
+  ]);
 
   const view = useSyncExternalStore(session.subscribe, session.view);
   return { view: starting ? { ...view, restoring: true } : view, session };

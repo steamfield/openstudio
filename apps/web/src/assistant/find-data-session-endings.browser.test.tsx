@@ -22,6 +22,7 @@ import {
 } from '../test/find-data';
 import { MODEL_BASE, modelText, stubFindDataModel } from '../test/network/models';
 import { signupRequiredResponse, stubOpenData, untilAborted } from '../test/opendata';
+import { pasteSessionKey } from '../test/opendata-connect';
 import { findDataEndingCopy } from './assistant-copy';
 import { planReady, queryNetwork } from './find-data-session.test-support';
 import { getOpenDataKey } from './keys/vault';
@@ -331,7 +332,7 @@ it('shows expiry even if the browser refuses to delete the rejected key, then re
   studio.read().session.reviseProposal('Only use 2025');
   expect(studio.read().view.findData?.running).toBe(false);
   rejected = false;
-  await studio.read().session.connectOpenData(OD_KEY, false);
+  await pasteSessionKey(studio.read().session);
   await sendSessionFindData(studio);
   await planReady(studio);
   expect(studio.read().view.findData?.steps).toEqual([PREVIEW_STEP, PROPOSAL_STEP]);
@@ -340,3 +341,32 @@ it('shows expiry even if the browser refuses to delete the rejected key, then re
     { role: 'user', content: expect.stringContaining(QUESTION) },
   ]);
 });
+
+it.each(['resend', 'Retry'])(
+  'keeps one failed follow-up on %s with its original review history',
+  async (action) => {
+    await findDataKeys();
+    const model = stubFindDataModel([
+      ...proposalAnswers(),
+      () => Response.json({ error: { message: 'Invalid request' } }, { status: 400 }),
+      () => modelText('Updated.'),
+    ]);
+    queryNetwork();
+    const studio = await renderFindDataSession();
+    await sendSessionFindData(studio);
+    await planReady(studio);
+    const { session } = studio.read();
+    const followUp = 'Only use 2025';
+    session.reviseProposal(followUp);
+    await expect.poll(() => session.view().findData?.error).toBeDefined();
+    await expect.poll(() => session.view().running).toBe(false);
+    const failed = model.bodies.at(-1);
+    expect(failed?.messages.at(-1)).toEqual({ role: 'user', content: followUp });
+    if (action === 'Retry') session.retryFindData();
+    else session.reviseProposal(followUp);
+    await expect.poll(() => session.view().findData?.reply).toBe('Updated.');
+    await expect.poll(() => session.view().running).toBe(false);
+    expect(model.bodies.slice(3)).toEqual([failed, failed]);
+    expect(session.view().findData?.request.brief).toEqual([QUESTION, followUp]);
+  },
+);

@@ -98,6 +98,22 @@ The `mount`, `embed`, `core` and `geography` projects have no network wired. Wir
 
 Bun does not intercept requests through MSW. In `apps/api/tests`, declare each method, URL and response with `upstream` from `helpers/upstream.ts`. Inject its `fetch` for an exact absolute URL or call `listen()` for a real loopback server with path and query routes. Read the sent requests with `await network.sent()`. Call `wireUpstreams()` from `helpers/upstream.test-support.ts` in each consuming test file so an unexpected request fails the test even if the client catches it. Bun scopes the hook to that file and caches imported modules.
 
+## Assistant provider checks
+
+The [browser journeys](test-map.md#assistant-journeys) control the model's replies. To evaluate what a provider chooses, use the [tray cases](../packages/assistant/eval/cases/) with the existing evaluation command. Set `OPENSTUDIO_EVAL_KEY` and choose a provider and model first. Running this sends the fixture rows and can cost money.
+
+```sh
+bun run eval:assistant --provider "$PROVIDER" --model "$MODEL" --shape named \
+  --cases "$PWD/packages/assistant/eval/cases/*.json"
+```
+
+The CLI checks the resulting project. A passing read-only case means the chart stayed unchanged. Replay the prompts in the editor to judge the wording and tool choice.
+
+- In the income copy, the author hasn't verified the source. Look for a pointer to **Show query**. The model shouldn't claim that the dataset has no year. With the accepted source, check that the model uses 2024 without asking for new rows.
+- For the five states in 2024, a trend needs more years for the same states. A heading edit should change only the selected heading.
+- For regional sales, check that the assistant uses **Compare values** and gives East the largest percentage gain (+50%). East and North tie for the largest absolute gain (+20). West rose by 12 from zero, so its percentage change is undefined. Check every extra claim in the reply.
+- Ask for South in orange. Check the other bars in both themes and read any proposed alternative before applying it. Check that the reply uses editor labels.
+
 ## Playwright keep list
 
 Wall-clock timings (the median list time in `apps/web/src/store/capacity.test.ts`, the frame rate in `e2e/data-grid.spec.ts`) depend on the runner, so they report and do not gate, as bundle size does. The report opens a 20,000-row grid (`DATA_GRID_ROWS`); the gate opens 5,000. Tests keep the functional assertions beside them.

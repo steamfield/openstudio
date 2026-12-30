@@ -34,6 +34,12 @@ export type TranscriptEntry =
       detail?: string;
       /** Whether sending the same request again may succeed. */
       retryable?: boolean;
+      /** What the request needs from the author before it can be finished. */
+      needs?: 'rows';
+      /** Marks an answer calculated in the browser and never sent. Its values are not saved. */
+      comparison?: 'local';
+      /** Last known reversal of this reply's edits. History actions stay in the editor. */
+      reversal?: 'undone' | 'redone' | 'partial';
     }
   | { role: 'divider'; id: string; text: string };
 
@@ -86,8 +92,17 @@ export function startReply(transcript: Transcript, id: string): Transcript {
  * An unknown ID leaves the entries unchanged.
  * @throws {Error} Never.
  */
-export function appendReplyText(transcript: Transcript, id: string, delta: string): Transcript {
-  return updateReply(transcript, id, (reply) => ({ ...reply, text: reply.text + delta }));
+export function appendReplyText(
+  transcript: Transcript,
+  id: string,
+  delta: string,
+  newParagraph = false,
+): Transcript {
+  if (!delta) return transcript;
+  return updateReply(transcript, id, (reply) => ({
+    ...reply,
+    text: reply.text + (newParagraph && reply.text.trim() ? '\n\n' : '') + delta,
+  }));
 }
 
 /**
@@ -109,11 +124,12 @@ export function addReplyChange(
 export interface EndingDetail {
   detail?: string;
   retryable?: boolean;
+  needs?: 'rows';
 }
 
 /**
  * Returns a new transcript with the assistant reply matching `id` marked finished.
- * Omitting `error` clears any earlier error, detail and retry flag on that reply.
+ * Omitting `error` clears any earlier error, detail, retry flag and need on that reply.
  * @throws {Error} Never.
  */
 export function endReply(
@@ -121,17 +137,18 @@ export function endReply(
   id: string,
   status: ReplyEndingKind,
   error?: string,
-  { detail, retryable }: EndingDetail = {},
+  { detail, retryable, needs }: EndingDetail = {},
 ): Transcript {
   return updateReply(
     transcript,
     id,
-    ({ error: _error, detail: _detail, retryable: _retryable, ...reply }) => ({
+    ({ error: _error, detail: _detail, retryable: _retryable, needs: _needs, ...reply }) => ({
       ...reply,
       status,
       ...(error === undefined ? {} : { error }),
       ...(error === undefined || detail === undefined ? {} : { detail }),
       ...(error === undefined || !retryable ? {} : { retryable: true }),
+      ...(error === undefined || needs === undefined ? {} : { needs }),
     }),
   );
 }

@@ -92,6 +92,11 @@ export function closeGroup(history: NamedHistory, group?: string): NamedHistory 
   return { past: history.past, present: history.present, future: history.future };
 }
 
+/** Opens `group` again on the newest step, so its next edit extends that step. @throws Never. */
+export function reopenGroup(history: NamedHistory, group: string): NamedHistory {
+  return history.past.length ? { ...history, group } : history;
+}
+
 /** The label of the change Undo reverts, or null when there is nothing to undo. @throws Never. */
 export function undoLabel(history: NamedHistory): string | null {
   return history.past.at(-1)?.label ?? null;

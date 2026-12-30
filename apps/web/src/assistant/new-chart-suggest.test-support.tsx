@@ -79,6 +79,6 @@ export async function suggest(studio: Studio) {
   await studio.getByRole('textbox', { name: HEADING, exact: true }).fill(REQUEST);
   await studio
     .getByRole('region', { name: 'Assistant request', exact: true })
-    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .getByRole('button', { name: 'Suggest from this request', exact: true })
     .click();
 }

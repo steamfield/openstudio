@@ -1,3 +1,5 @@
+/** Checks the public Refine schemas against their operation parsers. */
+import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, it } from 'vitest';
 import { describeToolAgreement } from '../../../test/tool-agreement';
 import { REFINE_GROUP } from './index';
@@ -61,4 +63,22 @@ describe('refine tool specs', () => {
   });
 
   describeToolAgreement('refine group agreement', REFINE_GROUP);
+});
+
+it('the shared assistant and MCP color schema accepts reset only with preservation', () => {
+  const schema = REFINE_GROUP['colors.setSeriesColor']?.input;
+  if (!schema) throw new Error('Missing color schema.');
+  const validate = new Ajv2020({ strict: true }).compile(schema);
+  const input = { ref: 'series:South', color: null };
+  expect([
+    validate(input),
+    validate({ ...input, preserveOthers: false }),
+    validate({ ...input, preserveOthers: true }),
+  ]).toEqual([false, false, true]);
+});
+
+it('keeps lengths anchored at zero unless the author asks for another baseline', () => {
+  expect(REFINE_GROUP['axis.setZeroBaseline']?.description).toBe(
+    'Use the string "auto" for the chart default, "true" to include zero or "false" to fit observations. For bars, columns and areas, keep "auto" or "true" so lengths start at zero. Use "false" for these marks only if the author explicitly requests a nonzero baseline. Lines and points may fit observations.',
+  );
 });

@@ -24,6 +24,7 @@ import {
 } from '../test/find-data';
 import { MODEL_BASE, modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
+import { pasteSessionKey } from '../test/opendata-connect';
 import { renderStudio } from '../test/studio';
 import { buildTurnMessage } from './assistant-preview';
 import { planReady, queryNetwork } from './find-data-session.test-support';
@@ -139,7 +140,7 @@ it('requests OpenData before the model and waits for Send with the original ques
       needs: 'opendata',
     });
   expect(model.bodies).toEqual([]);
-  await studio.read().session.connectOpenData(OD_KEY, false);
+  await pasteSessionKey(studio.read().session);
   await expect
     .poll(() => studio.read().session.view().findData)
     .toEqual({
@@ -210,6 +211,23 @@ it('reports ordered tool steps with SQL attached only to query steps and a full 
       PROPOSAL_STEP,
     ],
     running: false,
+    visibility: 'open',
+    checking: false,
+    review: {
+      status: 'current',
+      options: [
+        {
+          route: 'direct',
+          calls: [{ name: 'data.importOpenData', input: expect.any(Object) }],
+          signature: expect.any(String),
+          preview: expect.any(String),
+          keeps: ['Keeps the title'],
+          changes: [],
+          notices: [],
+          removes: false,
+        },
+      ],
+    },
     proposal: {
       ...expected,
       retrievedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
@@ -284,7 +302,9 @@ it('accepts already fetched rows once, records one undo step and waits before fr
     { role: 'user', content: buildTurnMessage(after.present, false, QUESTION).text },
   ]);
   expect(studio.read().session.view().candidates?.request).toBe(QUESTION);
-  expect(studio.read().session.view().transcript.entries).toEqual([]);
+  expect(studio.read().session.view().transcript.entries).toEqual([
+    { id: expect.any(String), role: 'divider', text: 'Data changed: 0 rows to 9 rows.' },
+  ]);
   studio.read().editor.undo();
   expect(studio.read().editor.commandDeps.getState().history.present).toEqual(studio.project);
   expect(studio.read().editor.commandDeps.getState().history.present.dataOrigin).toBeUndefined();

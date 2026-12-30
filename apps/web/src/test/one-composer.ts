@@ -114,8 +114,16 @@ export async function assertComposerFrame(studio: Studio) {
       .getByRole('button')
       .elements()
       .map((button) => button.getAttribute('aria-label')),
-  ).toEqual(['Model: test-model', 'What is sent: no rows', 'Suggest charts', 'Send']);
-  await expect.element(composer).toHaveTextContent('Compare revenue across companiestest-model');
+  ).toEqual([
+    'Discard draft',
+    'Model: test-model',
+    'What is sent: no rows',
+    'Suggest from this request',
+    'Send',
+  ]);
+  await expect
+    .element(composer)
+    .toHaveTextContent('Compare revenue across companiestest-modelRows off');
   const field = getComputedStyle(request.element());
   expect([
     field.borderTopWidth,
@@ -137,7 +145,9 @@ export async function assertComposerFrame(studio: Studio) {
   );
   expect(box.outlineStyle).toBe('solid');
   await studio.userEvent.tab();
-  for (const label of ['What is sent', 'Suggest charts', 'Send']) {
+  await expect.element(studio.getByRole('tooltip')).toHaveTextContent('Discard draft');
+  await studio.userEvent.tab();
+  for (const label of ['What is sent', 'Suggest from this request', 'Send']) {
     await studio.userEvent.tab();
     await expect.element(studio.getByRole('tooltip')).toHaveTextContent(label);
   }

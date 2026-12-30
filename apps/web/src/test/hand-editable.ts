@@ -88,6 +88,9 @@ async function reply(operation: OperationName) {
   await expect.element(request).toBeEnabled();
   await request.fill('Make the change');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  // A new series color fixes the other series' colors in dark mode, so the author approves it.
+  if (operation === 'colors.setSeriesColor')
+    await studio.getByRole('button', { name: 'Apply', exact: true }).click();
   const change = studio
     .getByRole('list', { name: 'What changed', exact: true })
     .getByRole('button');

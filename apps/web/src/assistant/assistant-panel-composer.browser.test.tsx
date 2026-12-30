@@ -3,6 +3,7 @@
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import suggestions from '@openstudio/assistant/test/recordings/openai/session-suggest-title.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
+import { parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import {
@@ -12,10 +13,11 @@ import {
   seeSentPreview,
 } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
+import { openedChartId } from '../test/opened-chart-id';
 import { delta, held, panel, replay } from './assistant-panel.test-support';
 import { forgetKey } from './keys/vault';
 
-const STOPPED = 'StoppedChanges so far are one undo step.';
+const STOPPED = 'Stopped. Nothing changed.';
 
 afterEach(async () => {
   await forgetKey('custom');
@@ -101,7 +103,9 @@ it('deltas append in order without changing earlier turns, and Stop returns focu
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log)
-    .toHaveTextContent('Set a titleUpdated the title.Set the title to “Assistant title”Undo');
+    .toHaveTextContent(
+      'Set a titleUpdated the title.Set the title to “Assistant title”AppliedUndo',
+    );
   await studio.request.fill('Explain');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
@@ -111,32 +115,32 @@ it('deltas append in order without changing earlier turns, and Stop returns focu
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst.Writing a reply',
+      'Set a titleUpdated the title.Set the title to “Assistant title”AppliedExplainFirst.Writing a reply',
     );
   live.push(delta(' Second.'));
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst. Second.Writing a reply',
+      'Set a titleUpdated the title.Set the title to “Assistant title”AppliedExplainFirst. Second.Writing a reply',
     );
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect.element(studio.request).toHaveFocus();
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      `Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst. Second.${STOPPED}`,
+      `Set a titleUpdated the title.Set the title to “Assistant title”AppliedUndoExplainFirst. Second.${STOPPED}`,
     );
   await studio.request.fill('Again');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      `Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst. Second.${STOPPED}AgainThinking`,
+      `Set a titleUpdated the title.Set the title to “Assistant title”AppliedExplainFirst. Second.${STOPPED}AgainThinking`,
     );
   next.end();
 });
 
-it('only the latest settled reply with changes offers Undo, and undo restores its whole step', async () => {
+it('only the reply whose step is current offers Undo, and undoing it hands Undo to the reply before', async () => {
   const second = title.exchanges.map(
     (exchange) => () =>
       sseResponse(
@@ -165,21 +169,23 @@ it('only the latest settled reply with changes offers Undo, and undo restores it
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'FirstUpdated the title.Set the title to “Assistant title”SecondUpdated again.Set the title to “Second title”Undo',
+      'FirstUpdated the title.Set the title to “Assistant title”SupersededSecondUpdated again.Set the title to “Second title”AppliedUndo',
     );
   await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect
     .element(studio.getByRole('button', { name: 'Assistant title, document menu', exact: true }))
     .toBeVisible();
   await expect
-    .element(studio.log.getByRole('button', { name: 'Undo', exact: true }))
-    .not.toBeInTheDocument();
+    .element(studio.log)
+    .toHaveTextContent(
+      'FirstUpdated the title.Set the title to “Assistant title”AppliedUndoSecondUpdated again.Set the title to “Second title”UndoneRedo',
+    );
   await studio.request.fill('No edits');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'FirstUpdated the title.Set the title to “Assistant title”SecondUpdated again.Set the title to “Second title”No editsNo changes.',
+      'FirstUpdated the title.Set the title to “Assistant title”AppliedUndoSecondUpdated again.Set the title to “Second title”UndoneRedoNo editsNo changes.',
     );
 });
 
@@ -226,7 +232,7 @@ it('shows title options, applies Use this, previews the exact next body and forg
   await expect
     .element(studio.getByRole('dialog', { name: 'What is sent', exact: true }))
     .toHaveTextContent(
-      'What is sentThis is the next chart request from your browser to the provider you connect.Your wordsThe request you are writingThe chartIts settings: type, title, colors, axes, labels and notesColumnsyear, date, 2019-01-01 to 2024-01-01; revenue, number, 71 to 638; company, text, 5 valuesRowsAll 30 rows.ToolsEvery edit it can make, described so the model can call itConnect a provider to see the request body.Close',
+      'What is sentSend routes your chart request directly to the provider you connect.Your wordsThe request you are writingThe chartIts settings: type, title, colors, axes, labels and notesColumnsyear, date, 2019-01-01 to 2024-01-01; revenue, number, 71 to 638; company, text, 5 category valuesRowsCurrent chart rows: off.ToolsAvailable edits and calculations. Results may follow during the reply.Connect a provider to see the request body.Close',
     );
 });
 
@@ -331,4 +337,46 @@ it('renders duplicate text suggestions as separate usable rows without React key
     .element(studio.getByRole('button', { name: 'Revenue by company, document menu', exact: true }))
     .toBeVisible();
   expect(errors.mock.calls).toEqual([]);
+});
+
+it('Stop drops suggestions and restores the unfinished request and retry after reopening', async () => {
+  const live = held();
+  const studio = await panel(
+    [replay(suggestions.exchanges[0]), live.response, ...suggestions.exchanges.map(replay)],
+    undefined,
+    true,
+  );
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  const prompt = 'Suggest a title';
+  await studio.request.fill(prompt);
+  await button('Send').click();
+  live.push(delta('Here are'));
+  await expect.element(studio.log.getByText('Here are', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('Revenue by company', { exact: true })).toBeVisible();
+  await button('Stop').click();
+  await expect.element(studio.log).toHaveTextContent(`${prompt}Here are${STOPPED}`);
+  expect(button('Use this').elements()).toEqual([]);
+  await expect.element(button('Try again')).toBeVisible();
+  await expect.element(button('Edit request')).toBeVisible();
+  const id = openedChartId();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const { store } = await openStore();
+  await expect
+    .poll(async () => (await store.getAssistant(id))?.transcript.entries.at(-1))
+    .toMatchObject({ role: 'assistant', status: 'stopped', text: 'Here are', changes: [] });
+  const record = await store.getAssistant(id);
+  expect(parseAssistantRecord(record)).toEqual(record);
+  await studio.getByRole('link', { name: 'Amazon pulls away from its peers', exact: true }).click();
+  await button('Assistant').click();
+  await expect.element(studio.log).toHaveTextContent(`${prompt}Here are${STOPPED}`);
+  await expect.element(button('Undo and try again')).not.toBeInTheDocument();
+  await studio
+    .getByRole('region', { name: 'Unfinished request' })
+    .getByRole('button', { name: 'Edit request' })
+    .click();
+  await expect.element(studio.request).toHaveValue(prompt);
+  await button('Try again').click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(`${prompt}Here are${STOPPED}${prompt}Here are two options.`);
 });

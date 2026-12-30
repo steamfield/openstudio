@@ -12,17 +12,18 @@ export function AssistantAction({
 }: {
   name: string;
   tooltip?: string;
-  icon: 'send' | 'suggest' | 'rows' | 'provider' | 'stop';
+  icon: 'send' | 'suggest' | 'rows' | 'provider' | 'stop' | 'discard';
   disabled?: boolean;
   primary?: boolean;
   onPress?: () => void;
 }) {
-  const icons: Record<'send' | 'suggest' | 'rows' | 'provider' | 'stop', IconName> = {
+  const icons: Record<'send' | 'suggest' | 'rows' | 'provider' | 'stop' | 'discard', IconName> = {
     send: 'paper-plane-tilt',
     suggest: 'chart-bar',
     rows: 'rows',
     provider: 'sliders-horizontal',
     stop: 'stop',
+    discard: 'close',
   };
   return (
     <Tooltip content={tooltip}>

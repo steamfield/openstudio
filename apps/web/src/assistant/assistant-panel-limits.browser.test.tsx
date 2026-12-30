@@ -51,7 +51,7 @@ const SETUP_LABELS = [
 const LENGTH_FRAME =
   'data: {"choices":[{"index":0,"delta":{},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n';
 
-const TOKEN_LIMIT_COPY = 'Stopped at the answer length limitChanges so far are one undo step.';
+const TOKEN_LIMIT_COPY = 'Stopped at the answer length limitNothing was changed.';
 
 /** A reply that makes two edits, then is cut off by the provider's own length limit. */
 async function limitedReply(after: (() => Response)[] = []) {
@@ -68,7 +68,9 @@ async function limitedReply(after: (() => Response)[] = []) {
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
   await expect
     .element(reply)
-    .toHaveTextContent(`${SETUP_LABELS.join('')}${TOKEN_LIMIT_COPY}UndoContinue`);
+    .toHaveTextContent(
+      `Changed 2 settings.${SETUP_LABELS.join('')}Stopped at the answer length limitPartially appliedUndoContinue`,
+    );
   await expect.element(reply.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
   await expect.element(reply.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
   await expect
@@ -146,7 +148,9 @@ it('Continue after a length-limited reply with edits sends the typed request and
   live.end();
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
   const second = replies.nth(1);
-  await expect.element(second).toHaveTextContent('Set the source to “Agency data”Undo');
+  await expect
+    .element(second)
+    .toHaveTextContent('Changed 1 setting.Set the source to “Agency data”AppliedUndo');
   await expect
     .element(second.getByRole('button', { name: 'Continue', exact: true }))
     .not.toBeInTheDocument();

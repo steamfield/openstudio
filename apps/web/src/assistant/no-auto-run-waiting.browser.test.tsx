@@ -60,7 +60,7 @@ it('ownership handback and invalid sends leave the pending question waiting', as
   expect(model.bodies).toEqual([]);
 });
 
-it('Use this data clears and focuses the composer without running suggestions until their button is pressed', async () => {
+it('Use this data keeps the question to edit without running suggestions until their button is pressed', async () => {
   await findDataKeys();
   const model = stubFindDataModel([...proposalAnswers(), () => modelText('Choose a chart.')]);
   network();
@@ -74,15 +74,15 @@ it('Use this data clears and focuses the composer without running suggestions un
   const composer = studio.getByRole('region', { name: 'Assistant request', exact: true });
   await expect
     .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveValue('');
-  await expect
-    .element(composer.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveFocus();
+    .toHaveValue(QUESTION);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect
+    .element(panel.getByRole('heading', { name: 'Data replaced', exact: true }))
+    .toHaveFocus();
   await expect
     .element(panel.getByRole('group', { name: 'Suggested charts', exact: true }))
     .not.toBeInTheDocument();
-  await expect.element(composer.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  await expect.element(composer.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
   expect(model.bodies).toEqual(sent);
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected chart');
@@ -101,9 +101,10 @@ it('Use this data clears and focuses the composer without running suggestions un
   await expect
     .element(composer.getByRole('button', { name: 'What is sent: no rows', exact: true }))
     .toBeVisible();
+  await panel.getByRole('button', { name: 'Clear', exact: true }).click();
   await panel
     .getByRole('region', { name: 'Next step', exact: true })
-    .getByRole('button', { name: 'Suggest charts', exact: true })
+    .getByRole('button', { name: 'Explore chart ideas', exact: true })
     .click();
   await expect
     .poll(() => model.bodies.map(({ messages }) => messages))
@@ -195,7 +196,14 @@ it('reconnect keeps the usable plan and unsent draft in the same data conversati
   await panel.getByRole('textbox', { name: 'Base URL', exact: true }).fill(MODEL_BASE);
   await panel.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
   await panel.getByRole('button', { name: 'Connect', exact: true }).click();
-  await expect.element(use).toBeEnabled();
+  await expect
+    .element(
+      panel.getByText('You have unsent changes. Send them or use the reviewed request.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(use).toBeDisabled();
   await expect.element(panel.getByRole('region', { name: 'Data plan', exact: true })).toBeVisible();
   await expect.element(request).toHaveValue('Keep the comparison across states');
   expect(model.bodies).toEqual(sent);
@@ -229,7 +237,7 @@ it('an unchosen model describes blocked actions to assistive technology but not 
   const request = composer.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(request).toHaveValue('');
   await expect.element(request).toHaveAccessibleDescription('Choose a model to send');
-  for (const name of ['Send', 'Suggest charts']) {
+  for (const name of ['Send', 'Suggest from this request']) {
     await expect
       .element(composer.getByRole('button', { name, exact: true }))
       .toHaveAccessibleDescription('Choose a model to send');
@@ -244,7 +252,7 @@ it('an unchosen model describes blocked actions to assistive technology but not 
     .element(composer.getByRole('button', { name: 'Send', exact: true }))
     .toHaveAccessibleDescription('');
   await expect
-    .element(composer.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .element(composer.getByRole('button', { name: 'Suggest from this request', exact: true }))
     .not.toBeInTheDocument();
   expect(model.bodies).toEqual([]);
 });

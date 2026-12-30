@@ -33,7 +33,7 @@ export function accountsGuard(deps: AccountsDeps): MiddlewareHandler<AppEnv> {
       return next();
     }
     if (path === '/setup') return c.redirect('/sign-in', 303);
-    if (publicPage(path, c.req.method, Boolean(deps.site.editorPath))) return next();
+    if (publicPage(c, Boolean(deps.site.editorPath))) return next();
     if (mcpPath(path)) return agentRequest(deps, c, next);
     return browserRequest(deps, c, next);
   };
@@ -88,12 +88,17 @@ function agentRequest(deps: AccountsDeps, c: Context<AppEnv>, next: () => Promis
 }
 
 /** Identifies account pages that do not require a browser session; before setup none are. */
-function publicPage(path: string, method: string, demo: boolean): boolean {
+function publicPage(c: Context<AppEnv>, demo: boolean): boolean {
+  const { path, method } = c.req;
   if (demo && (path === '/request-access' || /^\/request\/[^/]+$/.test(path))) return true;
   return (
     path === '/sign-in' ||
     path === '/sign-in/oidc' ||
     path === CALLBACK_PATH ||
+    (method === 'GET' &&
+      (path === '/opendata-callback.html' || path === '/openrouter-callback.html') &&
+      // Hono decodes percent escapes in req.path.
+      new URL(c.req.url).pathname === path) ||
     path.startsWith('/invite/') ||
     path.startsWith('/reset/') ||
     (method === 'GET' && path.startsWith('/_pages/fonts/'))

@@ -50,11 +50,40 @@ export type ChartMetaSchemaMatches = Assert<
     : false
 >;
 
+const SharingScope = z.object({
+  version: z.literal(1),
+  owner: z.string(),
+  chart: z.string(),
+  destination: z.string(),
+  source: z.string(),
+  via: z.enum(['chart', 'public']),
+});
+
 /** Private assistant state, or null when a chart has none. */
 export const AssistantRecordSchema = z
   .object({
     sendRows: z.boolean(),
+    rowChoice: z.enum(['on', 'off']).optional(),
+    rowScope: SharingScope.optional(),
+    imageScope: SharingScope.optional(),
     sendImages: z.boolean().optional(),
+    acceptedPublicSource: z
+      .object({ datasets: z.array(z.string()), retrievedAt: z.string(), fingerprint: z.string() })
+      .optional(),
+    requestMode: z
+      .object({
+        replyId: z.string().min(1),
+        kind: z.enum(['continuation', 'sizeReview', 'edit']),
+      })
+      .optional(),
+    continuation: z
+      .object({
+        brief: z.array(z.string()),
+        source: z.string(),
+        rows: z.number().int().nonnegative(),
+        columns: z.number().int().nonnegative(),
+      })
+      .optional(),
     transcript: z.object({
       entries: z.array(
         z.discriminatedUnion('role', [
@@ -89,6 +118,9 @@ export const AssistantRecordSchema = z
             error: z.string().optional(),
             detail: z.string().optional(),
             retryable: z.boolean().optional(),
+            needs: z.literal('rows').optional(),
+            comparison: z.literal('local').optional(),
+            reversal: z.enum(['undone', 'redone', 'partial']).optional(),
           }),
         ]),
       ),

@@ -11,7 +11,7 @@ import type { StoreLocation } from '@openstudio/library/location';
 import type { StoreToken } from '@openstudio/library/served-request';
 import {
   claimPendingSearches,
-  forgetPendingSearches,
+  forgetTabRequests,
   keepPendingRequest,
   LOCAL_OWNER,
   type PendingOwner,
@@ -22,6 +22,8 @@ import { isFindDataRequest } from './request';
 export interface SessionOwner extends PendingOwner {
   /** Whether the library still uses the session this owner was worked out for. */
   current(): boolean;
+  /** A verified refresh can keep the live conversation even when tab storage is out of date. */
+  access(): 'current' | 'changed' | 'unverified';
 }
 
 /**
@@ -73,23 +75,23 @@ export async function openSessionOwner(library: {
     });
   }
   if (!owner) {
-    forgetPendingSearches();
+    forgetTabRequests();
     return null;
   }
   claimPendingSearches(owner);
   const credential = library.token;
-  return {
-    ...owner,
-    current() {
-      if (!credential) return true;
-      try {
-        return credential.currentToken() === token;
-      } catch (cause) {
-        if (cause instanceof StoreFolderChangedError) return false;
-        throw cause;
-      }
-    },
-  };
+  function access(original = false): ReturnType<SessionOwner['access']> {
+    if (!credential) return 'current';
+    try {
+      const same = credential.currentToken() === token;
+      if (original && !same) return 'unverified';
+      return (credential.refreshVerified ?? same) ? 'current' : 'unverified';
+    } catch (cause) {
+      if (cause instanceof StoreFolderChangedError) return 'changed';
+      throw cause;
+    }
+  }
+  return { ...owner, current: () => access(true) === 'current', access };
 }
 
 /**

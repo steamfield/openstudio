@@ -2,6 +2,7 @@
 import type { StudioProject } from '@openstudio/core/project';
 import { tableOf } from '@openstudio/core/spec-kind';
 import { useId, useMemo } from 'react';
+import type { FixedCohort } from '../opendata/request';
 import { Button } from '../ui';
 import {
   NEXT_STEP_CHOOSE_SENTENCE,
@@ -9,8 +10,13 @@ import {
   NEXT_STEP_HEADING,
   NEXT_STEP_SENTENCE,
 } from './assistant-copy';
+import { CohortChoice, useTrendChoices } from './CohortChoice';
 import { nextStepExamples } from './next-step-examples';
 
+/**
+ * Offers local requests even when the only remaining option is to ask for more years.
+ * @throws Error outside the editor.
+ */
 export function NextStep({
   suggesting,
   project,
@@ -28,12 +34,13 @@ export function NextStep({
   blocked?: string;
   running: boolean;
   onChoose(): void;
-  onRequest(text: string): void;
+  onRequest(text: string, cohort?: FixedCohort, trend?: true): void;
 }) {
   const blockedId = useId();
   const examples = useMemo(() => nextStepExamples(project, { rows }), [project, rows]);
+  const choices = useTrendChoices();
   const choosing = suggesting || Boolean(tableOf(project.spec));
-  if (!choosing && examples.length === 0) return null;
+  if (!choosing && !choices && examples.length === 0) return null;
   return (
     <section
       aria-label="Next step"
@@ -53,7 +60,7 @@ export function NextStep({
               aria-describedby={blocked ? blockedId : undefined}
               onPress={onSuggest}
             >
-              Suggest charts
+              Explore chart ideas
             </Button>
           )}
           <Button onPress={onChoose}>Choose a chart type</Button>
@@ -63,6 +70,13 @@ export function NextStep({
         <p id={blockedId} className="type-caption text-muted">
           {blocked}
         </p>
+      )}
+      {choices && (
+        <CohortChoice
+          choices={choices}
+          disabled={running}
+          onChoose={(text, cohort) => onRequest(text, cohort, true)}
+        />
       )}
       {examples.length > 0 && (
         <>

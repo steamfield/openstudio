@@ -57,6 +57,113 @@ it('keeps an image sharing switch that is on and saves one that is off as absent
   expect([off, 'sendImages' in off]).toEqual([assistant, false]);
 });
 
+it('keeps the accepted source and a reply that needs rows', async () => {
+  const { app, store } = testApp();
+  await store.put(chartFixture());
+  const record: AssistantRecord = {
+    sendRows: false,
+    rowChoice: 'on',
+    rowScope: {
+      version: 1,
+      owner: 'member',
+      chart: 'chart-1',
+      destination: 'openai',
+      source: 'snapshot',
+      via: 'public',
+    },
+    acceptedPublicSource: {
+      datasets: ['census/income'],
+      retrievedAt: '2026-12-01T00:00:00.000Z',
+      fingerprint: 'a'.repeat(64),
+    },
+    transcript: {
+      entries: [
+        {
+          role: 'assistant',
+          id: 'a',
+          text: '',
+          status: 'failed',
+          changes: [],
+          error: 'This needs individual chart rows. They are off.',
+          needs: 'rows',
+        },
+        {
+          role: 'assistant',
+          id: 'b',
+          text: 'Updated.',
+          status: 'stopped',
+          changes: [{ operation: 'text.set', label: 'Set the title to “Jobs”' }],
+          reversal: 'undone',
+        },
+      ],
+    },
+  };
+  expect(AssistantRecordSchema.parse(record)).toEqual(record);
+  expect((await app.request(path, put(record))).status).toBe(204);
+  expect(await (await app.request(path)).json()).toEqual(record);
+});
+
+it('keeps an unfinished request and the marker on a local comparison', async () => {
+  const { app, store } = testApp();
+  await store.put(chartFixture());
+  const record = {
+    sendRows: false,
+    requestMode: { replyId: 'a', kind: 'continuation' },
+    continuation: {
+      brief: ['Extend this to 48 months', 'Title it “Four years of rent”'],
+      source: 'b'.repeat(64),
+      rows: 48,
+      columns: 2,
+    },
+    transcript: {
+      entries: [
+        { role: 'assistant', id: 'a', text: '', status: 'done', changes: [], comparison: 'local' },
+      ],
+    },
+  };
+  expect((await app.request(path, put(record))).status).toBe(204);
+  expect(await (await app.request(path)).json()).toEqual(record);
+});
+
+it.each([
+  ['no messages', { brief: [] }],
+  ['a message that is not text', { brief: ['Add 2022', 1] }],
+  ['more than 20 messages', { brief: Array(21).fill('Again') }],
+  ['more than 20,000 characters', { brief: ['a'.repeat(20_001)] }],
+  ['a negative row count', { rows: -1 }],
+  ['no source', { source: undefined }],
+])('drops an unfinished request with %s and keeps the conversation', async (_, change) => {
+  const { app, store } = testApp();
+  await store.put(chartFixture());
+  const continuation = { brief: ['Add 2022'], source: 'b', rows: 48, columns: 2, ...change };
+  expect((await app.request(path, put({ ...assistant, continuation }))).status).toBe(204);
+  expect(await (await app.request(path)).json()).toEqual(assistant);
+});
+
+it.each([
+  ['an accepted source that is a list', { acceptedPublicSource: [] }],
+  [
+    'an accepted source with a dataset that is not text',
+    { acceptedPublicSource: { datasets: [1], retrievedAt: '', fingerprint: '' } },
+  ],
+  ['a request mode of no known kind', { requestMode: { replyId: 'a', kind: 'other' } }],
+])('drops %s and keeps the conversation', async (_, damaged) => {
+  const { app, store } = testApp();
+  await store.put(chartFixture());
+  expect((await app.request(path, put({ ...assistant, ...damaged }))).status).toBe(204);
+  expect(await (await app.request(path)).json()).toEqual(assistant);
+});
+
+it('keeps a failed reply without a row offer it cannot read', async () => {
+  const { app, store } = testApp();
+  await store.put(chartFixture());
+  const reply = { role: 'assistant', id: 'a', text: '', status: 'failed', changes: [] };
+  const record = (entry: object) => ({ sendRows: true, transcript: { entries: [entry] } });
+  const response = await app.request(path, put(record({ ...reply, needs: 'images' })));
+  expect(response.status).toBe(204);
+  expect(await (await app.request(path)).json()).toEqual(record(reply));
+});
+
 const malformedRecords: [unknown, string][] = [
   [[], 'The assistant "record" field must be an object.'],
   [{}, 'The assistant "sendRows" field must be true or false.'],

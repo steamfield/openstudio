@@ -10,7 +10,7 @@ export const hexColor: JsonSchema = {
 /** String reference to a named series or the blank category. */
 export const seriesRef: JsonSchema = {
   type: 'string',
-  pattern: '^series:',
+  pattern: '^series:[\\s\\S]*$',
   description: 'series:<name>; series: alone names the blank category',
 };
 
@@ -48,16 +48,26 @@ export const colorsToolSpecs: ToolSpecs = {
   },
   'colors.setHighlight': {
     description:
-      'Highlight the named category or series values and mute the others. An empty values array turns highlighting off.',
+      'Highlight named categories or series and mute the others, even on a chart colored by value (replaces the value scale). For “highlight X in orange” pass values [“X”] and color #ff8800 together, without setting a color field first. To turn off highlight, pass empty values and omit color.',
     input: {
       type: 'object',
-      properties: { values: { type: 'array', items: { type: 'string' } } },
+      properties: { values: { type: 'array', items: { type: 'string' } }, color: hexColor },
+      anyOf: [
+        { properties: { values: { type: 'array', minItems: 1 } } },
+        { properties: { values: {} }, additionalProperties: false },
+      ],
       required: ['values'],
       additionalProperties: false,
     },
     examples: {
-      accepted: [{ values: ['Acme', 'Other'] }, { values: [] }],
-      rejected: [{ values: 'Acme' }, {}, { values: [1] }],
+      accepted: [{ values: ['Acme', 'Other'], color: '#ff8800' }, { values: [] }],
+      rejected: [
+        { values: 'Acme' },
+        {},
+        { values: [1] },
+        { values: [], color: '#f80' },
+        { values: ['Acme'], color: 'orange' },
+      ],
     },
   },
   'colors.setHighlightColor': {
@@ -90,10 +100,18 @@ export const colorsToolSpecs: ToolSpecs = {
   },
   'colors.setSeriesColor': {
     description:
-      'Set one series or category color using a series reference and #RGB or #RRGGBB hex notation. The reference series: targets the blank category; an empty color is invalid.',
+      'Set one series or category color using a series reference and #RGB or #RRGGBB hex notation. Use preserveOthers=true on one-color bars or columns to keep other colors in both themes, with null to reset that category.',
     input: {
       type: 'object',
-      properties: { ref: seriesRef, color: hexColor },
+      properties: {
+        ref: seriesRef,
+        color: { ...hexColor, type: ['string', 'null'] },
+        preserveOthers: { type: 'boolean' },
+      },
+      anyOf: [
+        { properties: { color: hexColor } },
+        { properties: { preserveOthers: { const: true } }, required: ['preserveOthers'] },
+      ],
       required: ['ref', 'color'],
       additionalProperties: false,
     },
@@ -101,8 +119,16 @@ export const colorsToolSpecs: ToolSpecs = {
       accepted: [
         { ref: 'series:Acme', color: '#abc' },
         { ref: 'series:', color: '#123456' },
+        { ref: 'series:Acme', color: '#abc', preserveOthers: true },
+        { ref: 'series:Acme', color: null, preserveOthers: true },
       ],
-      rejected: [{ ref: 4, color: '#abc' }, { color: '#abc' }, { ref: 'axis:x', color: '#abc' }],
+      rejected: [
+        { ref: 'series:Acme', color: '#abc', preserveOthers: 'true' },
+        { ref: 'series:Acme', color: null },
+        { ref: 4, color: '#abc' },
+        { color: '#abc' },
+        { ref: 'axis:x', color: '#abc' },
+      ],
       parseAccepts: [{ ref: { kind: 'series', name: '' }, color: '#123456' }],
     },
   },
