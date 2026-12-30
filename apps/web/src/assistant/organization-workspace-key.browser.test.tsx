@@ -139,7 +139,7 @@ it('moves usage from near the weekly limit to reached and preserves the refusal 
   await send(studio, 'Again');
   await expect
     .element(studio.getByRole('log'))
-    .toHaveTextContent(`Describe revenueRevenue rose each year.Again${refusal(LIMIT)}`);
+    .toHaveTextContent(`Describe revenueRevenue rose each year.Again${refusal(LIMIT)}Edit request`);
   await expect
     .element(studio.getByRole('button', { name: 'Try again', exact: true }))
     .not.toBeInTheDocument();
@@ -166,7 +166,7 @@ it('keeps the connection and vault on organization key and off refusals', async 
   await expect
     .element(panel.getByRole('log'))
     .toHaveTextContent(
-      `Describe revenue${refusal("OpenRouter refused this server's key. Ask an admin to check it.")}`,
+      `Describe revenue${refusal("OpenRouter refused this server's key. Ask an admin to check it.")}Edit request`,
     );
   await expect
     .element(panel.getByRole('button', { name: 'Try again', exact: true }))
@@ -176,7 +176,7 @@ it('keeps the connection and vault on organization key and off refusals', async 
   await expect
     .element(panel.getByRole('log'))
     .toHaveTextContent(
-      `Describe revenue${refusal("OpenRouter refused this server's key. Ask an admin to check it.")}Again${refusal(OFF)}`,
+      `Describe revenue${refusal("OpenRouter refused this server's key. Ask an admin to check it.")}Again${refusal(OFF)}Edit request`,
     );
   await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   await expect
@@ -234,7 +234,7 @@ it('stops a workspace reply and hangs up the provider request', async () => {
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect
     .element(studio.getByRole('log'))
-    .toHaveTextContent('WaitStill thinking.Stopped. Nothing changed.');
+    .toHaveTextContent('WaitStill thinking.Stopped. Nothing changed.Edit requestTry again');
   expect(
     requests
       .filter(({ path }) => path.endsWith('/assistant/turn'))
