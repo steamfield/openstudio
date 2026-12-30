@@ -60,7 +60,7 @@ function group(scope: Pick<Studio, 'getByRole'>, name: string, count: string) {
   return scope.getByRole('heading', { name: new RegExp(`^${name}\\s*${count}$`) });
 }
 
-/** The region the map draws under `name`, as OpenChart labels it: "Texas: 4.20" or "Texas: no data". */
+/** The region the map draws under `name`, as OpenChart labels it: "Texas: 4.2" or "Texas: no data". */
 function region(studio: Studio, name: string) {
   return preview(studio).getByRole('listitem', { name, exact: true });
 }
@@ -105,7 +105,7 @@ test('Choosing another place column matches the places again, and Undo matches t
   const refine = inspector(studio);
   await expect.element(placeSelect(refine, 'Places')).toHaveTextContent('Code');
   await expect.element(refine.getByText('All 3 places matched.', { exact: true })).toBeVisible();
-  await expect.element(region(studio, 'California: 5.40')).toBeVisible();
+  await expect.element(region(studio, 'California: 5.4')).toBeVisible();
 
   await choose(studio, 'Places', 'Name');
 
@@ -119,7 +119,43 @@ test('Choosing another place column matches the places again, and Undo matches t
   await undo(studio);
   await expect.element(placeSelect(refine, 'Places')).toHaveTextContent('Code');
   await expect.element(refine.getByText('All 3 places matched.', { exact: true })).toBeVisible();
-  await expect.element(region(studio, 'California: 5.40')).toBeVisible();
+  await expect.element(region(studio, 'California: 5.4')).toBeVisible();
+});
+
+test('Returning to US states restores skipped places and hand matches after looking at countries', async () => {
+  const table =
+    'State,Country,Rate\nTexas,France,4.2\nPennsylvnia,Germany,3.8\nNarnia,Japan,2\nOhio,Spain,3.1';
+  const studio = await renderStudio({
+    project: await statesMap(table, [
+      { name: 'map.setMatchColumns', input: { columns: ['State'] } },
+      { name: 'map.assignRegion', input: { place: 'Pennsylvnia', featureId: '42' } },
+      leaveOff('Narnia'),
+    ]),
+  });
+  const refine = inspector(studio);
+  await expect.element(region(studio, 'Pennsylvania: 3.8')).toBeVisible();
+  for (const name of ['World countries', 'US states']) {
+    await refine.getByRole('button', { name: 'Change', exact: true }).click();
+    const picker = studio.getByRole('dialog', { name: 'Choose a geography for the map' });
+    await picker.getByRole('option', { name: new RegExp(`^${name}`) }).click();
+    if (name === 'US states') {
+      await expect
+        .element(picker.getByRole('option', { name: /^US states/ }))
+        .toHaveAccessibleName(/^US states\s*3 of 3 match/);
+      await picker.getByRole('button', { name: /Places are in/ }).click();
+      await studio
+        .getByRole('listbox', { name: /Places are in/ })
+        .getByRole('option', { name: 'State', exact: true })
+        .click();
+    }
+    await picker.getByRole('button', { name: `Use ${name}`, exact: true }).click();
+    await expectUndo(studio, `Change the map to ${name}`);
+  }
+  await expect.element(region(studio, 'Pennsylvania: 3.8')).toBeVisible();
+  await refine.getByRole('button', { name: /^Left off the map/ }).click();
+  await expect
+    .element(refine.getByRole('button', { name: 'Put Narnia back on the map' }))
+    .toBeVisible();
 });
 
 test('Change opens the picker, and the set chosen there replaces the map as one undo step', async () => {
@@ -142,7 +178,7 @@ test('Change opens the picker, and the set chosen there replaces the map as one 
 
   await undo(studio);
   await expect.element(refine.getByText('US states', { exact: true }).first()).toBeVisible();
-  await expect.element(region(studio, 'Texas: 4.20')).toBeVisible();
+  await expect.element(region(studio, 'Texas: 4.2')).toBeVisible();
 });
 
 test('A map whose places all matched says so in one line and lists nothing', async () => {
@@ -212,7 +248,7 @@ test('Choosing a region for an unmatched place matches it, searchable by name, U
   await expect.element(refine.getByText('4 of 6 places matched.', { exact: true })).toBeVisible();
   await expect.element(group(refine, 'Not matched', '2')).toBeVisible();
   await expect.element(refine.getByText('Pennsylvnia', { exact: true })).not.toBeInTheDocument();
-  await expect.element(region(studio, 'Pennsylvania: 3.80')).toBeVisible();
+  await expect.element(region(studio, 'Pennsylvania: 3.8')).toBeVisible();
 
   await undo(studio);
   await expect.element(refine.getByText('3 of 6 places matched.', { exact: true })).toBeVisible();
@@ -222,7 +258,7 @@ test('Choosing a region for an unmatched place matches it, searchable by name, U
   await studio.getByRole('button', { name: 'Redo', exact: true }).click();
   await expect.element(refine.getByText('4 of 6 places matched.', { exact: true })).toBeVisible();
   await expect.element(refine.getByText('Pennsylvnia', { exact: true })).not.toBeInTheDocument();
-  await expect.element(region(studio, 'Pennsylvania: 3.80')).toBeVisible();
+  await expect.element(region(studio, 'Pennsylvania: 3.8')).toBeVisible();
 });
 
 test('A region whose own place was left off the map can still be chosen for another place', async () => {
@@ -238,7 +274,7 @@ test('A region whose own place was left off the map can still be chosen for anot
   await texas.click();
 
   await expectUndo(studio, 'Match “Narnia” to Texas');
-  await expect.element(region(studio, 'Texas: 2')).toBeVisible();
+  await expect.element(region(studio, 'Texas: 2.0')).toBeVisible();
 });
 
 test('Leave off takes one place off the map, and Undo puts it back', async () => {
@@ -312,8 +348,8 @@ test('A place left off the map is under a collapsed Left off the map, with Put b
 });
 
 test.each([
-  ['Sum', 'Summarize: sum of Rate by State', 'Texas: 8.40', 'Texas 8.4'],
-  ['Average', 'Summarize: mean of Rate by State', 'Texas: 4.20', 'Texas 4.2'],
+  ['Sum', 'Summarize: sum of Rate by State', 'Texas: 8.4', 'Texas 8.4'],
+  ['Average', 'Summarize: mean of Rate by State', 'Texas: 4.2', 'Texas 4.2'],
 ])(
   '%s combines the rows of a duplicate place and the duplicates list goes',
   async (button, label, texas, value) => {
@@ -407,7 +443,7 @@ test('The report follows a data edit', async () => {
   await expect.element(refine.getByText('4 of 6 places matched.', { exact: true })).toBeVisible();
   await expect.element(group(refine, 'Not matched', '2')).toBeVisible();
   await expect.element(refine.getByText('Pennsylvnia', { exact: true })).not.toBeInTheDocument();
-  await expect.element(region(studio, 'Pennsylvania: 3.80')).toBeVisible();
+  await expect.element(region(studio, 'Pennsylvania: 3.8')).toBeVisible();
 });
 
 test('A long list of unmatched places shows the first three, counts the rest and finds a place by name', async () => {
@@ -472,7 +508,7 @@ test('An ambiguous place lists its candidates by name and assigns the one chosen
   const county = refine.getByRole('button', { name: /^Use Baltimore County\b/ });
   await expect.element(city).toMatchTextContent(/24510$/);
   await expect.element(county).toMatchTextContent(/24005$/);
-  await expect.element(region(studio, 'Baltimore city, MD: 4.10')).not.toBeInTheDocument();
+  await expect.element(region(studio, 'Baltimore city, MD: 4.1')).not.toBeInTheDocument();
 
   await city.click();
 
@@ -481,7 +517,7 @@ test('An ambiguous place lists its candidates by name and assigns the one chosen
   await expect
     .element(refine.getByRole('heading', { name: /^Matches two regions/ }))
     .not.toBeInTheDocument();
-  await expect.element(region(studio, 'Baltimore city, MD: 4.10')).toBeVisible();
+  await expect.element(region(studio, 'Baltimore city, MD: 4.1')).toBeVisible();
 });
 
 test('Counties matched by name alone show the sentence with a fix that matches by county and state', async () => {
@@ -492,7 +528,7 @@ test('Counties matched by name alone show the sentence with a fix that matches b
   await expect
     .element(refine.getByRole('heading', { name: /^Matches two regions/ }))
     .not.toBeInTheDocument();
-  await expect.element(region(studio, 'Washington County, OR: 3.30')).not.toBeInTheDocument();
+  await expect.element(region(studio, 'Washington County, OR: 3.3')).not.toBeInTheDocument();
 
   await refine.getByRole('button', { name: 'Match by County and State', exact: true }).click();
 
@@ -502,8 +538,8 @@ test('Counties matched by name alone show the sentence with a fix that matches b
     .not.toBeInTheDocument();
   await expect.element(placeSelect(refine, 'State')).toHaveTextContent('State');
   await expect.element(refine.getByText('All 3 places matched.', { exact: true })).toBeVisible();
-  await expect.element(region(studio, 'Washington County, OR: 3.30')).toBeVisible();
-  await expect.element(region(studio, 'Washington County, GA: 3.50')).toBeVisible();
+  await expect.element(region(studio, 'Washington County, OR: 3.3')).toBeVisible();
+  await expect.element(region(studio, 'Washington County, GA: 3.5')).toBeVisible();
 });
 
 test('An unweighted Ohio average previews 50% and explains pooling without changing the map', async () => {

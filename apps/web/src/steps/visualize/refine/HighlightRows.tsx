@@ -31,7 +31,7 @@ export function HighlightRows({
   const marked = useContext(RefineRowMarkContext);
   return (
     <>
-      <div className="grid">
+      <div className="grid min-w-0 grid-cols-1">
         {names.map((name) => {
           const checked = highlighted.includes(name);
           const color = colors?.get(name)?.toLowerCase();
@@ -39,7 +39,7 @@ export function HighlightRows({
             <div
               key={name}
               aria-current={marked === name ? 'true' : undefined}
-              className={`flex items-center justify-between gap-2 px-2 ${checked || marked === name ? 'bg-panel' : ''}`}
+              className={`flex min-w-0 items-center justify-between gap-2 px-2 ${checked || marked === name ? 'bg-panel' : ''}`}
             >
               <Checkbox
                 label={`Highlight ${name}`}
@@ -54,12 +54,13 @@ export function HighlightRows({
                 }
               />
               <span
+                title={name || 'Blank series'}
                 className={`min-w-0 flex-1 truncate ${checked ? 'type-body-strong' : 'type-body text-ink-2'}`}
               >
                 {name || 'Blank series'}
               </span>
               {checked && color && operations.includes('colors.setSeriesColor') ? (
-                <div className="grid gap-1">
+                <div className="grid max-w-1/2 gap-1">
                   <ColorField
                     label={`${name} color`}
                     value={color}
@@ -179,10 +180,6 @@ export function ColorModeControls({
       onChange={(mode) => {
         if (mode === 'value') {
           change({ name: 'colors.setByValue', input: { scheme: 'blue' } });
-          return;
-        }
-        if (mode === 'normal' && colorModeOf(chart) === 'value') {
-          change({ name: 'colors.setByValue', input: { scheme: null } });
           return;
         }
         onChange(mode === 'highlight' && first !== undefined ? [first] : []);

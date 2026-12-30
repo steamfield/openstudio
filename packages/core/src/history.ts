@@ -14,6 +14,8 @@ export interface HistoryEntry {
   project: StudioProject;
   /** The label of the change between this project and its neighbor. */
   label: string;
+  /** Consequence shown while the change is current, including after Redo. */
+  notice?: string;
 }
 
 /** The document and its named undo history, oldest past entry first, next future entry first. */
@@ -36,6 +38,7 @@ export function recordOperation(
   project: StudioProject,
   label: string,
   group?: string,
+  notice?: string,
 ): NamedHistory {
   if (history.present === project || JSON.stringify(history.present) === JSON.stringify(project))
     return history;
@@ -52,7 +55,9 @@ export function recordOperation(
     };
   }
   return {
-    past: [...history.past, { project: history.present, label }].slice(-MAX_HISTORY_STEPS),
+    past: [...history.past, { project: history.present, label, ...(notice && { notice }) }].slice(
+      -MAX_HISTORY_STEPS,
+    ),
     present: project,
     future: [],
     ...(group !== undefined && { group }),
@@ -66,7 +71,7 @@ export function undoHistory(history: NamedHistory): NamedHistory {
   return {
     past: history.past.slice(0, -1),
     present: entry.project,
-    future: [{ project: history.present, label: entry.label }, ...history.future],
+    future: [{ ...entry, project: history.present }, ...history.future],
   };
 }
 
@@ -75,7 +80,7 @@ export function redoHistory(history: NamedHistory): NamedHistory {
   const entry = history.future[0];
   if (!entry) return closeGroup(history);
   return {
-    past: [...history.past, { project: history.present, label: entry.label }],
+    past: [...history.past, { ...entry, project: history.present }],
     present: entry.project,
     future: history.future.slice(1),
   };

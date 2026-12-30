@@ -92,9 +92,9 @@ describe('Refine readers', () => {
     expect(endpointLabelsValue(withEndpointLabels(withLabels(false), 'on'))).toBe('on');
   });
 
-  it('hides data labels with false and keeps the other label fields', () => {
+  it('hides data labels with density none and keeps the other label fields', () => {
     const labelled: ChartSpec = { ...revenueSpec, labels: { format: ',.0f', density: 'auto' } };
-    expect(withDataLabels(labelled, 'none').labels).toBe(false);
+    expect(withDataLabels(labelled, 'none').labels).toEqual({ format: ',.0f', density: 'none' });
     expect(dataLabelsValue(withDataLabels(labelled, 'none'))).toBe('none');
     expect(withDataLabels(labelled, 'all').labels).toEqual({ format: ',.0f', density: 'all' });
     expect(dataLabelsValue(labelled)).toBe('auto');

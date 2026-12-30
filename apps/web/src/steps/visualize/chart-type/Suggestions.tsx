@@ -1,7 +1,7 @@
 /** The ranked chart type suggestions. */
 import type { DesignQuestion } from '@opendata-ai/openchart-core';
 import { type ChartTypeId, deriveChartType } from '@openstudio/core/chart-type';
-import { profileColumns } from '@openstudio/core/chart-types/assign';
+import { profileColumns, readAssignment } from '@openstudio/core/chart-types/assign';
 import { chartTypeDef } from '@openstudio/core/chart-types/registry';
 import { suggestChartTypes } from '@openstudio/core/chart-types/suggest';
 import type { GalleryTypeId } from '@openstudio/core/chart-types/types';
@@ -41,9 +41,14 @@ export function DataSuggestions() {
   const project = state.history.present;
   const types = useMemo(() => {
     const input = columnInputSpec(project);
-    const ranked = suggestChartTypes(profileColumns(input), undefined, encodingRows(input));
+    const ranked = suggestChartTypes(
+      profileColumns(input),
+      undefined,
+      encodingRows(input),
+      readAssignment(spec, project.recipe),
+    );
     return [...ranked.filter((type) => type !== 'table').slice(0, 2), 'table' as const];
-  }, [project]);
+  }, [project, spec]);
   const showChart = () => navigate({ name: 'visualize', tab: 'chart-type' });
   const commit = useCommitFailure(spec, showChart);
   const change = useTypeChange(commit, showChart);
@@ -57,7 +62,13 @@ export function DataSuggestions() {
 
 /** Show the types that fit the author's question in the full gallery. */
 export function Suggestions({ inputSpec, profile, question, ...props }: SuggestionsProps) {
-  const types = suggestChartTypes(profile, question, encodingRows(inputSpec));
+  const { state } = useEditor();
+  const types = suggestChartTypes(
+    profile,
+    question,
+    encodingRows(inputSpec),
+    readAssignment(props.spec, state.history.present.recipe),
+  );
   return (
     <>
       <QuestionPicker clear={props.commit.clear} />

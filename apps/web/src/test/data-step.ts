@@ -1,6 +1,7 @@
 import type { FilterCondition, FilterOp } from '@openstudio/core/recipe/types';
 import { expect, vi } from 'vitest';
 import type { Locator } from 'vitest/browser';
+import { page } from 'vitest/browser';
 import { drag, fileTransfer } from './drag';
 import { goToStep, type Studio } from './visualize-step';
 
@@ -73,8 +74,12 @@ export async function importCsvFile(
   dialog: Locator,
   csv: string,
   name: string,
-  action: 'Replace data' | 'Preview your data' = 'Preview your data',
+  action: 'Replace data' | 'Create new chart' = 'Create new chart',
 ) {
+  if (action === 'Create new chart') {
+    await select(dialog, 'Import action').click();
+    await page.getByRole('option', { name: 'Start a new chart', exact: true }).click();
+  }
   await drag(
     dialog.getByRole('button', { name: 'Choose a local file', exact: true }),
     'drop',
@@ -96,6 +101,7 @@ export async function importData(
   mapping?: Record<string, string>,
 ) {
   const dialog = await openImport(studio);
+  if (!mapping) await choose(studio, 'Import action', 'Start a new chart', dialog);
   await dialog.getByRole('textbox', { name: 'Or paste data', exact: true }).fill(contents);
   if (mapping) {
     await choose(studio, 'Import action', 'Replace data · keep this design', dialog);
@@ -109,7 +115,7 @@ export async function importData(
     }
   }
   await dialog
-    .getByRole('button', { name: mapping ? 'Replace data' : 'Preview your data', exact: true })
+    .getByRole('button', { name: mapping ? 'Replace data' : 'Create new chart', exact: true })
     .click();
   await expect.element(dialog).not.toBeInTheDocument();
 }
@@ -207,7 +213,10 @@ export async function downloadText(action: () => Promise<void>, name: string | R
 }
 
 /** Opens a document menu action by its button name. */
-export async function documentAction(studio: Studio, name: 'View JSON' | 'Download project') {
+export async function documentAction(
+  studio: Studio,
+  name: 'View JSON' | 'Download project' | 'Back to all charts',
+) {
   await studio
     .getByRole('banner')
     .getByRole('button', { name: /, document menu$/ })

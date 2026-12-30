@@ -1,9 +1,13 @@
 /** Operation lists that summarize repeated categories or display every row. */
 
+import { chartTypeDef } from '../chart-types/registry';
 import { RepeatedObservationsError } from '../composition';
+import { fieldType } from '../document';
+import { numericSeriesYear } from '../opendata/import-line';
 import type { StudioProject } from '../project';
 import { applyOperations } from './apply';
 import type { TypedOperationCall } from './registry';
+import { sourceColumnNames } from './source-rows';
 
 /**
  * A Data edit or chart choice that can run after repeat recovery.
@@ -27,7 +31,7 @@ export function isRepeatRetry(call: TypedOperationCall): call is RepeatRetry {
  * @throws Never.
  */
 export interface RepeatFix {
-  label: 'Sum' | 'Average' | 'Show a table';
+  label: 'Sum' | 'Average' | 'Show a table' | `Read ${string} as a date`;
   calls: TypedOperationCall[];
   undoLabel: string;
 }
@@ -41,10 +45,31 @@ export function availableRepeatFixes(
   error: RepeatedObservationsError,
   retry?: RepeatRetry,
 ): RepeatFix[] {
-  const context = { now: () => 0, newId: () => 'repeat-fix' };
-  return repeatFixes(error, retry).filter(
-    (fix) => applyOperations(project, fix.calls, context, fix.undoLabel).ok,
-  );
+  let id = 0;
+  const context = { now: () => 0, newId: () => `repeat-fix-${++id}` };
+  const fixes = repeatFixes(error, retry);
+  if (retry?.name === 'chartType.choose') {
+    const columns = sourceColumnNames(project).map((field) => ({
+      field,
+      type: fieldType(project.source, field, project.sourceFields),
+    }));
+    const column = numericSeriesYear(columns, project.source);
+    if (column) {
+      const label = `Read ${column} as a date` as const;
+      fixes.unshift({
+        label,
+        calls: [
+          {
+            name: 'data.setColumnType',
+            input: { column, type: 'date', format: { type: 'date', date: 'YYYY' } },
+          },
+          retry,
+        ],
+        undoLabel: `${label} and choose ${chartTypeDef(retry.input.type)?.name}`,
+      });
+    }
+  }
+  return fixes.filter((fix) => applyOperations(project, fix.calls, context, fix.undoLabel).ok);
 }
 
 /**
@@ -55,6 +80,19 @@ export function repeatFixes(error: RepeatedObservationsError, retry?: RepeatRetr
   const retried = retry ? [retry] : [];
   const table: TypedOperationCall = { name: 'chartType.choose', input: { type: 'table' } };
   const beforeSummary = retry?.name === 'chartType.choose' ? [table] : [];
+  // Run the filter after the date conversion so it sees the blanks the conversion creates.
+  const dated: TypedOperationCall[] =
+    retry?.name === 'data.setColumnType' &&
+    retry.input.type === 'date' &&
+    error.blankRows > 0 &&
+    error.groupby[0] === retry.input.column
+      ? [
+          {
+            name: 'recipe.setFilter',
+            input: { match: 'all', conditions: [{ column: retry.input.column, op: 'isNotEmpty' }] },
+          },
+        ]
+      : [];
   const summary = { groupby: [...error.groupby], field: error.field };
   return [
     {
@@ -63,6 +101,7 @@ export function repeatFixes(error: RepeatedObservationsError, retry?: RepeatRetr
         ...beforeSummary,
         { name: 'data.setSummary', input: { ...summary, op: 'sum' } },
         ...retried,
+        ...dated,
       ],
       undoLabel: 'Sum repeated categories',
     },
@@ -72,6 +111,7 @@ export function repeatFixes(error: RepeatedObservationsError, retry?: RepeatRetr
         ...beforeSummary,
         { name: 'data.setSummary', input: { ...summary, op: 'mean' } },
         ...retried,
+        ...dated,
       ],
       undoLabel: 'Average repeated categories',
     },

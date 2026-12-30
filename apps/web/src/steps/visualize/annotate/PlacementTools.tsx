@@ -1,6 +1,6 @@
 /** Arms one canvas note tool and explains its next gesture. */
 import type { AnnotationPlacementTool, ChartSpec } from '@opendata-ai/openchart-core';
-import { markOf } from '@openstudio/core/chart-type';
+import { noteRefusal } from '@openstudio/core/operations/annotation-input';
 import { useSyncExternalStore } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { ToolButtons } from '../../../ui';
@@ -32,7 +32,8 @@ function placementHint(tool: AnnotationPlacementTool | null, chart: ChartSpec, c
     const across = placementWords(chart) === 'years' ? 'years on the chart' : 'chart';
     return `Drag across the ${across} to place the range. ${off}`;
   }
-  const target = tool.type === 'text' ? 'note' : 'line';
+  const target =
+    tool.type === 'text' ? 'note' : tool.axis === 'x' ? 'vertical line' : 'horizontal line';
   return `${coarse ? 'Tap' : 'Click'} the chart where the ${target} goes. ${off}`;
 }
 
@@ -46,10 +47,10 @@ export function PlacementTools({ chart }: { chart: ChartSpec }) {
         Switch to Devices to place new notes on the interactive chart.
       </p>
     );
-  const arc = markOf(chart) === 'arc';
+  const refusal = noteRefusal(chart);
   const options = ANNOTATION_KIND_OPTIONS.map((option) => ({
     ...option,
-    isDisabled: arc || (option.value !== 'text' && placementAxis(chart) === null),
+    isDisabled: !!refusal || (option.value !== 'text' && placementAxis(chart) === null),
   }));
   const change = (value: AnnotationPlacementTool['type'] | null) => {
     const axis = value && value !== 'text' ? placementAxis(chart) : null;
@@ -58,11 +59,7 @@ export function PlacementTools({ chart }: { chart: ChartSpec }) {
     previewRef.current?.setPlacementTool(tool);
     dispatch({ type: 'placementToolChanged', tool });
   };
-  const reason = arc
-    ? rangeLineReason(chart, 'all')
-    : placementAxis(chart) === null
-      ? rangeLineReason(chart)
-      : undefined;
+  const reason = refusal ?? rangeLineReason(chart);
   return (
     <div className="grid gap-2">
       <span className="type-label text-ink-2">Add</span>

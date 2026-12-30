@@ -28,7 +28,15 @@ export const MARK_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
     read: (chart) => ({ choice: stackOf(chart) }),
     touches: (chart) => {
       const axis = valueAxisOf(chart);
-      return [`/encoding/${axis}/stack`, `/encoding/${axis}/axis/format`];
+      return [
+        `/encoding/${axis}/stack`,
+        `/encoding/${axis}/format`,
+        `/encoding/${axis}/axis/format`,
+        `/encoding/${axis}/axis/labelPrefix`,
+        `/encoding/${axis}/axis/labelSuffix`,
+        '/labels',
+        '/endpointLabels',
+      ];
     },
   },
   'bars.setSpacing': {

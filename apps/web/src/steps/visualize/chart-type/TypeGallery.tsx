@@ -1,7 +1,13 @@
 /** The grouped chart type tiles. */
+
 import { deriveChartType } from '@openstudio/core/chart-type';
+import { autoAssign } from '@openstudio/core/chart-types/assign';
 import { chartTypeDef, GALLERY_GROUPS } from '@openstudio/core/chart-types/registry';
-import type { ColumnProfile, GalleryTypeId } from '@openstudio/core/chart-types/types';
+import type {
+  ColumnAssignment,
+  ColumnProfile,
+  GalleryTypeId,
+} from '@openstudio/core/chart-types/types';
 import type { UploadMapType } from '@openstudio/core/operations/map-upload';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
@@ -34,8 +40,16 @@ function isMapTile(type: GalleryTypeId): type is UploadMapType {
  * Shows all seven groups, with focusable reasons for types the data cannot fill.
  * @throws Never.
  */
-export function Gallery({ spec, profile, propose, commit }: GalleryProps) {
+export function Gallery({
+  spec,
+  profile,
+  propose,
+  commit,
+  assignment,
+}: GalleryProps & { assignment: ColumnAssignment }) {
   const current = deriveChartType(spec);
+  const stack = autoAssign(chartTypeDef('stacked-bar')!, profile, [], assignment);
+  const needsGroup = !stack.groupBy?.length && stack.values?.length === 1;
   return (
     <>
       {GALLERY_GROUPS.map((group) => (
@@ -44,7 +58,7 @@ export function Gallery({ spec, profile, propose, commit }: GalleryProps) {
           <TypeTiles
             commit={commit}
             label={group.name}
-            tiles={galleryTiles(group.types, profile)}
+            tiles={galleryTiles(group.types, profile, needsGroup)}
             selected={group.types.find((type) => type === current) ?? null}
             onSelect={(type) => {
               const call = {
@@ -61,7 +75,11 @@ export function Gallery({ spec, profile, propose, commit }: GalleryProps) {
 }
 
 /** Gives a group's tiles their registry names, drawings and fit reasons. */
-function galleryTiles(types: readonly GalleryTypeId[], profile: ColumnProfile) {
+function galleryTiles(
+  types: readonly GalleryTypeId[],
+  profile: ColumnProfile,
+  needsGroup: boolean,
+) {
   return types.flatMap((type) => {
     const def = chartTypeDef(type);
     return def
@@ -70,7 +88,11 @@ function galleryTiles(types: readonly GalleryTypeId[], profile: ColumnProfile) {
             id: type,
             name: def.name,
             thumbnail: <ChartThumbnail kind={type} colored />,
-            disabledReason: def.fits(profile),
+            disabledReason:
+              def.fits(profile) ??
+              (type === 'stacked-bar' && needsGroup
+                ? 'Needs a group or several values'
+                : undefined),
             opensDialog: isMapTile(type),
           },
         ]

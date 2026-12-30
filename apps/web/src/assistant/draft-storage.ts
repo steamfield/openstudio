@@ -71,8 +71,11 @@ export function storedDraft(draft: Drafts) {
   });
 }
 
-/** Refuses unreadable and foreign entries without logging their contents. */
-export function parseDraft(raw: string, scope: PendingScope, reviewId?: string) {
+/**
+ * Refuses unreadable and foreign entries without logging their contents. `reviewId` keeps the
+ * draft of that review only, or of whichever was saved when it is `true`.
+ */
+export function parseDraft(raw: string, scope: PendingScope, reviewId?: string | true) {
   if (raw.length > MAX_ENTRY) return null;
   let value: unknown;
   try {
@@ -111,7 +114,10 @@ export function parseDraft(raw: string, scope: PendingScope, reviewId?: string) 
     checks: textList(value.checks),
     suggestion,
     sizeReview,
-    review: review && review.id === reviewId ? { id: review.id, text: review.text } : undefined,
+    review:
+      review && (reviewId === true || review.id === reviewId)
+        ? { id: review.id, text: review.text }
+        : undefined,
     continuation: continuation && {
       id: continuation.id,
       text: continuation.text,
@@ -163,10 +169,34 @@ export function restore(scope: PendingScope, reviewId?: string): Drafts | undefi
   }
 }
 
+/**
+ * Takes every draft out of tab storage when the session expires, so only this page can offer it
+ * back, and only to the same member. `current` may be newer than its stored copy.
+ */
+export function holdDrafts(current: Drafts) {
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (!key.startsWith(DRAFT_PREFIX)) continue;
+      const chartId = key.slice(DRAFT_PREFIX.length);
+      const saved = parseDraft(sessionStorage.getItem(key) ?? '', { ...current, chartId }, true);
+      sessionStorage.removeItem(key);
+      if (saved) memory.set(chartId, saved);
+    }
+  } catch (cause) {
+    if (!(cause instanceof DOMException)) throw cause;
+  }
+  if (isEmpty(current)) memory.delete(current.chartId);
+  else memory.set(current.chartId, current);
+}
+
+function isEmpty({ ordinary, suggestion, sizeReview, review, continuation }: Drafts) {
+  return !ordinary && !suggestion && sizeReview === undefined && !review && !continuation;
+}
+
 /** Returns false if only the in-memory copy could be kept. */
 export function write(draft: Drafts) {
-  const { chartId, ordinary, suggestion, sizeReview, review, continuation } = draft;
-  if (!ordinary && !suggestion && sizeReview === undefined && !review && !continuation) {
+  const { chartId, review } = draft;
+  if (isEmpty(draft)) {
     remove(chartId);
     return true;
   }

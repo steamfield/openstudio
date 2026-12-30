@@ -2,8 +2,10 @@
 import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { SOCIAL_TARGETS } from '@openstudio/core/social-sizes';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { downloadImageFile, measureImage } from '../../editor/commands/image-export';
+import { downloadImageFile, measureImage, withImage } from '../../editor/commands/image-export';
+import { renderSocialPng } from '../../editor/commands/social-render';
 import { openThemeStore } from '../../store/open-theme-store';
 import { choose } from '../../test/data-step';
 import { RENDERED_DOWNLOAD } from '../../test/document-menu';
@@ -24,13 +26,15 @@ test('An image uses the preview year changed after selecting its size', async ()
   await pressChoice(studio, 'Format', 'SVG');
   const before = await exportedSvg(studio);
   const subtitle = (svg: Document) =>
-    Array.from(svg.querySelectorAll('text tspan'), (node) => node.textContent).join(' ');
-  expect(subtitle(before)).not.toContain('Preview through 2021');
+    Array.from(svg.getElementsByTagName('text'), (node) => node.textContent).filter((text) =>
+      /Annual revenue|Preview through/.test(text ?? ''),
+    );
+  expect(subtitle(before)).toEqual(['Annual revenue, 2019–2024 · $ billions']);
   await select(studio, /Preview through year$/, '2021');
   const after = await exportedSvg(studio);
-  expect(subtitle(after)).toContain('Preview through 2021');
+  expect(subtitle(after)).toEqual(['Annual revenue, 2019–2024 · $ billions']);
   expect(
-    Array.from(after.querySelectorAll('text'), (node) => node.textContent).filter((value) =>
+    Array.from(after.getElementsByTagName('text'), (node) => node.textContent).filter((value) =>
       /^20\d{2}$/.test(value ?? ''),
     ),
   ).toEqual(['2019', '2020', '2021']);
@@ -396,4 +400,76 @@ test('a sequence measures and exports the full chart when previewing an earlier 
   await expect
     .element(studio.getByText('Image uses the full base chart.', { exact: true }))
     .toBeVisible();
+});
+
+test('an image without an authored subtitle omits the preview note', async () => {
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: newProject({ ...revenueSpec, chrome: { title: 'Annual sales' } }),
+  });
+  await select(studio, /Preview through year$/, '2021');
+  await pressChoice(studio, 'Format', 'SVG');
+  const svg = await exportedSvg(studio);
+  const words = Array.from(svg.getElementsByTagName('text'), (node) => node.textContent);
+  expect(words.filter((text) => /Annual sales|Preview through|^20\d{2}$/.test(text ?? ''))).toEqual(
+    ['2019', '2020', '2021', 'Annual sales'],
+  );
+});
+
+// The reference drawing uses only the first three years and the author's original chrome.
+const through2021 = {
+  ...revenueSpec,
+  data: revenueSpec.data.filter((row) =>
+    ['2019', '2020', '2021'].includes(String(row.year).slice(0, 4)),
+  ),
+};
+
+async function digest(image: Blob) {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', await image.arrayBuffer()));
+}
+
+for (const [label, format] of [
+  ['PNG', 'png'],
+  ['WebP', 'webp'],
+] as const) {
+  test(`the ${label} preview matches the first three years with the original subtitle`, async () => {
+    const studio = await renderStudio({ hash: '#/publish', project: newProject(revenueSpec) });
+    await choose(studio, 'Size', 'Phone');
+    await pressChoice(studio, 'Format', label);
+    await select(studio, /Preview through year$/, '2021');
+    const files = captureImages();
+    await imageButton(studio).click();
+    await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(1);
+    const expected = await withImage(
+      through2021,
+      { ...DEFAULT_IMAGE_OPTIONS, format, size: { preset: 'phone' } },
+      320,
+      new AbortController().signal,
+      { darkMode: 'off' },
+      async (mounted) => {
+        const image = await mounted.export({ format, scale: 2 });
+        if (typeof image === 'string') throw new Error('Expected a raster image.');
+        return digest(image);
+      },
+    );
+    expect(await digest(await files[0].blob)).toEqual(expected);
+  });
+}
+
+test('the social download matches the first three years with the original subtitle', async () => {
+  const studio = await renderStudio({ hash: '#/publish', project: newProject(revenueSpec) });
+  await select(studio, /Preview through year$/, '2021');
+  await studio.getByRole('radiogroup', { name: 'Image output' }).getByText('Social sizes').click();
+  const files = captureImages();
+  await studio.getByRole('button', { name: 'Download PNG', exact: true }).click();
+  await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(1);
+  const portrait = SOCIAL_TARGETS.find(({ name }) => name === 'Instagram portrait');
+  if (!portrait) throw new Error('No Instagram portrait size.');
+  const expected = await renderSocialPng(
+    through2021,
+    portrait,
+    { darkMode: 'off' },
+    new AbortController().signal,
+  );
+  expect(await digest(await files[0].blob)).toEqual(await digest(expected));
 });

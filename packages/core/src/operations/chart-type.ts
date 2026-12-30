@@ -5,7 +5,9 @@
  */
 import { CHART_TYPE_LABELS, type ChartTypeId, deriveChartType } from '../chart-type';
 import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
+import { carryTableSettings } from '../chart-types/carry-over';
 import { CHART_TYPES, chartTypeDef } from '../chart-types/registry';
+import { restoreChart, savedChart } from '../chart-types/saved-chart';
 import { suggestChartTypes } from '../chart-types/suggest';
 import { switchNotice } from '../chart-types/switch-notice';
 import { type Coordinates, symbolColumns } from '../chart-types/symbol-map';
@@ -97,15 +99,21 @@ function build(
   const profile = profileColumns(inputSpec);
   const reason = def.fits(profile);
   if (reason) throw new OperationRefusedError(reason);
-  const columns =
-    assignment ??
-    autoAssign(def, profile, encodingRows(inputSpec), readAssignment(project.spec, project.recipe));
+  const previous = savedChart(project) ?? project;
+  const keep = readAssignment(previous.spec, previous.recipe);
+  if (previous !== project && keep.values) {
+    const numbers = new Set(
+      profile.columns.filter((column) => column.type === 'number').map((column) => column.field),
+    );
+    keep.values = keep.values.filter((value) => numbers.has(value));
+  }
+  const columns = assignment ?? autoAssign(def, profile, encodingRows(inputSpec), keep);
   try {
     return buildColumnAssignment(project, def, columns, context);
   } catch (cause) {
     if (!(cause instanceof CompositionError)) throw cause;
     const choices = severalValuesChoices(project, def, profile, columns);
-    if (choices) throw new SeveralValuesError(cause.message, choices, { cause });
+    if (choices) throw new SeveralValuesError(choices, { cause });
     throw new OperationRefusedError(cause.message, { cause });
   }
 }
@@ -148,20 +156,21 @@ function choose(
         ),
       )
     : build(withoutMatchedRegions(project), def, context, asked.assignment);
-  return atStartingHeight(project, built, context.newChartHeight);
+  const restored =
+    project.tableSettings?.chart && !asked.assignment && !isMap
+      ? restoreChart(project, built)
+      : carryTableSettings(project, built);
+  return atStartingHeight(project, restored, context.newChartHeight);
 }
 
 function firstSuggestion(project: StudioProject, context: OperationContext): StudioProject {
   const inputSpec = columnInputSpec(project);
   const profile = profileColumns(inputSpec);
-  for (const type of suggestChartTypes(profile, undefined, encodingRows(inputSpec))) {
+  const keep = readAssignment(project.spec, project.recipe);
+  const rows = encodingRows(inputSpec);
+  for (const type of suggestChartTypes(profile, undefined, rows, keep)) {
     const def = chartTypeDef(type)!;
-    const assignment = autoAssign(
-      def,
-      profile,
-      encodingRows(inputSpec),
-      readAssignment(project.spec, project.recipe),
-    );
+    const assignment = autoAssign(def, profile, rows, keep);
     try {
       return choose(
         project,
@@ -176,7 +185,7 @@ function firstSuggestion(project: StudioProject, context: OperationContext): Stu
 }
 
 function withSwitchNotice(before: StudioProject, project: StudioProject) {
-  const notice = switchNotice(before.spec, project.spec);
+  const notice = switchNotice(before, project.spec, false, project.recipe);
   return notice ? { project, notice } : project;
 }
 

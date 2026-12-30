@@ -26,6 +26,8 @@ export interface ShippedData {
   rows: DataRow[];
   /** Prepared or source columns that stay in the project. */
   withheld: string[];
+  /** Source values present under another heading in the prepared rows. */
+  folded?: { value: string; sources: string[] }[];
   /** The "Get the data" table, or null when it is off. */
   getTheData: { columns: string[]; rows: DataRow[] } | null;
   /**
@@ -137,6 +139,23 @@ function projectRows(rows: DataRow[], columns: string[]): DataRow[] {
   );
 }
 
+/** Follow stack values through later stacks, including filters on the series name. */
+function foldedColumns(project: StudioProject, rows: DataRow[], prepared: string[]) {
+  const sources = new Map<string, string[]>();
+  for (const step of project.recipe) {
+    if (step.kind !== 'stack') continue;
+    const names = new Set(rows.map((row) => row[step.key]));
+    const columns = step.columns
+      .filter((name) => !prepared.includes(step.key) || names.has(name))
+      .flatMap((name) => sources.get(name) ?? [name]);
+    for (const name of step.columns) sources.delete(name);
+    if (columns.length) sources.set(step.value, columns);
+  }
+  return Array.from(sources, ([value, sources]) => ({ value, sources })).filter(({ value }) =>
+    prepared.includes(value),
+  );
+}
+
 /** The columns and rows `project`'s published-data policy ships, and the columns it withholds. */
 export function shippedData(project: StudioProject): ShippedData {
   const { spec, published, source, sourceFields, sourceKey } = project;
@@ -157,6 +176,10 @@ export function shippedData(project: StudioProject): ShippedData {
   const selected = policy === 'chart' ? chart : new Set(policy);
   const columns = prepared.filter((field) => selected.has(field));
   const shipped = new Set(columns);
+  const folded = foldedColumns(project, rows, prepared);
+  for (const { value, sources } of folded)
+    if (shipped.has(value) || published?.getTheData?.includes(value))
+      for (const name of sources) shipped.add(name);
   const withheld = [...new Set([...prepared, ...source.flatMap(Object.keys)])].filter(
     (field) => visibleColumn(field) && !shipped.has(field),
   );
@@ -168,6 +191,7 @@ export function shippedData(project: StudioProject): ShippedData {
     offerableColumns: prepared,
     rows: projectRows(rows, columns),
     withheld,
+    ...(folded.length && { folded }),
     getTheData: getTheData.length
       ? { columns: getTheData, rows: projectRows(rows, getTheData) }
       : null,
@@ -181,11 +205,23 @@ export function columnPhrase(columns: readonly string[]): string {
   return `${columns.slice(0, -1).join(', ')} and ${columns.at(-1)} columns`;
 }
 
+/** Explain which columns supply the values under each selected heading. */
+export function foldedSentence({ folded }: ShippedData, columns: string[]): string {
+  return (folded ?? [])
+    .filter(({ value }) => columns.includes(value))
+    .map(
+      ({ value, sources }) =>
+        ` ${value} includes values from ${new Intl.ListFormat('en-GB').format(sources)}.`,
+    )
+    .join('');
+}
+
 /** "What leaves with the chart: the Year and Rate columns, 10 rows. The Note column stays in this project." */
-export function publishedSentence({ columns, rows, withheld, getTheData }: ShippedData): {
+export function publishedSentence(data: ShippedData): {
   lead: string;
   text: string;
 } {
+  const { columns, rows, withheld, getTheData } = data;
   const leaves = columns.length ? `the ${columnPhrase(columns)}` : 'no columns';
   const rowCount = `${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`;
   const offered = getTheData?.columns.filter((column) => !columns.includes(column)) ?? [];
@@ -194,5 +230,8 @@ export function publishedSentence({ columns, rows, withheld, getTheData }: Shipp
     ? ` The ${columnPhrase(staying)} ${staying.length === 1 ? 'stays' : 'stay'} in this project.`
     : '';
   const also = offered.length ? ` Get the data also offers the ${columnPhrase(offered)}.` : '';
-  return { lead: 'What leaves with the chart:', text: `${leaves}, ${rowCount}.${stays}${also}` };
+  return {
+    lead: 'What leaves with the chart:',
+    text: `${leaves}, ${rowCount}.${foldedSentence(data, columns)}${stays}${also}${foldedSentence(data, offered)}`,
+  };
 }

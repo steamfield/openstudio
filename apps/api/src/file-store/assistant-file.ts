@@ -2,7 +2,11 @@
 
 import { constants } from 'node:fs';
 import { join } from 'node:path';
-import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
+import {
+  type AssistantRecord,
+  AssistantRecordError,
+  parseAssistantRecord,
+} from '@openstudio/library/assistant-record';
 import type { Logger } from '../logging';
 import type { FileStoreFs } from './file-store';
 import { atomicWrite, hasCode, remove } from './io';
@@ -25,6 +29,8 @@ export async function readAssistant(
       encoding: 'utf8',
       flag: constants.O_RDONLY | constants.O_NOFOLLOW,
     });
+    if (!(await fs.readdir(join(folder, '.openstudio/assistant'))).includes(`${id}.json`))
+      return undefined;
     return parseAssistantRecord(JSON.parse(contents));
   } catch (error) {
     if (!hasCode(error, 'ENOENT'))
@@ -49,8 +55,23 @@ export async function writeAssistant(
   fs: FileStoreFs,
 ): Promise<void> {
   const path = assistantPath(folder, id);
-  if (assistant === null) return remove(path, fs);
+  const directory = join(folder, '.openstudio/assistant');
+  if (assistant === null) {
+    try {
+      if ((await fs.readdir(directory)).includes(`${id}.json`)) await remove(path, fs);
+    } catch (error) {
+      if (!hasCode(error, 'ENOENT')) throw error;
+    }
+    return;
+  }
   const record = parseAssistantRecord(assistant);
-  await fs.mkdir(join(folder, '.openstudio/assistant'), { recursive: true });
+  await fs.mkdir(directory, { recursive: true });
+  const names = await fs.readdir(directory);
+  if (
+    names.some((name) => name !== `${id}.json` && name.toLowerCase() === `${id}.json`.toLowerCase())
+  )
+    throw new AssistantRecordError(
+      'A conversation exists for a chart with different capitalization. Choose another chart id.',
+    );
   await atomicWrite(folder, path, JSON.stringify(record), fs);
 }

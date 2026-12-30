@@ -83,7 +83,16 @@ function bars(extra = false) {
   ]);
 }
 
-function review(project: StudioProject, call: ImportCall, trend = false, notice?: string) {
+function review(
+  project: StudioProject,
+  call: ImportCall,
+  trend = false,
+  commitNotices: Partial<Record<string, string>> = {},
+  dateField?: string,
+) {
+  const source = call.input.imported.rows.map((row) =>
+    dateField && row[dateField] != null ? { ...row, [dateField]: String(row[dateField]) } : row,
+  );
   const snapshot = structuredClone(project);
   const plan = planImport(project, call, context, { trend });
   expect(project).toEqual(snapshot);
@@ -93,10 +102,10 @@ function review(project: StudioProject, call: ImportCall, trend = false, notice?
       ok: true,
       label: 'Use OpenData data',
       project: option.project,
-      notice,
+      notice: commitNotices[option.route],
     });
     expect(option.project.dataOrigin).toEqual(call.input.origin);
-    expect(option.project.source).toEqual(call.input.imported.rows);
+    expect(option.project.source).toEqual(source);
   }
   return { ...plan, options: plan.options.map(({ project: _preview, ...choice }) => choice) };
 }
@@ -107,7 +116,7 @@ const asTable = {
   route: 'table',
   keeps: titles,
   removes: true,
-  notices: [switchNotice],
+  notices: [],
   changes: [...barLoss, 'Removes the axes'],
 };
 const asLine = {
@@ -121,7 +130,7 @@ const asLine = {
 it('turns I2 into fifteen observations with explicit series and reviews the lost note', () => {
   const project = bars();
   const plan = planImport(project, series, context);
-  expect(review(project, series, false, switchNotice)).toEqual({
+  expect(review(project, series, false, { line: switchNotice })).toEqual({
     refusal: repeats,
     options: [
       { ...asLine, calls: [table, series, line] },
@@ -159,17 +168,22 @@ it('keeps both switch and replacement notices after resetting exactly the lost s
     name: 'social.reset',
     input: { targetId: target.id, field: 'note', annotationId: 'phase-3-id' },
   }));
-  const notices = [switchNotice, 'Rank was not in the new data and was removed.'];
+  const missing = 'Rank was not in the new data and was removed.';
   const sizes = [
     'Removes the position of the note “Highest” on “Instagram portrait”',
     'Removes the position of the note “Highest” on “LinkedIn landscape”',
   ];
   const calls = [...resets, table, series];
-  expect(review(project, series, false, notices[1])).toEqual({
+  expect(review(project, series, false, { line: switchNotice, table: missing })).toEqual({
     refusal: repeats,
     options: [
-      { ...asLine, calls: [...calls, line], notices, changes: [...asLine.changes, ...sizes] },
-      { ...asTable, calls, notices, changes: [...asTable.changes, ...sizes] },
+      {
+        ...asLine,
+        calls: [...calls, line],
+        notices: [missing, switchNotice],
+        changes: [...asLine.changes, ...sizes],
+      },
+      { ...asTable, calls, notices: [missing], changes: [...asTable.changes, ...sizes] },
     ],
   });
 });
@@ -194,7 +208,7 @@ it('offers only the direct edit when the bars still fit', () => {
 
 it('offers only a table for repeated bars without a time column', () => {
   const call = proposal([headings, ...states, ...states]);
-  expect(review(bars(), call, false, switchNotice)).toEqual({
+  expect(review(bars(), call)).toEqual({
     refusal: repeats,
     options: [{ ...asTable, calls: [table, call] }],
   });
@@ -249,7 +263,7 @@ it('flags duplicate periods instead of joining or combining them', () => {
 
 it('keeps a compatible table first and flags gaps and single points on the requested line', () => {
   const call = proposal([columns, start, end, ['Ohio', 7, null], ['Texas', 5, 2024]]);
-  expect(review(pending, call, true)).toEqual({
+  expect(review(pending, call, true, undefined, 'year')).toEqual({
     options: [
       direct(call),
       {
@@ -292,7 +306,7 @@ it('requires the map boundaries before reviewing any option', () => {
 it('keeps an existing grouped trend without offering a redundant rebuild', () => {
   const call = proposal([columns, start, end]);
   const chart = applied(pending, [call, line]);
-  expect(review(chart, call, true)).toEqual({
+  expect(review(chart, call, true, undefined, 'year')).toEqual({
     options: [
       {
         ...direct(call, ['Ohio is missing 2023.']),
@@ -364,7 +378,7 @@ it('plots elapsed time against years and reports table settings lost only on con
     { name: 'table.setSort', input: { column: 'Time', direction: 'desc' } },
   ]);
   const assignment = { labels: ['Year'], values: ['Time'], groupBy: ['Runner'] };
-  expect(review(project, call, true)).toEqual({
+  expect(review(project, call, true, undefined, 'Year')).toEqual({
     options: [
       {
         ...direct(call),
@@ -382,6 +396,19 @@ it('plots elapsed time against years and reports table settings lost only on con
         ],
         removes: true,
         notices: [],
+      },
+    ],
+  });
+});
+
+it('warns when the new states leave a saved note off the chart', () => {
+  const call = proposal([headings, ...states.slice(1)]);
+  expect(review(bars(), call)).toEqual({
+    options: [
+      {
+        ...direct(call),
+        keeps: [...titles, 'Keeps the value labels', 'Keeps the axes'],
+        changes: ['The note “Highest” will be off the chart.'],
       },
     ],
   });

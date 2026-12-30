@@ -1,5 +1,6 @@
 /** Binds the open chart's assistant session to React through `useSyncExternalStore`. */
 
+import { drawnTicksOf } from '@openstudio/core/axis-ticks';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useChartStore } from '../app/StoreProvider';
@@ -49,6 +50,15 @@ export function useAssistant(isOpen = true): { view: AssistantView; session: Ass
         : {}),
       commands,
       rowDefaults: store.rowDefaults,
+      previewLabelNotice(axis) {
+        const { route, previewRef } = latestEditor.current;
+        const layout = previewRef.current?.layout;
+        if (route.name !== 'visualize' || !layout) return;
+        const count = drawnTicksOf(layout).labels?.[axis];
+        if (count === undefined) return;
+        const labels = count === 1 ? '1 label shows' : `${count} labels show`;
+        return `${labels} in the ${layout.dimensions.width} px preview.`;
+      },
       imageRender() {
         const { themeFonts } = latestEditor.current;
         const project = commands.getState().history.present;
@@ -101,7 +111,7 @@ export function useAssistant(isOpen = true): { view: AssistantView; session: Ass
     if (assistant !== lastSavedRecord.current) {
       lastSavedRecord.current = assistant;
       const beforeImport =
-        assistant === null && history.past.at(-1)?.project === previousProject.current
+        history.past.at(-1)?.project === previousProject.current
           ? previousProject.current
           : undefined;
       session.replaceRecord(assistant, beforeImport);

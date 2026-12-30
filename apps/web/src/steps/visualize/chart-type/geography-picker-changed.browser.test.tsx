@@ -81,7 +81,7 @@ describe('a Use press the chart changed under', () => {
       .element(
         studio
           .getByRole('region', { name: 'Chart preview', exact: true })
-          .getByRole('listitem', { name: 'Japan: 4.20', exact: true }),
+          .getByRole('listitem', { name: 'Japan: 4.2', exact: true }),
       )
       .toBeVisible();
     await expect

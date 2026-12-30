@@ -1,9 +1,11 @@
 /** Covers unreadable and removed provider credentials through the real server. */
 import { logRequests } from '@openstudio/test-network/request-log';
+import { HttpResponse, http } from 'msw';
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { accountsServer } from '../../../test/local-server';
 import { network } from '../../../test/network/browser';
+import { STUDIO_V1 } from '../../../test/network/studio-server';
 import { enableAssistant, json, OPENROUTER_KEY } from '../../../test/organization-assistant';
 import { savedKeyDate } from '../../../test/saved-key-date';
 import { renderStudio } from '../../../test/studio';
@@ -135,7 +137,7 @@ test('removing a key retains the whole allowed list and its stored prices', asyn
   });
 });
 
-test('removing a key already removed in another tab shows Resource not found', async () => {
+test('removing a key already removed in another tab leaves the row ready for a new key', async () => {
   const server = await accountsServer({ provider: true });
   await enableAssistant(server);
   await server.provider.queue('/openrouter.ai/api/v1/models', {
@@ -153,9 +155,10 @@ test('removing a key already removed in another tab shows Resource not found', a
     .getByRole('listitem', { name: 'OpenRouter', exact: true })
     .getByRole('button', { name: 'Remove' })
     .click();
-  await expect
-    .poll(() => studio.getByRole('alert').element().textContent)
-    .toBe('Resource not found.');
+  const row = studio.getByRole('listitem', { name: 'OpenRouter', exact: true });
+  await expect.element(row.getByRole('button', { name: 'Add key' })).toBeEnabled();
+  expect(row.element().textContent).toBe('OpenRouterNo keyAdd key');
+  expect(studio.getByRole('alert').elements()).toEqual([]);
 });
 
 test('a member is refused without rendering Provider keys', async () => {
@@ -167,4 +170,13 @@ test('a member is refused without rendering Provider keys', async () => {
   await expect
     .element(studio.getByRole('heading', { name: 'Provider keys' }))
     .not.toBeInTheDocument();
+});
+
+test('removing a key keeps the new key status when the refresh fails', async () => {
+  const { row } = await unreadableKey();
+  await expect.element(row.getByRole('button', { name: 'Remove' })).toBeEnabled();
+  network.use(http.get(`${STUDIO_V1}/admin/assistant`, () => HttpResponse.error(), { once: true }));
+  await row.getByRole('button', { name: 'Remove' }).click();
+  await expect.element(row.getByRole('button', { name: 'Add key' })).toBeEnabled();
+  expect(row.element().textContent).toBe('OpenRouterNo keyAdd key');
 });

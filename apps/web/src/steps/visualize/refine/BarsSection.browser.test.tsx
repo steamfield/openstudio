@@ -1,8 +1,14 @@
 /** Bar spacing gestures and stack choices write named, bounded edits. */
 
+import {
+  applied,
+  moveNote,
+  PORTRAIT,
+} from '@openstudio/core/operations/social-layout.test-support';
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
-import { goToTab } from '../../../test/data-step';
+import { downloadProject, goToTab, preview } from '../../../test/data-step';
 import {
   expectUndo,
   pressChoice,
@@ -53,12 +59,31 @@ test('A key step on the slider writes one edit', async () => {
   expect((await readChartDocument(studio)).encoding.y?.scale).toEqual({ paddingInner: 0.21 });
   await expectUndo(studio, 'Set bar spacing to 21%');
 });
+test('Stacked bars show currency after a look at Percent', async () => {
+  const project = authored('stacked-bar', (chart) => {
+    if (chart.encoding.x) chart.encoding.x.axis = { title: 'Revenue', format: '$,.0f' };
+  });
+  const studio = await renderStudio({ project });
+  const before = await readChartDocument(studio);
+  await pressChoice(studio, 'Stack mode', 'Percent');
+  await expectUndo(studio, 'Show bars as share of total');
+  expect((await readChartDocument(studio)).encoding.x?.axis).toEqual({
+    title: 'Revenue',
+  });
+  await pressChoice(studio, 'Stack mode', 'Stacked');
+  await expectUndo(studio, 'Stack the bars');
+  expect(await readChartDocument(studio)).toEqual(before);
+});
 test('Stack mode on a stacked bar', async () => {
   const studio = await renderStudio();
   await goToTab(studio, 'Chart type');
   await studio
     .getByRole('grid', { name: 'Bars', exact: true })
     .getByRole('row', { name: 'Stacked bar', exact: true })
+    .click();
+  await studio
+    .getByRole('dialog', { name: 'Switch to Stacked bar?' })
+    .getByRole('button', { name: 'Use Stacked bar' })
     .click();
   await goToTab(studio, 'Refine');
   const group = studio.getByRole('radiogroup', { name: 'Stack mode', exact: true });
@@ -67,10 +92,9 @@ test('Stack mode on a stacked bar', async () => {
   expect((await readChartDocument(studio)).encoding.x?.stack).toBeNull();
   await expectUndo(studio, 'Group the bars');
   await pressChoice(studio, 'Stack mode', 'Percent');
-  expect((await readChartDocument(studio)).encoding.x).toMatchObject({
-    stack: 'normalize',
-    axis: { format: '.0%' },
-  });
+  const channel = (await readChartDocument(studio)).encoding.x;
+  expect(channel?.stack).toBe('normalize');
+  expect(typeof channel?.axis === 'object' && channel.axis?.format).toBeUndefined();
   await expectUndo(studio, 'Show bars as share of total');
   await expect
     .element(studio.getByRole('slider', { name: 'Bar spacing', exact: true }))
@@ -102,4 +126,68 @@ test('A bar chart has no Stack mode', async () => {
   await expect
     .element(bars.getByRole('radiogroup', { name: 'Stack mode', exact: true }))
     .not.toBeInTheDocument();
+});
+
+test('Percent sets amounts aside without stretching the share axis or losing the date line', async () => {
+  const project = authored('stacked-column', (chart) => {
+    chart.annotations = [
+      { id: 'first', type: 'text', text: 'Opening', x: '2023-01-01', y: 20 },
+      { id: 'year', type: 'refline', label: 'Next year', x: '2024-01-01' },
+      { id: 'goal', type: 'refline', label: 'Goal', y: 80 },
+      { id: 'band', type: 'range', label: 'Budget', y1: 40, y2: 50 },
+    ];
+  });
+  const studio = await renderStudio({ project });
+  const before = await readChartDocument(studio);
+  const chart = preview(studio);
+  await expect.element(chart.getByText('Goal', { exact: true })).toBeVisible();
+  await pressChoice(studio, 'Stack mode', 'Percent');
+  await expectUndo(studio, 'Show columns as share of total');
+  expect((await readChartDocument(studio)).annotations).toEqual([
+    { id: 'year', type: 'refline', label: 'Next year', x: '2024-01-01' },
+  ]);
+  await expect.element(chart.getByText('100%', { exact: true })).toBeVisible();
+  await expect.element(chart.getByText('Goal', { exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification' })
+        .getByText(
+          'Set aside until you leave Percent: note “Opening”, line “Goal”, range “Budget”.',
+          { exact: true },
+        ),
+    )
+    .toBeVisible();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await readChartDocument(studio)).toEqual(before);
+  await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+  await pressChoice(studio, 'Stack mode', 'Stacked');
+  await expectUndo(studio, 'Stack the columns');
+  expect(await readChartDocument(studio)).toEqual(before);
+});
+
+test('Percent asks before removing a saved note position and Undo restores both', async () => {
+  const project = applied(
+    authored('stacked-bar', (chart) => {
+      chart.annotations = [{ type: 'text', id: 'start', x: 20, y: '2023-01-01', text: 'Opening' }];
+    }),
+    [moveNote(PORTRAIT, 'start', 12, 6)],
+  );
+  const studio = await renderStudio({ project });
+  const before = await downloadProject(studio);
+  await studio
+    .getByRole('radiogroup', { name: 'Stack mode' })
+    .getByText('Percent', { exact: true })
+    .click();
+  const dialog = studio.getByRole('dialog', { name: 'Remove 1 size adjustment?' });
+  await expect
+    .element(dialog.getByRole('listitem'))
+    .toHaveTextContent('Instagram portrait: 1 note position');
+  await dialog.getByRole('button', { name: 'Remove and continue' }).click();
+  await expectUndo(studio, 'Show bars as share of total');
+  const after = await downloadProject(studio);
+  expect(after.socialLayouts).toBeUndefined();
+  expect(after.spec.annotations ?? []).toEqual([]);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await downloadProject(studio)).toEqual(before);
 });

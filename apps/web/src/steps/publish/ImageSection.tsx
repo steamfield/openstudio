@@ -18,11 +18,7 @@ import { canEncodeWebp, type ImageMeasurement } from '../../editor/commands/imag
 import { splitNoticeMessage } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
 import { SocialMode } from '../../editor/SocialToolbar';
-import {
-  effectiveImageOptions,
-  selectActionVariant,
-  selectImageSource,
-} from '../../editor/state/selectors';
+import { effectiveImageOptions, selectActionVariant } from '../../editor/state/selectors';
 import {
   Button,
   Checkbox,
@@ -138,9 +134,9 @@ function SingleImage({
     isTable,
     primaryAction,
     navigate,
-    previewSpec,
+    imageSource: source,
     hasData,
-    stalePreparation,
+    outputProblem,
     exportImage,
   } = useEditor();
   const stored = state.imageOptions;
@@ -156,12 +152,12 @@ function SingleImage({
     error: measurementError,
     clearError: clearMeasurementError,
   } = useImageMeasurement(
-    selectImageSource(state, previewSpec),
+    source,
     options,
     // A preset with its own width measures the same at any preview width.
     imageSize(options).width ?? state.previewWidth,
     exportDarkMode(darkModeOf(state.history.present)),
-    hasData && state.renderError === null && stalePreparation === undefined,
+    outputProblem === undefined,
   );
   const project = state.history.present;
   const [feedback, setFeedback] = useState<{
@@ -186,10 +182,9 @@ function SingleImage({
   }
   const vector = options.format === 'svg';
   const maximum = vector || !measurement ? 3 : largestScale(measurement.width, measurement.height);
-  const blocked = state.exporting || !hasData || stalePreparation !== undefined;
+  const blocked = state.exporting || outputProblem !== undefined;
   const disabled =
     blocked ||
-    state.renderError !== null ||
     !finished ||
     measurementError?.tone === 'warning' ||
     (current && !vector && options.scale > maximum);
@@ -241,6 +236,8 @@ function SingleImage({
       >
         <Segmented
           label="Format"
+          compact
+          fullWidth
           value={options.format}
           options={[
             { value: 'png', label: IMAGE_FORMAT_LABELS.png },
@@ -366,7 +363,7 @@ function SingleImage({
               failure.tone === 'danger' && (
                 <Button
                   variant="secondary"
-                  isDisabled={blocked || state.renderError !== null}
+                  isDisabled={blocked}
                   onPress={() => {
                     const retry = currentFeedback?.failure ? currentFeedback : undefined;
                     void run(retry?.options ?? options, retry?.previewWidth ?? state.previewWidth);

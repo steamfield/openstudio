@@ -1,7 +1,13 @@
 /** Compare authored edits with the actual destination of a chart type change. */
 import type { Annotation, ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
+import { andList } from '../geography/wording';
+import type { StudioProject } from '../project';
 import { exactColors } from '../series-style';
-import { chartOf, type SupportedSpec } from '../spec-kind';
+import { chartOf, mapOf, type SupportedSpec, tableOf } from '../spec-kind';
+import { readAssignment } from './assign';
+import { axisTitles, editableScale } from './carry-over';
+import { savedChart } from './saved-chart';
+import { markOf } from './shape';
 
 function short(value: string) {
   const text = value.replace(/\s+/g, ' ').trim();
@@ -29,11 +35,12 @@ function highlights(chart: ChartSpec | null) {
   };
 }
 
-function lostHighlights(before: ChartSpec, after: ChartSpec | null) {
+/** Name highlights that no longer apply to the remaining categories or series. */
+export function lostHighlights(before: ChartSpec | null, after: ChartSpec | null, renamed = false) {
   const old = highlights(before);
   if (!old) return;
   const next = highlights(after);
-  const kept = new Set(old.field === next?.field ? next.names : []);
+  const kept = new Set(next && (renamed || old.field === next.field) ? next.names : []);
   const missing = old.names.filter((name) => !kept.has(name));
   if (!missing.length) return;
   const extra = missing.length > 1 ? ` and ${missing.length - 1} more` : '';
@@ -50,6 +57,51 @@ export function lostIndividualColors(before: ChartSpec | null, after: ChartSpec 
   if (!missing.length) return;
   const extra = missing.length > 1 ? ` and ${missing.length - 1} more` : '';
   return `Removes the individual color on ${short(missing[0]) || 'the blank category'}${extra}.`;
+}
+
+function tooltipFields(chart: ChartSpec | null) {
+  const tooltip = chart?.encoding.tooltip;
+  return (Array.isArray(tooltip) ? tooltip : tooltip ? [tooltip] : []).map(
+    (channel) => channel.field,
+  );
+}
+
+function lostDetails(before: ChartSpec, after: ChartSpec | null) {
+  const style = markOf(before) === 'line' ? 'line' : 'series';
+  const lines = Object.keys(before.seriesStyles ?? {}).filter(
+    (name) => !Object.hasOwn(after?.seriesStyles ?? {}, name),
+  );
+  const kept = new Set(tooltipFields(after));
+  const fields = tooltipFields(before).filter((field) => !kept.has(field));
+  const facet = before.encoding.facet?.field;
+  return [
+    lines.length
+      ? `Removes ${lines.length === 1 ? `the ${style} style` : `${style} styles`} for ${andList(lines.map(short))}.`
+      : undefined,
+    before.endpointLabels !== undefined && after?.endpointLabels === undefined
+      ? 'Removes end labels.'
+      : undefined,
+    fields.length
+      ? `Removes ${fields.length === 1 ? 'the tooltip field' : 'tooltip fields'} ${andList(fields.map(short))}.`
+      : undefined,
+    facet && facet !== after?.encoding.facet?.field
+      ? `Removes small multiples by ${short(facet)}.`
+      : undefined,
+  ];
+}
+
+/** Name the settings lost when columns change. */
+export function columnNotice(before: ChartSpec | null, after: ChartSpec | null) {
+  return (
+    [
+      lostNotes(before?.annotations ?? [], after?.annotations ?? []),
+      lostHighlights(before, after),
+      lostIndividualColors(before, after),
+      ...(before ? lostDetails(before, after) : []),
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
+  );
 }
 
 /** Axis references must still resolve to the same measure after an orientation change. */
@@ -71,22 +123,73 @@ function lostSort(before: ChartSpec, after: ChartSpec | null) {
   if (lost) return `Resets the ${short(lost.field)} sort.`;
 }
 
-/** The edits a switch would discard. A map or a table has no destination chart axes. */
+/** A table keeps the chart design or bundled geography. A map picker has no destination set yet. */
 export function switchNotice(
-  previous: SupportedSpec,
+  project: StudioProject,
   destination: SupportedSpec | null,
+  opensMap = false,
+  recipe: StudioProject['recipe'] = [],
 ): string | undefined {
-  const before = chartOf(previous);
-  if (!before || previous === destination) return;
+  if (project.spec === destination) return;
+  if (destination && tableOf(destination) && chartOf(project.spec)) return;
+  project = savedChart(project) ?? project;
+  const before = chartOf(project.spec);
   const after = destination && chartOf(destination);
-  return (
-    [
-      lostNotes(before.annotations ?? [], after?.annotations ?? []),
-      lostHighlights(before, after),
-      lostIndividualColors(before, after),
-      lostSort(before, after),
-    ]
-      .filter(Boolean)
-      .join(' ') || undefined
-  );
+  const table = destination && tableOf(destination);
+  const map = mapOf(project.spec);
+  const saved = project.tableSettings;
+  const geography = project.geography ?? saved?.geography;
+  if (map || saved?.geography) {
+    if (map && geography?.source.kind !== 'bundled')
+      return 'Removes the uploaded boundaries and place matches.';
+    if (table && map?.encoding.color?.type === 'quantitative' && !editableScale(map))
+      return 'Removes the custom map scale.';
+    if (table || opensMap || (destination && mapOf(destination))) return;
+    const scale = map?.encoding.color?.scale;
+    const match = geography?.match;
+    if (
+      scale?.scheme ||
+      scale?.range ||
+      scale?.domainMid !== undefined ||
+      saved?.color?.scheme ||
+      saved?.color?.scale?.mode === 'stepped' ||
+      match?.assign ||
+      match?.ignore
+    )
+      return 'Removes the map colors and place matches.';
+    return;
+  }
+  const notices = before
+    ? [
+        lostNotes(before.annotations ?? [], after?.annotations ?? []),
+        lostHighlights(before, after),
+        lostIndividualColors(before, after),
+        lostSort(before, after),
+        ...lostDetails(before, after),
+      ]
+    : [];
+  const values = readAssignment(project.spec, project.recipe).values;
+  if (values && values.length > 1) {
+    const next = destination ? readAssignment(destination, recipe) : {};
+    const kept = new Set(Object.values(next).flat());
+    const removed = values.filter((value) => !kept.has(value));
+    if (removed.length) notices.push(`Removes ${andList(removed.map(short))} from Values.`);
+  }
+  if (!table) {
+    const axes = [after?.encoding.x, after?.encoding.y];
+    for (const [field, title] of Object.entries(axisTitles(project))) {
+      if (
+        !axes.some(
+          (channel) =>
+            channel &&
+            (channel.field === field ||
+              (field === saved?.stack?.value && saved.stack.columns.includes(channel.field))) &&
+            channel.axis &&
+            channel.axis.title === title,
+        )
+      )
+        notices.push(`Removes the axis title “${short(title)}”.`);
+    }
+  }
+  return notices.filter(Boolean).join(' ') || undefined;
 }

@@ -1,6 +1,6 @@
 /** The library's form for editing the public title a chart shows its readers. */
 
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Button, Dialog, Field, TextField } from '../ui';
 
 /** The editable title and actions of the rename dialog. */
@@ -20,6 +20,8 @@ export function RenameDialog(props: RenameDialogProps) {
 }
 
 function RenameForm({ title, onRename, onClose }: RenameDialogProps) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.select(), []);
   const [name, setName] = useState(title);
   const { pending, error } = useContext(RenameDialogStatus);
   const submit = () => {
@@ -45,6 +47,7 @@ function RenameForm({ title, onRename, onClose }: RenameDialogProps) {
       }
     >
       <form
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           submit();
@@ -53,6 +56,8 @@ function RenameForm({ title, onRename, onClose }: RenameDialogProps) {
         <Field label="Readers see this title" layout="stack" error={error}>
           <TextField
             label="Readers see this title"
+            autoFocus
+            inputRef={input}
             value={name}
             onChange={setName}
             isDisabled={pending}

@@ -14,9 +14,9 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { App } from '../../app/App';
 import { embedAssetURL } from '../../editor/commands/embed-download';
 import { measureImage, withImage } from '../../editor/commands/image-export';
-import { openPublishedData } from '../../test/data-step';
+import { goToTab, importTable, openPublishedData } from '../../test/data-step';
 import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../test/document-menu';
-import { pressChoice } from '../../test/refine-controls';
+import { expectUndo, pressChoice } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 import { chart, download, embed, publicChart, type Studio } from './EmbedSection.test-support';
 
@@ -347,6 +347,19 @@ test('An unpublished column the chart reads refuses Download embed and Test loca
     .toEqual(['rates-growth.png']);
   expect(open.mock.calls).toEqual([]);
   expect(log.mock.calls).toEqual([]);
+  await embed(studio).getByRole('button', { name: 'Publish the columns the chart reads' }).click();
+  await expectUndo(studio, 'Publish the columns the chart reads');
+  await download(studio).click();
+  await expect
+    .poll(() => files.map((file) => file.name), RENDERED_DOWNLOAD)
+    .toEqual(['rates-growth.png', 'rates-growth.zip']);
+  const restored = unzipSync(await files[1].bytes);
+  expect(readDocument(restored).spec).toEqual(publicChart);
+  expect(strFromU8(restored['rates-growth/data.csv'])).toBe('Year\n2023\n2025');
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(download(studio)).toHaveAccessibleDescription(message);
+  await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect.element(embed(studio).getByRole('region', { name: 'Embed code' })).toBeVisible();
 });
 
 test('A tall unpaginated fallback drops to 1x while keeping its reference CSS width', async () => {
@@ -402,4 +415,50 @@ test('A StrictMode remount still downloads with a live chart export session', as
   await expect.element(download(studio)).toBeEnabled();
   const files = await folder(studio);
   expect(readDocument(files).spec).toEqual(publicChart);
+});
+
+test('Publish explains missing city names before download and one Undo withholds them again', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importTable(
+    studio,
+    'City,Lat,Lon,Visits,Email\nAustin,30.27,-97.74,120,a@example.org\nColumbus,39.96,-83,80,b@example.org\nAtlanta,33.75,-84.39,95,c@example.org',
+  );
+  await goToTab(studio, 'Chart type');
+  await studio
+    .getByRole('grid', { name: 'Tables and maps' })
+    .getByRole('row', { name: 'Symbol map', exact: true })
+    .click();
+  await studio.getByRole('dialog').getByRole('button', { name: 'Use US states' }).click();
+  await studio.getByRole('link', { name: /^Publish/ }).click();
+  const warning = studio.getByText('Readers won’t see the symbol names in the City column.', {
+    exact: true,
+  });
+  await expect.element(warning).toBeVisible();
+  await studio.getByRole('button', { name: 'Include symbol names' }).click();
+  await expectUndo(studio, 'Publish the Lat, Lon, Visits and City columns');
+  await expect.element(warning).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Go to Embed' }).click();
+  const files = captureProjectDownloadBytes();
+  await download(studio).click();
+  await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(1);
+  const zip = unzipSync(await files[0].bytes);
+  const page = new DOMParser().parseFromString(
+    strFromU8(zip[files[0].name.replace(/\.zip$/, '/index.html')]),
+    'text/html',
+  );
+  const doc = JSON.parse(page.getElementById('openstudio-chart')?.textContent ?? 'null');
+  expect(doc.spec.points.key.field).toBe('City');
+  expect(doc.spec.points.data).toEqual([
+    { City: 'Austin', Lat: 30.27, Lon: -97.74, Visits: 120 },
+    { City: 'Columbus', Lat: 39.96, Lon: -83, Visits: 80 },
+    { City: 'Atlanta', Lat: 33.75, Lon: -84.39, Visits: 95 },
+  ]);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(warning).toBeVisible();
+  await download(studio).click();
+  await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(2);
+  const withheld = unzipSync(await files[1].bytes);
+  expect(strFromU8(withheld[files[1].name.replace(/\.zip$/, '/index.html')])).not.toMatch(
+    /Austin|Columbus|Atlanta|@example.org/,
+  );
 });

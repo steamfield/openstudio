@@ -47,15 +47,15 @@ function numberColumnsLine(columns: ColumnProfile['columns']): string {
 }
 
 /**
- * A type refused for having no Group by column when several Values would build it. `message` is the
- * author's sentence; `choices` also names Values and lists the number columns that could fill it.
+ * A type refused for having no Group by column when several Values would build it.
+ * The editor and tool callers get the same list of available columns.
  */
 export class SeveralValuesError extends OperationRefusedError {
   override name = 'SeveralValuesError';
   readonly choices: string;
 
-  constructor(message: string, choices: string, options?: ErrorOptions) {
-    super(message, options);
+  constructor(choices: string, options?: ErrorOptions) {
+    super(choices, options);
     this.choices = choices;
   }
 }

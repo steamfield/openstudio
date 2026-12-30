@@ -14,6 +14,7 @@ import { SocialLossError, socialResets } from '@openstudio/core/operations/socia
 import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { preparationProblem } from '@openstudio/core/preparation';
 import type { StudioProject } from '@openstudio/core/project';
+import { chartColumns } from '@openstudio/core/shipped-data';
 import type { SocialLayout } from '@openstudio/core/social-layout';
 import { attachIfLoaded, loadedGeography } from '../../charts/geography';
 import { currentFolderSettings } from '../../store/folder-settings';
@@ -125,8 +126,7 @@ function logUnexpected(names: string, result: OperationResult): void {
 }
 
 /**
- * Dispatches a successful result's project when it differs from `project`, then shows its
- * notice in the notice row, which the next notice replaces and a reload clears.
+ * Record a successful edit and its consequence in the same history step.
  */
 function commit(
   deps: CommandDeps,
@@ -144,10 +144,13 @@ function commit(
     project: result.project,
     label: label ?? result.label,
     group,
+    // Confirmations already showed this consequence. Assistant groups report their own.
+    ...(group === undefined &&
+      result.notice &&
+      result.notice !== acknowledgedNotice && {
+        notice: result.notice,
+      }),
   });
-  // A confirmation has already shown this notice. Keep any different warning from the commit.
-  if (result.notice && group === undefined && result.notice !== acknowledgedNotice)
-    deps.dispatch({ type: 'noticeShown', message: result.notice, tone: 'info' });
 }
 
 /**
@@ -210,7 +213,7 @@ export function applyAssistantCall(
   deps: CommandDeps,
   call: OperationCall,
   reply: AssistantReply,
-  review?: (project: StudioProject, label: string) => string | undefined,
+  review?: (project: StudioProject, label: string, notice?: string) => string | undefined,
 ): ApplyOutcome {
   const refusal = editRefusal(deps, [call]);
   if (refusal) return { ok: false, message: refusal.message };
@@ -221,7 +224,7 @@ export function applyAssistantCall(
   );
   logUnexpected(call.name, applied);
   if (!applied.ok) return { ok: false, message: applied.message };
-  const pending = review?.(applied.project, applied.label);
+  const pending = review?.(applied.project, applied.label, applied.notice);
   if (pending) return { ok: false, end: true, cause: 'review', message: pending };
   const baseGroup = assistantGroup(reply.id);
   const split = reply.recorded && history.group !== baseGroup;
@@ -300,7 +303,7 @@ export function operationFailureNotice(
   };
 }
 
-/** Only a recoverable edit refusal goes stale after another edit or step. */
+/** Only a recoverable edit refusal can go stale after another edit. */
 export function clearsAfterEdit(
   deps: CommandDeps,
   result: Extract<OperationResult, { ok: false }>,
@@ -332,10 +335,29 @@ export function reportOperationFailure(
 ): void {
   const error = repeatsCause(result.cause);
   const loss = result.cause instanceof SocialLossError ? result.cause : undefined;
+  const inChart =
+    (call.name === 'data.deleteColumn' || call.name === 'data.setColumnHidden') &&
+    chartColumns(deps.getState().history.present.spec).includes(call.input.column)
+      ? { column: call.input.column }
+      : undefined;
   deps.dispatch({
     type: 'noticeShown',
     ...operationFailureNotice(result),
-    ...(clearsAfterEdit(deps, result) && { refusal: true }),
+    ...(error &&
+      error.blankRows > 0 &&
+      call.name === 'data.setColumnType' &&
+      error.groupby[0] === call.input.column && {
+        ...(error.blankRows > 1 && {
+          message: `${error.blankRows} rows have blank ${call.input.type === 'date' ? 'dates' : 'values'} in ${call.input.column}.`,
+        }),
+        body:
+          call.input.type === 'date'
+            ? `Sum and Average leave ${error.blankRows === 1 ? 'the undated row' : `those ${error.blankRows} rows`} off the chart. Show a table to keep every row.`
+            : error.blankRows === 1
+              ? `1 row has no value in ${call.input.column}. Show a table to keep every row.`
+              : `Sum and Average combine those ${error.blankRows} rows without a value. Show a table to keep them separate.`,
+      }),
+    ...(clearsAfterEdit(deps, result) && { refusal: inChart ?? true }),
     ...(error && isRepeatRetry(call) && { repeats: { error, retry: call } }),
     ...(loss && {
       socialLoss: { calls: [call], losses: loss.losses, project: deps.getState().history.present },

@@ -17,6 +17,7 @@ import {
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
 import {
+  addDivider,
   addReplyChange,
   addRequest,
   appendReplyText,
@@ -25,13 +26,19 @@ import {
   startReply,
   type TranscriptEntry,
 } from '@openstudio/core/assistant/transcript';
+import { sameJson } from '@openstudio/core/document';
 import { isAttachedCopy } from '@openstudio/core/geography/reference';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
+import { isPlainObject } from '@openstudio/core/project-format/fields';
+import { flushSync } from 'react-dom';
 import {
   type AssistantReply,
-  applyWithNotice,
+  applyOperationResult,
+  editRefusal,
   loadBoundariesForAssistant,
+  reportOperationFailure,
 } from '../editor/commands/run-operation';
 import type { EditorState } from '../editor/state/state';
 import type { FixedCohort } from '../opendata/request';
@@ -48,7 +55,7 @@ import { allowsSizeEdit, chartReplyTools } from './chart-render';
 import { replyMode } from './open-data-revision';
 import { ColorReviews, runReplyEdit } from './proposed-edit';
 import { previousRequest, ReplyHistory } from './reply-history';
-import { ReplySteps } from './reply-status';
+import { ReplySteps, stopCause, stopCauses } from './reply-status';
 import { targetProblem, targetRefusal } from './request-target';
 import { type RowGrant, sameRowContext } from './row-grant';
 import type { ReplyHost } from './session-host';
@@ -61,6 +68,14 @@ function progressAfterTool(name: string, ok: boolean): ReplyProgress {
   return 'Working on the chart';
 }
 
+// A tool's field identifies where the text would go, not what the author asked to choose.
+const textRequests = {
+  title: /\b(titles?|headlines?)\b/i,
+  description: /\b(descriptions?|subtitles?)\b/i,
+  note: /\b(notes?|footers?)\b/i,
+  alt: /\balt(ernative)?[ -]?text\b/i,
+};
+
 function suggestionOperation(field: SuggestInput['field'], option: string): TypedOperationCall {
   if (field === 'alt') return { name: 'text.setAltText', input: { text: option } };
   const key = field === 'description' ? 'subtitle' : field === 'note' ? 'footer' : 'title';
@@ -70,6 +85,8 @@ function suggestionOperation(field: SuggestInput['field'], option: string): Type
 /** The immutable context of one reply, including the exact request sent to the model. */
 interface ReplyTurn {
   reply: AssistantReply;
+  kept: OperationCall[];
+  applied: OperationCall[];
   client: ModelClient;
   request: string;
   historyText: string;
@@ -98,6 +115,7 @@ function endingReason(ending: Exclude<ReplyEnding, { kind: 'done' }>): string {
     case 'providerError':
       return `the provider returned an error (${ending.error.kind})`;
     case 'hostEnded':
+      if (ending.cause === 'review') return ending.message.replace(/\.$/, '');
       return `${ending.tool} needs the author: ${ending.message}`;
   }
 }
@@ -125,6 +143,7 @@ interface EarlyEndingRecord {
   reason: string;
   changes: readonly ReplyChange[];
   outcome: EarlyChangesOutcome;
+  applied: OperationCall[];
 }
 type EarlyChangesOutcome = 'kept' | 'undone';
 /** The edit group a reply records its changes into. */
@@ -142,7 +161,7 @@ export function createSessionReply(
   let suggestions: AssistantView['suggestions'];
   let comparisons: AssistantView['comparisons'];
   // The table reads the prepared rows, which a recipe can change without touching the source.
-  let comparedRows: WeakRef<StudioProject['spec']['data']> | undefined;
+  let byRows = new WeakMap<StudioProject['spec']['data'], AssistantView['comparisons']>();
   let steps = new ReplySteps();
   const reviews = new ColorReviews();
   let earlyEnding: EarlyEndingRecord | null = null;
@@ -194,8 +213,9 @@ export function createSessionReply(
   }
 
   function showComparison(replyId: string, comparison: Comparison, local: boolean) {
-    comparedRows = new WeakRef(deps.commands.getState().history.present.spec.data);
-    comparisons = new Map(comparisons).set(replyId, comparison);
+    const rows = deps.commands.getState().history.present.spec.data;
+    comparisons = new Map(byRows.get(rows)).set(replyId, comparison);
+    byRows.set(rows, comparisons);
     state.transcript = {
       entries: state.transcript.entries.map((entry) => {
         if (entry.role !== 'assistant' || entry.id !== replyId) return entry;
@@ -224,9 +244,19 @@ export function createSessionReply(
       case 'change':
         state.transcript = addReplyChange(state.transcript, replyId, event.change);
         break;
-      case 'suggestions':
-        suggestions = { replyId, field: event.field, options: event.options };
+      case 'suggestions': {
+        const request = state.transcript.entries.at(-2);
+        const textChoice =
+          request?.role === 'you' &&
+          textRequests[event.field].test(request.text) &&
+          !/\b(?:charts|chart (?:ideas|types|options|suggestions))\b/i.test(request.text);
+        suggestions = {
+          replyId,
+          field: textChoice ? event.field : undefined,
+          options: event.options,
+        };
         break;
+      }
       default:
         return;
     }
@@ -248,6 +278,7 @@ export function createSessionReply(
       reason,
       changes,
       outcome: 'kept',
+      applied: [...turn.kept, ...turn.applied],
     };
     history.native = [...history.native, turn.client.userMessage(turn.historyText), message];
   }
@@ -288,7 +319,8 @@ export function createSessionReply(
 
   async function settleReply(turn: ReplyTurn, result: ReplyResult, answer: string): Promise<void> {
     const { ending } = result;
-    if (ending.kind === 'stopped') suggestions = undefined;
+    const stopped = ending.kind === 'stopped' ? state.activeAbort?.signal.reason : undefined;
+    const reason = stopped instanceof DOMException ? stopCause(stopped.message) : undefined;
     const provider = turn.client.provider;
     if (state.conversation === turn.conversation) {
       // Recheck the saved words on each Send. Clear or a destination change must retire them.
@@ -298,7 +330,8 @@ export function createSessionReply(
     }
     // A finished reply's history carries no note of its own, so no older note follows the editor.
     if (ending.kind === 'done' && state.conversation === turn.conversation) earlyEnding = null;
-    if (ending.kind !== 'done') recordEarlyEnding(turn, endingReason(ending), result.changes);
+    if (ending.kind !== 'done')
+      recordEarlyEnding(turn, reason?.slice(0, -1) ?? endingReason(ending), result.changes);
     if (ending.kind === 'refused' && answer && !comparisons?.has(turn.reply.id)) {
       state.transcript = {
         entries: state.transcript.entries.map((entry) => {
@@ -313,11 +346,13 @@ export function createSessionReply(
       ending.kind,
       ending.kind === 'failed' && ending.code === 'rowsWithheld'
         ? (host.rowRestriction() ?? ROWS_NEEDED)
-        : endingCopy(ending, provider),
+        : (reason ?? endingCopy(ending, provider, turn.sendRows)),
       ending.kind === 'refused'
         ? { detail: ending.detail || answer || undefined }
         : endingDetail(ending),
     );
+    if (ending.kind === 'hostEnded' && ending.cause === 'review')
+      followHistory(deps.commands.getState());
     rememberText(
       turn,
       ending.kind === 'done' ? answer : '',
@@ -387,6 +422,7 @@ export function createSessionReply(
     context?: SendContext,
     shareOnce = false,
     unfinished?: string,
+    kept: OperationCall[] = [],
   ): void {
     const trimmed = request.trim();
     if (!trimmed) return;
@@ -416,6 +452,8 @@ export function createSessionReply(
     runChartReply(
       {
         reply: { id: crypto.randomUUID(), recorded: false },
+        kept,
+        applied: [],
         client,
         model,
         request: userMessageText,
@@ -443,40 +481,66 @@ export function createSessionReply(
     let lastProducedProject = beforeProject;
     const { tools, renderChart, targets } = chartReplyTools(host, context);
     const interrupted = (): boolean => {
+      if (reviews.replyId === reply.id) return controller.signal.aborted;
       const current = deps.commands.getState();
       // A finished boundary load swaps in an attached copy of the same document: no interruption.
       if (isAttachedCopy(lastProducedProject, current.history.present))
         lastProducedProject = current.history.present;
-      if (
-        current.access === 'viewer' ||
-        current.history.present !== lastProducedProject ||
-        (sendRows &&
-          (host.rowRestriction() || !sameRowContext(scope, rowContext(current.history.present))))
+      if (current.access === 'viewer')
+        controller.abort(new DOMException(stopCauses.viewer, 'AbortError'));
+      else if (current.history.present !== lastProducedProject)
+        controller.abort(new DOMException(stopCauses.edit, 'AbortError'));
+      else if (
+        sendRows &&
+        (host.rowRestriction() || !sameRowContext(scope, rowContext(current.history.present)))
       )
         controller.abort();
       return controller.signal.aborted;
     };
-    const apply: ReplyOptions['apply'] = async (call) => {
+    function commit(run: () => ReturnType<typeof runReplyEdit>, ticks: boolean) {
+      // Record our project before the render checks for an external edit.
+      const record = () => {
+        const result = run();
+        lastProducedProject = deps.commands.getState().history.present;
+        scope = rowContext(lastProducedProject);
+        historyContext = scope;
+        return result;
+      };
+      // Tick results need the new layout before the next request goes to the model.
+      return ticks ? flushSync(record) : record();
+    }
+    const kept = (call: OperationCall) => turn.kept.some((previous) => sameJson(previous, call));
+    const canPreview = (call: OperationCall) =>
+      allowsSizeEdit(host, call, targets) &&
+      !targetRefusal(call, context) &&
+      !editRefusal(deps.commands, [call]) &&
+      !kept(call);
+    const apply: ReplyOptions['apply'] = async (call, next) => {
       if (interrupted()) return { ok: false, message: 'Stopped.' };
       if (!allowsSizeEdit(host, call, targets))
         return { ok: false, message: 'Choose a selected size and its exact target definition.' };
       const refusal = targetRefusal(call, context);
       if (refusal) return { ok: false, message: refusal };
+      if (kept(call))
+        return { ok: true, label: 'Already applied before this retry.', alreadyApplied: true };
       const unloaded = await loadBoundariesForAssistant(deps.commands, call);
       if (unloaded) return unloaded;
       if (interrupted()) return { ok: false, message: 'Stopped.' };
-      // Apply and record in one synchronous step: anything that checks for an interruption
-      // while the edit renders must already see this reply's project as its own.
-      const outcome = runReplyEdit(
-        host,
-        steps,
-        reply,
-        call,
-        reviews.check(host, reply, turn.author, call),
-      );
-      lastProducedProject = deps.commands.getState().history.present;
-      scope = rowContext(lastProducedProject);
-      historyContext = scope;
+      const ticks = call.name === 'axis.setTickCount' || call.name === 'axis.setTickStep';
+      const review = reviews.check(host, reply, turn.author, call, next, canPreview);
+      let outcome = commit(() => runReplyEdit(host, steps, reply, call, review), ticks);
+      if (reviews.replyId === reply.id) {
+        const approved = await reviews.wait(host, controller.signal);
+        outcome = commit(() => reviews.apply(host, steps, approved, context), ticks);
+      }
+      if (!outcome.ok) return outcome;
+      turn.applied.push(call);
+      if (ticks && isPlainObject(call.input)) {
+        const { axis } = call.input;
+        const summary = (axis === 'x' || axis === 'y') && deps.previewLabelNotice?.(axis);
+        if (summary)
+          return { ...outcome, notice: [outcome.notice, summary].filter(Boolean).join(' ') };
+      }
       return outcome;
     };
     return { tools, renderChart, apply, interrupted };
@@ -497,6 +561,19 @@ export function createSessionReply(
     state.running = true;
     progress = 'Thinking';
     suggestions = undefined;
+    if (
+      !history.native.length &&
+      state.transcript.entries.some(
+        (entry) =>
+          entry.role === 'divider' ||
+          (entry.role === 'assistant' && !entry.id.startsWith('comparison:')),
+      )
+    )
+      state.transcript = addDivider(
+        state.transcript,
+        crypto.randomUUID(),
+        'Earlier messages weren’t sent.',
+      );
     state.transcript = startReply(
       addRequest(state.transcript, crypto.randomUUID(), turn.author, context?.selected),
       replyId,
@@ -604,35 +681,7 @@ export function createSessionReply(
   }
 
   function resolveProposedEdit(approve: boolean) {
-    const id = reviews.replyId;
-    if (!id) return;
-    const decision = reviews.resolve(host, steps, approve, sentContexts.get(id));
-    if (!decision) return;
-    if (decision.change) {
-      state.transcript = endReply(
-        addReplyChange(state.transcript, id, decision.change),
-        id,
-        'done',
-      );
-    } else {
-      state.transcript = endReply(state.transcript, id, 'hostEnded', decision.message);
-    }
-    if (earlyEnding?.replyId === id) {
-      const { message, client, changes, outcome } = earlyEnding;
-      const note = decision.change ? 'The author approved the color change.' : decision.message;
-      const next = client.assistantMessage(
-        earlyEndingNote(
-          note.replace(/\.$/, ''),
-          decision.change ? [...changes, decision.change] : changes,
-          outcome,
-        ),
-      );
-      history.replace(message, next);
-      earlyEnding = null;
-    }
-    host.completeContinuation(id);
-    host.persistRecord();
-    host.notify();
+    reviews.resolve(approve);
   }
 
   function rowOffer(replyId: string) {
@@ -658,7 +707,15 @@ export function createSessionReply(
       !(earlyEnding?.replyId === replyId && earlyEnding.outcome === 'undone')
         ? entry.changes.map((change) => change.label).join('; ')
         : undefined;
-    start(request.text, context, options.shareRows, unfinished);
+    const status = steps.read(state.transcript, deps.commands.getState().history).get(replyId);
+    const kept =
+      !options.undo &&
+      earlyEnding?.replyId === replyId &&
+      earlyEnding.outcome === 'kept' &&
+      status?.kind !== 'superseded'
+        ? earlyEnding.applied
+        : [];
+    start(request.text, context, options.shareRows, unfinished, kept);
   }
 
   function keepRowsOff(replyId: string): void {
@@ -685,14 +742,24 @@ export function createSessionReply(
       state.disposed ||
       state.connection.state !== 'connected' ||
       !state.connection.model ||
-      !suggestions ||
+      !suggestions?.field ||
       deps.commands.getState().access === 'viewer'
     )
       return;
-    if (applyWithNotice(deps.commands, suggestionOperation(suggestions.field, option))) {
-      suggestions = undefined;
-      host.notify();
+    if (state.running || !suggestions.options.includes(option)) return;
+    const call = suggestionOperation(suggestions.field, option);
+    const result = applyOperationResult(deps.commands, call);
+    if (!result.ok) {
+      reportOperationFailure(deps.commands, call, result);
+      return;
     }
+    state.transcript = addReplyChange(state.transcript, suggestions.replyId, {
+      operation: call.name,
+      label: result.label,
+    });
+    suggestions = undefined;
+    host.persistRecord();
+    host.notify();
   }
 
   function preview(request: string, context?: SendContext): SentPreview {
@@ -711,7 +778,8 @@ export function createSessionReply(
       context,
     });
   }
-  function reset() {
+  function reset(keepComparisons = false) {
+    if (!keepComparisons) byRows = new WeakMap();
     clearHistory();
     earlyEnding = null;
     suggestions = undefined;
@@ -753,10 +821,9 @@ export function createSessionReply(
       !state.running && latestReply?.status === 'limit' && earlyEnding?.replyId === latestReply.id
         ? latestReply.id
         : undefined;
-    if (comparisons && comparedRows?.deref() !== editorState.history.present.spec.data)
-      comparisons = undefined;
+    comparisons = byRows.get(editorState.history.present.spec.data);
     const replyStatus = steps.read(state.transcript, editorState.history);
-    const proposedEdit = state.running ? undefined : reviews.read(editorState, state.connection);
+    const proposedEdit = reviews.read(editorState, state.connection);
     const undoReplyId =
       !state.running && editorState.access !== 'viewer'
         ? [...replyStatus].find(([, status]) => status.action === 'undo')?.[0]

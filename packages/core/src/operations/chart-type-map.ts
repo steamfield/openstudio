@@ -5,6 +5,7 @@
 import type { ChartTypeId } from '../chart-type';
 import { choroplethPlaceColumns } from '../chart-types/maps';
 import { placedSymbols } from '../chart-types/symbol-map';
+import { visibleFields } from '../composition';
 import { NO_ROWS } from '../geography/data-checks/value-checks';
 import { isSymbolMap, keyedOnRegions } from '../geography/predicates';
 import {
@@ -16,6 +17,7 @@ import {
 } from '../geography/types';
 import { orList } from '../geography/wording';
 import { prepareProject, type StudioProject } from '../project';
+import { withSavedSetting } from '../refine/saved-settings';
 import { mapOf } from '../spec-kind';
 import { columnInputSpec } from './columns';
 import { notLoaded } from './map-input';
@@ -62,15 +64,37 @@ function matchFor(
   named: StudioProject,
   loaded: LoadedGeography,
 ): GeographyMatch | undefined {
-  const kept = keptMatch(previous, loaded);
+  const kept = loaded.id && keptMatch(previous, loaded.id);
   if (kept || !keyedOnRegions(built.spec)) return kept;
   return { columns: choroplethPlaceColumns(columnInputSpec(named), loaded) };
 }
 
-/** The project's match when it already matches places on `loaded`, else undefined. */
-function keptMatch(project: StudioProject, loaded: LoadedGeography): GeographyMatch | undefined {
-  const match = project.geography?.match;
-  return match && bundledIdOf(project) === loaded.id ? match : undefined;
+/** A hand match is meaningful only for its own boundaries and place columns. */
+export function keptMatch(
+  project: StudioProject,
+  id: BundledGeographyId,
+): GeographyMatch | undefined {
+  if (bundledIdOf(project) === id) return project.geography?.match;
+  const table = project.tableSettings?.geography;
+  const saved =
+    table?.source.kind === 'bundled' && table.source.id === id
+      ? table.match
+      : project.refineSettings?.matches?.[id];
+  if (!saved) return;
+  const fields = visibleFields(columnInputSpec(project));
+  return saved.columns.every((field) => fields.includes(field)) ? saved : undefined;
+}
+
+/** Remember only hand edits. Automatic matches are recomputed from the current rows. */
+export function rememberMatches(project: StudioProject, id: BundledGeographyId): StudioProject {
+  const geography = project.geography ?? project.tableSettings?.geography;
+  const matches = { ...project.refineSettings?.matches };
+  if (geography?.source.kind === 'bundled' && geography.source.id !== id) {
+    const match = geography.match;
+    if (match && (match.assign || match.ignore)) matches[geography.source.id] = match;
+  }
+  delete matches[id];
+  return withSavedSetting(project, 'matches', Object.keys(matches).length ? matches : undefined);
 }
 
 /** True when `project` is a symbol map whose symbols stand on matched regions. */
@@ -112,7 +136,10 @@ export function buildMap(
   const loaded = context.geography?.(id);
   if (!loaded) throw new OperationRefusedError(notLoaded(id));
   const source = { kind: 'bundled', id } as const;
-  const unmatched = { ...withoutMatchedRegions(project), geography: { source } };
+  const unmatched = {
+    ...withoutMatchedRegions(rememberMatches(project, id)),
+    geography: { source },
+  };
   // A symbol map keys its rows on their identity, never on a column that places them.
   const named = type === 'symbolMap' ? withRowIdentity(unmatched, context) : unmatched;
   // A table's columns are read from its rows, so with none `fits` would wrongly say it lacks columns.

@@ -33,7 +33,7 @@ it('preserves excluded endpoints', () => {
 it('keeps both facts when the filter contradicts the rows', () => {
   expect(period('WHERE year = 2024', 'State,year,Rent\nIowa,2023,900')).toEqual([
     'Year: 2024',
-    'Visible rows: 2023',
+    'Periods shown: 2023',
     'The source rows conflict with the filter.',
   ]);
 });
@@ -46,7 +46,7 @@ it('marks missing, ambiguous and conflicting periods without guessing', () => {
   expect(period('')).toEqual(['Not available from this query']);
   expect(period("WHERE year = 2024 OR State = 'Iowa'", 'State,year,Rent\nIowa,2023,900')).toEqual([
     'Not available from this query',
-    'Visible rows: 2023',
+    'Periods shown: 2023',
   ]);
   expect(period('WHERE year = 2024 AND year = 2023')).toEqual([
     'Not available from this query',

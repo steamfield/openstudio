@@ -120,7 +120,7 @@ it('switches the proxy client when the chosen model belongs to Anthropic', async
   await expect
     .element(studio.getByRole('log'))
     .toHaveTextContent(
-      'FirstFirst reply.Anthropic · claude-sonnet-5-5Describe revenueAnthropic is not answering right now. Try again in a minute, or choose another model.Nothing was changed.DetailsOverloadedTry again',
+      'FirstFirst reply.Anthropic · claude-sonnet-5-5Earlier messages weren’t sent.Describe revenueAnthropic is not answering right now. Try again in a minute, or choose another model.Nothing was changed.DetailsOverloadedTry againEdit request',
     );
   expect((await server.provider.requests()).at(-1)).toEqual(
     expect.objectContaining({

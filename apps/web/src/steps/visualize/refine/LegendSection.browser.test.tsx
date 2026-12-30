@@ -1,4 +1,6 @@
 /** Legend position, visibility and automatic endpoint-label guidance. */
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, test } from 'vitest';
 import { readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
@@ -23,8 +25,16 @@ test('Top and Hidden each write one named legend edit', async () => {
   expect((await readChartDocument(studio)).legend).toEqual({ position: 'top' });
 });
 test('automatic legend guidance disappears when the legend is explicitly shown', async () => {
-  const studio = await renderStudio();
-  const help = studio.getByText('Hidden while endpoint labels name the lines.', { exact: true });
+  const studio = await renderStudio({
+    project: newProject({ ...revenueSpec, endpointLabels: { maxSeries: 1 } }),
+  });
+  await expect
+    .element(studio.getByRole('group', { name: 'Chart legend', exact: true }))
+    .toBeVisible();
+  await expect.element(studio.getByText(/Hidden while endpoint labels/)).not.toBeInTheDocument();
+  const help = studio.getByText('Choose Shown to keep the legend alongside line labels.', {
+    exact: true,
+  });
   await expect.element(help).toBeVisible();
   await studio
     .getByRole('radiogroup', { name: 'Legend shown', exact: true })

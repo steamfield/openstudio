@@ -145,12 +145,12 @@ it('Enter in the endpoint form connects once its URL and model are filled', asyn
 for (const [recording, copy, retries] of [
   [
     rateLimit,
-    'Custom endpoint declined the request: rate limited. Try again in a minute, or choose another model.Nothing was changed.DetailsRate limit reached for requests-per-minute (RPM) on model gpt-6.1-sol: Limit 500, Used 501, Requested 1. Please try again in 120ms.Try again',
+    'Custom endpoint declined the request: rate limited. Try again in a minute, or choose another model.Nothing was changed.DetailsRate limit reached for requests-per-minute (RPM) on model gpt-6.1-sol: Limit 500, Used 501, Requested 1. Please try again in 120ms.Try againEdit request',
     true,
   ],
   [
     credit,
-    'Custom endpoint declined the request: out of credit. Add credit or choose another model.Nothing was changed.DetailsYour account or API key has insufficient credits. Add more credits and retry the request.',
+    'Custom endpoint declined the request: out of credit. Add credit or choose another model.Nothing was changed.DetailsYour account or API key has insufficient credits. Add more credits and retry the request.Edit request',
     false,
   ],
 ] as const)

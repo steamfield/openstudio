@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
-import { counter } from '../../test/fixtures/broken-recipe';
+import { after, counter } from '../../test/fixtures/broken-recipe';
 import { expectBadInput } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
@@ -206,5 +206,19 @@ it('refuses adding rows beyond the table and names the next available row', () =
     ok: false,
     reason: 'refused',
     message: 'Rows can’t be added beyond the end of the table. Add them at row 8 or earlier.',
+  });
+});
+
+it('adds two unfinished bars with separate identities in one step', () => {
+  const bars = after(
+    tableProject(importDelimited('State,Rate\nOhio,5\nIowa,3', counter())),
+    'chartType.choose',
+    { type: 'bar', assignment: { labels: ['State'], values: ['Rate'] } },
+  );
+  const source = [...bars.source, emptyRow('new1'), emptyRow('new2')];
+  expect(insert(bars, 2, 2)).toEqual({
+    ok: true,
+    label: 'Add 2 rows',
+    project: { ...bars, source, spec: { ...bars.spec, data: source } },
   });
 });

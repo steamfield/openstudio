@@ -4,9 +4,9 @@
  * the new heading and calls this.
  */
 
-import type { DataRow, SequencePoint, SequenceSpec, TableSpec } from '@opendata-ai/openchart-core';
+import type { DataRow, TableSpec } from '@opendata-ai/openchart-core';
 import { pointsShareMapRows } from './geography/predicates';
-import type { GeographyRef } from './geography/types';
+import type { GeographyMatch, GeographyRef } from './geography/types';
 import { prepareSpec } from './prepare-spec';
 import type { StudioProject } from './project';
 import { isPlainObject } from './project-format/fields';
@@ -14,7 +14,8 @@ import type { ColumnMeta, PublishedDataPolicy, StoredTableColumn } from './proje
 import { kindOf } from './recipe/kinds';
 import { type Rename, renamedName } from './recipe/kinds/types';
 import type { RecipeStep } from './recipe/types';
-import { mapOf, type SupportedSpec } from './spec-kind';
+import { renameValues } from './rename-values';
+import { chartOf, mapOf, type SupportedSpec } from './spec-kind';
 
 /** Spec keys whose text value names a data column, wherever they sit in the spec. */
 const FIELD_REFERENCE_KEYS: ReadonlySet<string> = new Set([
@@ -133,62 +134,73 @@ function renamedColumnMeta(
   );
 }
 
-/** Fold and stack keys carry column names as values. Other equality values are literal data. */
-function renamedSequence(
-  project: StudioProject,
-  sequence: SequenceSpec,
-  rename: Rename,
-): SequenceSpec {
-  const keys = new Set<string>();
-  for (const step of project.recipe)
-    if (step.kind === 'stack' && step.columns.includes(rename.from)) keys.add(step.key);
-  if (!('type' in project.spec)) {
-    for (const transform of project.spec.transform ?? [])
-      if ('fold' in transform && transform.fold.includes(rename.from))
-        keys.add(transform.as?.[0] ?? 'key');
-  }
-  const next = structuredClone(sequence);
-  function update(predicate: SequencePoint) {
-    if ('and' in predicate) {
-      predicate.and.forEach(update);
-      return;
-    }
-    if (keys.has(predicate.field)) {
-      if ('equal' in predicate && predicate.equal === rename.from) predicate.equal = rename.to;
-      if ('oneOf' in predicate)
-        predicate.oneOf = predicate.oneOf.map((value) =>
-          value === rename.from ? rename.to : value,
-        );
-    }
-    predicate.field = renamedName(predicate.field, rename);
-  }
-  for (const view of [next.intro, ...next.steps])
-    if (view?.spec?.transform) update(view.spec.transform[0].filter);
-  for (const note of next.annotations ?? []) if ('point' in note) update(note.point);
-  return next;
+function renameFoldedValues(project: StudioProject, rename: Rename) {
+  const changes = new Map<string, Map<string, string>>();
+  const names = new Map([[rename.from, rename.to]]);
+  for (const step of [...project.recipe, project.tableSettings?.stack])
+    if (step?.kind === 'stack' && step.columns.includes(rename.from)) changes.set(step.key, names);
+  const chart = chartOf(project.spec) ?? project.tableSettings?.chart;
+  for (const transform of chart?.transform ?? [])
+    if ('fold' in transform && transform.fold.includes(rename.from))
+      changes.set(transform.as?.[0] ?? 'key', names);
+  return renameValues(project, changes);
 }
 
 /** The published policy with the renamed column in its lists. */
-function renamedPolicy(policy: PublishedDataPolicy, rename: Rename): PublishedDataPolicy {
-  const columns =
-    policy.columns === 'chart'
-      ? policy.columns
-      : policy.columns.map((column) => renamedName(column, rename));
-  const getTheData = policy.getTheData?.map((column) => renamedName(column, rename));
+export function renamedPolicy(
+  policy: PublishedDataPolicy,
+  rename: (name: string) => string,
+): PublishedDataPolicy {
+  const columns = policy.columns === 'chart' ? policy.columns : policy.columns.map(rename);
+  const getTheData = policy.getTheData?.map(rename);
   return { ...policy, columns, ...(getTheData && { getTheData }) };
+}
+
+function renamedMatch(match: GeographyMatch, rename: Rename): GeographyMatch {
+  return { ...match, columns: match.columns.map((column) => renamedName(column, rename)) };
 }
 
 /** The map's match settings with the renamed column among its place columns. */
 function renamedGeography(geography: GeographyRef, rename: Rename): GeographyRef {
   if (!geography.match) return geography;
-  const columns = geography.match.columns.map((column) => renamedName(column, rename));
-  return { ...geography, match: { ...geography.match, columns } };
+  return { ...geography, match: renamedMatch(geography.match, rename) };
+}
+
+/** What a table or a control has put away, under the new heading, so it still finds its column. */
+function renamedSaved({ tableSettings, refineSettings }: StudioProject, rename: Rename) {
+  const saved: Pick<StudioProject, 'tableSettings' | 'refineSettings'> = {};
+  if (tableSettings) {
+    const { axisTitles, geography, color, chart, stack } = tableSettings;
+    saved.tableSettings = {
+      ...tableSettings,
+      ...(chart && { chart: renamedReferences(chart, rename) as typeof chart }),
+      ...(stack && {
+        stack: { ...stack, columns: stack.columns.map((name) => renamedName(name, rename)) },
+      }),
+      ...(axisTitles && { axisTitles: withRenamedKey(axisTitles, rename) }),
+      ...(geography && { geography: renamedGeography(geography, rename) }),
+      ...(color && { color: { ...color, field: renamedName(color.field, rename) } }),
+    };
+  }
+  if (refineSettings) {
+    const { matches, ...controls } = refineSettings;
+    saved.refineSettings = {
+      ...(renamedReferences(controls, rename) as typeof controls),
+      ...(matches && {
+        matches: Object.fromEntries(
+          Object.entries(matches).map(([id, match]) => [id, renamedMatch(match, rename)]),
+        ),
+      }),
+    };
+  }
+  return saved;
 }
 
 /**
  * The project with column `from` called `to` in every place that names it: the source rows,
  * `sourceFields`, `sourceColumns`, `sourceKey`, `columns` (keeping `importedAs`), every recipe
- * step, the chart's encodings and table columns, a map's place columns, and the published policy. The chart is
+ * step, the chart's encodings and table columns, a map's place columns, the settings a
+ * table or a control has put away, and the published policy. The chart is
  * prepared again from the renamed recipe. Checking that `to` is a valid, free heading is the
  * caller's job.
  * @throws {ProjectFormatError} When the renamed recipe or chart does not prepare.
@@ -196,6 +208,7 @@ function renamedGeography(geography: GeographyRef, rename: Rename): GeographyRef
 export function renameColumn(project: StudioProject, from: string, to: string): StudioProject {
   if (from === to) return project;
   const rename: Rename = { from, to };
+  project = renameFoldedValues(project, rename);
   const { sourceFields, sourceColumns, sourceKey, published, geography } = project;
   const next: StudioProject = {
     ...project,
@@ -203,12 +216,15 @@ export function renameColumn(project: StudioProject, from: string, to: string): 
     source: project.source.map((row: DataRow) => withRenamedKey(row, rename)),
     columns: renamedColumnMeta(project.columns, rename),
     spec: renamedSpec(project.spec, rename),
-    ...(project.sequence && { sequence: renamedSequence(project, project.sequence, rename) }),
+    ...(project.sequence && {
+      sequence: renamedReferences(project.sequence, rename) as typeof project.sequence,
+    }),
     ...(sourceFields && { sourceFields: withRenamedKey(sourceFields, rename) }),
     ...(sourceColumns && { sourceColumns: renamedTableColumns(sourceColumns, rename) }),
     ...(sourceKey !== undefined && { sourceKey: renamedName(sourceKey, rename) }),
-    ...(published && { published: renamedPolicy(published, rename) }),
+    ...(published && { published: renamedPolicy(published, (name) => renamedName(name, rename)) }),
     ...(geography && { geography: renamedGeography(geography, rename) }),
+    ...renamedSaved(project, rename),
   };
   return { ...next, spec: prepareSpec(next, next.recipe) };
 }

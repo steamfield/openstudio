@@ -7,6 +7,7 @@ import {
   type AllowedModel,
   type AssistantPolicyInput,
   type AssistantSettings,
+  type ProviderKeyInfo,
 } from '../../../accounts/api';
 import { adminFailure } from '../../admin-failure';
 import {
@@ -79,9 +80,15 @@ export function useSettings(api: AccountsApi, onSaved: () => void) {
     };
   }, [api, loadCatalog]);
 
-  /** Refreshes credential metadata while preserving unsaved form values. */
-  async function keysChanged(provider: OrganizationProvider, removed: boolean) {
-    if (removed) {
+  /** Keep unsaved policy edits while applying the key write's result. */
+  function keysChanged(provider: OrganizationProvider, key: ProviderKeyInfo | null) {
+    setSettings((old) => {
+      if (!old) return old;
+      const keys = old.keys.filter((item) => item.provider !== provider);
+      if (key) keys.push(key);
+      return { ...old, keys };
+    });
+    if (!key) {
       requests.current.get(provider)?.abort();
       setCatalogs((old) => {
         const next = { ...old };
@@ -89,15 +96,6 @@ export function useSettings(api: AccountsApi, onSaved: () => void) {
         return next;
       });
     } else void loadCatalog(provider);
-    try {
-      const loaded = await api.assistantSettings();
-      if (live.current) {
-        setSettings(loaded);
-        setError('');
-      }
-    } catch (cause) {
-      if (live.current) setError(adminFailure(cause));
-    }
   }
 
   const rows = modelList(catalogs, draft?.models ?? []);
@@ -139,7 +137,9 @@ export function useSettings(api: AccountsApi, onSaved: () => void) {
     let written: AllowedModel[] | null = null;
     try {
       if (modelsChanged) written = await api.replaceAllowedModels(models);
-      await api.setAssistantPolicy(draft.policy);
+      const saved = await api.setAssistantPolicy(draft.policy);
+      setSettings(saved);
+      setDraft(draftFor(saved));
     } catch (cause) {
       if (
         cause instanceof AccountError &&
@@ -157,7 +157,8 @@ export function useSettings(api: AccountsApi, onSaved: () => void) {
       setDraft(draftFor(loaded));
       onSaved();
     } catch (cause) {
-      setError(adminFailure(cause));
+      adminFailure(cause);
+      setError('Changes saved. The page could not reload the settings.');
     } finally {
       setSaving(false);
     }

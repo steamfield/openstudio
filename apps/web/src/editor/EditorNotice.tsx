@@ -1,6 +1,8 @@
 /** The editor's inline notices and the actions that recover from failed saves. */
 
 import type { StudioProject } from '@openstudio/core/project';
+import { brokenSteps } from '@openstudio/core/recipe/broken';
+import { replaceNotice } from '@openstudio/core/replace-notice';
 import { type HTMLAttributes, type JSX, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
 import { storeWords } from '../charts/store-words';
@@ -32,7 +34,9 @@ function DownloadProject(): JSX.Element {
 }
 
 function NoticeActionButton({ action }: { action: EditorNoticeAction }): JSX.Element {
-  const { dispatch } = useEditor();
+  const { dispatch, navigate } = useEditor();
+  if (action === 'goToData')
+    return <Button onPress={() => navigate({ name: 'data' })}>Go to Data</Button>;
   if (action === 'downloadProject') return <DownloadProject />;
   return (
     <Button onPress={() => dispatch({ type: 'dialogOpened', dialog: 'json' })}>View JSON</Button>
@@ -109,7 +113,7 @@ function RepeatNoticeActions({
 
 function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
   const { location } = useChartStore();
-  const { dispatch } = useEditor();
+  const { dispatch, state, retrySave } = useEditor();
   // Every notice from the notice row closed before; the stopped, storage-full and conflict
   // notices are drawn elsewhere and stay until the author acts.
   const onDismiss = () => dispatch({ type: 'noticeDismissed' });
@@ -153,7 +157,14 @@ function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
       isLive={!recovered}
       onDismiss={onDismiss}
       title={recovered ? 'Your changes are saved' : storeWords(location).notSaved}
-      actions={<DownloadProject />}
+      actions={
+        <>
+          {notice.kind === 'retryable' && state.access === 'owner' && (
+            <Button onPress={retrySave}>Try again</Button>
+          )}
+          <DownloadProject />
+        </>
+      }
     >
       {!recovered && notice.message}
     </Notice>
@@ -208,6 +219,19 @@ function ExportNoticeTimer({
   );
 }
 
+/** Keep a second notice if it names any loss the standing banner does not cover. */
+function repeatsStackProblem(project: StudioProject, message: string): boolean {
+  const broken = brokenSteps(project.source, project.recipe);
+  const [problem] = broken;
+  return (
+    broken.length === 1 &&
+    problem.step.kind === 'stack' &&
+    problem.step.owner === 'columns' &&
+    problem.missing.length === 1 &&
+    message === replaceNotice(project, [])
+  );
+}
+
 /** Announces new notices through a mounted status region or the visible alert. */
 export function EditorNotice(): JSX.Element {
   const { state, dispatch, stalePreparation } = useEditor();
@@ -218,14 +242,23 @@ export function EditorNotice(): JSX.Element {
   const signedOut = state.signedOut && 'signedOut' in words ? words.signedOut : undefined;
   const stopped = signedOut ?? words.stopped;
   const serial = useNoticeSerial(notice);
+  const exportReady = notice?.source === 'export' && notice.tone === 'info';
   const showsStorageFull = state.saveFailureKind === 'full';
   const showsConflict = state.saveStatus === 'conflict' || notice?.source === 'conflict';
   const otherNotice =
+    (recipeProblem &&
+      notice?.source === 'edit' &&
+      repeatsStackProblem(state.history.present, notice.message)) ||
     notice?.socialLoss ||
     notice?.source === 'conflict' ||
     (showsStorageFull && notice?.source === 'save')
       ? null
       : notice;
+  const timedNotice = otherNotice && (
+    <ExportNoticeTimer key={serial} notice={otherNotice}>
+      <NoticeContent notice={otherNotice} />
+    </ExportNoticeTimer>
+  );
   return (
     <>
       <output aria-label="Notifications" className="sr-only">
@@ -235,7 +268,7 @@ export function EditorNotice(): JSX.Element {
         showsStorageFull ||
         showsConflict ||
         cellDraftNotice ||
-        otherNotice ||
+        (otherNotice && !exportReady) ||
         recipeProblem) && (
         <section aria-label="Notification" className="min-w-0 px-4 col-span-2 row-start-2">
           {state.storeStopped && (
@@ -267,11 +300,15 @@ export function EditorNotice(): JSX.Element {
             </div>
           )}
           {recipeProblem && <StalePreparationNotice problem={recipeProblem} />}
-          {otherNotice && (
-            <ExportNoticeTimer key={serial} notice={otherNotice}>
-              <NoticeContent notice={otherNotice} />
-            </ExportNoticeTimer>
-          )}
+          {!exportReady && timedNotice}
+        </section>
+      )}
+      {otherNotice && exportReady && (
+        <section
+          aria-label="Notification"
+          className="fixed bottom-4 left-1/2 z-10 w-80 -translate-x-1/2 bg-canvas px-2"
+        >
+          {timedNotice}
         </section>
       )}
     </>

@@ -41,6 +41,7 @@ import {
   writeIndex,
 } from './index-file';
 import { atomicWrite, hasCode, readProjectText, remove, withSpaceError } from './io';
+import { MissingChartError } from './missing-chart';
 import { type PersonParts, PersonPartsFile } from './person-parts';
 import { CATALOGUE_FILE, CatalogueFile } from './projects';
 import { upgradeSearch } from './search-index';
@@ -74,6 +75,8 @@ export type FileStore = ChartStore & {
     before: number,
     options?: PurgeOptions,
   ): Promise<{ purged: number; removed: string[] }>;
+  /** IDs retained across an outside removal, for startup attribution collection. */
+  missingIds(): string[];
   misnamed(): Promise<string[]>;
   subscribe(listener: (event: ChartEvent) => void): () => void;
   /** Calls `listener` after each project or filing change that reached disk. */
@@ -189,7 +192,7 @@ class DiskStore implements FileStore {
     this.catalogue = new CatalogueFile(
       folder,
       fs,
-      (id) => this.entry(id) !== undefined,
+      (id) => this.entry(id) !== undefined || this.missing(id) !== undefined,
       this.logger,
     );
     this.projects = createProjectStore(this.catalogueStorage(), now);
@@ -375,6 +378,11 @@ class DiskStore implements FileStore {
   }
 
   private async save(id: string, entry: IndexEntry, thumbnail: string | undefined): Promise<void> {
+    const missing = this.missing(id);
+    if (missing) {
+      if (missing.sha256 !== entry.sha256) await this.catalogue.unassign(id);
+      delete this.index.missing?.[id];
+    }
     this.index.charts[id] = entry;
     await this.persist();
     const saved = await saveThumbnail(this.folder, id, thumbnail, this.fs);
@@ -424,19 +432,34 @@ class DiskStore implements FileStore {
     }
   }
 
-  private async forget(id: string): Promise<null> {
+  missingIds(): string[] {
+    return Object.keys(this.index.missing ?? {});
+  }
+
+  private missing(id: string) {
+    const missing = this.index.missing;
+    return missing && Object.hasOwn(missing, id) ? missing[id] : undefined;
+  }
+
+  private async forget(id: string, purged = false): Promise<null> {
     const previous = this.entry(id);
     if (previous) {
+      const revision = previous.meta.revision + 1;
+      if (!purged) {
+        const missing = (this.index.missing ??= {});
+        missing[id] = { revision, createdAt: previous.meta.createdAt, sha256: previous.sha256 };
+      }
       delete this.index.charts[id];
       this.thumbnails.delete(id);
       this.agentEdits.forget(id);
       await this.persist();
       await remove(this.thumbnailPath(id), this.fs);
-      await writeAssistant(this.folder, id, null, this.fs);
-      const revision = previous.meta.revision + 1;
-      this.removedRevisions.set(id, revision);
+      if (purged) {
+        await writeAssistant(this.folder, id, null, this.fs);
+        this.removedRevisions.set(id, revision);
+        await this.catalogue.unassign(id);
+      }
       this.emit(id, revision);
-      await this.catalogue.unassign(id);
     }
     return null;
   }
@@ -536,7 +559,10 @@ class DiskStore implements FileStore {
     if (!live && result.entry.meta.deletedAt === undefined)
       result.entry.meta.deletedAt = result.entry.meta.updatedAt;
     if (live) delete result.entry.meta.deletedAt;
+    const missing = this.missing(id);
+    if (missing) result.entry.meta.createdAt = missing.createdAt;
     result.entry.meta.revision = Math.max(
+      (missing?.revision ?? 0) + 1,
       result.entry.meta.revision,
       (this.removedRevisions.get(id) ?? 0) + 1,
     );
@@ -660,7 +686,7 @@ class DiskStore implements FileStore {
     const meta = await this.refresh(id, force);
     if (!meta) return null;
     const path = await this.exactPath(id, meta.deletedAt !== undefined);
-    if (!path) return null;
+    if (!path) return this.forget(id);
     const body = await readProjectText(path, this.fs);
     if (body !== null && hashText(body) === this.entry(id)?.sha256) {
       const assistant =
@@ -691,11 +717,7 @@ class DiskStore implements FileStore {
       const { body, bytes } = projectFileWithSize(project);
       await this.refuseCaseCollision(id);
       const previous = await this.refresh(id, expectedRevision !== undefined);
-      if (
-        expectedRevision !== undefined &&
-        (expectedRevision !== (previous?.revision ?? null) || previous?.deletedAt !== undefined)
-      )
-        throw new StaleWriteError('The chart changed before it could be saved.', previous);
+      this.checkRevision(id, previous, expectedRevision);
       const meta = {
         ...withThumbnail(
           recordFor(project, previous, this.now(), bytes),
@@ -703,9 +725,11 @@ class DiskStore implements FileStore {
         ),
         id,
       };
-      meta.revision = (previous?.revision ?? this.removedRevisions.get(id) ?? 0) + 1;
+      const existing = previous ?? this.missing(id);
+      meta.createdAt = existing?.createdAt ?? meta.createdAt;
+      meta.revision = (existing?.revision ?? this.removedRevisions.get(id) ?? 0) + 1;
       if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
-      const sidecar = previous ? assistant : (assistant ?? null);
+      const sidecar = existing ? assistant : (assistant ?? null);
       return this.writeRecord(meta, body, sidecar, {
         expectedRevision,
         origin,
@@ -713,6 +737,14 @@ class DiskStore implements FileStore {
         assistant: sidecarOption,
       });
     });
+  }
+
+  private checkRevision(id: string, previous: ChartMeta | null, expected?: number | null): void {
+    if (expected === undefined) return;
+    if (expected !== (previous?.revision ?? null) || previous?.deletedAt !== undefined)
+      throw new StaleWriteError('The chart changed before it could be saved.', previous);
+    // A new chart would take over the conversation and filing kept for the missing one.
+    if (expected === null && this.missing(id)) throw new MissingChartError(id);
   }
 
   /**
@@ -784,8 +816,10 @@ class DiskStore implements FileStore {
         return (await readAssistant(this.folder, id, this.fs, this.logger)) ?? null;
       });
     return this.queued(id, async () => {
-      if (!(await this.exactPath(id, false)) && !(await this.exactPath(id, true)))
+      if (!(await this.exactPath(id, false)) && !(await this.exactPath(id, true))) {
+        await this.forget(id);
         throw new ChartNotFoundError(id);
+      }
       return (await readAssistant(this.folder, id, this.fs, this.logger)) ?? null;
     });
   }
@@ -891,7 +925,7 @@ class DiskStore implements FileStore {
     if (meta.deletedAt >= before) return 'kept';
     await remove(this.path(id, true), this.fs);
     await this.parts.purge(id);
-    await this.forget(id);
+    await this.forget(id, true);
     return 'chart';
   }
 

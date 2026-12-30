@@ -1,4 +1,5 @@
 /** Checks the host answer, local-only transcript and provider history in the editor. */
+
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { newProject } from '@openstudio/core/project';
 import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
@@ -10,6 +11,8 @@ import {
   WARM_ASSISTANT_TIMEOUT,
   warmAssistantPanel,
 } from '../test/assistant';
+import { paste } from '../test/clipboard';
+import { goToStep } from '../test/data-step';
 import { accountsServer } from '../test/local-server';
 import { modelText, modelTools, stubCustomModel } from '../test/network/models';
 import { enableAssistant } from '../test/organization-assistant';
@@ -457,4 +460,92 @@ it('keeps a local comparison across a title change but drops it after a cell edi
   ]);
   expect(session.view().comparisons?.has(id)).toBeFalsy();
   expect(session.view().transcript.entries.at(-1)).toEqual(marker);
+});
+
+it('Compare values shows years at the precision of the less precise observation', async () => {
+  const { bodies } = stubCustomModel([]);
+  const project = newProject(
+    tableSpec(
+      [
+        { year: 1990, series: 'Japan', life_expectancy: 78.12 },
+        { year: 2020, series: 'Japan', life_expectancy: 83.8429268292683 },
+        { year: 1990, series: 'Brazil', life_expectancy: 66.123 },
+        { year: 2020, series: 'Brazil', life_expectancy: 74.767 },
+        { year: 1990, series: 'United States of America', life_expectancy: 75.1234567891011 },
+        { year: 2020, series: 'United States of America', life_expectancy: 76.8893104476377 },
+      ],
+      { fields: { life_expectancy: { type: 'number', unit: 'years' } } },
+    ),
+  );
+  const studio = await renderStudio({ project });
+  await connectEndpoint(studio);
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  await button('Compare values').click();
+  await button('Percentage Measure').click();
+  await studio.getByRole('option', { name: 'Absolute', exact: true }).click();
+  await button('Calculate').click();
+  const log = studio.getByRole('log');
+  await expect.element(log.getByRole('table')).toBeVisible();
+  expect(
+    log
+      .getByRole('row')
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual([
+    'seriesAbsolutePercentage',
+    'Japan+5.72 years+7.33%',
+    'Brazil+8.644 years+13.07%',
+    'United States of America+1.766 years+2.35%',
+  ]);
+  await document.fonts.ready;
+  const table = log.getByRole('table').element();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true }).element();
+  expect(table.getBoundingClientRect().right).toBeLessThanOrEqual(
+    panel.getBoundingClientRect().right,
+  );
+  for (const cell of log.getByRole('cell').elements())
+    expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth);
+  await expect
+    .element(
+      log.getByText('Brazil had the largest absolute gain at +8.644 years.', { exact: true }),
+    )
+    .toBeVisible();
+  expect(bodies).toEqual([]);
+});
+
+it('Replace keeps an unsent question and Undo restores the comparison on its original rows', async () => {
+  const { bodies } = stubCustomModel([]);
+  const studio = await renderStudio({ project: chart });
+  await connectEndpoint(studio);
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  await button('Compare values').click();
+  await button('Calculate').click();
+  const log = studio.getByRole('log');
+  const table = log.getByRole('table');
+  await expect.element(table).toBeVisible();
+  const prior =
+    'Region from 2023 to 2024.RegionAbsolutePercentageNorth+20+25%South−10−10%East+20+50%West+12Undefined because 2023 is zero.';
+  await expect.element(table).toHaveTextContent(prior);
+  const question = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await question.fill('How did the regions compare?');
+  await goToStep(studio, 'Data');
+  await paste(document.body, 'Region,2023,2024\nNorth,25,35\nSouth,20,30');
+  await studio
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Replace data', exact: true })
+    .click();
+  await expect.element(log.getByText(/Data changed/)).toBeVisible();
+  await expect.element(question).toHaveValue('How did the regions compare?');
+  await expect.element(table).not.toBeInTheDocument();
+  const replaced = log.element().textContent;
+  await button('Undo').click();
+  await expect.element(table).toHaveTextContent(prior);
+  expect(replaced).toContain(
+    'The data changed. Use Compare values to recalculate with the current chart.',
+  );
+  await expect.element(question).toHaveValue('How did the regions compare?');
+  await button('Redo').click();
+  await expect.element(table).not.toBeInTheDocument();
+  await expect.element(question).toHaveValue('How did the regions compare?');
+  expect(bodies).toEqual([]);
 });

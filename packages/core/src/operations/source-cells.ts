@@ -11,12 +11,14 @@ import { fieldType, MAX_IMPORT_ROWS, sameJson } from '../document';
 import { lockedIdentityField, prepareProject, type StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import type { ColumnMeta } from '../project-format/types';
-import { columnFormat, readCell } from '../reading/cells';
+import { columnFormat, editFormat, readCell } from '../reading/cells';
 import { callInput, defineOperation, readNumber, readObject, readString } from './define';
 import { withRowIdentity } from './row-identity';
+import { followEditedKey } from './source-key';
 import { emptyRows, ROW_LIMIT_SENTENCE, sourceColumnNames } from './source-rows';
 import {
   type AnyOperationDef,
+  type NoticedProject,
   type OperationContext,
   OperationInputError,
   OperationRefusedError,
@@ -126,7 +128,7 @@ function readBlock(
       : undefined,
   );
   return cells.map((row) =>
-    row.map((text, index) => readCell(text, formats[index], targets[index])),
+    row.map((text, index) => readCell(text, editFormat(text, formats[index]), targets[index])),
   );
 }
 
@@ -236,7 +238,7 @@ export function setCells(
   project: StudioProject,
   { start, cells }: SetCellsInput,
   context: OperationContext,
-): StudioProject {
+): StudioProject | NoticedProject {
   const columns = sourceColumnNames(project);
   const left = startColumnIndex(project, columns, start.column);
   if (Math.max(project.source.length, start.row + cells.length) > MAX_IMPORT_ROWS)
@@ -257,7 +259,9 @@ export function setCells(
     context.newId,
   );
   checkEditedKeys(addressed, source, targets, start.row, values);
-  return preparedWithSource(addressed, source);
+  const losses: string[] = [];
+  const edited = preparedWithSource(followEditedKey(addressed, source, targets, losses), source);
+  return losses.length ? { project: edited, notice: [...new Set(losses)].join(' ') } : edited;
 }
 
 /** Every operation in this module, registered by `registry.ts`. */

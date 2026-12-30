@@ -1,8 +1,10 @@
 /** Coordinates the active query, shared selection and the visible rows. */
+
 import { EXAMPLES_ID, type LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { useEffect, useState } from 'react';
-import type { RecentLibraryAddition } from '../charts/library-actions';
+import { useChartStore } from '../app/StoreProvider';
+import { type RecentLibraryAddition, workingName } from '../charts/library-actions';
 import { Checkbox } from '../ui';
 import { ChartRow, LIVE_TRACKS, TRASH_TRACKS } from './ChartRow';
 import { ChartWindow } from './ChartWindow';
@@ -119,6 +121,7 @@ function useQuery({ place, memberId, initialSearch, charts, projects, onlyRecent
 
 /** Keeps filtering stable across writes. A new place remounts the controls with its own preferences. */
 export function ChartList(props: Props) {
+  const { store } = useChartStore();
   const {
     charts,
     place,
@@ -204,6 +207,7 @@ export function ChartList(props: Props) {
               <ChartRow
                 busy={batch.pending}
                 key={chart.id}
+                displayTitle={workingName(store, chart.id, chart.title)}
                 chart={chart}
                 match={match}
                 index={index}

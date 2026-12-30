@@ -11,6 +11,7 @@ import { pastedProject } from '@openstudio/core/test/generate/projects';
 import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import {
+  choose,
   columnButton,
   downloadProject,
   filterRows,
@@ -236,4 +237,25 @@ test('changing the column’s format after a filter keeps the same rows and show
         .getByRole('textbox', { name: 'Value', exact: true }),
     )
     .toHaveValue('500.5');
+});
+
+test('typing a corrected filter value clears the refusal and Enter filters the rows', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importTable(studio, REGIONS);
+  const dialog = await openFilterDialog(studio);
+  await choose(studio, 'Column', 'value', dialog);
+  const input = dialog.getByRole('textbox', { name: 'Value', exact: true });
+  await input.fill('lots');
+  await dialog.getByRole('button', { name: 'Apply filter' }).click();
+  const error = dialog.getByRole('alert');
+  await expect
+    .element(error)
+    .toHaveTextContent("“lots” isn't a number. value reads numbers like 1234.5.");
+  await input.fill('20');
+  await expect.element(error).not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(undoButton(studio)).toHaveAccessibleDescription('Filter rows: value = 20');
+  const saved = await downloadProject(studio);
+  expect(saved.spec.data.map((row: Row) => [row.region, row.value])).toEqual([['South', 20]]);
 });

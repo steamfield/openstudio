@@ -6,6 +6,18 @@
   "expect": {
     "pointers": {
       "/chartType": "table"
-    }
+    },
+    "alsoChanges": [
+      "/spec/mark",
+      "/spec/encoding",
+      "/spec/type",
+      "/spec/search",
+      "/spec/pagination",
+      "/spec/columns",
+      "/spec/mobileLayout",
+      "/sourceColumns",
+      "/tableSettings",
+      "/spec/annotations"
+    ]
   }
 }

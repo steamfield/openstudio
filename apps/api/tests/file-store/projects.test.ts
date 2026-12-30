@@ -303,7 +303,7 @@ test('reopening adds search to older live and trashed rows once, changing nothin
   expect([reread.ino, reread.mtimeMs]).toEqual([written.ino, written.mtimeMs]);
 });
 
-test('repairing a broken catalogue drops missing charts before another file can inherit the filing', async () => {
+test('repairing a broken catalogue retains filing until a different file returns', async () => {
   const folder = tempFolder('openstudio-projects-');
   const first = await open(folder);
   await first.put(chartFixture('gone'));
@@ -317,8 +317,13 @@ test('repairing a broken catalogue drops missing charts before another file can 
   expect(await store.list()).toEqual([]);
   await fs.writeFile(cataloguePath(folder), saved);
   expect(await store.projects.list()).toEqual([project]);
-  expect(await savedCatalogue(folder)).toEqual({ projects: [project], assignments: {} });
-  expect((await store.put(chartFixture('gone'))).projectId).toBeUndefined();
+  expect(await savedCatalogue(folder)).toEqual({
+    projects: [project],
+    assignments: { gone: project.id },
+  });
+  expect(
+    (await store.put(chartFixture('gone', { title: 'Different chart' }))).projectId,
+  ).toBeUndefined();
 });
 test('a catalogue pointing at a missing project cannot be overwritten', async () => {
   const folder = tempFolder('openstudio-projects-');

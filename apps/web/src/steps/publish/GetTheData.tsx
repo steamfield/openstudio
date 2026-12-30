@@ -1,5 +1,5 @@
 import type { Publication } from '@openstudio/core/publication';
-import { columnPhrase } from '@openstudio/core/shipped-data';
+import { columnPhrase, foldedSentence } from '@openstudio/core/shipped-data';
 import { useId } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { Checkbox, Switch } from '../../ui';
@@ -13,6 +13,8 @@ export function GetTheData({ publication }: { publication: Publication }) {
     embed,
   } = publication;
   const checked = typeof offer === 'string' ? [] : offer.columns;
+  const folded =
+    embed instanceof Error ? '' : foldedSentence(publication.shipped, embed.table.columns);
   const on = offer !== 'off';
   const emptyId = useId();
   const lastId = useId();
@@ -41,6 +43,9 @@ export function GetTheData({ publication }: { publication: Publication }) {
         <p id={emptyId} className="type-caption text-muted">
           No selected columns are available. Choose a column or turn off Get the data.
         </p>
+      )}
+      {folded && (
+        <p className="type-caption wrap-anywhere text-muted">In the embed, {folded.trim()}</p>
       )}
       {on && (
         <>
@@ -79,6 +84,7 @@ export function GetTheData({ publication }: { publication: Publication }) {
                 ? 'Once the embed is available, Get the data will offer'
                 : 'Get the data offers'}{' '}
               the {columnPhrase(offer.columns)}, {offer.rows} {offer.rows === 1 ? 'row' : 'rows'}.
+              {foldedSentence(publication.shipped, offer.columns)}
             </p>
           )}
         </>

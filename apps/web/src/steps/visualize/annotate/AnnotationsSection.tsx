@@ -1,5 +1,6 @@
 /** The note list, typed placement form and selected note settings. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { noteRefusal } from '@openstudio/core/operations/annotation-input';
 import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { optionalChartRef } from '../../../shared/optional-chart-ref';
@@ -31,7 +32,7 @@ export function AnnotationsSection({ chart }: AnnotationsSectionProps): JSX.Elem
       meta={chart.annotations?.length ? String(chart.annotations.length) : 'None'}
     >
       <PlacementTools chart={chart} />
-      <AddWithValues chart={chart} />
+      {!noteRefusal(chart) && <AddWithValues chart={chart} />}
       <AnnotationList chart={chart} selectedId={selectedId} />
       <AnnotationSettings chart={chart} selectedId={selectedId} />
     </Section>

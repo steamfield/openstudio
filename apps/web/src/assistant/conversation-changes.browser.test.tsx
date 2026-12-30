@@ -5,10 +5,12 @@ import { sseResponse } from '@openstudio/assistant/test/sse';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it, vi } from 'vitest';
+import { holdChartLock } from '../test/chart-lock';
+import { openedChartId } from '../test/opened-chart-id';
 import { connected, held } from './conversation.test-support';
 import { forgetKey } from './keys/vault';
 
-const STOPPED = 'Stopped. Nothing changed.';
+const STOPPED = 'Stopped because you edited the chart. Nothing changed.';
 
 afterEach(async () => {
   await forgetKey('custom');
@@ -33,7 +35,7 @@ it('shows Working on the chart after a change without text and Stop keeps the ch
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleChanged 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied.Undo',
+      'Set a titleChanged 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied.UndoEdit requestTry againUndo and try again',
     );
   await expect.element(studio.request).toHaveFocus();
   await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -155,6 +157,18 @@ it('an axis change link opens Refine, marks only its section, reopens it, and Un
     .not.toBeInTheDocument();
 });
 
+it('says when another tab takes the chart during a reply', async () => {
+  const studio = await connected([held().response]);
+  await studio.request.fill('Wait');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  await holdChartLock(openedChartId(), true);
+  await expect.element(studio.request).toBeDisabled();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('WaitStopped because another tab took over the chart. Nothing changed.');
+});
+
 it('a manual inspector edit stops a reply without taking focus out of that field', async () => {
   const live = held();
   const studio = await connected([live.response]);
@@ -164,7 +178,7 @@ it('a manual inspector edit stops a reply without taking focus out of that field
   await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
   const titleField = studio.getByRole('textbox', { name: 'Title', exact: true });
   await titleField.fill('Manual title');
-  await expect.element(studio.log).toHaveTextContent(`Wait${STOPPED}`);
+  await expect.element(studio.log).toHaveTextContent(`Wait${STOPPED}Edit requestTry again`);
   await expect.element(titleField).toHaveFocus();
 });
 

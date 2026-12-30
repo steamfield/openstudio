@@ -15,6 +15,8 @@ import type { TableColumnSelection } from '../state/state';
 
 /** Controls for the rendered preview. @throws Never. */
 export interface PreviewHandle {
+  /** The current draw, including preview-only filtering. */
+  readonly layout: ChartLayout | null;
   /** Clears the reader's pinned observations. */
   clearSelection(): void;
   /** Selects an element in select or edit mode, preserving focus. @throws Never. */

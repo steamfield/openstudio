@@ -3,6 +3,8 @@
 import { chartOf } from '@openstudio/core/spec-kind';
 import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
+import { chartProject } from '@openstudio/core/test/generate/charts';
+import { timeSeriesTable } from '@openstudio/core/test/generate/tables-series';
 import { expect, onTestFinished, test } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { choose, filterRows, goToTab } from '../../../test/data-step';
@@ -250,4 +252,38 @@ test('repainting the first individual swatch leaves the base color alone', async
   await expect.element(field).toHaveValue('#123456');
   await expect.element(base).toHaveValue('#005f9a');
   await expect.element(sectionHead(studio, 'Colors Individual colors')).toBeVisible();
+});
+
+test('long highlight names leave room for swatches and the contrast warning', async () => {
+  const name = 'Wholesale partners in Europe and North America';
+  const studio = await renderStudio({
+    project: chartProject('line', {
+      table: timeSeriesTable({ entityNames: ['Online', name] }),
+      refine: 0,
+    }),
+  });
+  const edge = studio.getByRole('separator', { name: 'Resize inspector' });
+  (await edge.findElement()).focus();
+  await studio.userEvent.keyboard('{Home}');
+  const panel = studio.getByRole('tabpanel', { name: 'Refine' });
+  const mode = panel.getByRole('radiogroup', { name: 'Color mode' });
+  await mode.getByText('Highlight', { exact: true }).click();
+  const input = panel.getByRole('textbox', { name: 'Online color' });
+  await input.fill('#ff8800');
+  await studio.userEvent.keyboard('{Enter}');
+  const warning = panel.getByText('Low contrast');
+  await expect.element(warning).toBeVisible();
+  const bounds = panel.element().getBoundingClientRect();
+  for (const control of [
+    mode,
+    warning,
+    panel.getByRole('img', { name: `${name} is muted` }),
+    input,
+  ]) {
+    const rect = control.element().getBoundingClientRect();
+    expect(rect.right).toBeLessThanOrEqual(bounds.right);
+  }
+  const label = panel.getByRole('group', { name: /^Colors/ }).getByText(name, { exact: true });
+  await expect.element(label).toHaveAttribute('title', name);
+  expect(label.element().scrollWidth).toBeGreaterThan(label.element().clientWidth);
 });

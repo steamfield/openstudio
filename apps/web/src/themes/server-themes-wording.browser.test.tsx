@@ -225,7 +225,7 @@ it.each([false, true])(
     await expect
       .element(dialog)
       .toHaveTextContent(
-        `Import themeChoose a theme file exported from OpenStudio. Its fonts come with it.herald.theme.jsonChoose another file${sentence}${changed ? 'Replace changes it for the 0 charts that use it the next time they apply it.A copy is added beside it.CancelReplaceImport as a copy' : 'CancelImport theme'}`,
+        `Import themeChoose a theme file exported from OpenStudio. Its fonts come with it.herald.theme.jsonChoose another file${sentence}${changed ? 'No charts use it.A copy is added beside it.CancelReplaceImport as a copy' : 'CancelImport theme'}`,
       );
     expect(await commands.accountsThemes(server.key)).toEqual({
       themes: [record(herald)],
@@ -350,7 +350,7 @@ it('words the Layout listing failure for the server after sign-out', async () =>
   const section = studio.getByRole('group', { name: 'Theme', exact: true });
   await expect
     .element(
-      section.getByText(`${server.folder} is not answering. Try again in a moment.`, {
+      section.getByText(`Signed out. Sign in again to save.`, {
         exact: true,
       }),
     )
@@ -358,7 +358,7 @@ it('words the Layout listing failure for the server after sign-out', async () =>
   await expect
     .poll(async () => (await section.findElement()).textContent)
     .toBe(
-      `${server.folder} is not answering. Try again in a moment.ThemeClarityIn useBroadsheetWireHigh contrastRecordWeeklyAtlasLedgerBulletinEdit themes`,
+      `Signed out. Sign in again to save.ThemeClarityIn useBroadsheetWireHigh contrastRecordWeeklyAtlasLedgerBulletinEdit themes`,
     );
 });
 

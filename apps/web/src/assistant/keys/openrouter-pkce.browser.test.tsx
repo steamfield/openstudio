@@ -50,7 +50,7 @@ test('same-tab exchange returns the key once, posts the verifier, and clears onl
 
 test.each([
   { code: 'returned-code', state: 'another-state' },
-  { code: '', state: pending.state },
+  { error: 'access_denied', state: 'another-state' },
   { code: 42, state: pending.state },
   null,
 ])('invalid callback %j refuses before exchange and clears the handshake', async (callback) => {
@@ -64,6 +64,23 @@ test.each([
     storage: {},
   });
 });
+
+test.each([
+  { code: '', state: pending.state },
+  { state: pending.state },
+  { state: pending.state, error: 'access_denied', code: 'ignored' },
+])(
+  'a matching callback without approval %j clears the handshake without exchanging',
+  async (callback) => {
+    saveCallback(callback);
+    const log = answerExchange(() => HttpResponse.json({ key: 'wrong-key' }));
+    await expect(finishSignInInThisTab()).rejects.toThrow(
+      new SignInError('OpenRouter wasn’t connected. Start sign-in again.'),
+    );
+    expect(storageContents()).toEqual({});
+    expect(await log.sent()).toEqual([]);
+  },
+);
 
 test.each([SESSION, CALLBACK])(
   'an incomplete handshake missing %s is cleared and refused',
@@ -233,7 +250,7 @@ function callbackFrame(query: string) {
   return page.frameLocator(page.getByTitle('OpenRouter callback'));
 }
 
-test.each(['state=missing-code', 'code=missing-state'])(
+test.each(['error=access_denied', 'code=missing-state'])(
   'callback %s offers the editor link and broadcasts nothing',
   async (query) => {
     const state = new URLSearchParams(query).get('state') ?? 'null';
@@ -259,10 +276,10 @@ test.each(['state=missing-code', 'code=missing-state'])(
 
 test.each([
   [
-    'missing code',
-    'state=expected-state',
+    'denial with wrong state',
+    'state=unexpected-state&error=access_denied',
     JSON.stringify(pending),
-    'OpenRouter did not return a code and state. Return to OpenStudio to start sign-in again.',
+    'OpenRouter sign-in did not match this tab. Return to OpenStudio to start sign-in again.',
     pending.returnTo,
   ],
   [

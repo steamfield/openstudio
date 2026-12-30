@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
+import {
+  finishedBars,
+  finishedMap,
+  finishedSequence,
+  finishedTable,
+} from '../../test/generate/data-changes';
+import { sequentialIds } from '../../test/generate/ids';
 import { dataTable } from '../../test/generate/tables-custom';
 import { coerceField, importDelimited } from '../document';
 import { tableProject } from '../new-chart';
@@ -400,3 +407,65 @@ describe('A replace keeps the current reading when the new values read under it'
     );
   });
 });
+
+it.each([
+  [
+    'line',
+    finishedSequence,
+    'Date,State,Sales\n2024-01-01,Ohio,10',
+    { Date: '2024-01-01', State: 'Ohio', Sales: 10 },
+  ],
+  ['table', finishedTable, 'North,5.5\nWest,10', { North: 'West', '5.5': 10 }],
+  [
+    'bar',
+    finishedBars,
+    'State,Sales,Internal\nOhio,10,C',
+    { State: 'Ohio', Sales: 10, Internal: 'C' },
+  ],
+  ['map', finishedMap, 'State,Sales\nOhio,10', { State: 'Ohio', Sales: 10 }],
+] as const)(
+  'a finished %s keeps every authored project field on replacement',
+  (kind, build, csv, row) => {
+    // Decide how new project fields behave on replacement, including optional ones.
+    type Preserved =
+      | 'format'
+      | 'version'
+      | 'writtenBy'
+      | 'chartType'
+      | 'sourceKey'
+      | 'sourceColumns'
+      | 'sourceFields'
+      | 'columns'
+      | 'tableSettings'
+      | 'refineSettings'
+      | 'recipe'
+      | 'published'
+      | 'theme'
+      | 'geography'
+      | 'sequence'
+      | 'socialLayouts';
+    type Rebuilt = 'source' | 'spec';
+    type Reset = 'sourceReading' | 'dataOrigin';
+    type Reserved = 'linkedSource' | 'story' | 'tables';
+    expectTypeOf<keyof StudioProject>().toEqualTypeOf<Preserved | Rebuilt | Reset | Reserved>();
+    const before = build();
+    const imported = importDelimited(csv, sequentialIds('new'));
+    const source = [{ ...row, _rowId: 'new-1' }];
+    const data =
+      kind === 'table' || kind === 'line'
+        ? source
+        : [
+            {
+              State: 'Ohio',
+              Sales: 10,
+              _rowId: 'new-1',
+              ...(kind === 'map' && { 'Region id': '39' }),
+            },
+          ];
+    expect(run(before, 'data.replaceData', { imported, mapping: {} })).toEqual({
+      ok: true,
+      label: 'Replace data',
+      project: { ...before, source, spec: { ...before.spec, data } },
+    });
+  },
+);

@@ -7,6 +7,7 @@ import { EXAMPLES_ID } from '@openstudio/library/projects';
 import type { ChartStore } from '@openstudio/library/types';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { withUnknownCompression } from '../charts/import-projects.test-support';
 import { announceLibraryChange } from '../charts/library-events';
 import { openStore } from '../store/open-store';
 import { SAMPLE_TITLE } from '../test/document-menu';
@@ -691,4 +692,46 @@ test('thirty-seven refused files show the count as the title and list ten with t
   await expect.element(notice.getByText('broken-10.studio.json: Not valid JSON.')).toBeVisible();
   await expect.element(notice.getByText('broken-11.studio.json')).not.toBeInTheDocument();
   await expect.element(notice.getByText('and 27 more')).toBeVisible();
+});
+
+test('a damaged backup names the unreadable entry and restores both readable charts and their filing', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const chart = (title: string) => strToU8(serializeProject(chartProject('line', { title })));
+  const zip = withUnknownCompression(
+    zipSync({
+      'first.studio.json': chart('Before damage'),
+      'broken.studio.json': chart('Broken chart'),
+      'last.studio.json': chart('After damage'),
+      'projects.json': strToU8(
+        JSON.stringify({
+          format: 'openstudio-projects',
+          version: 1,
+          projects: [{ id: 'schools', name: 'Schools', note: '', archived: false }],
+          assignments: { 'first.studio.json': 'schools', 'last.studio.json': 'schools' },
+        }),
+      ),
+    }),
+    'broken.studio.json',
+  );
+  await importCopies(studio, [
+    new File([new Uint8Array(zip)], 'damaged.zip', { type: 'application/zip' }),
+  ]);
+  await expect
+    .element(studio.getByRole('status').filter({ hasText: 'could not be imported' }))
+    .toHaveTextContent(
+      '1 file could not be importedImported 2 charts. Check the files below, then import them again.broken.studio.json: This file could not be read from the zip archive.',
+    );
+  const { store } = await openStore();
+  const schools = (await store.projects.list()).find((project) => project.name === 'Schools');
+  expect(schools).toBeDefined();
+  expect(
+    (await store.list())
+      .filter((chart) => chart.projectId === schools?.id)
+      .map((chart) => chart.title)
+      .sort(),
+  ).toEqual(['After damage', 'Before damage']);
+  await listedCharts(studio).getByRole('link', { name: 'After damage', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'After damage, document menu' }))
+    .toBeVisible();
 });

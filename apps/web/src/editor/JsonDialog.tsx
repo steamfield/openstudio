@@ -23,7 +23,10 @@ function JsonEditor(): JSX.Element {
   const apply = async () => {
     setError('');
     try {
+      const from = location.hash;
       const result = await applyJson(json);
+      if (result.ok && location.hash !== from)
+        history.replaceState({ ...history.state, newFromJson: true }, '');
       if (!result.ok) setError(result.message);
     } catch (reason) {
       console.error('Applying the JSON document failed.', reason);

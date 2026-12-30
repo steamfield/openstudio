@@ -77,6 +77,7 @@ function rereadColumn(project: StudioProject, change: ColumnTypeChange) {
   const values = source.map((row) => {
     const text = cellText(row[column], current);
     const value = readValue(text, next);
+    if (value === null && text !== '' && unreadable === 'empty') emptied += 1;
     if (value !== undefined) return value;
     if (unreadable === 'refuse') return readCell(text, next, column);
     emptied += 1;

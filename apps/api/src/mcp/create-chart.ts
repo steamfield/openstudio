@@ -33,8 +33,8 @@ type Refusal = Extract<OperationResult, { ok: false }>;
 /** The project after one step of creation, or why that step was refused. */
 type Step = { ok: true; project: StudioProject } | Refusal;
 
-/** What Studio chose for data sent with no type: a chart, a table, or nothing that fits. */
-type Suggested = 'chart' | 'table' | 'none' | undefined;
+/** What Studio chose for data sent with no type: a chart, a table, or a fallback. */
+type Suggested = 'chart' | 'table' | 'grouped' | 'none' | undefined;
 
 /** The chart before it is saved, or the step or operation call that was refused. */
 type BuiltChart =
@@ -103,7 +103,7 @@ function initialTypeCall(input: CreateInput): OperationCall {
  * The project in its first type: the named one, built from `assignment` when the call has one or
  * plotting `value` where the type has a role for it, and with its geography for a map once that
  * set has loaded, or else the first suggestion. It stays as imported when it keeps its own
- * drawing, and stays a table when no type fits.
+ * drawing, and stays a table when the first suggestion fails.
  * @throws {GeographyLoadError} When the map's set fails to load.
  */
 async function withInitialType(
@@ -120,9 +120,21 @@ async function withInitialType(
     const kind = chosen.project.chartType === 'table' ? 'table' : 'chart';
     return { ok: true, project: chosen.project, suggested: type === undefined ? kind : undefined };
   }
-  const nothingFits =
-    type === undefined && chosen.reason === 'refused' && chosen.message === 'Choose a chart type.';
-  return nothingFits ? { ok: true, project, suggested: 'none' } : chosen;
+  if (
+    type !== undefined ||
+    chosen.reason !== 'refused' ||
+    chosen.message !== 'Choose a chart type.'
+  )
+    return chosen;
+  const grouped = ['grouped-bar', 'grouped-column'].every(
+    (type) =>
+      applyOperation(
+        project,
+        { name: 'chartType.choose', input: { type } },
+        operationContext(context),
+      ).ok,
+  );
+  return { ok: true, project, suggested: grouped ? 'grouped' : 'none' };
 }
 
 /** The project plotting the `value` column in the type it has, or as it was with no `value`. */
@@ -196,10 +208,14 @@ function createdNotes(
   const notes = changes.flatMap(({ notice }) => (notice ? [notice] : []));
   notes.push(themeSummary(project));
   if (problem) notes.push(problem);
+  if (project.chartType === 'table' && suggested === 'grouped')
+    notes.push(
+      'Studio could not build its first suggestion, so this stays a table. Try grouped-bar or grouped-column.',
+    );
   if (project.chartType === 'table' && (suggested === 'table' || suggested === 'none')) {
     const reason =
       suggested === 'none'
-        ? 'No chart type fits these columns, so it stays a table.'
+        ? 'Studio could not suggest a chart, so this stays a table.'
         : 'Studio suggested a table.';
     notes.push(`${reason} Name a type from list_chart_types to try it.`);
   }

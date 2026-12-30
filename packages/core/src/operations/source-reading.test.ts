@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { counter } from '../../test/fixtures/broken-recipe';
 import { applyOk, run } from '../../test/fixtures/operation-assertions';
+import { finishedLine, finishedTable } from '../../test/generate/data-changes';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import { parseProject, prepareProject, type StudioProject, serializeProject } from '../project';
 import type { SourceReading } from '../project-format/types';
 import type { RecipeStep } from '../recipe/types';
+import { chartOf, tableOf } from '../spec-kind';
 
 /** Header row and swap: what they do to the source, the readings and the state they record. */
 
-const HEADING_SENTENCE = 'Give every column a unique, nonempty heading.';
 const DEFAULT_READING: SourceReading = { headerRow: true, transposed: false };
 
 /** A pasted table read as an author's paste is, with row identities r1, r2 and on. */
@@ -92,7 +93,7 @@ describe('data.setHeaderRow', () => {
     expect(run(repeated, 'data.setHeaderRow', { on: true })).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: HEADING_SENTENCE,
+      message: 'Row 1 is the header. Columns 1 and 2 are both called year.',
     });
   });
 
@@ -147,7 +148,10 @@ describe('data.transpose', () => {
     expect(run(pasted(text), 'data.transpose', {})).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: HEADING_SENTENCE,
+      message:
+        _name === 'repeats'
+          ? 'Row 1 is the header. Columns 2 and 3 are both called Apples.'
+          : 'Row 1 is the header. Column 3 has no heading.',
     });
   });
 
@@ -259,5 +263,99 @@ it('gives transposed table columns the units recognized under their new headings
     { key: 'Metric', label: 'Metric', priority: 1, sortable: true },
     { key: 'Rate', label: 'Rate', priority: 1, sortable: true, format: '.1f%' },
     { key: 'Cost', label: 'Cost', priority: 2, sortable: true, format: 'currency' },
+  ]);
+});
+
+it('the header changes only the data and field bindings of a finished line', () => {
+  const before = finishedLine();
+  const chart = chartOf(before.spec);
+  if (!chart) throw new Error('Expected a line chart');
+  const changed = applyOk(before, 'data.setHeaderRow', { on: false }, { newId: counter('r') });
+  const source = ['2018', '2019', '2020', '2021'].map((year, index) => ({
+    _rowId: `r${index + 1}`,
+    'Column 1': `${year}-01-01`,
+    'Column 2': index || 5.5,
+  }));
+  const fields = {
+    'Column 1': { type: 'date' },
+    'Column 2': { type: 'number' },
+    _rowId: { role: 'identity', type: 'text' },
+  };
+  const { x, y } = chart.encoding;
+  const columns = {
+    'Column 1': before.columns?.['2018-01-01'],
+    'Column 2': before.columns?.['5.5'],
+  };
+  expect(changed).toEqual({
+    ok: true,
+    label: 'Read the first row as data',
+    notice: "The chart's fields were chosen again for the new headings.",
+    project: {
+      ...before,
+      source,
+      columns,
+      sourceColumns: before.sourceColumns?.map((column, index) => ({
+        ...column,
+        key: `Column ${index + 1}`,
+        label: `Column ${index + 1}`,
+      })),
+      sourceFields: fields,
+      sourceReading: { headerRow: false, transposed: false },
+      spec: {
+        ...chart,
+        data: source,
+        fields,
+        encoding: {
+          ...chart.encoding,
+          x: { ...x, field: 'Column 1' },
+          y: { ...y, field: 'Column 2' },
+          tooltip: [
+            { field: 'Column 1', type: 'temporal' },
+            { field: 'Column 2', type: 'quantitative' },
+          ],
+        },
+      },
+    },
+  });
+});
+
+it('names the table settings that no longer have a column after a swap', () => {
+  const start = finishedTable();
+  const changed = applyOk(start, 'data.transpose', {});
+  // South and West are now the measures. Neither inherited setting for 5.5 belongs to them.
+  expect([changed.label, changed.notice]).toEqual([
+    'Swap rows and columns',
+    "The chart's fields were chosen again for the new headings. Resets the 5.5 sort. Removes the column settings for “5.5”.",
+  ]);
+  expect(tableOf(changed.project.spec)?.columns).toEqual([
+    { key: 'North', label: 'North', width: '125px', format: ',.1f', sortable: true, priority: 1 },
+    { key: 'South', label: 'South', sortable: true, priority: 1 },
+    { key: 'West', label: 'West', sortable: true, priority: 2 },
+  ]);
+});
+
+it('a header toggle follows an individual bar color and reader columns by position', () => {
+  const bars = applyOk(pasted('North,5.5\nSouth,6\nWest,4'), 'chartType.choose', {
+    type: 'bar',
+    assignment: { labels: ['North'], values: ['5.5'] },
+  }).project;
+  const colored = applyOk(bars, 'colors.setSeriesColor', {
+    ref: 'series:South',
+    color: '#f80',
+    preserveOthers: true,
+  }).project;
+  const published = applyOk(colored, 'published.setColumns', { columns: ['North', '5.5'] }).project;
+  const ready = applyOk(published, 'published.setGetTheData', { columns: ['5.5'] }).project;
+  const changed = applyOk(ready, 'data.setHeaderRow', { on: false });
+  expect([
+    changed.label,
+    changed.notice,
+    changed.project.published,
+    chartOf(changed.project.spec)?.encoding.color,
+  ]).toEqual([
+    'Read the first row as data',
+    "The chart's fields were chosen again for the new headings.",
+    { columns: ['Column 1', 'Column 2'], getTheData: ['Column 2'] },
+    { condition: [{ test: { field: 'Column 1', equal: 'South' }, value: '#ff8800' }] },
   ]);
 });

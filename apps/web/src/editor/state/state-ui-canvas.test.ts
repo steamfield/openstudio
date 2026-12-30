@@ -98,7 +98,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     });
   });
 
-  it('keeps a failed save as the notice source when the next save starts or succeeds', () => {
+  it('keeps a failed save visible only until the retry succeeds', () => {
     const failed = run(initialEditorState(), {
       type: 'saveFailed',
       kind: 'failed',
@@ -106,7 +106,8 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     });
     const next = run(failed, { type: 'saveScheduled' }, { type: 'saveSucceeded' });
     expect(next.saveStatus).toBe('saved');
-    expect(next.notice?.source).toBe('save');
+    expect(run(failed, { type: 'saveScheduled' }).notice).toEqual(failed.notice);
+    expect(next.notice).toBeNull();
   });
 
   it('keeps the showing notice when the save fails again the same way, so it is not announced again', () => {

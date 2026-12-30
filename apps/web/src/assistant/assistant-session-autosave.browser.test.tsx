@@ -250,7 +250,7 @@ describe('useAssistant and editor autosave persistence', () => {
     await ready().session.forget();
   });
 
-  it('resets assistant state and clears stored assistant record when replacing rows via import', async () => {
+  it('keeps the conversation across import, Undo, Redo and reopening', async () => {
     onTestFinished(async () => {
       await cleanup();
       await resetBrowserStorage();
@@ -326,6 +326,13 @@ describe('useAssistant and editor autosave persistence', () => {
       },
     });
 
+    const entries = ready().view.transcript.entries;
+    const transcript = {
+      entries: [
+        ...entries,
+        { id: expect.any(String), role: 'divider', text: 'Data changed: 4 rows to 2 rows.' },
+      ],
+    };
     const imported = importDelimited(
       dataTable([
         { year: 2023, company: 'Amazon', revenue: 575 },
@@ -340,10 +347,8 @@ describe('useAssistant and editor autosave persistence', () => {
     expect(result).toEqual({ ok: true, value: undefined });
 
     await expect.element(screen.getByText('Rows: off', { exact: true })).toBeVisible();
-    await expect.element(screen.getByText('Entries: 0', { exact: true })).toBeVisible();
+    await expect.poll(() => ready().view.transcript).toEqual(transcript);
     expect(ready().view.sendRows).toBe(false);
-    expect(ready().view.transcript).toEqual({ entries: [] });
-
     await expect.element(screen.getByText('Save: Saving', { exact: true })).toBeVisible();
     vi.advanceTimersByTime(350);
     await expect.element(screen.getByText('Save: Saved', { exact: true })).toBeVisible();
@@ -353,7 +358,22 @@ describe('useAssistant and editor autosave persistence', () => {
       id: meta.id,
       project: ready().editor.state.history.present,
       revision: (await store.getMeta(meta.id))?.revision,
+      assistant: { sendRows: false, transcript },
     });
+    ready().editor.undo();
+    await expect
+      .poll(() => ready().view.transcript.entries)
+      .toEqual([
+        ...entries,
+        {
+          id: expect.any(String),
+          role: 'divider',
+          text: 'Data changed: 4 rows to 2 rows. Import undone.',
+        },
+      ]);
+    ready().editor.redo();
+    await expect.poll(() => ready().view.transcript).toEqual(transcript);
+
     await ready().session.forget();
   });
 
@@ -427,7 +447,7 @@ describe('useAssistant and editor autosave persistence', () => {
           text: '',
           changes: [],
           status: 'stopped',
-          error: STOPPED_COPY,
+          error: 'Stopped because another tab took over the chart.',
         },
       ],
     };

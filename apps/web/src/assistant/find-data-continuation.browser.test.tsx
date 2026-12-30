@@ -270,6 +270,7 @@ it('U warns about the stale headline and keeps the note through Undo, Redo and r
   expect(reopened.view().receipt).toBeUndefined();
   expectTranscript(reopened, [
     ...entries,
+    { role: 'divider', text: 'Earlier messages weren’t sent.' },
     { role: 'you', text: instruction },
     {
       role: 'assistant',
@@ -575,8 +576,9 @@ it('Change data followed by Undo restores ordinary typing and Send', async () =>
 it.each(['Cancel', 'Apply'])(
   '%s on a paused highlight updates the receipt and saved request together',
   async (action) => {
-    const { panel, button, ask } = await revisedRent(() =>
-      modelTools([{ name: 'colors_setHighlight', input: { values: ['Illinois'] } }]),
+    const { panel, button, ask } = await revisedRent(
+      () => modelTools([{ name: 'colors_setHighlight', input: { values: ['Illinois'] } }]),
+      () => modelText('Done.'),
     );
     const receipt = panel.getByRole('heading', { name: 'Data replaced' });
     const saved = button('Use saved request');
@@ -602,7 +604,9 @@ it.each(['Cancel', 'Apply'])(
       })
       .toEqual([
         status,
-        action === 'Apply' ? undefined : 'Canceled. Nothing changed.',
+        action === 'Apply'
+          ? undefined
+          : 'Skipped “Highlight Illinois” and the rest of the request. Nothing changed.',
         action === 'Apply' ? undefined : before,
       ]);
     if (action === 'Apply') {

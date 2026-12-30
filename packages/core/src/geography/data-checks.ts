@@ -20,6 +20,7 @@ import {
   hasCoordinates,
   noPlaceColumn,
   otherGeography,
+  outsideProjection,
   partlyMatched,
   placesInHeaders,
   severalRowsPerPlace,
@@ -31,7 +32,7 @@ import {
   valueIsText,
 } from './data-checks/value-checks';
 import { suggestMatchColumns } from './match';
-import type { BundledGeographyId, FeatureIndex, GeographyMatch } from './types';
+import type { BundledGeographyId, FeatureIndex, GeographyMatch, LoadedGeography } from './types';
 
 /** One code per row of the RFC's "Data checks" table. */
 export type MapDataIssueCode =
@@ -50,6 +51,7 @@ export type MapDataIssueCode =
   | 'coordinates-missing'
   | 'coordinates-out-of-range'
   | 'coordinates-swapped'
+  | 'outside-projection'
   | 'partly-matched'
   | 'midpoint-outside-data';
 
@@ -97,7 +99,13 @@ export interface MapDataCheckInput {
   fields: FieldTypes;
   kind: 'choropleth' | 'symbolMap';
   /** The chosen set; absent before the pick, when only the shape checks run. */
-  geography?: { name: string; index: FeatureIndex; keyParts: 1 | 2 };
+  geography?: {
+    id?: BundledGeographyId;
+    projection?: LoadedGeography['geo']['projection'];
+    name: string;
+    index: FeatureIndex;
+    keyParts: 1 | 2;
+  };
   match?: GeographyMatch;
   /** The other bundled sets' names, for `other-geography`. */
   others?: { id: BundledGeographyId; name: string; index: FeatureIndex }[];
@@ -166,6 +174,7 @@ const CHECKS: readonly Check[] = [
   coordinatesOutOfRange,
   coordinatesSwapped,
   partlyMatched,
+  outsideProjection,
   midpointOutsideData,
 ];
 

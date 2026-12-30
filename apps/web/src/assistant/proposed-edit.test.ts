@@ -85,3 +85,20 @@ it('a series edit that removes value colors always needs review', () => {
     'This will remove the value colors.',
   );
 });
+
+it('matches the requested mark and color inside a longer instruction', () => {
+  const orange = { name: call.name, input: { values: ['Acme'], color: '#ff8800' } };
+  const after = applyOk(bar, orange.name, orange.input).project;
+  const review = 'This will mute the other bars.';
+  expect(
+    [
+      'Add a source, highlight Acme in orange, mute the others and add a note.',
+      'Highlight Acme in #f80 and add a source.',
+      'Highlight Beta in orange and label Acme.',
+      'Highlight Acme in blue.',
+      'Highlight Acme in #f00.',
+      'Do not highlight Acme in orange.',
+      'Label Acme in orange and add a note.',
+    ].map((words) => colorEffect(words, orange, bar, after)),
+  ).toEqual([undefined, undefined, review, review, review, review, review]);
+});

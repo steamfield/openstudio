@@ -3,9 +3,9 @@
 import { chartOf } from '@openstudio/core/spec-kind';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { describe, expect, test } from 'vitest';
-import { annotationRow, openAddWithValues } from '../../../test/annotate-step';
+import { annotationRow } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
-import { expectUndo, pressChoice, readChartDocument } from '../../../test/refine-controls';
+import { expectUndo, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 
 const hash = '#/visualize/annotate';
@@ -92,26 +92,21 @@ describe('refused anchors and chart-specific placement help', () => {
   });
 
   test.each([
-    ['pie', 'a pie'],
-    ['election-donut', 'an election donut'],
+    ['pie', 'A pie'],
+    ['election-donut', 'An election donut'],
   ] as const)('%s names itself in canvas and typed placement help', async (type, name) => {
     const studio = await renderStudio({ hash, project: chartProject(type, { refine: 0 }) });
-    await expect
-      .element(
-        studio.getByText(`Notes need an axis to anchor to, and ${name} has none.`, { exact: true }),
-      )
-      .toBeVisible();
     const tools = studio.getByRole('group', { name: 'Add a note', exact: true });
     for (const tool of ['Text', 'Range', 'Line'])
       await expect.element(tools.getByRole('button', { name: tool, exact: true })).toBeDisabled();
-    await openAddWithValues(studio);
-    await pressChoice(studio, 'Note type', 'Range');
+    await expect
+      .element(studio.getByRole('button', { name: 'Add with values' }))
+      .not.toBeInTheDocument();
     await expect
       .element(
-        studio.getByText(
-          `Range and Line need an axis of numbers or dates, and ${name} has none. Text notes still work.`,
-          { exact: true },
-        ),
+        studio.getByText(`${name} has no axes for notes. Use Description instead.`, {
+          exact: true,
+        }),
       )
       .toBeVisible();
   });
@@ -141,4 +136,42 @@ test('a range can use diagonal stripes and stays inline by default', async () =>
   await studio.userEvent.keyboard('{Escape}');
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   expect((await readChartDocument(studio)).annotations).toEqual([range]);
+});
+
+test('a short numeric anchor keeps its full precision until the author edits it', async () => {
+  const studio = await renderStudio({
+    hash,
+    project: annotatedProject([
+      { id: 'peak', type: 'text', x: '2022-01-01', y: 374.2671009771986, text: 'Peak' },
+    ]),
+  });
+  await annotationRow(studio, 'Peak').click();
+  const before = await readChartDocument(studio);
+  const field = studio.getByRole('textbox', { name: 'Anchor revenue' });
+  await expect.element(field).toHaveValue('374.27');
+  await field.click();
+  await studio.userEvent.keyboard('{Enter}{Tab}');
+  await expectUndo(studio, 'Nothing to undo');
+  expect(await readChartDocument(studio)).toEqual(before);
+  await field.fill('374.123456');
+  await studio.userEvent.keyboard('{Enter}');
+  await expectUndo(studio, 'Move the note “Peak”');
+  expect((await readChartDocument(studio)).annotations).toEqual([
+    { id: 'peak', type: 'text', x: '2022-01-01', y: 374.123456, text: 'Peak' },
+  ]);
+});
+
+test('Anchored at distinguishes close positions on a narrow numeric axis', async () => {
+  const project = annotatedProject([
+    { id: 'peak', type: 'text', x: '2022-01-01', y: 300.001234567, text: 'Peak' },
+  ]);
+  const channel = chartOf(project.spec)!.encoding.y!;
+  channel.scale = { domainMin: 300, domainMax: 300.005 };
+  channel.axis = { tickStep: 0.001 };
+  const studio = await renderStudio({ hash, project });
+  await annotationRow(studio, 'Peak').click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Anchor revenue' }))
+    .toHaveValue('300.00123');
+  await expectUndo(studio, 'Nothing to undo');
 });

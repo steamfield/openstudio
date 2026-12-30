@@ -124,7 +124,7 @@ test('cancelling snapshot review in Data preserves the paste and the current pro
   const dialog = await openImport(studio);
   const field = dialog.getByRole('textbox', { name: 'Or paste data' });
   await field.fill(text);
-  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await dialog.getByRole('button', { name: 'Create new chart' }).click();
   const confirmation = studio.getByRole('dialog', review);
   await confirmation.getByRole('button', { name: 'Cancel' }).click();
   await expect.element(field).toHaveValue(text);
@@ -144,7 +144,7 @@ test('pasting a chart on Data offers a separate chart even in replace mode', asy
   await expect
     .element(dialog.getByRole('button', { name: /Import action/ }))
     .not.toBeInTheDocument();
-  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await dialog.getByRole('button', { name: 'Create new chart' }).click();
   await studio.getByRole('dialog', review).getByRole('button', { name: 'Create snapshot' }).click();
   await expectCell(studio, 'income', 2, '79449');
   expect((await downloadProject(studio)).source).toEqual(chart.data);

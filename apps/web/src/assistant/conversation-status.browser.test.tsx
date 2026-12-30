@@ -2,11 +2,14 @@
 
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it } from 'vitest';
 import { App } from '../app/App';
 import { closePanel } from '../test/assistant';
 import { assistantChart } from '../test/assistant-projects';
-import { modelTools, stubCustomModel } from '../test/network/models';
+import { type ModelBody, modelText, modelTools, stubCustomModel } from '../test/network/models';
+import { savedProject } from '../test/opened-chart-id';
+import { preview } from '../test/visualize-step';
 import {
   connectedSession,
   liveEditorDeps,
@@ -43,7 +46,7 @@ it('a manual title during the held second round stops streaming and remains a se
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleChecking the chart.Set the title to “Assistant title”Stopped. 1 change was applied. · Superseded',
+      'Set a titleChecking the chart.Set the title to “Assistant title”Stopped because you edited the chart. 1 change was applied. · SupersededEdit requestTry again',
     );
   await expect.element(studio.log.getByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
@@ -177,5 +180,101 @@ it('reopens editor reversals made with the assistant closed without restoring ac
     .toEqual([
       `Updated the title.${label}Redone`,
       'Updated the title.Set the title to “Second title”Undone',
+    ]);
+});
+
+it('an unrelated note keeps the applied title without offering Undo', async () => {
+  const studio = await connected([edit, done]);
+  await send(studio);
+  await expect.element(studio.log.getByText('Applied', { exact: true })).toBeVisible();
+  await studio.getByRole('textbox', { name: 'Notes', exact: true }).fill('Manual note');
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(`Set a titleUpdated the title.${label}Applied`);
+  await expect.element(studio.log.getByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+});
+
+const monthly = assistantChart({
+  table: dataTable(
+    Array.from({ length: 8 }, (_, index) =>
+      ['Online', 'Store'].map((channel, offset) => ({
+        Month: `2024-0${index + 1}-01`,
+        Channel: channel,
+        Sales: 20 + offset * 10 + index,
+      })),
+    ).flat(),
+    { roles: { labels: ['Month'], values: ['Sales'], groupBy: ['Channel'] } },
+  ),
+});
+
+it('a prose answer after Undo cannot stand as an edit receipt', async () => {
+  const studio = await connected(
+    [
+      () =>
+        modelTools([
+          { name: 'colors_setHighlight', input: { values: ['Online'], color: '#ff8800' } },
+        ]),
+      () => modelText('Highlighted Online.'),
+      () => modelText('Done. Online stays highlighted in orange.'),
+    ],
+    monthly,
+  );
+  const before = await savedProject();
+  await studio.request.fill('Highlight Online in orange.');
+  await studio.userEvent.keyboard('{Enter}');
+  await studio.log.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(savedProject).toEqual(before);
+  await studio.request.fill('Keep the orange highlight.');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      'Highlight Online in orange.Highlighted Online.Highlight Online in #ff8800UndoneRedoKeep the orange highlight.Done. Online stays highlighted in orange.No chart changes in this reply.',
+    );
+  expect(await savedProject()).toEqual(before);
+});
+
+it('a tick request reports the labels in the current date axis preview', async () => {
+  const results: unknown[] = [];
+  const studio = await connected(
+    [
+      () => modelTools([{ name: 'axis_setTickCount', input: { axis: 'x', count: 8 } }]),
+      (body: ModelBody) => {
+        results.push(...body.messages.filter((m) => m.role === 'tool').map((m) => m.content));
+        return modelText('All eight labels show.');
+      },
+    ],
+    monthly,
+  );
+  const widths = studio.getByRole('radiogroup', { name: 'Preview width' });
+  await widths.getByText('Phone', { exact: true }).click();
+  await studio.request.fill('Show all eight monthly tick labels');
+  await studio.userEvent.keyboard('{Enter}');
+  const change = studio.log.getByRole('group', {
+    name: 'Show about 8 ticks on the horizontal axis',
+  });
+  const months = preview(studio).getByText(/^((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug) )?2024$/);
+  await expect.element(change).toBeVisible();
+  const result = () => [
+    months.elements().map((label) => label.textContent),
+    change.element().textContent,
+  ];
+  await expect
+    .poll(result)
+    .toEqual([
+      ['2024', 'Aug 2024'],
+      'Show about 8 ticks on the horizontal axis2 labels show in this preview.',
+    ]);
+  await expect.element(studio.log.getByText('All eight labels show.')).toBeVisible();
+  expect(preview(studio).element().clientWidth).toBe(320);
+  expect(results).toEqual([
+    'Show about 8 ticks on the horizontal axis\n2 labels show in the 320 px preview.',
+  ]);
+  await widths.getByText('Desktop', { exact: true }).click();
+  await expect
+    .poll(result)
+    .toEqual([
+      ['2024', 'Feb 2024', 'Mar 2024', 'Apr 2024', 'May 2024', 'Jun 2024', 'Jul 2024', 'Aug 2024'],
+      'Show about 8 ticks on the horizontal axis8 labels show in this preview.',
     ]);
 });

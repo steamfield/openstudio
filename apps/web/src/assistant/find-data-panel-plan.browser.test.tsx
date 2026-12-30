@@ -119,11 +119,9 @@ it('shows progress and the complete plan with an outline and eight rows', async 
   await expect
     .element(preview.getByRole('region', { name: 'Query' }))
     .toHaveTextContent(PREVIEW_STEP.sql ?? '');
-  const proposalStep = progress
-    .getByRole('listitem')
-    .filter({ hasText: proposedData().proposal.description });
-  await proposalStep.getByRole('button', { name: SHOW_QUERY_COPY }).click();
-  await expect.element(proposalStep.getByRole('region', { name: 'Query' })).toHaveTextContent(SQL);
+  await expect
+    .element(progress.getByText(proposedData().proposal.description, { exact: true }))
+    .not.toBeInTheDocument();
 });
 
 it('makes Use this data primary and sends a revision', async () => {
@@ -493,12 +491,28 @@ it('explains why a source cell edit prevents revising the OpenData query', async
   const { studio, button, request, model, network, before } = await staleReview('cell');
   await expect
     .element(
-      studio.getByText('This chart no longer has an OpenData query to revise.', { exact: true }),
+      studio.getByText(
+        'The rows were edited or replaced, so the saved query is gone. Start a new search.',
+        {
+          exact: true,
+        },
+      ),
     )
     .toBeVisible();
   await expect.element(request).toHaveValue(followUp);
   await expect.element(button('Retry')).not.toBeInTheDocument();
   expect([model.bodies, network.requests]).toEqual(before);
+  await studio.getByRole('link', { name: 'Start a new search' }).click();
+  await studio
+    .getByRole('dialog', { name: 'Leave this chart?' })
+    .getByRole('button', { name: 'Leave', exact: true })
+    .click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Search public data' }))
+    .toHaveValue(followUp);
+  await expect
+    .element(studio.getByRole('button', { name: 'Use this dataset', exact: true }))
+    .toBeEnabled();
 });
 
 it('asks before replacing a stale review and sends the restored query with the new request', async () => {
@@ -631,4 +645,84 @@ it('a reopened revision keeps its proposed period apart from the current chart',
   await button('Review result').click();
   await expect.element(period).toBeVisible();
   expect(model.bodies).toEqual(sent);
+});
+
+it('a long data search puts the plan first and shows distinct queries, years and the measure', async () => {
+  await findDataKeys();
+  const sql = 'SELECT year, series, life_expectancy FROM "hud/fair-market-rents" ORDER BY year';
+  const steps = [1, 2, 3, 1, 2, 4].map((n) => ({
+    name: 'preview_query',
+    input: {
+      sql: `${sql} LIMIT ${n}`,
+      params: [],
+      description: `Check coverage for the selected countries in the requested period, sample ${n}.`,
+    },
+  }));
+  stubFindDataModel([
+    () => modelTools(steps),
+    () =>
+      modelTools([
+        {
+          name: 'propose_data',
+          input: {
+            ...proposedData().proposal,
+            sql,
+            title: 'Life expectancy',
+            description: 'Life expectancy by country.',
+          },
+        },
+      ]),
+    () => modelText(),
+  ]);
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/query': () =>
+      Response.json({
+        columns: ['year', 'series', 'life_expectancy'],
+        types: ['INTEGER', 'VARCHAR', 'DOUBLE'],
+        rows: [
+          [1990, 'Brazil', 66.123],
+          [2020, 'Brazil', 74.767],
+        ],
+        row_count: 2,
+        truncated: false,
+      }),
+  });
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  const plan = studio.getByRole('region', { name: 'Data plan' });
+  const use = plan.getByRole('button', { name: 'Use this data' });
+  await expect.element(use).toBeEnabled();
+  const progress = studio.getByRole('log', { name: 'Find data progress' });
+  const table = plan.getByRole('grid', { name: 'First 8 rows' });
+  const measure = table.getByRole('gridcell', { name: '74.767' });
+  await expect.element(measure).toBeVisible();
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  expect({
+    planFirst:
+      use.element().getBoundingClientRect().bottom <=
+      progress.element().getBoundingClientRect().top,
+    inView:
+      use.element().getBoundingClientRect().bottom <= request.element().getBoundingClientRect().top,
+    queries: progress
+      .getByRole('listitem')
+      .elements()
+      .map((item) => (item as HTMLElement).innerText.replace(/\s+/g, ' ')),
+    measureVisible:
+      measure.element().getBoundingClientRect().right <=
+      table.element().getBoundingClientRect().right,
+    periods: plan
+      .getByText('Periods shown: 1990, 2020', { exact: true })
+      .elements()
+      .map((line) => line.textContent),
+  }).toEqual({
+    planFirst: true,
+    inView: true,
+    queries: [1, 2, 3, 4].map(
+      (n) =>
+        `Check coverage for the selected countries in the requested period, sample ${n}. Show query`,
+    ),
+    measureVisible: true,
+    periods: ['Periods shown: 1990, 2020'],
+  });
 });

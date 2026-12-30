@@ -5,16 +5,22 @@ import type {
   DataRow,
   Encoding,
   EncodingChannel,
+  GeoMapSpec,
 } from '@opendata-ai/openchart-core';
 import { deriveChartType } from '../chart-type';
-import { encodingFields, encodingRows } from '../composition';
-import type { OperationName } from '../operations/types';
+import { encodingFields, encodingRows, fieldChannel, visibleFields } from '../composition';
+import { readColorScale, recolorColorScale, writeColorScale } from '../geography/color-scale';
+import { REGION_KEY_FIELD } from '../geography/types';
+import { readColorScaleInput } from '../operations/map-input';
+import { OperationInputError, type OperationName } from '../operations/types';
+import type { StudioProject } from '../project';
 import { categoryField, exactColors } from '../series-style';
-import { chartOf, type SupportedSpec } from '../spec-kind';
+import { chartOf, mapOf, type SupportedSpec, tableOf } from '../spec-kind';
 import { barRotation } from './bar-rotation';
 import { groupsRows } from './build-base';
 import { chartTypeMetadata } from './metadata';
 import { markOf, seriesField } from './shape';
+import { channelUnits } from './unit-defaults';
 
 /**
  * Keeps accessibility, tooltip fields, annotations that fit the new axes, colors for remaining values,
@@ -34,7 +40,7 @@ export function carryOver(previous: SupportedSpec, next: SupportedSpec): Support
   if (!chart) return { ...next, a11y };
   const rows = encodingRows(next);
   const before = chartOf(previous);
-  const rotation = before && barRotation(before, chart, rows);
+  const rotation = before && barRotation(before, chart);
   const notes = rotation ? rotation.annotations : before?.annotations;
   const carried = {
     ...chart,
@@ -57,7 +63,28 @@ export function carryOver(previous: SupportedSpec, next: SupportedSpec): Support
     carried.encoding.color = carryColors(before?.encoding.color, chart.encoding.color, rows);
   if (before && !carried.encoding.color)
     carried.encoding.color = carryIndividualColors(before, carried, rows);
-  return carryDocumentSettings(before, carried, rows);
+  return keepHighlights(carryDocumentSettings(before, carried, rows), rows);
+}
+
+/** Discard only highlights whose marks are gone. A grouping field must still split the series.
+ * @throws Error when the chart's transforms cannot run.
+ */
+export function keepHighlights(chart: ChartSpec, rows?: readonly DataRow[]): ChartSpec {
+  const color = chart.encoding.color;
+  if (!color || !('field' in color) || !color.highlight) return chart;
+  const names = new Set((rows ?? encodingRows(chart)).map((row) => String(row[color.field] ?? '')));
+  const values = typeof color.highlight === 'string' ? [color.highlight] : color.highlight;
+  const kept = values.filter((name) => names.has(name));
+  if (kept.length === values.length) return chart;
+  const encoding = { ...chart.encoding };
+  if (kept.length) encoding.color = { ...color, highlight: kept };
+  else if (seriesField(chart) || markOf(chart) === 'arc') {
+    const { highlight: _highlight, ...rest } = color;
+    encoding.color = rest;
+  } else delete encoding.color;
+  const next = { ...chart };
+  next.encoding = encoding;
+  return next;
 }
 
 /**
@@ -115,35 +142,23 @@ function annotationFits(note: Annotation, chart: ChartSpec, rows: readonly DataR
   );
 }
 
-/** Checks membership for categories and the observed extent for continuous axes. */
+/** Only categories need an observed value. A target can lie beyond every observation. */
 function anchorFits(
   value: string | number,
   channel: EncodingChannel | undefined,
   rows: readonly DataRow[],
 ): boolean {
   if (!channel) return false;
-  const values = rows.map((row) => row[channel.field]);
   if (channel.type === 'nominal' || channel.type === 'ordinal')
-    return values.some((candidate) => categoryValue(candidate) === String(value));
-  if (channel.type === 'quantitative' && typeof value !== 'number') return false;
-  const position = axisNumber(value, channel.type);
-  if (!Number.isFinite(position)) return false;
-  const numbers = values
-    .map((candidate) => axisNumber(candidate, channel.type))
-    .filter(Number.isFinite);
+    return rows.some(
+      (row) => row[channel.field] != null && categoryValue(row[channel.field]) === String(value),
+    );
+  if (channel.type === 'temporal') return Number.isFinite(new Date(value).getTime());
   return (
-    numbers.some((candidate) => candidate <= position) &&
-    numbers.some((candidate) => candidate >= position)
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    (channel.scale?.type !== 'log' || value > 0)
   );
-}
-
-/** Reads date timestamps or numeric values without coercing missing values to zero. */
-function axisNumber(value: unknown, type: EncodingChannel['type']): number {
-  if (type === 'temporal' && (typeof value === 'string' || typeof value === 'number'))
-    return new Date(value).getTime();
-  if (type === 'quantitative' && typeof value === 'string' && value.trim() !== '')
-    return Number(value);
-  return typeof value === 'number' ? value : Number.NaN;
 }
 
 /** A non-stringifiable cell cannot match a scalar annotation or scale key. */
@@ -163,6 +178,8 @@ function carryColors(
 ): Encoding['color'] {
   if (!next || !('field' in next) || next.scale) return next;
   if (!previous || !('field' in previous)) return next;
+  if (previous.field === next.field && previous.highlight)
+    next = { ...next, highlight: previous.highlight };
   const { domain, range } = previous.scale ?? {};
   if (!domain || !range) return next;
   const values = new Set(rows.map((row) => categoryValue(row[next.field])));
@@ -187,4 +204,92 @@ function carryIndividualColors(before: ChartSpec, after: ChartSpec, rows: readon
   const available = new Set(rows.map((row) => row[field]));
   const condition = exactColors(before)?.filter(({ test }) => available.has(test.equal));
   if (condition?.length) return { ...color, condition };
+}
+
+/** Titles follow the field when the axes swap places. */
+export function axisTitles(project: StudioProject): Record<string, string> {
+  const chart = chartOf(project.spec);
+  if (!chart) return project.tableSettings?.axisTitles ?? {};
+  return Object.fromEntries(
+    [chart.encoding.x, chart.encoding.y].flatMap((channel) =>
+      channel?.axis && typeof channel.axis.title === 'string' && channel.axis.title
+        ? [[channel.field, channel.axis.title]]
+        : [],
+    ),
+  );
+}
+
+/** An imported map can have more steps than the editor accepts in a saved scale. */
+export function editableScale(map: GeoMapSpec) {
+  const scale = readColorScale(map);
+  if (!scale) return;
+  try {
+    return readColorScaleInput(scale);
+  } catch (cause) {
+    if (!(cause instanceof OperationInputError)) throw cause;
+  }
+}
+
+/** Keep only editable settings while a table replaces the axes or map. Rebuild the scale
+ * on the newly matched rows so a changed value also changes the equal-range breaks. */
+export function carryTableSettings(before: StudioProject, built: StudioProject): StudioProject {
+  if (tableOf(built.spec)) {
+    if (tableOf(before.spec)) return built;
+    const map = mapOf(before.spec);
+    if (map && before.geography?.source.kind === 'bundled') {
+      const channel = map.encoding.color;
+      const color = channel && {
+        field: channel.field,
+        scheme: channel.scale?.scheme,
+        scale: editableScale(map),
+      };
+      return { ...built, tableSettings: { geography: before.geography, color } };
+    }
+    const chart = chartOf(before.spec);
+    if (chart) {
+      const { data: _rows, fields: _fields, ...design } = chart;
+      const stack = before.recipe.find((step) => step.kind === 'stack' && step.owner === 'columns');
+      return {
+        ...built,
+        tableSettings: { chart: design, ...(stack?.kind === 'stack' && { stack }) },
+      };
+    }
+    return built;
+  }
+  if (!before.tableSettings) return built;
+  const { tableSettings: _saved, ...project } = built;
+  const { color, axisTitles: titles } = before.tableSettings;
+  const chart = chartOf(project.spec);
+  if (chart && titles) {
+    const restored = { ...chart };
+    restored.encoding = { ...chart.encoding };
+    for (const key of ['x', 'y'] as const) {
+      const channel = restored.encoding[key];
+      if (channel && Object.hasOwn(titles, channel.field))
+        restored.encoding[key] = {
+          ...channel,
+          axis: { ...channel.axis, title: titles[channel.field] },
+        };
+    }
+    return { ...project, spec: restored };
+  }
+  const map = mapOf(project.spec);
+  if (
+    !map?.encoding.color ||
+    !color ||
+    color.field === REGION_KEY_FIELD ||
+    project.geography?.match?.columns.includes(color.field) ||
+    !visibleFields(map).includes(color.field)
+  )
+    return project;
+  const measure = channelUnits(fieldChannel(map, color.field), project.columns);
+  const colored = recolorColorScale(
+    { ...map, encoding: { ...map.encoding, color: measure } },
+    color.scheme,
+  );
+  const spec =
+    measure.type === 'quantitative'
+      ? writeColorScale(colored, color.scale ?? { mode: 'continuous' })
+      : colored;
+  return { ...project, spec };
 }

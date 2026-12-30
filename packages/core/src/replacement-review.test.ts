@@ -118,7 +118,7 @@ it('shows returned Texas aliases against real boundaries before a map is replace
     codes: [],
     notices: [],
     lines: [
-      'Preparation current. Base chart draws.',
+      'The chart can show these rows.',
       '3 source rows. 3 of 3 names matched. 1 region with values.',
       'Texas and TX match Texas. A region needs one row to show a value.',
       'Publish CSV: State, Rate.',
@@ -266,6 +266,8 @@ it('redacts each hidden dependency when dropping columns breaks a recipe and a r
   };
   const input = { imported: importDelimited('Year,Rate\n2026,25', counter()), mapping: {} };
   const notices = [
+    'Region was not in the new data and was removed.',
+    'Note was not in the new data and was removed.',
     'A withheld column will leave the published selection.',
     'Filter (north) needs a withheld column.',
   ];

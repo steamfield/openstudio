@@ -181,3 +181,28 @@ test('a non-repeats refusal offers no repeat fixes', async () => {
     await expect.element(studio.getByRole('button', { name, exact: true })).not.toBeInTheDocument();
   expect(await readDocument(studio)).toEqual(before);
 });
+
+test('a spare date does not suggest connecting regions', async () => {
+  const studio = await renderStudio({
+    hash: '#/visualize/chart-type',
+    project: chartProject('bar', {
+      table: dataTable(
+        [
+          { Region: 'North', Sales: 80, Day: '2024-01-01' },
+          { Region: 'South', Sales: 100, Day: '2024-02-01' },
+        ],
+        { roles: { labels: ['Region'], values: ['Sales'] } },
+      ),
+      refine: 0,
+    }),
+  });
+  const suggestions = studio.getByRole('grid', { name: 'Suggested for your data' });
+  const names = () =>
+    suggestions
+      .getByRole('row')
+      .elements()
+      .map((row) => row.textContent);
+  await expect.poll(names).toEqual(['BarIn use', 'Column', 'Donut']);
+  await select(studio, /What do you want to show\?$/, 'Change over time');
+  await expect.poll(names).toEqual(['Column']);
+});

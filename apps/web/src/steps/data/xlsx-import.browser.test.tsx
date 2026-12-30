@@ -180,7 +180,7 @@ test('dismissing "Which sheet?" with Escape in the import dialog leaves it open 
     .toHaveValue('');
   await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
   await expect
-    .element(dialog.getByRole('button', { name: 'Preview your data', exact: true }))
+    .element(dialog.getByRole('button', { name: 'Replace data', exact: true }))
     .toBeDisabled();
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(dialog).not.toBeInTheDocument();

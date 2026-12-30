@@ -97,9 +97,26 @@ it('keeps table source columns synchronized through `document.replaceSpec`', asy
     [patchCall([{ pointer: '', value: named.project.spec }]), done],
     [done],
   ]);
+  // A whole replacement spec says nothing about the chart it replaced, so none is set aside.
+  const { tableSettings: _saved, ...replaced } = named.project;
   expect(
     await runModelCase(
-      { ...evaluation, expect: { pointers: { '/spec/type': 'table' } } },
+      {
+        ...evaluation,
+        expect: {
+          pointers: { '/chartType': 'table', '/spec/type': 'table' },
+          alsoChanges: [
+            '/spec/annotations',
+            '/spec/mark',
+            '/spec/encoding',
+            '/spec/mobileLayout',
+            '/spec/pagination',
+            '/spec/search',
+            '/spec/columns',
+            '/sourceColumns',
+          ],
+        },
+      },
       { client, model: 'eval-model' },
       'patch',
       () => fixture,
@@ -111,7 +128,7 @@ it('keeps table source columns synchronized through `document.replaceSpec`', asy
     firstChangeMs: 0,
     costUsd: null,
     failures: [],
-    project: named.project,
+    project: replaced,
   });
 });
 

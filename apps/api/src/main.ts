@@ -344,7 +344,10 @@ async function main(
     let accountStart: Parameters<typeof startLines>[0]['accounts'];
     if (args.accounts && site && db && logs.audit) {
       createAttribution(db, { logger }).prune(
-        new Set((await store.list({ includeDeleted: true })).map(({ id }) => id)),
+        new Set([
+          ...(await store.list({ includeDeleted: true })).map(({ id }) => id),
+          ...store.missingIds(),
+        ]),
       );
       accounts = await accountsDependencies({
         db,

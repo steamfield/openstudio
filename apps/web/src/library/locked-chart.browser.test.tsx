@@ -83,7 +83,7 @@ test('duplicating a chart owned by another tab opens the copy and keeps the orig
   await studio.getByRole('button', { name: `Actions for ${SAMPLE_TITLE}`, exact: true }).click();
   await studio.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
 
-  await expect.element(documentMenu(studio, SAMPLE_TITLE)).toBeVisible();
+  await expect.element(documentMenu(studio, `${SAMPLE_TITLE} copy`)).toBeVisible();
   expect(location.hash).toMatch(/^#\/chart\/[^/]+\/visualize\/refine$/);
   expect(location.hash).not.toContain(id);
   const { store } = await openStore();

@@ -189,7 +189,7 @@ describe('propose_data', () => {
 
     expect(await toolNamed(tools, 'propose_data').run(PROPOSAL, live)).toEqual({
       ok: false,
-      message: 'Give every column a unique, nonempty heading.',
+      message: 'Row 1 is the header. Columns 1 and 2 are both called rent.',
     });
     expect(proposals).toEqual([]);
   });

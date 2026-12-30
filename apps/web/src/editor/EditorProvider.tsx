@@ -41,6 +41,7 @@ import {
   type SaveBadge,
   selectFailedChecks,
   selectHasData,
+  selectImageSource,
   selectIsChart,
   selectIsTable,
   selectPreviewSpec,
@@ -96,6 +97,8 @@ export interface EditorApi extends EditorCommands {
   spec: SupportedSpec;
   /** The spec the canvas shows; the same object as `spec` when nothing is filtered. */
   previewSpec: SupportedSpec;
+  /** The filtered rows with only the authored chrome, shared by measurement and social previews. */
+  imageSource: SupportedSpec;
   /** The visualization's title text. */
   title: string;
   /** Whether the visualization is a chart, not a map or a table. */
@@ -108,6 +111,8 @@ export interface EditorApi extends EditorCommands {
    * Why a pending import or a broken recipe blocks reader output. Undefined for current rows.
    */
   stalePreparation: string | undefined;
+  /** Why the current chart cannot go to readers, independent of image format. */
+  outputProblem: string | undefined;
   /** The years "Preview through year" offers. */
   years: string[];
   /** The year the preview runs through, if the chart has years. */
@@ -136,6 +141,8 @@ export interface EditorApi extends EditorCommands {
   previewRef: RefObject<PreviewHandle | null>;
   /** The editor's command dependencies for surfaces that run operations directly. */
   commandDeps: CommandDeps;
+  /** Whether reloading would lose the only copy of an edit. */
+  needsRecovery(): boolean;
   /** Flushes the owning tab if possible, steals the edit lock and reloads the chart. */
   takeOver(): Promise<void>;
   /** The chart's publication on an accounts server, with Publish and Unpublish. */
@@ -149,12 +156,14 @@ type DerivedValues = Pick<
   EditorApi,
   | 'spec'
   | 'previewSpec'
+  | 'imageSource'
   | 'years'
   | 'title'
   | 'isChart'
   | 'isTable'
   | 'hasData'
   | 'stalePreparation'
+  | 'outputProblem'
   | 'selectedYear'
   | 'mapChecks'
   | 'failedChecks'
@@ -175,6 +184,10 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   const { previewYear, diagnostics, history } = state;
   const years = useMemo(() => selectYears(spec), [spec]);
   const previewSpec = useMemo(() => selectPreviewSpec(spec, previewYear), [spec, previewYear]);
+  const imageSource = useMemo(
+    () => selectImageSource({ history, previewYear }, previewSpec),
+    [history, previewYear, previewSpec],
+  );
   const title = selectTitle(spec);
   const isChart = selectIsChart(spec);
   const isTable = selectIsTable(spec);
@@ -198,12 +211,17 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   return {
     spec,
     previewSpec,
+    imageSource,
     years,
     title,
     isChart,
     isTable,
     hasData,
     stalePreparation,
+    outputProblem: !hasData
+      ? 'Add data before publishing.'
+      : (stalePreparation ??
+        (state.renderError !== null ? 'Fix the chart in Visualize before publishing.' : undefined)),
     selectedYear,
     mapChecks,
     failedChecks,
@@ -277,7 +295,7 @@ export function EditorProvider({
     storeLocation,
     latestState,
   );
-  const { save, flush, stop, pendingWrite } = useAutosave(
+  const { save, flush, stop, pendingWrite, needsRecovery, downloaded } = useAutosave(
     state.history.present,
     state.assistant,
     session,
@@ -289,6 +307,7 @@ export function EditorProvider({
     flush,
     reload,
     stopAutosave: stop,
+    needsRecovery,
     pendingWrite,
   });
   useUndoKeys(latestState, dispatch);
@@ -348,6 +367,7 @@ export function EditorProvider({
               '',
             );
         },
+        downloaded,
         openLibrary,
         reload,
         save,
@@ -366,6 +386,7 @@ export function EditorProvider({
       save,
       flush,
       chartExports,
+      downloaded,
       dispatch,
     ],
   );
@@ -391,6 +412,7 @@ export function EditorProvider({
     reviewRecipeRef,
     commandDeps,
     takeOver,
+    needsRecovery,
     publishing,
   };
   useOpeningStep(!session);

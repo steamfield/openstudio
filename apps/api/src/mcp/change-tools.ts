@@ -181,7 +181,8 @@ export async function saveBatch(
   options: { revision?: number },
   build: (current: { project: StudioProject; revision: number }) => Promise<BuiltBatch>,
 ): Promise<BatchResult> {
-  for (let attempt = 0; ; attempt++) {
+  let conflict: StaleWriteError | undefined;
+  for (let attempt = 0; attempt < 2; attempt++) {
     const current = await readLiveChart(context, id);
     if (options.revision !== undefined && options.revision !== current.revision)
       throw new StaleWriteError(
@@ -199,9 +200,15 @@ export async function saveBatch(
       if (acceptedParts?.length) context.call.acceptedParts = acceptedParts;
       return { ...applied, revision: saved.revision };
     } catch (error) {
-      if (!(error instanceof StaleWriteError) || attempt > 0) throw error;
+      if (!(error instanceof StaleWriteError)) throw error;
+      conflict = error;
     }
   }
+  throw new StaleWriteError(
+    'The chart changed while saving. Nothing was saved. Call read_chart and check your change against the new revision.',
+    conflict?.current ?? null,
+    { cause: conflict },
+  );
 }
 
 /**

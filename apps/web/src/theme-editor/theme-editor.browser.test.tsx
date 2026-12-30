@@ -203,7 +203,12 @@ test('exports the complete theme through the theme menu', async () => {
     themes: { stored: [theme], assets: [bytes] },
     hash: '#/themes/herald',
   });
+  const hint = studio.getByText('Drawn with your unsaved changes', { exact: true });
+  const menu = studio.getByRole('button', { name: 'Herald, theme menu', exact: true });
+  await expect.element(menu).toBeVisible();
+  await expect.element(hint).not.toBeInTheDocument();
   await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('Unsaved export name');
+  await expect.element(hint).toBeVisible();
   await studio
     .getByRole('button', { name: 'Unsaved export name, theme menu', exact: true })
     .click();
@@ -222,7 +227,11 @@ test('exports the complete theme through the theme menu', async () => {
     .toEqual([
       {
         name: 'herald.theme.json',
-        theme: { ...theme, fonts: [{ ...theme.fonts[0], data: encodeFontData(bytes) }] },
+        theme: {
+          ...theme,
+          name: 'Unsaved export name',
+          fonts: [{ ...theme.fonts[0], data: encodeFontData(bytes) }],
+        },
       },
     ]);
 });
@@ -337,4 +346,20 @@ test('newer theme storage displays its specific fallback reason', async () => {
     'This browser holds themes from a newer version of OpenStudio. Reload to use them.',
   ]);
   await expect.poll(() => themeRows(studio)).toEqual(builtInRows);
+});
+
+test('the theme name has room for a visible menu cue beside the text', async () => {
+  const studio = await renderStudio({ themes: { stored: [herald] }, hash: '#/themes/herald' });
+  const trigger = studio.getByRole('button', { name: 'Herald, theme menu', exact: true });
+  const button = await trigger.findElement();
+  const style = getComputedStyle(button);
+  const measure = document.createElement('canvas').getContext('2d')!;
+  measure.font = style.font;
+  const content =
+    button.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  expect(content - measure.measureText('Herald').width).toBeGreaterThanOrEqual(
+    parseFloat(style.fontSize),
+  );
+  await trigger.click();
+  await expect.element(studio.getByRole('menuitem', { name: 'Export theme' })).toBeVisible();
 });

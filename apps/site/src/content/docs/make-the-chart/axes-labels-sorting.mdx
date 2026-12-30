@@ -3,7 +3,7 @@ title: Axes, labels and sorting
 description: Give your chart readable axes, label its values and put the bars in the order you need.
 section: make-the-chart
 order: 3
-updated: 2026-12-07
+updated: 2026-12-30
 ---
 
 import Walkthrough from '../../../components/docs/Walkthrough.astro';
@@ -37,11 +37,15 @@ On a number axis, set **Decimals** and **Thousands separator** to make values re
 
 **Write a custom format** opens **Number format** for a format string such as `,.1f`. Date axes offer date formatting instead.
 
+On a pie or donut, **Automatic** shows each slice’s share. Choose a number format such as **Whole numbers** to show amounts and add a prefix or suffix.
+
+By default, value labels and tooltips use the same number of decimal places for a field. For example, 12.5 and 15 appear as 12.5 and 15.0.
+
 In **Labels**, turn on **Show values** to put values on the marks. For bars, **Placement** offers **Automatic**, **Inside** and **Outside**. Automatic places labels inside stacked parts when they fit.
 
 **Around values** has separate **Prefix** and **Suffix** inputs for the labels. Axis number formats also carry through to value labels; label prefixes and suffixes let you add different wording on the marks.
 
-On pie and donut charts, use **Label format** to choose how values appear. On line and area charts, use **Endpoint labels** instead: **Automatic**, **Shown** or **Hidden · use legend**. When endpoints are shown, **Endpoint prefix** and **Endpoint suffix** add text around them.
+On pie and donut charts, use **Label format** to choose how values appear. On line and area charts, use **Endpoint labels** instead: **Automatic**, **Shown** or **Hidden · use legend**. Line ends follow the axis prefix and suffix. Use **Endpoint prefix** and **Endpoint suffix** to give them their own units.
 
 ## Put the bars in order
 
@@ -53,7 +57,7 @@ For a **Dot plot** or **Scatter** chart, open **Vertical axis** and press **Swap
 
 ## Style the bars, lines and legend
 
-**Refine** shows a section for each kind of mark the chart draws. In **Bars**, on a stacked or grouped chart, **Stack mode** chooses **Grouped**, **Stacked** or **Percent**, and **Spacing** sets the gap between bars. In **Lines**, **Line shape** offers **Smooth**, **Straight** and **Steps**, **Line width** sets the stroke, and **Points** marks **None**, **All** or the **Ends** of each line. In **Areas**, **Stack mode** chooses **Overlapping**, **Stacked** or **Percent**.
+**Refine** shows a section for each kind of mark the chart draws. In **Bars**, on a stacked or grouped chart, **Stack mode** chooses **Grouped**, **Stacked** or **Percent**, and **Spacing** sets the gap between bars. In **Lines**, **Line shape** offers **Smooth**, **Straight** and **Steps**, **Line width** sets the stroke, and **Points** marks **None**, **All** or the **Ends** of each line. In **Areas**, **Stack mode** chooses **Overlapping**, **Stacked** or **Percent**. In **Percent**, Studio sets aside the original units, axis range, tick interval and any notes, lines or ranges tied to amounts. Switch back to **Stacked** to restore them. Annotations tied only to dates or categories stay visible. Positions you set on the share axis return the next time you choose **Percent**.
 
 In **Legend**, **Show** turns the legend on or off and **Position** places it **Automatic**, **Top**, **Right** or **Bottom**. A line chart hides its legend while endpoint labels name the lines.
 

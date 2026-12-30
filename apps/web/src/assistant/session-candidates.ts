@@ -8,6 +8,7 @@ import {
 import type { ProviderId } from '@openstudio/assistant/model-client';
 import { pickedCandidateLabel } from '@openstudio/core/assistant/labels';
 import { editorAssistantTools } from '@openstudio/core/assistant/tools';
+import type { StudioProject } from '@openstudio/core/project';
 import { runOperations } from '../editor/commands/run-operation';
 import { endingCopy, ROWS_NEEDED } from './assistant-copy';
 import { buildSentPreview, buildTurnMessage } from './assistant-preview';
@@ -47,6 +48,11 @@ function candidateTools(request: string) {
 export function createSessionCandidates(host: CandidatesHost) {
   const { state, deps } = host;
   let candidates: AssistantView['candidates'];
+  let pickedFrom: WeakRef<StudioProject> | undefined;
+  function available() {
+    if (pickedFrom && pickedFrom.deref() !== deps.commands.getState().history.present) return;
+    return candidates;
+  }
   /** Replaces the given candidates fields and drops any earlier error unless `next` sets one. */
   function updateCandidates(next: Partial<NonNullable<AssistantView['candidates']>>): void {
     if (!candidates) return;
@@ -174,6 +180,7 @@ export function createSessionCandidates(host: CandidatesHost) {
     };
     state.activeAbort = controller;
     state.running = true;
+    pickedFrom = undefined;
     candidates = { request: trimmed, items: [], running: true };
     host.notify();
 
@@ -247,7 +254,7 @@ export function createSessionCandidates(host: CandidatesHost) {
   }
 
   function pickCandidate(index: number): boolean {
-    const picked = candidates?.items[index];
+    const picked = available()?.items[index];
     // A chat reply may be editing the chart; only a suggestion run gives way to a pick.
     if (state.disposed || !candidates || !picked || (state.running && !candidates.running))
       return false;
@@ -262,6 +269,7 @@ export function createSessionCandidates(host: CandidatesHost) {
       void host.refreshUsage();
     }
     let refusal: string | undefined;
+    const before = deps.commands.getState().history.present;
     const ok = runOperations(
       deps.commands,
       picked.calls,
@@ -270,9 +278,9 @@ export function createSessionCandidates(host: CandidatesHost) {
       },
       pickedCandidateLabel(picked.title),
     );
-    // A picked candidate is used up: picking again would stack its calls on themselves.
+    // Only Undo back to the same project may offer these calls again.
     if (ok) {
-      candidates = undefined;
+      pickedFrom = new WeakRef(before);
       host.notify();
     } else
       updateCandidates({
@@ -325,7 +333,7 @@ export function createSessionCandidates(host: CandidatesHost) {
     pickCandidate,
     dismissCandidateError,
     clearCandidates,
-    read: () => candidates,
+    read: available,
     reset: () => {
       candidates = undefined;
     },

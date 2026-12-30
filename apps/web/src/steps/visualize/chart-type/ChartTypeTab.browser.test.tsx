@@ -3,19 +3,24 @@
 import { chartOf, tableOf } from '@openstudio/core/spec-kind';
 import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { branchVisits } from '@openstudio/core/test/generate/branch-visits';
+import { styledChart } from '@openstudio/core/test/generate/styled-charts';
 import { rankingTable } from '@openstudio/core/test/generate/tables-series';
 import { describe, expect, test } from 'vitest';
 import { addTypedNote } from '../../../test/annotate-step';
 import {
   choose,
+  downloadProject,
   goToTab,
   importCsvFile,
   importData,
   openImport,
   select,
 } from '../../../test/data-step';
+import { expectUndo } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, type Studio } from '../../../test/visualize-step';
+import { choroplethFrom } from '../refine/map/fixtures/color-map-project';
+import { setRow, useButton } from './geography-picker.test-support';
 
 const chartType = '#/visualize/chart-type';
 const groups = [
@@ -92,6 +97,11 @@ for (const [group, name, image] of [
     const before = (await drawing.findElement()).innerHTML;
     const documentBefore = await readDocument(studio);
     await tile(studio, group, name).click();
+    if (name === 'Pie') {
+      const dialog = studio.getByRole('dialog', { name: 'Switch to Pie?' });
+      await expect.element(dialog.getByText('Removes the axis title “Rate”.')).toBeVisible();
+      await dialog.getByRole('button', { name: 'Use Pie' }).click();
+    }
     await expect.element(tile(studio, group, name)).toHaveAttribute('aria-selected', 'true');
     await expect
       .element(tile(studio, 'Lines and areas', 'Line'))
@@ -109,6 +119,14 @@ for (const [group, name, image] of [
   });
 }
 
+async function acceptLineStyleLoss(studio: Studio, name: string) {
+  const dialog = studio.getByRole('dialog', { name: `Switch to ${name}?` });
+  await expect
+    .element(dialog.getByText(/Removes line styles for Amazon, Apple and Alphabet\./))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: `Use ${name}`, exact: true }).click();
+}
+
 test('arrow keys move across tiles without applying until Enter, and Tab moves between groups', async () => {
   const studio = await renderStudio({ hash: chartType });
   const before = await readDocument(studio);
@@ -118,6 +136,7 @@ test('arrow keys move across tiles without applying until Enter, and Tab moves b
   expect(await readDocument(studio)).toEqual(before);
   (await tile(studio, 'Bars', 'Grouped bar').findElement()).focus();
   await studio.userEvent.keyboard('{Enter}');
+  await acceptLineStyleLoss(studio, 'Grouped bar');
   await expect
     .element(tile(studio, 'Bars', 'Grouped bar'))
     .toHaveAttribute('aria-selected', 'true');
@@ -159,21 +178,21 @@ test('a refused Grouped bar stays focused and explains the missing group on its 
   const grouped = tile(studio, 'Bars', 'Grouped bar');
   (await grouped.findElement()).focus();
   await studio.userEvent.keyboard('{Enter}');
-  const message = 'Grouped bar charts need Group by.';
+  const message = 'Grouped bar charts need Group by or several Values. Number columns: 2023, 2024.';
   await expect.element(grouped.getByRole('alert')).toHaveTextContent(message);
   await expect.element(grouped).toHaveAccessibleDescription(message);
   await expect.element(grouped).toHaveFocus();
-  // The same choice in Suggestions should move the reason there, never duplicate it.
-  await choose(studio, 'What do you want to show?', 'Comparison');
-  const suggested = tile(studio, 'Suggested for your data', 'Grouped bar');
-  await suggested.click();
-  await expect.element(suggested.getByRole('alert')).toHaveTextContent(message);
-  await expect.element(suggested).toHaveFocus();
-  await expect.element(suggested).toHaveAccessibleDescription(message);
-  await expect.element(grouped.getByRole('alert')).not.toBeInTheDocument();
   await expect.element(tile(studio, 'Bars', 'Bar')).toHaveAttribute('aria-selected', 'true');
   expect(await readDocument(studio)).toEqual(before);
   await expect.element(undo).toHaveAccessibleDescription('Change chart type to Bar');
+  await studio
+    .getByRole('button', { name: 'Compare 2023 and 2024 in Grouped bar', exact: true })
+    .click();
+  await expectUndo(studio, 'Change chart type to Grouped bar');
+  await expect.element(grouped).toHaveAttribute('aria-selected', 'true');
+  expect((await readDocument(studio)).data.map((row) => row.Value)).toEqual([
+    98461, 101652, 91750, 93421,
+  ]);
 });
 
 test('a refused pick explains repeats at the focused tile and leaves the chart', async () => {
@@ -192,6 +211,7 @@ test('a refused pick explains repeats at the focused tile and leaves the chart',
     .toBeVisible();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await tile(studio, 'Lines and areas', 'Area').click();
+  await acceptLineStyleLoss(studio, 'Area');
   await expect
     .element(tile(studio, 'Lines and areas', 'Area'))
     .toHaveAttribute('aria-selected', 'true');
@@ -202,6 +222,7 @@ test('choosing Area changes the chart and Undo restores Line, title and data', a
   const studio = await renderStudio({ hash: chartType });
   const before = await readDocument(studio);
   await tile(studio, 'Lines and areas', 'Area').click();
+  await acceptLineStyleLoss(studio, 'Area');
   await expect
     .element(tile(studio, 'Lines and areas', 'Area'))
     .toHaveAttribute('aria-selected', 'true');
@@ -271,6 +292,7 @@ test('switch keeps notes and colors: Line to Stacked area', async () => {
   await addSwitchNote(studio, '2019-01-01', '100');
   const before = await readDocument(studio);
   await tile(studio, 'Lines and areas', 'Stacked area').click();
+  await acceptLineStyleLoss(studio, 'Stacked area');
   await expect
     .element(tile(studio, 'Lines and areas', 'Stacked area'))
     .toHaveAttribute('aria-selected', 'true');
@@ -278,6 +300,55 @@ test('switch keeps notes and colors: Line to Stacked area', async () => {
   expect(after?.encoding.color).toEqual(chartOf(before)?.encoding.color);
   expect(after?.annotations).toEqual(chartOf(before)?.annotations);
   expect(after?.chrome).toEqual(before.chrome);
+  await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
+});
+
+test('the gallery asks before losing a dashed series and end labels and Undo restores both', async () => {
+  const project = styledChart('line');
+  const axis = chartOf(project.spec)?.encoding.y;
+  if (!axis) throw new Error('Missing sales axis');
+  axis.scale = { domainMin: 0, domainMax: 450 };
+  const studio = await renderStudio({ hash: chartType, project });
+  const before = await readDocument(studio);
+  await expect.element(preview(studio).getByText('Target', { exact: true })).toBeVisible();
+  await tile(studio, 'Columns', 'Grouped column').click();
+  const dialog = studio.getByRole('dialog', { name: 'Switch to Grouped column?' });
+  await expect
+    .element(
+      dialog.getByText('Removes the line style for Acme. Removes end labels.', { exact: true }),
+    )
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Use Grouped column' }).click();
+  await expectUndo(studio, 'Change chart type to Grouped column');
+  const after = chartOf(await readDocument(studio));
+  expect(after?.annotations).toEqual(chartOf(before)?.annotations);
+  await expect.element(preview(studio).getByText('Target', { exact: true })).toBeVisible();
+  expect(after?.seriesStyles).toBeUndefined();
+  expect(after?.endpointLabels).toBeUndefined();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await readDocument(studio)).toEqual(before);
+});
+
+test('Columns names the note on a lost category and Undo restores the drawing', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(studio, 'Label,Area,Value\nA,North,10\nB,South,20\nC,East,30');
+  await goToTab(studio, 'Chart type');
+  await tile(studio, 'Lines and areas', 'Line').click();
+  await choose(studio, 'Labels', 'Label');
+  await addSwitchNote(studio, 'B', '20');
+  const before = await readDocument(studio);
+  await choose(studio, 'Labels', 'Area');
+  await expectUndo(studio, 'Use Area as labels');
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification', exact: true })
+        .getByText('Removes the note “Keep this note”.', { exact: true }),
+    )
+    .toBeVisible();
+  expect(chartOf(await readDocument(studio))?.annotations).toEqual([]);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await readDocument(studio)).toEqual(before);
   await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
 });
 
@@ -351,6 +422,7 @@ test('the question select lists its six options; Parts of a whole narrows the ro
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await choose(studio, 'What do you want to show?', 'Parts of a whole');
   await suggestions(studio).getByRole('row', { name: 'Stacked column', exact: true }).click();
+  await acceptLineStyleLoss(studio, 'Stacked column');
   const after = await readDocument(studio);
   expect(after).toMatchObject({
     mark: 'bar',
@@ -479,10 +551,9 @@ test('canceling a suggested Donut leaves the original Bar and history intact', a
   const dialog = studio.getByRole('dialog', { name: 'Switch to Donut?' });
   await expect
     .element(
-      dialog.getByText(
-        'Removes the note “2,000 ahead of Valley”. Removes the highlight on Central. Resets the Branch sort.',
-        { exact: true },
-      ),
+      dialog.getByText('Removes the note “2,000 ahead of Valley”. Resets the Branch sort.', {
+        exact: true,
+      }),
     )
     .toBeVisible();
   await dialog.getByRole('button', { name: 'Keep current' }).click();
@@ -505,18 +576,212 @@ test('a map tile warns before the geography picker and leaves the original chart
   expect(await readDocument(studio)).toEqual(before);
 });
 
-test('changing the question clears the old suggestion refusal even when the tile returns', async () => {
+test('changing the question clears the refusal and omits a Grouped bar with no automatic group', async () => {
   const studio = await renderStudio();
   await importData(studio, 'State,2023,2024\nMaryland,98461,101652\nUtah,91750,93421');
   await goToTab(studio, 'Chart type');
+  const grouped = tile(studio, 'Bars', 'Grouped bar');
+  await grouped.click();
+  await expect.element(grouped.getByRole('alert')).toBeVisible();
   await choose(studio, 'What do you want to show?', 'Comparison');
-  const suggested = tile(studio, 'Suggested for your data', 'Grouped bar');
-  await suggested.click();
   await expect
-    .element(suggested.getByRole('alert'))
-    .toHaveTextContent('Grouped bar charts need Group by.');
+    .element(tile(studio, 'Suggested for your data', 'Grouped bar'))
+    .not.toBeInTheDocument();
+  await expect.element(grouped.getByRole('alert')).not.toBeInTheDocument();
   await choose(studio, 'What do you want to show?', 'Distribution');
   await choose(studio, 'What do you want to show?', 'Comparison');
-  await expect.element(suggested).toBeVisible();
-  await expect.element(suggested.getByRole('alert')).not.toBeInTheDocument();
+  await expect.element(grouped.getByRole('alert')).not.toBeInTheDocument();
+  await tile(studio, 'Suggested for your data', 'Column').click();
+  await expectUndo(studio, 'Change chart type to Column');
+});
+
+test('Sum removes the note warning on Undo and restores it on Redo', async () => {
+  const studio = await renderStudio();
+  await addSwitchNote(studio, '2019-01-01', '100');
+  const before = await downloadProject(studio);
+  await tile(studio, 'Bars', 'Bar').click();
+  await studio.getByRole('alert').getByRole('button', { name: 'Sum', exact: true }).click();
+  await expectUndo(studio, 'Sum repeated categories');
+  const warning = studio
+    .getByRole('region', { name: 'Notification', exact: true })
+    .getByText(
+      'Removes the note “Keep this note”. Removes line styles for Amazon, Apple and Alphabet. Removes end labels.',
+      { exact: true },
+    );
+  await expect.element(warning).toBeVisible();
+  const after = await downloadProject(studio);
+  expect(after.spec.annotations ?? []).toEqual([]);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await downloadProject(studio)).toEqual(before);
+  await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
+  await expect.element(warning).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+  expect(await downloadProject(studio)).toEqual(after);
+  await expect.element(warning).toBeVisible();
+});
+
+test('Line through Table retains the titles of both axes', async () => {
+  const studio = await renderStudio();
+  const x = studio.getByRole('textbox', { name: 'X axis title', exact: true });
+  const y = studio.getByRole('textbox', { name: 'Y axis title', exact: true });
+  await x.fill('Financial year');
+  await y.fill('Revenue in billions');
+  await studio.userEvent.keyboard('{Tab}');
+  await expectUndo(studio, 'Set the vertical axis title to “Revenue in billions”');
+  await goToTab(studio, 'Chart type');
+  await tile(studio, 'Tables and maps', 'Table').click();
+  await expectUndo(studio, 'Change chart type to Table');
+  await tile(studio, 'Lines and areas', 'Line').click();
+  await expectUndo(studio, 'Change chart type to Line');
+  await goToTab(studio, 'Refine');
+  await expect.element(x).toHaveValue('Financial year');
+  await expect.element(y).toHaveValue('Revenue in billions');
+});
+
+test('Choropleth through Table retains its palette, steps and hand matches', async () => {
+  const project = await choroplethFrom(
+    'State,Count,Rate\nTexas,40,4.1\nOhio,15,4.6\nUtah,16,2.9\nIowa,20,3.3\nCalfornia,14,3.8',
+    { name: 'map.setMeasure', input: { field: 'Rate' } },
+    { name: 'map.assignRegion', input: { place: 'Calfornia', featureId: '06' } },
+    { name: 'map.setPalette', input: { scheme: 'green' } },
+    { name: 'map.setColorScale', input: { mode: 'stepped', method: 'equal', classes: 4 } },
+  );
+  const studio = await renderStudio({ hash: chartType, project });
+  const before = await downloadProject(studio);
+  await tile(studio, 'Tables and maps', 'Table').click();
+  await expectUndo(studio, 'Change chart type to Table');
+  await tile(studio, 'Tables and maps', 'Choropleth map').click();
+  await useButton(studio, 'US states').click();
+  await expectUndo(studio, 'Change chart type to Choropleth map');
+  const after = await downloadProject(studio);
+  expect([after.spec.encoding.color, after.geography]).toEqual([
+    before.spec.encoding.color,
+    before.geography,
+  ]);
+  await goToTab(studio, 'Refine');
+  await expect.element(studio.getByRole('textbox', { name: 'Number of steps' })).toHaveValue('4');
+});
+
+test('a switch that cannot keep an axis title waits for confirmation', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(studio, 'Label,Value\nA,10\nB,20\nC,30');
+  await goToTab(studio, 'Chart type');
+  await tile(studio, 'Lines and areas', 'Line').click();
+  await goToTab(studio, 'Refine');
+  await studio
+    .getByRole('textbox', { name: 'Y axis title', exact: true })
+    .fill('Revenue in billions');
+  await studio.userEvent.keyboard('{Tab}');
+  await expectUndo(studio, 'Set the vertical axis title to “Revenue in billions”');
+  await goToTab(studio, 'Chart type');
+  const before = await downloadProject(studio);
+  await tile(studio, 'Parts of a whole', 'Pie').click();
+  const dialog = studio.getByRole('dialog', { name: 'Switch to Pie?' });
+  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(dialog.getByText('Removes the axis title “Revenue in billions”.', { exact: true }))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Keep current' }).click();
+  expect(await downloadProject(studio)).toEqual(before);
+});
+
+test('switching a customized map to a line warns before discarding its settings', async () => {
+  const project = await choroplethFrom('State,Rate\nTexas,4.1\nOhio,4.6\nUtah,2.9', {
+    name: 'map.setPalette',
+    input: { scheme: 'green' },
+  });
+  const studio = await renderStudio({ hash: chartType, project });
+  const before = await downloadProject(studio);
+  await tile(studio, 'Lines and areas', 'Line').click();
+  const dialog = studio.getByRole('dialog', { name: 'Switch to Line?' });
+  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(dialog.getByText('Removes the map colors and place matches.', { exact: true }))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Keep current' }).click();
+  expect(await downloadProject(studio)).toEqual(before);
+});
+
+test('a table counts hand matches for its original boundaries only', async () => {
+  const project = await choroplethFrom('State,Rate\nTexas,4.1\nOhio,4.6\nUtah,2.9\nCalfornia,3.8', {
+    name: 'map.assignRegion',
+    input: { place: 'Calfornia', featureId: '06' },
+  });
+  const studio = await renderStudio({ hash: chartType, project });
+  await tile(studio, 'Tables and maps', 'Table').click();
+  await expectUndo(studio, 'Change chart type to Table');
+  await tile(studio, 'Tables and maps', 'Choropleth map').click();
+  await expect
+    .element(setRow(studio, 'US states'))
+    .toHaveAccessibleName(/^US states\s*4 of 4 match\s/);
+  await setRow(studio, 'World countries').click();
+  await expect
+    .element(studio.getByText('Changing boundaries removes the saved place matches.'))
+    .toBeVisible();
+});
+
+test('a single observation per region suggests and draws regional bars even with opening dates', async () => {
+  const studio = await renderStudio();
+  await importData(studio, 'Region,Sales,Opened\nNorth,80,2024-01-01\nSouth,100,2024-02-01');
+  await goToTab(studio, 'Chart type');
+  await expect
+    .poll(() =>
+      suggestions(studio)
+        .getByRole('row')
+        .elements()
+        .map((row) => row.textContent),
+    )
+    .toEqual(['BarIn use', 'Column', 'Donut']);
+  await tile(studio, 'Bars', 'Bar').click();
+  await expect
+    .poll(() =>
+      preview(studio)
+        .getByLabelText(/^(North|South):/)
+        .elements()
+        .map((bar) => bar.getAttribute('aria-label'))
+        .sort(),
+    )
+    .toEqual(['North: 80', 'South: 100']);
+});
+
+test('distinct dates in each region still draw a separate line per region', async () => {
+  const studio = await renderStudio();
+  await importData(
+    studio,
+    'Region,Sales,Day\nNorth,80,2024-01-01\nSouth,100,2024-02-01\nNorth,90,2024-03-01\nSouth,85,2024-04-01',
+  );
+  await goToTab(studio, 'Chart type');
+  await expect
+    .poll(() =>
+      preview(studio)
+        .getByLabelText(/line with \d+ data points$/i)
+        .elements()
+        .map((line) => line.getAttribute('aria-label'))
+        .sort(),
+    )
+    .toEqual(['North: line with 2 data points', 'South: line with 2 data points']);
+});
+
+test('Stacked bar explains the missing group before the press and offers both columns', async () => {
+  const studio = await renderStudio();
+  await importData(studio, 'State,2023,2024\nMaryland,60,40\nUtah,75,25');
+  await goToTab(studio, 'Chart type');
+  const stack = tile(studio, 'Bars', 'Stacked bar');
+  await expect.element(stack).toHaveAttribute('aria-disabled', 'true');
+  await expect.element(stack).toHaveAccessibleDescription('Needs a group or several values');
+  await studio
+    .getByRole('button', { name: 'Stack 2023 and 2024 in Stacked bar', exact: true })
+    .click();
+  await expectUndo(studio, 'Change chart type to Stacked bar');
+  await expect.element(stack).toHaveAttribute('aria-disabled', 'false');
+  await expect.element(stack).toHaveAttribute('aria-selected', 'true');
+  await expect
+    .poll(() =>
+      preview(studio)
+        .getByLabelText(/^(Maryland|Utah),/)
+        .elements()
+        .map((bar) => bar.getAttribute('aria-label'))
+        .sort(),
+    )
+    .toEqual(['Maryland, 2023: 60', 'Maryland, 2024: 40', 'Utah, 2023: 75', 'Utah, 2024: 25']);
 });

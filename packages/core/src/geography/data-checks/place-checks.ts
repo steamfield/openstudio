@@ -7,6 +7,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import type { Check, CheckContext, MapDataIssue } from '../data-checks';
 import { duplicateAliases, matchRegions, placeCount, rowsWithoutPlace } from '../match';
 import { suggestMatchColumns } from '../match-columns';
+import { projectionGaps } from '../projection-gaps';
 import type { FeatureIndex, MatchReport } from '../types';
 import { andList, counted, cut, groupedCount } from '../wording';
 import { coordinateColumns } from './coordinate-checks';
@@ -349,5 +350,40 @@ export const partlyMatched: Check = (context) => {
     message: details.join(' '),
     columns: input.match.columns,
     fixes: [{ kind: 'open-match-report' }],
+  };
+};
+
+/** The same drawing count for each candidate in the picker and the chosen map's data checks. */
+export function projectionCount(
+  report: MatchReport,
+  geography: NonNullable<CheckContext['geography']>,
+) {
+  const excluded = projectionGaps(geography.id, geography.index, geography.projection);
+  if (!excluded.size) return undefined;
+  const missing = report.matched.filter(({ featureId }) => excluded.has(featureId));
+  if (!missing.length) return undefined;
+  const ids = new Set(missing.map(({ featureId }) => featureId));
+  const names = geography.index.features.filter(({ id }) => ids.has(id)).map(({ name }) => name);
+  return {
+    drawn: report.matched.length - missing.length,
+    message: `${andList(names)} ${names.length === 1 ? "isn't" : "aren't"} on this map.`,
+  };
+}
+
+/** A place may match a boundary that cannot be drawn on the chosen map. */
+export const outsideProjection: Check = (context) => {
+  const { geography, placedByRegions, input } = context;
+  if (!geography || !placedByRegions || !input.match) return undefined;
+  const { report } = matchedPlaces(context, geography.index);
+  const gap = projectionCount(report, geography);
+  if (!gap) return undefined;
+  const { places } = placeCount(report);
+  const count = `${groupedCount(gap.drawn)} of ${counted(places, 'place')} ${places === 1 ? 'is' : 'are'} drawn.`;
+  return {
+    code: 'outside-projection',
+    severity: 'warns',
+    message: `${count} ${gap.message}`,
+    columns: input.match.columns,
+    fixes: [],
   };
 };

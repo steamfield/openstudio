@@ -153,6 +153,12 @@ still to finish after import. Accounts mode stores a separate record for each
 member. Copies and downloaded projects leave the record behind. The saved
 OpenData query and its parameters travel with the project.
 
+If a branch switch or move takes a chart file out of the folder, its
+conversation, sharing choices and creator stay with its ID. Its project
+filing returns only if the file comes back with the same contents. Missing
+files do not count toward project totals. To remove a chart and its private
+records permanently, return the file, move it to Trash and empty Trash.
+
 Unsent drafts stay in the tab. Signing out clears them. The default for new
 public OpenData charts stays in this browser profile for this library.
 An unaccepted result lives only in the open chart session. Leaving the chart

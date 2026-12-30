@@ -39,6 +39,7 @@ function isQueryText(value: unknown): boolean {
 /** Each field of a data origin, the test it must pass and what the refusal says it must be, in report order. */
 const FIELD_CHECKS: [field: string, isValid: (value: unknown) => boolean, expectation: string][] = [
   ['kind', (value) => value === 'opendata', `'opendata'`],
+  ['originalCredit', (text) => text === undefined || isNonEmptyText(text), 'non-empty text'],
   ['title', isNonEmptyText, 'non-empty text'],
   [
     'datasets',

@@ -106,6 +106,9 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
   useImperativeHandle(
     ref,
     () => ({
+      get layout() {
+        return instance.current?.layout ?? null;
+      },
       select(element) {
         if (interaction !== 'read' && instance.current?.kind === 'chart')
           instance.current.select(element, { focus: false });
@@ -131,6 +134,8 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
       pointerDown.current = event.button === 0;
     };
     const click = (event: MouseEvent) => {
+      // OpenChart redispatches a click from the hit area to its line or labelled bar.
+      if (pointerClick.current && pointerClick.current.eventPhase !== Event.NONE) return;
       pointerClick.current = pointerDown.current && event.detail === 1 ? event : null;
       pointerDown.current = false;
     };
@@ -138,16 +143,33 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
       pointerDown.current = false;
       pointerClick.current = null;
     };
+    // Tab previews a part in the chart. Only activation should open its inspector.
+    let navigation: KeyboardEvent | undefined;
+    const keydown = (event: KeyboardEvent) => {
+      clearPointer();
+      if (kind !== 'chart' || latest.current.mode === 'read') return;
+      if (event.key === 'Tab') {
+        if (event.target instanceof SVGSVGElement) navigation = event;
+      } else if (
+        event.target instanceof SVGSVGElement &&
+        actualSelection.current &&
+        (event.key === 'Enter' || event.key === ' ')
+      ) {
+        if (event.key === ' ') event.preventDefault();
+        latest.current.onSelect?.(actualSelection.current, false);
+      }
+    };
     host.addEventListener('pointerdown', down, true);
     host.addEventListener('click', click, true);
     host.addEventListener('pointercancel', clearPointer, true);
-    host.addEventListener('keydown', clearPointer, true);
+    host.addEventListener('keydown', keydown, true);
     const current = latest.current;
     mountedSpec.current = current.spec;
     const mounted = mountVisualization(host, current.spec, {
       darkMode: current.darkMode,
       reader: true,
       interaction: current.mode,
+      selectBarMarks: true,
       selectionColor: getComputedStyle(host).getPropertyValue('--accent').trim() || undefined,
       selectedElement: kind === 'table' ? current.column : current.selectedElement,
       onEdit(transaction) {
@@ -165,7 +187,8 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
         actualSelection.current = element;
         if (kind === 'table' && element.type === 'column')
           latest.current.onColumnSelect?.({ field: element.key, index: element.index }, pointer);
-        else latest.current.onSelect?.(element, pointer);
+        else if (!navigation || navigation.eventPhase === Event.NONE)
+          latest.current.onSelect?.(element, pointer);
       },
       onDeselect(element) {
         actualSelection.current = null;
@@ -184,7 +207,10 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
           }
         : {}),
       onPlacementToolChange: (tool) => latest.current.onPlacementToolChange?.(tool),
-      onError: (message) => setError(message ?? ''),
+      onError: (message) => {
+        if (message) console.error('The preview could not be drawn.', message);
+        setError(message ? 'The chart could not be drawn' : '');
+      },
       onDrawn({ layout }) {
         const current = latest.current;
         current.onReady?.();
@@ -204,7 +230,7 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
       host.removeEventListener('pointerdown', down, true);
       host.removeEventListener('click', click, true);
       host.removeEventListener('pointercancel', clearPointer, true);
-      host.removeEventListener('keydown', clearPointer, true);
+      host.removeEventListener('keydown', keydown, true);
       clearPointer();
       mounted.destroy();
       instance.current = null;

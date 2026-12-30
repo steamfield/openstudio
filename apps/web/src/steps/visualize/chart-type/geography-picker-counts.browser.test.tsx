@@ -1,13 +1,13 @@
 /**
  * The geography picker's counts: distinct places, as Match counts them, so a second row for one
  * state is one place and the picker and Match say the same numbers; and digits grouped, as Match's
- * are ("1,200 of 1,200 match", not "1200 of 1200 match").
+ * are ("1,168 of 1,200 drawn", not "1200 of 1200 match").
  */
 import { loadNamesIndex } from '@openstudio/geography/names-index';
 import { expect, test } from 'vitest';
 import { goToTab, importCsvFile, importData, openImport } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
-import { geographyPicker, type Studio } from '../../../test/visualize-step';
+import { geographyPicker, preview, type Studio } from '../../../test/visualize-step';
 import { mapTile, setRow } from './geography-picker.test-support';
 
 /** Presses the Choropleth map tile on the Chart type tab and returns the picker. */
@@ -32,7 +32,7 @@ async function importCsvTable(studio: Studio, csv: string) {
 }
 
 test('the picker counts a long table’s matched places with grouped digits', async () => {
-  // 1,200 counties by their five-digit Census codes, one row each.
+  // Of the first 1,200 county codes, 32 are in territories outside the US projection.
   const counties = (await loadNamesIndex('us-counties')).features.slice(0, 1200);
   const table = ['FIPS,Rate', ...counties.map(({ id }, row) => `${id},${row % 10}`)].join('\n');
   const studio = await renderStudio({ hash: '#/data' });
@@ -40,7 +40,7 @@ test('the picker counts a long table’s matched places with grouped digits', as
   await openPicker(studio);
   await expect
     .element(setRow(studio, 'US counties'))
-    .toHaveAccessibleName(/^US counties\s*1,200 of 1,200 match\s/);
+    .toHaveAccessibleName(/^US counties\s*1,168 of 1,200 drawn\s/);
 });
 
 test('the picker and Match count a repeated state once and agree on 50 of 53 places', async () => {
@@ -72,4 +72,27 @@ test('the picker and Match count a repeated state once and agree on 50 of 53 pla
         .getByText('50 of 53 places matched.', { exact: true }),
     )
     .toBeVisible();
+});
+
+test('the picker and Match name a territory the states map cannot draw', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(studio, 'State,Rate\nOhio,3.1\nTexas,4.2\nPuerto Rico,20.1');
+  const dialog = await openPicker(studio);
+  const message = "2 of 3 places are drawn. Puerto Rico isn't on this map.";
+  await expect
+    .element(setRow(studio, 'US states'))
+    .toHaveAccessibleName(/^US states\s*2 of 3 drawn\s/);
+  await expect.element(dialog.getByText(message, { exact: true })).toBeVisible();
+  // World countries would draw Puerto Rico but lose every state.
+  await expect
+    .element(dialog.getByRole('button', { name: 'Use World countries' }))
+    .not.toBeInTheDocument();
+  await dialog.getByRole('button', { name: 'Use US states', exact: true }).click();
+  await goToTab(studio, 'Refine');
+  await expect
+    .element(preview(studio).getByRole('img', { name: /^Color scale from / }))
+    .toHaveAccessibleName('Color scale from 3.10 to 4.20');
+  const report = studio.getByRole('group', { name: /^Match / });
+  await expect.element(report.getByText(/Puerto Rico isn't/)).toHaveTextContent(message);
+  await expect.element(report.getByText('All 3 places matched.')).not.toBeInTheDocument();
 });

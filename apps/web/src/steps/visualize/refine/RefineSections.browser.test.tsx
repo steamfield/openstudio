@@ -65,6 +65,10 @@ test('choosing Stacked bar on the years sample shows a legend and Bars without s
     .getByRole('grid', { name: 'Bars', exact: true })
     .getByRole('row', { name: 'Stacked bar', exact: true })
     .click();
+  await studio
+    .getByRole('dialog', { name: 'Switch to Stacked bar?' })
+    .getByRole('button', { name: 'Use Stacked bar' })
+    .click();
   await goToTab(studio, 'Refine');
   const heads = studio.getByRole('tabpanel').getByRole('heading').getByRole('button');
   // Years are a temporal category axis, so the bars keep date order and Sorting stays hidden.

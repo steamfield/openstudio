@@ -138,7 +138,8 @@ describe('Find public data', () => {
       source: imported.project.spec.chrome?.source,
     }).toEqual({
       label: 'Use OpenData data',
-      rows: RESULT.rows,
+      // The grouped years are read as dates, which keep their year as text.
+      rows: RESULT.rows.map(([year, ...rest]) => [String(year), ...rest]),
       origin: {
         kind: 'opendata',
         title: PROPOSAL.title,

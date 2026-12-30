@@ -207,18 +207,25 @@ it.each([
     { field: 'company', type: 'nominal', legend: null, scale: { scheme: 'blue' } },
     'Use the Blues palette',
   ],
-  [
-    'colors.setByValue',
-    { scheme: 'blue' },
-    { field: 'revenue', type: 'quantitative', scale: { scheme: 'blue' } },
-    'Color the bars by value with the Blues palette',
-  ],
 ] as const)('%s reports replacing individual colors', (name, input, color, label) => {
   expect(run(custom, name, input)).toEqual({
     ok: true,
     label,
     project: painted(bar, color),
     notice: 'Individual colors were replaced.',
+  });
+});
+it('value coloring temporarily hides individual colors', () => {
+  const value = applyOk(custom, 'colors.setByValue', { scheme: 'blue' });
+  expect(value.label).toBe('Color the bars by value with the Blues palette');
+  expect(value.project.spec).toEqual(
+    painted(bar, { field: 'revenue', type: 'quantitative', scale: { scheme: 'blue' } }).spec,
+  );
+  expect(value.notice).toBeUndefined();
+  expect(run(value.project, 'colors.setByValue', { scheme: null })).toEqual({
+    ok: true,
+    label: 'Stop coloring by value',
+    project: custom,
   });
 });
 it('single color clears conditions and restores mark paint', () => {
@@ -294,9 +301,15 @@ it('a chart type change names the individual colors it removes', () => {
     const result = applyOk(project, 'chartType.choose', { type });
     return 'notice' in result ? result.notice : undefined;
   };
-  expect(notice(custom, 'column')).toBeUndefined();
-  expect(notice(custom, 'line')).toBe('Removes the individual color on Acme.');
-  expect(notice(both, 'table')).toBe('Removes the individual color on Acme and 1 more.');
+  expect(notice(custom, 'column')).toBe('Removes the series style for Other.');
+  expect(notice(custom, 'line')).toBe(
+    'Removes the individual color on Acme. Removes the series style for Other.',
+  );
+  const table = applyOk(both, 'chartType.choose', { type: 'table' });
+  expect(table.label).toBe('Change chart type to Table');
+  expect(table.notice).toBeUndefined();
+  expect(table.project.tableSettings?.chart?.encoding.color).toEqual({ condition: [acme, beta] });
+  expect(table.project.tableSettings?.chart?.seriesStyles).toEqual({ Other: { opacity: 0.5 } });
 });
 it('refuses a category whose missing value draws no bar', () => {
   const table = pastedProject(

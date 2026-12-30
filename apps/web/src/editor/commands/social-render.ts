@@ -19,15 +19,15 @@ import {
   checkDrawnSize,
   hasCappedCredit,
   smallKeyText,
+  socialNoteWarning,
 } from './social-render-checks';
 import { placeInFrame } from './social-render-raster';
 
 /**
  * Draws `source` in `target`'s frame and returns the target's PNG at its exact pixel size.
  * `source` already has the target's layout applied; pass that `layout` so its adjustments are
- * checked against the drawing. `smallText` receives one notice, just before the image resolves,
- * when the title, subtitle, axis labels or legend show below 10 px with the image 390 px wide; it
- * is not called otherwise, and the image is the same either way.
+ * checked against the drawing. `onAdvisory` receives one notice, just before the image resolves,
+ * for notes covering data or key text below 10 px on a phone 390 px wide. Neither changes the image.
  * @throws {ProjectFormatError} For a table, an unknown or altered target, an unattached bundled
  * map, a drawing that drifted from its size, a dropped or shortened credit line, an adjustment the
  * drawing does not show, or a PNG of the wrong dimensions; each names the target except the map
@@ -41,19 +41,24 @@ export async function renderSocialPng(
   render: ImageRender,
   signal: AbortSignal,
   layout?: SocialLayout,
-  smallText?: (message: string) => void,
+  onAdvisory?: (message: string) => void,
 ): Promise<Blob> {
   const frame = socialFrame(source, target);
   const drawn = await drawFrame(frame, signal, render, async (mounted, active, size) => {
     const checked = await checkedFrame(mounted, active, size, frame, target, layout, render, {
-      keepSvg: Boolean(smallText),
+      keepSvg: Boolean(onAdvisory),
     });
-    const small = smallText && checked.drawing && smallKeyText(target, frame, checked.drawing);
+    const small = onAdvisory && checked.drawing && smallKeyText(target, frame, checked.drawing);
     const chart = await frameRaster(mounted, frame, render, active);
-    return { chart, background: checked.background, small };
+    return {
+      chart,
+      background: checked.background,
+      advisory:
+        onAdvisory && [socialNoteWarning(target, mounted.layout), small].filter(Boolean).join(' '),
+    };
   });
   const image = await placeInFrame(drawn.chart, frame, target, drawn.background, signal);
-  if (drawn.small) smallText?.(drawn.small);
+  if (drawn.advisory) onAdvisory?.(drawn.advisory);
   return image;
 }
 

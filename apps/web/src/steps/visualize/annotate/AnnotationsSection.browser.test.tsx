@@ -2,6 +2,7 @@
 
 import { chartOf } from '@openstudio/core/spec-kind';
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import { annotationRow, openAddWithValues } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
@@ -31,9 +32,18 @@ test.each([
     .getByRole('radio', { name: kind, exact: true });
   (await radio.findElement()).focus();
   await studio.userEvent.keyboard(' ');
+  if (kind === 'Line')
+    await expect
+      .element(studio.getByRole('tabpanel'))
+      .toMatchTextContent(/Draw a horizontal line at this point on the revenue axis\./);
   for (const anchor of anchors) {
     await studio.userEvent.tab();
     await studio.userEvent.keyboard(anchor);
+    if (anchor.includes('-')) {
+      const field = document.activeElement as HTMLInputElement;
+      expect(field.value).toBe(anchor);
+      expect(field.scrollWidth).toBeLessThanOrEqual(field.clientWidth);
+    }
   }
   await studio.userEvent.tab();
   await studio.userEvent.keyboard(text);
@@ -52,28 +62,24 @@ test.each([
         : { id: expect.any(String), type: 'refline', y: 300, label: text };
   expect(notes).toEqual([expected]);
 });
-test('pie Range replaces anchors and Add with the reason and adds nothing', async () => {
+test('a pie offers a description instead of adding an invisible note', async () => {
   const studio = await renderStudio({ hash, project: chartProject('pie', { refine: 0 }) });
-  await openAddWithValues(studio);
-  await studio
-    .getByRole('radiogroup', { name: 'Note type', exact: true })
-    .getByText('Range', { exact: true })
-    .click();
+  const before = await readDocument(studio);
+  await expect
+    .element(studio.getByRole('button', { name: 'Add with values' }))
+    .not.toBeInTheDocument();
   await expect
     .element(
-      studio.getByText(
-        'Range and Line need an axis of numbers or dates, and a pie has none. Text notes still work.',
-        { exact: true },
-      ),
+      studio.getByText('A pie has no axes for notes. Use Description instead.', { exact: true }),
     )
     .toBeVisible();
-  await expect
-    .element(studio.getByRole('textbox', { name: /^Range (start|end) / }))
-    .not.toBeInTheDocument();
-  await expect
-    .element(studio.getByRole('button', { name: 'Add range', exact: true }))
-    .not.toBeInTheDocument();
-  expect(chartOf(await readDocument(studio))?.annotations ?? []).toEqual([]);
+  await studio.getByRole('textbox', { name: 'Description', exact: true }).fill('Budget for 2026');
+  await studio.userEvent.tab();
+  await expect.element(preview(studio).getByText('Budget for 2026', { exact: true })).toBeVisible();
+  expect(await readDocument(studio)).toEqual({
+    ...before,
+    chrome: { ...before.chrome, subtitle: 'Budget for 2026' },
+  });
 });
 test.each(['press', 'Enter'] as const)(
   'selecting a row by %s changes the settings and selection',
@@ -100,6 +106,9 @@ test('editing Anchored at moves the full note and bad input keeps its anchor', a
   const studio = await renderStudio({ hash, project });
   await annotationRow(studio, 'Peak').click();
   const anchor = studio.getByRole('textbox', { name: 'Anchor revenue', exact: true });
+  const date = studio.getByRole('textbox', { name: 'Anchor year', exact: true });
+  await expect.element(date).toHaveValue('2022-01-01');
+  expect(date.element().scrollWidth).toBeLessThanOrEqual(date.element().clientWidth);
   await anchor.fill('350');
   await studio.userEvent.tab();
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
@@ -223,4 +232,37 @@ test('phone preset moves one responsive note below the chart until Keep on the c
     await expect.element(chart.getByText(text, { exact: true })).toBeVisible();
   await expect.element(footnote).not.toBeInTheDocument();
   await expect.element(markers).not.toBeInTheDocument();
+});
+
+test('Line names the Value axis once and adds the target there', async () => {
+  const studio = await renderStudio({
+    hash,
+    project: chartProject('line', {
+      refine: 0,
+      table: dataTable(
+        [
+          { Month: '2024-01-01', Value: 30 },
+          { Month: '2024-02-01', Value: 60 },
+        ],
+        { roles: { labels: ['Month'], values: ['Value'] } },
+      ),
+    }),
+  });
+  await openAddWithValues(studio);
+  await studio
+    .getByRole('radiogroup', { name: 'Note type' })
+    .getByText('Line', { exact: true })
+    .click();
+  await expect
+    .element(
+      studio.getByText('Draw a horizontal line at this point on the Value axis.', { exact: true }),
+    )
+    .toBeVisible();
+  const input = studio.getByRole('textbox', { name: 'Line value' });
+  await input.fill('40');
+  await studio.userEvent.keyboard('{Tab}Target{Tab}{Enter}');
+  await expect.element(preview(studio).getByText('Target', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Add a line at 40');
 });

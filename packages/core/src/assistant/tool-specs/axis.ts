@@ -137,7 +137,7 @@ export const axisToolSpecs: ToolSpecs = {
   },
   'axis.setShown': {
     description:
-      'Use shown:false to hide the selected axis, and call shown:true only to bring back a hidden axis. On a visible axis, shown:true clears its title, format, ticks, grid and affixes.',
+      'Hide or show the selected axis. Showing it preserves its title, format, ticks, grid and affixes.',
     input: {
       type: 'object',
       properties: { axis, shown: { type: 'boolean' } },

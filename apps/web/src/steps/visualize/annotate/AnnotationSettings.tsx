@@ -1,5 +1,6 @@
 /** Inline edits for the currently selected note. */
 import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
+import type { DrawnAxisTicks, DrawnTicks } from '@openstudio/core/axis-ticks';
 import { formatRef } from '@openstudio/core/chart-ref';
 import { anchorText, findNote } from '@openstudio/core/operations/annotation-input';
 import { useState } from 'react';
@@ -15,12 +16,22 @@ type Changes = Partial<Record<AnchorKey | 'text' | 'label', string>> & {
 };
 type Anchor = { key: AnchorKey; label: string; value: string };
 
-function noteAnchors(chart: ChartSpec, note: Annotation): Anchor[] {
+/** Show hundredths, or hundredths of a tick when the scale is finer. */
+function displayedAnchor(value: string | number, ticks?: DrawnAxisTicks): string {
+  if (typeof value === 'string') return anchorText(value);
+  const step = ticks && Math.abs(ticks.last - ticks.first) / (ticks.count - 1);
+  const places = step && step < 1 ? 2 - Math.floor(Math.log10(Number(step.toPrecision(8)))) : 2;
+  const rounded = Number(value.toFixed(Math.min(places, 100)));
+  return String(rounded || Number(value.toPrecision(3)));
+}
+
+function noteAnchors(chart: ChartSpec, note: Annotation, ticks: DrawnTicks): Anchor[] {
   const field = (axis: 'x' | 'y') => chart.encoding[axis]?.field ?? axis;
   const anchor = (key: AnchorKey, label: string, value: string | number | undefined) => ({
     key,
     label,
-    value: value === undefined ? '' : anchorText(value),
+    value:
+      value === undefined ? '' : displayedAnchor(value, ticks[key.startsWith('x') ? 'x' : 'y']),
   });
   if (note.type === 'text')
     return [
@@ -112,6 +123,7 @@ function NoteStyleFields({ note, commit, message }: { note: Annotation } & NoteE
 }
 
 function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; id: string }) {
+  const { state } = useEditor();
   const edit = useNoteEdit(id);
   const { commit, message } = edit;
   const text = note.type === 'text';
@@ -130,8 +142,8 @@ function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; i
           })}
         />
       </Field>
-      <Field label="Anchored at" error={message('anchors')}>
-        {noteAnchors(chart, note).map(({ key, label, value }, index) => (
+      <Field label="Anchored at" layout="stack" error={message('anchors')}>
+        {noteAnchors(chart, note, state.drawnTicks).map(({ key, label, value }, index) => (
           <AnchorField
             key={key}
             anchor={{ key, label, value }}
@@ -164,7 +176,6 @@ function AnchorField({
         label={anchor.label}
         value={anchor.value}
         error={error}
-        width="short"
         isMono
         onCommit={onCommit}
       />

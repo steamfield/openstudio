@@ -19,6 +19,8 @@ Turn your table into a chart that fits your story, with the columns you want to 
 
 Choose a question under **What do you want to show?**: **Comparison**, **Change over time**, **Distribution**, **Parts of a whole** or **Relationship**. **Suggested for your data** shows up to three types that fit your columns. Choosing a question changes the suggestions; choosing a tile changes your chart.
 
+With a date, a region and one measure, Studio suggests **Bar** for one row per region. When each region has several dates, **Line** draws a line per region.
+
 Scroll past the suggestions to browse the full gallery. A grayed-out type describes the columns it needs. Use Tab and the arrow keys to reach a grayed-out tile and read its reason.
 
 | Group | Types |
@@ -37,11 +39,11 @@ Use the column pickers at the top to choose what each column controls. A bar cha
 
 A table or map has no column pickers. A table's columns are set in its **Refine** settings, and choosing a map opens a geography picker, then **Refine** sets its place and value columns. See [Make a map](/docs/make-the-chart/maps/).
 
-Where **Values** lets you choose several columns, each becomes a series. For example, choose both Trips and Members to compare those counts. On types that offer **Small multiples**, turn it on to draw a separate panel for each value in **Panels by**.
+Where **Values** lets you choose several columns, each becomes a series. For example, choose both Trips and Members to compare those counts. On a bar chart with two number columns, press **Stack** followed by the column names to show them in one bar per category. On types that offer **Small multiples**, turn it on to draw a separate panel for each value in **Panels by**.
 
 ## Keep your work when you switch
 
-Switching types keeps your data, title and other text, alt text, colors for series that remain, and notes whose positions still fit the new axes. Notes that no longer fit disappear. Press **Undo** to restore the previous type and its notes. Every chart edit is a separate **Undo** step.
+Switching types keeps your data, title and other text, alt text, colors for series that remain, and notes whose positions still fit the new axes. If you switch to **Table** and back, the chart uses your latest data and restores the previous columns, axes, colors, line styles and notes that still fit. Returning to a map with the same boundaries restores your place matches, palette and steps for the same measure. If a switch would remove a note or an axis title, you can cancel before it changes the chart. Press **Undo** to restore the previous type and its notes. Every chart edit is a separate **Undo** step.
 
 If you imported [OpenChart](https://openchart.steamfield.io) JSON with a design outside the gallery, a **Custom chart** notice appears. The chart draws as imported, and **Annotate** and **Layout** still work. Choosing a gallery type replaces its settings.
 

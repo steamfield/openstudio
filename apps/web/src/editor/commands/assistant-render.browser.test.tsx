@@ -187,7 +187,7 @@ test('a map draws every region at the preview width with its colored states name
       .filter((region) => /^#[0-9a-f]{6}$/u.test(region.getAttribute('fill') ?? ''))
       .map((region) => region.getAttribute('aria-label'))
       .sort(),
-  ).toEqual(['Ohio: 3.10', 'Texas: 4.20']);
+  ).toEqual(['Ohio: 3.1', 'Texas: 4.2']);
 });
 
 test('author text that looks like markup stays text and the SVG keeps only what draws', async () => {

@@ -7,6 +7,19 @@
     "pointers": {
       "/chartType": "grouped-bar",
       "/spec/mark": "bar"
-    }
+    },
+    "alsoChanges": [
+      "/spec/encoding/x/field",
+      "/spec/encoding/x/type",
+      "/spec/encoding/x/axis",
+      "/spec/encoding/x/format",
+      "/spec/encoding/x/stack",
+      "/spec/encoding/y/field",
+      "/spec/encoding/y/type",
+      "/spec/encoding/y/axis",
+      "/spec/encoding/y/format",
+      "/spec/seriesStyles",
+      "/spec/endpointLabels"
+    ]
   }
 }

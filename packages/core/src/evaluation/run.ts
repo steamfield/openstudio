@@ -84,8 +84,17 @@ export function firstDifference(
   expected: unknown,
   actual: unknown,
   pointer: string,
+  allowed?: ReadonlySet<string>,
 ): Difference | null {
-  if (Object.is(expected, actual)) return null;
+  if (Object.is(expected, actual) || allowed?.has(pointer)) return null;
+  // A listed child can introduce a container. Still check every unlisted sibling.
+  if (
+    allowed &&
+    expected === undefined &&
+    (Array.isArray(actual) || isPlainObject(actual)) &&
+    Object.keys(actual).length
+  )
+    return firstDifference(Array.isArray(actual) ? [] : {}, actual, pointer, allowed);
   const bothArrays = Array.isArray(expected) && Array.isArray(actual);
   const bothObjects = isPlainObject(expected) && isPlainObject(actual);
   if (!bothArrays && !bothObjects) return { pass: false, pointer, expected, actual };
@@ -95,9 +104,9 @@ export function firstDifference(
     const childPointer = `${pointer}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`;
     const expectedValue = ownValue(expected, key);
     const actualValue = ownValue(actual, key);
-    if (Object.hasOwn(expected, key) !== Object.hasOwn(actual, key))
+    if (!allowed && Object.hasOwn(expected, key) !== Object.hasOwn(actual, key))
       return { pass: false, pointer: childPointer, expected: expectedValue, actual: actualValue };
-    const difference = firstDifference(expectedValue, actualValue, childPointer);
+    const difference = firstDifference(expectedValue, actualValue, childPointer, allowed);
     if (difference) return difference;
   }
   return null;

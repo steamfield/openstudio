@@ -94,7 +94,8 @@ function damagedRecord(
   };
 }
 
-function draftRecord(raw: string, now: number): ChartRecord {
+function draftRecord(raw: string, now: number, recoveryId?: string): ChartRecord {
+  const id = recoveryId ?? LEGACY_DRAFT_ID;
   let project: StudioProject;
   let saved: SerializedProject;
   try {
@@ -105,27 +106,40 @@ function draftRecord(raw: string, now: number): ChartRecord {
       error instanceof ProjectUpgradeError || error instanceof NewerProjectError
         ? error.message
         : DAMAGED_REASON;
-    return damagedRecord(LEGACY_DRAFT_ID, 'Saved draft', raw, now, reason);
+    return damagedRecord(id, recoveryId ? 'Recovered draft' : 'Saved draft', raw, now, reason);
   }
   return {
-    meta: { ...newChartMeta(project, now, saved.bytes), id: LEGACY_DRAFT_ID },
-    body: saved.body,
+    meta: {
+      ...newChartMeta(
+        project,
+        now,
+        recoveryId ? new TextEncoder().encode(raw).length : saved.bytes,
+      ),
+      id,
+      ...(recoveryId && { title: 'Recovered draft' }),
+    },
+    body: recoveryId ? raw : saved.body,
   };
 }
 
-function recoveryRecords(storage: LegacyStorage, now: number): ChartRecord[] {
+async function recoveryRecords(storage: LegacyStorage, now: number): Promise<ChartRecord[]> {
   const keys: string[] = [];
   for (let index = 0; index < storage.length; index++) {
     const key = storage.key(index);
     if (key?.startsWith(RECOVERY_PREFIX)) keys.push(key);
   }
-  return keys.sort().flatMap((key) => {
+  const copies: ChartRecord[] = [];
+  for (const key of keys.sort()) {
     const raw = storage.getItem(key);
+    if (raw === null) continue;
     const suffix = key.slice(RECOVERY_PREFIX.length);
-    return raw === null
-      ? []
-      : [damagedRecord(`legacy-recovery-${suffix}`, 'Recovered draft', raw, now)];
-  });
+    const copy = draftRecord(raw, now, `legacy-recovery-${suffix}`);
+    // Recovery suffixes contain dots, which cannot appear in a chart route.
+    if (copy.meta.status === 'ok')
+      copy.meta.id = `legacy-recovery-${(await draftDigest(key)).slice(0, 48)}`;
+    copies.push(copy);
+  }
+  return copies;
 }
 
 function matchesLegacyRecord(stored: ChartRecord, record: ChartRecord): boolean {
@@ -194,7 +208,7 @@ export async function migrateLegacyDraft(
     const migrationComplete = () => markerCoversDraft(readLibraryMarker(storage), digest);
     if (migrationComplete()) return { migrated, problem: null };
 
-    const records = recoveryRecords(storage, now);
+    const records = await recoveryRecords(storage, now);
     if (raw !== null) records.unshift(draftRecord(raw, now));
     if (records.length === 0) return { migrated, problem: null };
     for (const record of records) {

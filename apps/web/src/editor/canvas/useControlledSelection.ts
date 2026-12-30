@@ -6,7 +6,9 @@ import type { PreviewProps } from './preview-contract';
 
 /** A legend entry and its marks name the same controlled series. */
 function selectionKey(element: ElementRef | null | undefined): string | undefined {
-  return element?.type === 'legend-entry' || element?.type === 'series'
+  return element?.type === 'legend-entry' ||
+    element?.type === 'series' ||
+    (element?.type === 'mark' && element.series !== undefined)
     ? JSON.stringify(['series', element.series])
     : JSON.stringify(element);
 }

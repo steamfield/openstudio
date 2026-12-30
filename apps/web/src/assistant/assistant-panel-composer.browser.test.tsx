@@ -13,6 +13,7 @@ import {
   seeSentPreview,
 } from '../test/assistant';
 import { holdChartLock } from '../test/chart-lock';
+import { modelText, modelTools } from '../test/network/models';
 import { openedChartId } from '../test/opened-chart-id';
 import { delta, held, panel, replay } from './assistant-panel.test-support';
 import { forgetKey } from './keys/vault';
@@ -128,7 +129,7 @@ it('deltas append in order without changing earlier turns, and Stop returns focu
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      `Set a titleUpdated the title.Set the title to “Assistant title”AppliedUndoExplainFirst. Second.${STOPPED}`,
+      `Set a titleUpdated the title.Set the title to “Assistant title”AppliedUndoExplainFirst. Second.${STOPPED}Edit requestTry again`,
     );
   await studio.request.fill('Again');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
@@ -185,7 +186,7 @@ it('only the reply whose step is current offers Undo, and undoing it hands Undo 
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'FirstUpdated the title.Set the title to “Assistant title”AppliedUndoSecondUpdated again.Set the title to “Second title”UndoneRedoNo editsNo changes.',
+      'FirstUpdated the title.Set the title to “Assistant title”AppliedUndoSecondUpdated again.Set the title to “Second title”UndoneRedoNo editsNo changes.No chart changes in this reply.',
     );
 });
 
@@ -201,6 +202,9 @@ it('shows title options, applies Use this, previews the exact next body and forg
   await expect
     .element(studio.getByRole('button', { name: 'Big Tech revenue, document menu', exact: true }))
     .toBeVisible();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('Suggest a titleHere are two options.Set the title to “Big Tech revenue”');
   const rowOptions = await openSentOptions(studio);
   await rowOptions.getByText('Send rows for this chart', { exact: true }).click();
   await expect
@@ -227,7 +231,9 @@ it('shows title options, applies Use this, previews the exact next body and forg
   await expect.element(studio.request).toBeDisabled();
   await expect
     .element(studio.log)
-    .toHaveTextContent('Suggest a titleHere are two options.Explain the data');
+    .toHaveTextContent(
+      'Suggest a titleHere are two options.Set the title to “Big Tech revenue”Explain the data',
+    );
   await seeSentPreview(studio);
   await expect
     .element(studio.getByRole('dialog', { name: 'What is sent', exact: true }))
@@ -339,7 +345,29 @@ it('renders duplicate text suggestions as separate usable rows without React key
   expect(errors.mock.calls).toEqual([]);
 });
 
-it('Stop drops suggestions and restores the unfinished request and retry after reopening', async () => {
+it('Stop keeps finished title choices usable in one undo step', async () => {
+  const live = held();
+  const studio = await panel([replay(suggestions.exchanges[0]), live.response]);
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  await studio.request.fill('Suggest a title');
+  await button('Send').click();
+  await expect.element(studio.getByText('Revenue by company', { exact: true })).toBeVisible();
+  await button('Stop').click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('Suggest a titleStopped. Nothing changed.Edit requestTry again');
+  await button('Use this').nth(0).click();
+  await expect.element(button('Revenue by company, document menu')).toBeVisible();
+  const undo = studio
+    .getByRole('main', { name: 'Canvas' })
+    .getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Set the title to “Revenue by company”');
+  await undo.click();
+  await expect.element(button('Amazon pulls away from its peers, document menu')).toBeVisible();
+  await expect.element(undo).toBeDisabled();
+});
+
+it('Stop restores the unfinished request and retry after reopening', async () => {
   const live = held();
   const studio = await panel(
     [replay(suggestions.exchanges[0]), live.response, ...suggestions.exchanges.map(replay)],
@@ -354,8 +382,10 @@ it('Stop drops suggestions and restores the unfinished request and retry after r
   await expect.element(studio.log.getByText('Here are', { exact: true })).toBeVisible();
   await expect.element(studio.getByText('Revenue by company', { exact: true })).toBeVisible();
   await button('Stop').click();
-  await expect.element(studio.log).toHaveTextContent(`${prompt}Here are${STOPPED}`);
-  expect(button('Use this').elements()).toEqual([]);
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(`${prompt}Here are${STOPPED}Edit requestTry again`);
+  await expect.element(button('Use this').nth(1)).toBeEnabled();
   await expect.element(button('Try again')).toBeVisible();
   await expect.element(button('Edit request')).toBeVisible();
   const id = openedChartId();
@@ -368,9 +398,12 @@ it('Stop drops suggestions and restores the unfinished request and retry after r
   expect(parseAssistantRecord(record)).toEqual(record);
   await studio.getByRole('link', { name: 'Amazon pulls away from its peers', exact: true }).click();
   await button('Assistant').click();
-  await expect.element(studio.log).toHaveTextContent(`${prompt}Here are${STOPPED}`);
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(`${prompt}Here are${STOPPED}Edit requestTry again`);
   await expect.element(button('Undo and try again')).not.toBeInTheDocument();
-  await studio
+  await studio.log
+    .getByRole('article', { name: 'Assistant reply' })
     .getByRole('region', { name: 'Unfinished request' })
     .getByRole('button', { name: 'Edit request' })
     .click();
@@ -378,5 +411,65 @@ it('Stop drops suggestions and restores the unfinished request and retry after r
   await button('Try again').click();
   await expect
     .element(studio.log)
-    .toHaveTextContent(`${prompt}Here are${STOPPED}${prompt}Here are two options.`);
+    .toHaveTextContent(
+      `${prompt}Here are${STOPPED}Earlier messages weren’t sent.${prompt}Here are two options.`,
+    );
+});
+
+it('an ordinary chart ideas request cannot apply a list as descriptions', async () => {
+  const studio = await panel([
+    () =>
+      modelTools([
+        {
+          name: 'suggest_text',
+          input: {
+            field: 'description',
+            options: ['A table of both measures', 'A bar chart of revenue'],
+          },
+        },
+      ]),
+    () => modelText('Here are two chart ideas.'),
+  ]);
+  await studio.request.fill('Suggest charts with titles and descriptions.');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('Suggest charts with titles and descriptions.Here are two chart ideas.');
+  await expect.element(studio.getByText('A table of both measures', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('A bar chart of revenue', { exact: true })).toBeVisible();
+  expect(
+    studio
+      .getByRole('button', { name: 'Use this', exact: true })
+      .elements()
+      .map((button) => button.textContent),
+  ).toEqual([]);
+});
+
+it('Stop keeps recovery in view under a long reply at minimum panel width', async () => {
+  const live = held();
+  const studio = await panel([live.response]);
+  const separator = studio.getByRole('separator', { name: 'Resize assistant' });
+  await separator.element().focus();
+  await studio.userEvent.keyboard('{Home}');
+  await expect.element(separator).toHaveAttribute('aria-valuenow', '280');
+  await studio.request.fill('Explain every company');
+  await studio.userEvent.keyboard('{Enter}');
+  live.push(delta('A long explanation. '.repeat(300)));
+  await expect.element(studio.log.getByText(/^A long explanation/)).toBeVisible();
+  await studio.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect.element(studio.log.getByText(STOPPED, { exact: true })).toBeVisible();
+  const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
+  await expect
+    .poll(() => {
+      const log = studio.log.element().getBoundingClientRect();
+      return reply
+        .getByRole('button')
+        .elements()
+        .filter((button) => {
+          const bounds = button.getBoundingClientRect();
+          return bounds.top >= log.top && bounds.bottom <= log.bottom && bounds.right <= log.right;
+        })
+        .map((button) => button.textContent);
+    })
+    .toEqual(['Edit request', 'Try again']);
 });

@@ -1,8 +1,14 @@
+import {
+  isSymbolMap,
+  pointsOnRegions,
+  pointsShareMapRows,
+} from '@openstudio/core/geography/predicates';
 import { altTextOf } from '@openstudio/core/operations/alt-text';
-import { inspectPublication } from '@openstudio/core/publication';
+import { inspectPublication, type Publication } from '@openstudio/core/publication';
+import { mapOf } from '@openstudio/core/spec-kind';
 import { type JSX, useEffect, useMemo, useState } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
-import { Button, type SectionProps } from '../../ui';
+import { Button, Notice, type SectionProps } from '../../ui';
 import { ChecksSection } from './ChecksSection';
 import { EmbedSection } from './EmbedSection';
 import { FontNotice } from './FontNotice';
@@ -10,6 +16,43 @@ import { HostedSection } from './HostedSection';
 import { ImageSection } from './ImageSection';
 import { PlaceSection } from './PlaceSection';
 import { SocialDownload } from './SocialImageControls';
+
+function SymbolNames({ publication }: { publication: Publication }) {
+  const { spec, apply, state } = useEditor();
+  const map = mapOf(spec);
+  const name = map?.points?.key?.field;
+  const { shipped, embed } = publication;
+  if (
+    !map ||
+    !name ||
+    !isSymbolMap(map) ||
+    pointsOnRegions(map) ||
+    !pointsShareMapRows(map) ||
+    embed instanceof Error ||
+    !shipped.offerableColumns.includes(name) ||
+    shipped.columns.includes(name)
+  )
+    return null;
+  const columns = state.history.present.published?.columns;
+  const included = Array.isArray(columns) ? columns : shipped.columns;
+  return (
+    <Notice
+      tone="warning"
+      title={`Readers won’t see the symbol names in the ${name} column.`}
+      actions={
+        <Button
+          onPress={() =>
+            apply({ name: 'published.setColumns', input: { columns: [...included, name] } })
+          }
+        >
+          Include symbol names
+        </Button>
+      }
+    >
+      Including names publishes the whole column.
+    </Notice>
+  );
+}
 
 /** The Publish aside. */
 export function PublishStep(): JSX.Element {
@@ -35,6 +78,7 @@ export function PublishStep(): JSX.Element {
   );
   return (
     <div className="flex h-full min-w-0 flex-col">
+      {publication && <SymbolNames publication={publication} />}
       <div className="min-h-0 grow overflow-auto">
         <nav
           aria-label="Publish options"

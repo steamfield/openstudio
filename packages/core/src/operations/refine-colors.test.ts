@@ -19,10 +19,17 @@ function chart(project: StudioProject): ChartSpec {
   return structuredClone(spec);
 }
 
-function colored(project: StudioProject, color: ChartSpec['encoding']['color']): StudioProject {
+function colored(
+  project: StudioProject,
+  color: ChartSpec['encoding']['color'],
+  names?: string[],
+): StudioProject {
   const spec = chart(project);
   spec.encoding.color = color;
-  return updateSpec(project, spec);
+  const expected = updateSpec(project, spec);
+  if (names)
+    expected.refineSettings = { ...expected.refineSettings, picked: { field: 'company', names } };
+  return expected;
 }
 
 const line = refineProject('line');
@@ -171,13 +178,17 @@ describe('highlight', () => {
     expect(result).toEqual({
       ok: true,
       label: 'Highlight 2 bars in #ff8800',
-      project: colored(bar, {
-        field: 'company',
-        type: 'nominal',
-        legend: null,
-        highlight: input.values,
-        scale: { domain: ['Acme', 'Beta', 'Core'], range: ['#ff8800', '#ff8800', '#00a282'] },
-      }),
+      project: colored(
+        bar,
+        {
+          field: 'company',
+          type: 'nominal',
+          legend: null,
+          highlight: input.values,
+          scale: { domain: ['Acme', 'Beta', 'Core'], range: ['#ff8800', '#ff8800', '#00a282'] },
+        },
+        ['Acme', 'Beta'],
+      ),
     });
     const spec = chart(result.project);
     expect(COLOR_CONTROLS['colors.setHighlight'].read(spec, input)).toEqual({
@@ -304,12 +315,16 @@ describe('per-category colors and guards', () => {
       expectEdit(
         start,
         { name: 'colors.setSeriesColor', input: { ref: 'series:Acme', color: '#d9622b' } },
-        colored(start, {
-          field: 'company',
-          type: 'nominal',
-          legend: null,
-          scale: { domain: ['Acme', 'Beta', 'Core'], range: ['#d9622b', '#be0600', '#00a282'] },
-        }),
+        colored(
+          start,
+          {
+            field: 'company',
+            type: 'nominal',
+            legend: null,
+            scale: { domain: ['Acme', 'Beta', 'Core'], range: ['#d9622b', '#be0600', '#00a282'] },
+          },
+          ['Acme'],
+        ),
         `Set the Acme ${type} color to #d9622b`,
       );
     },
@@ -318,11 +333,15 @@ describe('per-category colors and guards', () => {
     expectEdit(
       line,
       { name: 'colors.setSeriesColor', input: { ref: 'series:Acme', color: '#c0392b' } },
-      colored(line, {
-        field: 'company',
-        type: 'nominal',
-        scale: { domain: ['Acme', 'Beta'], range: ['#c0392b', '#960000'] },
-      }),
+      colored(
+        line,
+        {
+          field: 'company',
+          type: 'nominal',
+          scale: { domain: ['Acme', 'Beta'], range: ['#c0392b', '#960000'] },
+        },
+        ['Acme'],
+      ),
       'Set the Acme series color to #c0392b',
     );
   });

@@ -6,7 +6,6 @@ import { isAttachedCopy } from '@openstudio/core/geography/reference';
 import { acceptedSource } from '@openstudio/core/opendata/accepted-source';
 import { calendar } from '@openstudio/core/opendata/source-coverage';
 import { sourceFacts, verifiedYears } from '@openstudio/core/opendata/source-facts';
-import { isPendingData } from '@openstudio/core/pending-data';
 import type { StudioProject } from '@openstudio/core/project';
 import { chartOf } from '@openstudio/core/spec-kind';
 import {
@@ -61,12 +60,6 @@ export interface Receipt {
   sent: boolean;
 }
 
-/** The placeholder in a new table is never an imported row. */
-export function rowCount(project: StudioProject) {
-  const count = isPendingData(project) ? 0 : project.source.length;
-  return `${count.toLocaleString('en-US')} ${count === 1 ? 'row' : 'rows'}`;
-}
-
 /** Records the exact source the author approved, shared by direct and batch imports. */
 export function acceptedReceipt(project: StudioProject, brief: string[], columns: number) {
   const source = acceptedSource(project);
@@ -80,8 +73,24 @@ export function acceptedReceipt(project: StudioProject, brief: string[], columns
 }
 
 /** Only a completed edit resolves the request. A partial reply may already have made changes. */
-export function completedEdit(answer?: TranscriptEntry) {
-  return answer?.role === 'assistant' && answer.status === 'done' && answer.changes.length > 0;
+export function completedEdit(answer: TranscriptEntry | undefined, brief: readonly string[]) {
+  if (answer?.role !== 'assistant' || answer.status !== 'done' || !answer.changes.length)
+    return false;
+  // A finished turn can still have skipped a requested part of the chart.
+  const words = brief.join(' ');
+  if (
+    /\b(?:add|write|include|place)\s+(?:(?:a|an|the)\s+)?(?:note|annotation)\b/i.test(words) &&
+    !answer.changes.some(
+      (change) => change.operation === 'annotation.add' || change.ref === 'chrome:footer',
+    )
+  )
+    return false;
+  if (
+    /\b(?:shorten|change|set|write|add)\s+(?:(?:a|the)\s+)?(?:title|headline)\b/i.test(words) &&
+    !answer.changes.some((change) => change.ref === 'chrome:title')
+  )
+    return false;
+  return true;
 }
 
 /** Restores only instructions saved against this exact source. */

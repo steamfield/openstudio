@@ -58,6 +58,7 @@ export const AXIS_SCALE_CONTROLS: Readonly<Record<string, RefineControl<unknown>
     touches: (_chart, { axis }) => [
       `/encoding/${axis}/axis/labelPrefix`,
       `/encoding/${axis}/axis/labelSuffix`,
+      ...(axis === 'y' ? ['/endpointLabels'] : []),
     ],
   } satisfies RefineControl<{ axis: Axis; prefix: string; suffix: string }>,
   'axis.swap': {

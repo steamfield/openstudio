@@ -7,7 +7,7 @@ const MATCHED_MAPS = 'Applies to maps that name a geography, such as a choroplet
 /** Assistant tool specifications for the map geography and match operations. */
 export const mapMatchToolSpecs: ToolSpecs = {
   'map.setGeography': {
-    description: `Change the boundary set the map draws, picking the place column again and clearing per-place matches and ignored places. ${MATCHED_MAPS}`,
+    description: `Change the boundary set the map draws, restoring hand matches and ignored places when you return to the same set and place columns. ${MATCHED_MAPS}`,
     input: {
       type: 'object',
       additionalProperties: false,

@@ -5,7 +5,7 @@ import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { describe, expect, test } from 'vitest';
 import { expectUndo, readChartDocument, typeNumber } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
-import { sectionHead, select } from '../../../test/visualize-step';
+import { preview, sectionHead, select } from '../../../test/visualize-step';
 
 test('axis heads summarize temporal and automatic quantitative scales', async () => {
   const studio = await renderStudio();
@@ -263,6 +263,10 @@ test('a line has no swap and keeps title, visibility and zero baseline operation
     .getByRole('group', { name: /^Vertical axis/ })
     .getByText('Show axis', { exact: true })
     .click();
+  await expectUndo(studio, 'Show the vertical axis');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Y axis title', exact: true }))
+    .toHaveValue('Sales');
   await select(studio, /Zero baseline/, 'Include zero');
   await expectUndo(studio, 'Include zero on the vertical axis');
 });
@@ -377,7 +381,7 @@ describe('axis drafts recover from invalid input', () => {
       .toHaveValue('500');
   });
 
-  test('changing the project resets a refused date draft with its error', async () => {
+  test('changing the grid keeps a refused date draft with its error', async () => {
     const studio = await renderStudio();
     const before = await readChartDocument(studio);
     await select(studio, /Date labels/, 'Custom format');
@@ -391,8 +395,10 @@ describe('axis drafts recover from invalid input', () => {
       .getByText('Off', { exact: true })
       .click();
     await expectUndo(studio, 'Hide gridlines on the horizontal axis');
-    await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
-    await expect.element(format).toHaveValue('%Y');
+    await expect.element(format).toHaveValue('%K%%');
+    await expect
+      .element(studio.getByRole('alert'))
+      .toHaveTextContent('“%K%%” is not a date format, such as %b %Y.');
     expect(await readChartDocument(studio)).toEqual({
       ...before,
       encoding: {
@@ -434,13 +440,22 @@ describe('axis drafts recover from invalid input', () => {
     });
   });
 
-  test('a project change clears a refused range draft and its section summary', async () => {
+  test('a refused range draft survives a title edit until Undo changes the range', async () => {
     const studio = await renderStudio();
     await typeNumber(studio, 'Range maximum', '500');
     await typeNumber(studio, 'Range minimum', '700');
     await expect
       .element(studio.getByRole('button', { name: 'Vertical axis Not applied', exact: true }))
       .toBeVisible();
+    await studio.getByRole('textbox', { name: 'Y axis title', exact: true }).fill('Sales');
+    await studio.userEvent.tab();
+    await expectUndo(studio, 'Set the vertical axis title to “Sales”');
+    await expect
+      .element(studio.getByRole('textbox', { name: 'Range minimum', exact: true }))
+      .toHaveValue('700');
+    await expect.element(studio.getByRole('alert')).toBeVisible();
+    await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expectUndo(studio, 'End the vertical axis at 500');
     await studio.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
     await expect
@@ -477,3 +492,20 @@ describe('axis drafts recover from invalid input', () => {
     });
   });
 });
+
+test.each([{ years: ['2018', '2019'] }, { years: ['2018', '2019', '2020'] }])(
+  'annual dates get one tick per year for $years',
+  async ({ years }) => {
+    const rows = years.map((year) => `${year}-01-01,Acme,20`).join('\n');
+    const project = refineProject('line', `year,company,revenue\n${rows}`);
+    const studio = await renderStudio({ project });
+    const chart = await preview(studio).findElement();
+    await expect
+      .poll(() =>
+        Array.from(chart.getElementsByTagName('text'), (text) => text.textContent).filter((text) =>
+          /2018|2019|2020/.test(text),
+        ),
+      )
+      .toEqual(years);
+  },
+);

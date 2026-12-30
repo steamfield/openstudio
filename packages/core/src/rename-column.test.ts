@@ -1,8 +1,14 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { choroplethProject } from '../test/fixtures/map-geographies';
+import { applyOk } from '../test/fixtures/operation-assertions';
+import { styledChart } from '../test/generate/styled-charts';
+import { dataTable } from '../test/generate/tables-custom';
+import { applied } from './operations/map.test-support';
 import { newProject, type StudioProject } from './project';
 import type { RecipeStep, StepOwner } from './recipe/types';
 import { renameColumn } from './rename-column';
+import { chartOf } from './spec-kind';
 
 /** Renaming a column the recipe stacks, as RFC 05's Columns and the Data step both write it. */
 
@@ -110,5 +116,52 @@ describe('renameColumn with a filter on the stack’s key', () => {
   it('leaves filter values alone when the renamed column is not one the stack folds', () => {
     const renamed = renameColumn(project, 'year', 'Year');
     expect(renamed.recipe[1]).toEqual(pick);
+  });
+});
+
+describe('settings a control or table has put away', () => {
+  it('returns a hidden axis title after its column is renamed', () => {
+    const line = styledChart('line');
+    const field = chartOf(line.spec)?.encoding.y?.field ?? '';
+    const hidden = applyOk(line, 'axis.setShown', { axis: 'y', shown: false }).project;
+    const renamed = applyOk(hidden, 'data.renameColumn', { column: field, name: 'Turnover' });
+    const shown = applyOk(renamed.project, 'axis.setShown', { axis: 'y', shown: true }).project;
+    expect(shown).toEqual(
+      applyOk(line, 'data.renameColumn', { column: field, name: 'Turnover' }).project,
+    );
+  });
+
+  it('returns axis titles from a table after their column is renamed', () => {
+    // A table can't take saved social positions.
+    const { socialLayouts: _positions, ...line } = styledChart('line');
+    const field = chartOf(line.spec)?.encoding.y?.field ?? '';
+    const table = applyOk(line, 'chartType.choose', { type: 'table' }).project;
+    const renamed = applyOk(table, 'data.renameColumn', { column: field, name: 'Turnover' });
+    expect(renamed.project.tableSettings?.chart?.encoding.y).toMatchObject({
+      field: 'Turnover',
+      axis: { title: 'Sales' },
+    });
+    const back = applyOk(renamed.project, 'chartType.choose', { type: 'line' }).project;
+    expect(chartOf(back.spec)?.encoding.y).toEqual(
+      expect.objectContaining({
+        field: 'Turnover',
+        axis: expect.objectContaining({ title: 'Sales' }),
+      }),
+    );
+  });
+
+  it('returns hand matches for an earlier map after the place column is renamed', () => {
+    const match = { columns: ['Company'], assign: { Acme: '01' }, ignore: ['Globex'] };
+    const states = choroplethProject({
+      rows: dataTable([
+        { Company: 'Acme', Country: 'France', Rate: 3.1 },
+        { Company: 'Globex', Country: 'Germany', Rate: 4.2 },
+      ]).rows,
+      match,
+    });
+    const world = applied(states, 'map.setGeography', { id: 'world-countries' }).project;
+    const renamed = applied(world, 'data.renameColumn', { column: 'Company', name: 'Firm' });
+    const back = applied(renamed.project, 'map.setGeography', { id: 'us-states' }).project;
+    expect(back.geography?.match).toEqual({ ...match, columns: ['Firm'] });
   });
 });

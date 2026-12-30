@@ -20,6 +20,7 @@ import type { StudioProject } from '@openstudio/core/project';
 import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import type { CommandDeps } from '../editor/commands/commands';
 import type { ImageRender } from '../editor/commands/image-export';
+import { importDivider } from '../editor/state/import-divider';
 import type { SessionOwner } from '../opendata/pending-owner';
 import type { FindDataRequest, FixedCohort } from '../opendata/request';
 import type { ProposedData } from '../opendata/tools';
@@ -33,13 +34,12 @@ import {
   completedEdit,
   type Receipt,
   restoreReceipt,
-  rowCount,
 } from './import-handoff';
 import type { KeyLine } from './keys/vault';
 import type { MemberUsage, OrganizationTransport } from './organization';
 import type { ProposedEdit } from './proposed-edit';
 import { type Activity, observeReply } from './reply-activity';
-import type { ReplyStatus } from './reply-status';
+import { type ReplyStatus, stopCauses } from './reply-status';
 import type { RequestOperation } from './request-disclosure';
 import type { openingDefault } from './row-default';
 import {
@@ -147,7 +147,8 @@ export interface AssistantView {
   proposedEdit?: ProposedEdit;
   /** Latest limit reply whose early-ending context is still held in this conversation. */
   continueReplyId?: string;
-  suggestions?: { replyId: string; field: SuggestInput['field']; options: string[] };
+  /** Only choices for a text field the author requested can be applied. */
+  suggestions?: { replyId: string; field?: SuggestInput['field']; options: string[] };
   usage?: SessionUsage;
   activity?: Activity;
   readOnly: boolean;
@@ -286,7 +287,7 @@ export interface AssistantSession {
   suggestCharts(request: string): void;
   /**
    * Replays a finished candidate's calls on the present project with `runOperations` as one undo
-   * step labelled `Assistant: <title>`, then clears the candidates. Returns false on a refusal,
+   * step labelled `Assistant: <title>`, then hides the candidates until Undo. Returns false on a refusal,
    * whose message goes in `candidates.body`, or when there is nothing to pick.
    * Picking during a suggestion run cancels it and leaves the session idle immediately.
    */
@@ -306,6 +307,8 @@ export interface AssistantSession {
 export interface SessionDeps {
   /** Current export appearance. Null while theme assets are loading. */
   imageRender?(): ImageRender | null;
+  /** Actual label count and paper width after a tick edit, when the chart is visible. */
+  previewLabelNotice?(axis: 'x' | 'y'): string | undefined;
   organization?: { host: string; transport: OrganizationTransport };
   commands: CommandDeps;
   record: AssistantRecord | null;
@@ -425,7 +428,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       grants.replace({ sendRows: false });
     },
     proposalImported,
-    completeContinuation,
     replyFinished,
   };
   const connectionController = createSessionConnection(host);
@@ -517,7 +519,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     // Stop the whole reply so an image already rendered cannot be sent after revocation.
     const images = effectiveImages();
     if (imagesGranted && !images) {
-      stop();
+      state.checkInterruption?.();
+      state.activeAbort?.abort(new DOMException(stopCauses.images, 'AbortError'));
       reply.rowsRevoked();
     }
     imagesGranted = images;
@@ -588,9 +591,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.connectAbort = null;
   }
 
-  function resetConversation(): void {
+  function resetConversation(keepComparisons = false): void {
     state.conversation += 1;
-    reply.reset();
+    reply.reset(keepComparisons);
     state.usage = undefined;
     state.activity = undefined;
   }
@@ -616,7 +619,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     stop();
     state.recordVersion += 1;
     state.activeReplyId = null;
-    resetConversation();
+    state.running = false;
+    resetConversation(!!beforeImport);
     candidatesController.reset();
     finding.endReview(true);
     const replacement = readInitialRecord(record);
@@ -626,6 +630,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     setReceipt(restoreReceipt(project(), replacement.continuation));
     state.requestMode = replacement.requestMode;
     state.transcript = replacement.transcript;
+    const last = state.transcript.entries.at(-1);
+    if (beforeImport && last?.role === 'divider')
+      reply.recordImport(last.id, last.text, beforeImport, project());
     notify();
   }
 
@@ -726,11 +733,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     );
   }
 
-  function replyTarget() {
+  function replyTarget(resumeId?: string) {
     const { connection, activeClient, disposed, running } = state;
     if (
       disposed ||
-      running ||
+      (running && resumeId !== state.activeReplyId) ||
       connection.state !== 'connected' ||
       !connection.model ||
       !activeClient
@@ -848,13 +855,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.activeAbort = null;
     state.activeReplyId = null;
     state.running = false;
-    // A pending approval can still extend this reply's last edit.
-    if (
-      state.disposed ||
-      state.recordVersion !== recordVersion ||
-      reply.read(deps.commands.getState()).proposedEdit?.replyId !== replyId
-    )
-      deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
+    deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
     void connectionController.refreshUsage();
     startRequestedFindData();
     if (state.disposed || state.recordVersion !== recordVersion) {
@@ -876,7 +877,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function completeContinuation(replyId: string) {
     if (state.requestMode?.kind !== 'continuation' || state.requestMode.replyId !== replyId) return;
     const answer = state.transcript.entries.find((entry) => entry.id === replyId);
-    if (completedEdit(answer)) setReceipt(undefined);
+    if (state.continuation && completedEdit(answer, state.continuation.brief))
+      setReceipt(undefined);
   }
 
   function setReceipt(next?: Receipt) {
@@ -891,7 +893,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const previous = state.continuation;
     // A reply that reinterprets a column retires the receipt without interrupting itself.
     if (next?.status === 'withdrawn' && (!state.activeReplyId || state.checkInterruption?.())) {
-      resetConversation();
+      resetConversation(true);
     }
     setReceipt(next);
     if (previous !== state.continuation && deps.commands.getState().access !== 'viewer')
@@ -957,9 +959,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     finding.reset();
     state.openingRequest = null;
     state.findingEpoch += 1;
-    resetConversation();
+    resetConversation(true);
     const id = crypto.randomUUID();
-    const text = `Data changed: ${rowCount(before)} to ${rowCount(current)}.`;
+    const text = importDivider(before, current);
     reply.recordImport(id, text, before, current);
     state.transcript = addDivider(state.transcript, id, text);
     receiptDestination = destination(state.connection, state.organization);
@@ -1022,9 +1024,16 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     resolveProposedEdit: reply.resolveProposedEdit,
     retry,
     failedRequest() {
-      const answer = state.transcript.entries.at(-1);
-      if (
-        answer?.role !== 'assistant' ||
+      const last = state.transcript.entries.at(-1);
+      const answer =
+        last?.role === 'divider'
+          ? state.transcript.entries.findLast((entry) => entry.role === 'assistant')
+          : last;
+      if (answer?.role !== 'assistant') return;
+      if (answer.status === 'limit') {
+        if (view().continueReplyId) return;
+      } else if (
+        answer !== last ||
         !['failed', 'providerError', 'refused', 'stopped'].includes(answer.status)
       )
         return;

@@ -8,7 +8,7 @@ import { CellReadError } from '@openstudio/core/errors';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationResult } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
-import { columnFormat, readValue } from '@openstudio/core/reading/cells';
+import { columnFormat, editFormat, readValue } from '@openstudio/core/reading/cells';
 import { columnRequiresTypedValues } from '@openstudio/core/reading/column-usage';
 import { type ClipboardEvent, createElement, type RefObject, useCallback, useState } from 'react';
 import {
@@ -89,7 +89,7 @@ function unreadCell(
       if (
         column &&
         !asText.includes(column.key) &&
-        readValue(text, columnFormat(column.type, column.format)) === undefined
+        readValue(text, editFormat(text, columnFormat(column.type, column.format))) === undefined
       )
         return { column, row: call.input.start.row + row, text };
     }

@@ -40,6 +40,8 @@ export interface MountOptions {
   reader: boolean;
   /** Color for the selected part, since this module reads no editor CSS. */
   selectionColor?: string;
+  /** Outline only the clicked bar, column or stacked segment in select and edit modes. */
+  selectBarMarks?: boolean;
   /** A chart part or table column drawn as selected at mount. */
   selectedElement?: ElementRef | null;
   /** Receives chart edit transactions in edit mode. */
@@ -251,7 +253,9 @@ export function mountVisualization(
       attempt(() => {
         if (mode === darkMode) return;
         darkMode = mode;
-        run((renderer) => renderer.setDarkMode(mode));
+        // Undo can change only the mode after a failed draw destroyed the renderer.
+        if (!renderer) mount();
+        else run((renderer) => renderer.setDarkMode(mode));
       });
     },
     setInteraction(mode) {

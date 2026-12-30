@@ -2,6 +2,8 @@
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, test } from 'vitest';
+import { openStore } from '../store/open-store';
+import { columnButton } from '../test/data-step';
 import {
   captureProjectDownload,
   documentTrigger,
@@ -205,4 +207,45 @@ test('Import projects lives in the library instead of the document menu', async 
   await expect
     .element(studio.getByRole('button', { name: 'Import projects', exact: true }))
     .toBeEnabled();
+});
+
+test('an oversized download leads to Data where removing the extra column makes the file fit', async () => {
+  // A compact saved file fits. Preparing its source rows on open doubles the large column.
+  const rows = Array.from({ length: 300 }, (_, index) => ({
+    id: `amazon-${index}`,
+    company: 'Amazon',
+    year: new Date(Date.UTC(2000, index, 1)).toISOString().slice(0, 10),
+    revenue: index,
+  }));
+  const studio = await renderStudio({
+    beforeMount: async () => {
+      const { store } = await openStore();
+      const [meta] = await store.list();
+      // Keep the large cells outside the visible grid. The limit applies to the entire file.
+      const source = rows.map((row, index) => ({
+        ...row,
+        note: index < 100 ? 'Note' : 'x'.repeat(53000),
+      }));
+      const body = JSON.stringify({ ...newProject(revenueSpec), source });
+      await store.put({ meta, body }, { expectedRevision: meta.revision });
+    },
+  });
+  const files = captureProjectDownload();
+  await documentTrigger(studio).click();
+  await studio.getByRole('dialog').getByRole('button', { name: 'Download project' }).click();
+  const notice = studio.getByRole('region', { name: 'Notification' });
+  await expect
+    .element(notice)
+    .toHaveTextContent(
+      'This project exceeds 20 MB.Reduce the source data before saving.Go to DataView JSON',
+    );
+  expect(files).toEqual([]);
+  await notice.getByRole('button', { name: 'Go to Data' }).click();
+  await columnButton(studio, 'note').click();
+  await studio.getByRole('menuitem', { name: /^Delete/ }).click();
+  await expect.element(columnButton(studio, 'note')).not.toBeInTheDocument();
+  await documentTrigger(studio).click();
+  await studio.getByRole('dialog').getByRole('button', { name: 'Download project' }).click();
+  expect(files.map((file) => file.name)).toEqual(['amazon-pulls-away-from-its-peers.studio.json']);
+  expect(JSON.parse(await files[0].text).source).toEqual(rows);
 });

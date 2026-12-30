@@ -91,8 +91,8 @@ function ProjectLink({
       aria-label={project.name}
       className={
         target
-          ? 'relative bg-panel after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-accent'
-          : ''
+          ? 'relative min-w-0 bg-panel after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-accent'
+          : 'min-w-0'
       }
       onDragOver={(event) => {
         if (!valid) return;

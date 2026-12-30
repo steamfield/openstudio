@@ -21,6 +21,7 @@ import {
   normalize,
   replacementAfterRace,
 } from './change-tools.test-support';
+import { revenueReport } from './receipt.test-support';
 import { render } from './render.test-support';
 
 test.each(['modern', 'legacy'] as const)(
@@ -30,11 +31,9 @@ test.each(['modern', 'legacy'] as const)(
     try {
       let project = fixture('revenue');
       await saveChart(context, 'chart-1', project, { expectedRevision: null });
-      const labels: string[] = [];
       for (const call of calls) {
         const result = applyOperation(project, call, context);
         if (!result.ok) throw new Error(result.message);
-        labels.push(result.label);
         project = result.project;
       }
       const result = await client.callTool({
@@ -42,7 +41,16 @@ test.each(['modern', 'legacy'] as const)(
         arguments: { id: 'chart-1', operations: calls, image: false },
       });
       expect(clean(result)).toEqual(
-        await writeResult(context, { id: 'chart-1', revision: 2, labels, project }),
+        textResult(
+          'Rename to “First”',
+          'Set the vertical axis title to “Revenue”',
+          'Rename to “Final”',
+          'Chart: chart-1',
+          'Revision: 2',
+          'Editor: http://127.0.0.1/#/chart/chart-1',
+          'File: /tmp/example/charts/chart-1.studio.json',
+          revenueReport('Final', 'Revenue', '1 line'),
+        ),
       );
       const saved = await store.get('chart-1');
       if (!saved) throw new Error('Missing chart');
@@ -61,8 +69,7 @@ test('a refused second operation preserves the entire record', async () => {
     await saveChart(context, 'chart-1', project, { expectedRevision: null });
     const before = await store.get('chart-1');
     const bad = { name: 'document.rename', input: { title: 42 } } as const;
-    const failure = applyOperation(project, bad, context);
-    if (failure.ok) throw new Error('Expected refusal');
+    const message = 'Call 2 (document.rename): “title” must be text.';
     expect(
       clean(
         await client.callTool({
@@ -70,7 +77,7 @@ test('a refused second operation preserves the entire record', async () => {
           arguments: { id: 'chart-1', operations: [calls[0], bad] },
         }),
       ),
-    ).toEqual({ ...textResult(`Call 2 (document.rename): ${failure.message}`), isError: true });
+    ).toEqual({ ...textResult(message), isError: true });
     expect(await store.get('chart-1')).toEqual(before);
   } finally {
     await client.close();
@@ -209,13 +216,26 @@ test('a second competing write is refused after one retry', async () => {
       arguments: { id: 'chart-1', operations: [calls[0]] },
     });
     expect(clean(result)).toEqual({
-      ...textResult('This chart was changed in another tab.'),
+      ...textResult(
+        'The chart changed while saving. Nothing was saved. Call read_chart and check your change against the new revision.',
+      ),
       isError: true,
     });
     const saved = await underlying.get('chart-1');
     if (!saved) throw new Error('Missing chart');
     expect(saved.meta.revision).toBe(3);
     expect(parseProject(saved.body)).toEqual(fixture('revenue'));
+    const read = await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } });
+    const revision = Number(/^Revision: (\d+)$/m.exec(textOf(read))?.[1]);
+    expect(revision).toBe(3);
+    expect(textOf(read)).toContain('Amazon pulls away from its peers');
+    const retry = await client.callTool({
+      name: 'change_chart',
+      arguments: { id: 'chart-1', revision, operations: [calls[0]], image: false },
+    });
+    expect(retry.isError).toBeUndefined();
+    const updated = await underlying.get('chart-1');
+    expect([updated?.meta.title, updated?.meta.revision]).toEqual(['First', 4]);
   } finally {
     await client.close();
   }
@@ -331,7 +351,7 @@ test.each([
           ...textResult(
             guarded
               ? 'This chart is at revision 2, not 1. Read it again with read_chart before changing it.'
-              : 'This chart was changed in another tab.',
+              : 'The chart changed while saving. Nothing was saved. Call read_chart and check your change against the new revision.',
           ),
           isError: true,
         });
@@ -344,8 +364,7 @@ test.each([
           await writeResult(context, {
             id: 'chart-1',
             revision: 3,
-            labels: [expected.label],
-            notes: expected.notice ? [expected.notice] : [],
+            labels: ['Replace data'],
             project: expected.project,
           }),
         );
@@ -581,7 +600,7 @@ test.each(['check_chart', 'render_chart'] as const)(
         'Preview only. No changes saved.',
         'Chart: branches',
         'Base revision: 1',
-        'Removes the note “2,000 ahead of Valley”. Removes the highlight on Central. Resets the Branch sort.',
+        'Removes the note “2,000 ahead of Valley”. Resets the Branch sort.',
       ]);
       expect(await store.get(id)).toEqual(before);
     } finally {

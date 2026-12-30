@@ -66,14 +66,15 @@ export interface SessionHost {
    * allows rows, this tab can edit and the session is live. Check it before and after a render.
    */
   effectiveImages(): boolean;
-  replyTarget(): { client: ModelClient; model: string; project: StudioProject } | undefined;
+  replyTarget(
+    resumeId?: string,
+  ): { client: ModelClient; model: string; project: StudioProject } | undefined;
   refreshUsage(): Promise<void>;
   discardRejectedKey(provider: ProviderId): Promise<void>;
   resumeFindData(): void;
   startRequestedFindData(): void;
   memberLeft(): void;
   proposalImported(before: StudioProject, brief: string[], columns: number): void;
-  completeContinuation(replyId: string): void;
   replyFinished(replyId: string, recordVersion: number, revision?: DataRevision): void;
 }
 
@@ -116,7 +117,6 @@ export interface ReplyHost
     | 'effectiveImages'
     | 'replyTarget'
     | 'discardRejectedKey'
-    | 'completeContinuation'
     | 'replyFinished'
   > {
   state: Pick<
@@ -135,7 +135,7 @@ export interface ReplyHost
     | 'running'
     | 'transcript'
   >;
-  deps: Pick<SessionDeps, 'commands' | 'imageRender'>;
+  deps: Pick<SessionDeps, 'commands' | 'imageRender' | 'previewLabelNotice'>;
 }
 
 /** The shared state and coordinator actions used by the candidates controller. */

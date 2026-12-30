@@ -5,7 +5,7 @@
  * ranked from their name tables (`loadNamesIndex`), never by loading boundaries.
  */
 import type { MapDataIssue } from '@openstudio/core/geography/data-checks';
-import { placeHeaders } from '@openstudio/core/geography/data-checks/place-checks';
+import { placeHeaders, projectionCount } from '@openstudio/core/geography/data-checks/place-checks';
 import {
   matchRegions,
   type PlaceCount,
@@ -27,6 +27,9 @@ export interface PickerSet {
   index: FeatureIndex;
 }
 
+/** A match can fall outside a set's projection. */
+export type PickerCount = PlaceCount & { gap?: ReturnType<typeof projectionCount> };
+
 /** How one set did against the table. */
 export interface SetFit {
   /**
@@ -35,7 +38,7 @@ export interface SetFit {
    */
   columns: string[];
   /** Distinct places read through `columns`, and those that name exactly one region. */
-  count: PlaceCount;
+  count: PickerCount;
 }
 
 /** Each set's fit, and the set that matches the most places. */
@@ -62,6 +65,7 @@ export const NO_PLACE_CODES: readonly MapDataIssue['code'][] = [
 const PICKER_CHECKS: readonly MapDataIssue['code'][] = [
   'no-place-column',
   'has-coordinates',
+  'outside-projection',
   'county-needs-state',
   'other-geography',
   'places-in-headers',
@@ -90,11 +94,13 @@ export async function loadPickerSets(): Promise<PickerSet[]> {
 
 /**
  * How many distinct places `rows` hold under `match` and how many name exactly one region of
- * `index`, counted as Match counts them; none without columns.
+ * `set`, counted as Match counts them; none without columns.
  */
-export function matchedPlaces(rows: Rows, match: GeographyMatch, index: FeatureIndex): PlaceCount {
+export function matchedPlaces(rows: Rows, match: GeographyMatch, set: PickerSet): PickerCount {
   if (match.columns.length === 0) return { matched: 0, places: 0 };
-  return placeCount(matchRegions(rows, match, index).report);
+  const { report } = matchRegions(rows, match, set.index);
+  const gap = projectionCount(report, set);
+  return { ...placeCount(report), ...(gap && { gap }) };
 }
 
 /**
@@ -103,7 +109,7 @@ export function matchedPlaces(rows: Rows, match: GeographyMatch, index: FeatureI
  */
 function fitOf(rows: Rows, columns: readonly string[], set: PickerSet): SetFit {
   const suggested = suggestMatchColumns(rows, columns, set.index);
-  return { columns: suggested, count: matchedPlaces(rows, { columns: suggested }, set.index) };
+  return { columns: suggested, count: matchedPlaces(rows, { columns: suggested }, set) };
 }
 
 /**

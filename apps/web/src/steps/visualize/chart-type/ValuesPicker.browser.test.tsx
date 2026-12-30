@@ -636,6 +636,11 @@ describe('empty selections and refused Values edits', () => {
       .getByRole('row', { name: 'Scatter', exact: true });
     await expect.element(scatter).not.toHaveAttribute('aria-disabled', 'true');
     await scatter.click();
+    const dialog = studio.getByRole('dialog', { name: 'Switch to Scatter?' });
+    await expect
+      .element(dialog.getByText('Removes Alphabet, Amazon and Meta from Values.', { exact: true }))
+      .toBeVisible();
+    await dialog.getByRole('button', { name: 'Use Scatter', exact: true }).click();
     await expect.element(scatter).toHaveAttribute('aria-selected', 'true');
     await expect
       .element(preview(studio).getByRole('img', { name: /^Scatter plot showing/ }))

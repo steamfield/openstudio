@@ -50,6 +50,7 @@ const dirty = {
   tableColumn: { field: 'revenue', index: 1 },
   selectedPart: { kind: 'chrome', key: 'title' },
   requestTarget: { kind: 'column', field: 'revenue' },
+  markDrafts: new Map([['Amazon', 'Sales rose']]),
   selectedMark: { field: 'company', category: 'Amazon' },
   assistantSetupVisible: true,
   markedChange: { operation: 'chrome.setTitle', key: 'mark', replyId: 'reply', changeIndex: 0 },
@@ -140,6 +141,7 @@ const cleared = {
   selectedPart: null,
   requestTarget: null,
   selectedMark: null,
+  markDrafts: new Map(),
   markedChange: null,
   changeReveal: null,
   focusRequest: null,
@@ -194,7 +196,22 @@ it('opening a chart resets or deliberately keeps every editor field', () => {
 });
 
 it('importing data resets or deliberately keeps every editor field', () => {
-  checkEveryField({ type: 'imported' }, importKeeps, cleared);
+  checkEveryField({ type: 'imported' }, importKeeps, {
+    ...cleared,
+    assistant: {
+      sendRows: false,
+      transcript: {
+        entries: [
+          ...dirty.assistant.transcript.entries,
+          {
+            role: 'divider',
+            id: expect.any(String),
+            text: `Data changed: ${before.source.length} rows to ${after.source.length} rows.`,
+          },
+        ],
+      },
+    },
+  });
 });
 
 it('accepting a proposal keeps the member record through the import reset', () => {

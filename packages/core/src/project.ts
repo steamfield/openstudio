@@ -22,7 +22,8 @@ import { reshapesRows } from './recipe/order';
 import { runRecipe } from './recipe/run';
 import { stackOutputs } from './recipe/stack';
 import type { RecipeStep } from './recipe/types';
-import { isSupported, tableOf } from './spec-kind';
+import { keepFilteredColors } from './series-style';
+import { chartOf, isSupported, tableOf } from './spec-kind';
 import { reconcileTotals, rememberDerivedTotals } from './table/total-selection';
 
 export { newProject } from './project-format/new-project';
@@ -68,7 +69,16 @@ export function prepareRows(source: DataRow[], preparation: Preparation): DataRo
  * @throws TypeError when a cell cannot be converted to text or chart data cannot be serialized.
  */
 export function prepareProject(project: StudioProject, recipe: RecipeStep[]): StudioProject {
-  return { ...project, recipe, spec: prepareSpec(project, recipe) };
+  const spec = prepareSpec(project, recipe);
+  const before = chartOf(project.spec);
+  const chart = chartOf(spec);
+  if (
+    before &&
+    chart &&
+    recipe.some((step) => step.kind === 'filter' && !project.recipe.includes(step))
+  )
+    return { ...project, recipe, spec: keepFilteredColors(before, chart) };
+  return { ...project, recipe, spec };
 }
 
 /**
@@ -133,8 +143,20 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
           ? spec.rowKey
           : project.sourceKey
         : spec.encoding.key?.field;
+  const source = project.spec.chrome?.source;
+  const nextSource = spec.chrome?.source;
+  const nextText = typeof nextSource === 'string' ? nextSource : nextSource?.text;
+  const origin = project.dataOrigin;
+  const creditChanged =
+    origin &&
+    !origin.originalCredit &&
+    typeof source === 'object' &&
+    source?.href === origin.url &&
+    source.text?.trim() &&
+    source.text !== nextText;
   return {
     ...project,
+    ...(creditChanged && { dataOrigin: { ...origin, originalCredit: source.text } }),
     spec: withAnnotationIds(spec),
     chartType: deriveChartType(spec),
     sourceColumns,

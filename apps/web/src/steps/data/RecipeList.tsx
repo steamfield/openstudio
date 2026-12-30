@@ -14,6 +14,7 @@ import { namesText } from '@openstudio/core/replace-notice';
 import type { JSX } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button } from '../../ui';
+import { StackColumns } from './StackColumns';
 
 const EMPTY_HELP =
   'Nothing has been changed. Stacking, filtering, sorting or deriving adds a step here that you can remove. The source rows are never changed.';
@@ -32,7 +33,7 @@ function brokenText({ missing, taken }: BrokenStep): string {
 
 /** The Recipe section's step list, or the help text when the recipe is empty. */
 export function RecipeList(): JSX.Element {
-  const { state, apply, brokenStepRef } = useEditor();
+  const { state, apply, brokenStepRef, navigate } = useEditor();
   const project = state.history.present;
   const { recipe } = project;
   if (!recipe.length) return <p className="type-caption text-muted">{EMPTY_HELP}</p>;
@@ -58,17 +59,30 @@ export function RecipeList(): JSX.Element {
               <span
                 ref={step.id === firstBroken ? brokenStepRef : undefined}
                 tabIndex={-1}
-                className="type-caption text-danger focus-visible:focus-ring-inset"
+                className="type-caption text-danger focus:focus-ring-inset"
               >
                 {brokenText(broken)}
               </span>
             )}
             {step.owner === 'columns' ? (
-              <span className="type-caption text-muted">
-                {KIND_NAMES[step.kind]} · Managed in Columns
-              </span>
+              <>
+                <span className="type-caption text-muted">
+                  {KIND_NAMES[step.kind]} · Managed in Columns
+                </span>
+                {broken && (
+                  <Button
+                    variant="ghost"
+                    onPress={() => navigate({ name: 'visualize', tab: 'chart-type' })}
+                  >
+                    Edit in Columns
+                  </Button>
+                )}
+              </>
             ) : (
               <div className="flex flex-wrap gap-2">
+                {broken && step.kind === 'stack' && step.owner === 'data' && (
+                  <StackColumns step={step} />
+                )}
                 <Button
                   variant="ghost"
                   aria-label={`Move “${label}” up`}

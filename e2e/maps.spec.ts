@@ -30,7 +30,7 @@ import { inspector } from './support/sheet';
 import { paper, saveState } from './support/shell';
 import { goToTab } from './support/steps';
 
-const TEXAS = 'Texas: 4.20';
+const TEXAS = 'Texas: 4.2';
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });

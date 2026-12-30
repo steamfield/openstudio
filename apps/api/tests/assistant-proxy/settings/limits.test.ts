@@ -65,13 +65,17 @@ test('removing a member cascades their limit override', async () => {
   await success(await f.request('/admin/assistant'), DEFAULTS);
 });
 
-test.each([25.555, -1, 1_000_001])(
+test.each([
+  [25.555, 'Use at most two decimal places for cents, such as 25.50.'],
+  [-1, 'Enter a weekly limit between $0 and $1,000,000.'],
+  [1_000_001, 'Enter a weekly limit between $0 and $1,000,000.'],
+] as const)(
   'invalid member weekly limit %s leaves the override absent',
-  async (weeklyUsd) => {
+  async (weeklyUsd, message) => {
     await invalid(
       await f.request(`/admin/assistant/limits/${f.bea.member.id}`, 'PUT', { weeklyUsd }),
       'weeklyUsd',
-      'Enter a weekly limit in dollars, such as 25.',
+      message,
     );
     await success(await f.request('/admin/assistant'), DEFAULTS);
   },

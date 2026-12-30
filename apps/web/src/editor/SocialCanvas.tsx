@@ -9,14 +9,12 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Loading, useLoadingTransition } from '../ui';
 import { SocialNote } from './canvas/SocialNote';
 import { ZoomControl } from './canvas/ZoomControl';
-import { checkCredits } from './commands/social-render-checks';
+import { checkCredits, socialNoteWarning } from './commands/social-render-checks';
 import { useEditor } from './EditorProvider';
 import { useSocial } from './SocialProvider';
-import { selectImageSource } from './state/selectors';
 
 function useFrame() {
-  const { state, previewSpec } = useEditor();
-  const source = selectImageSource(state, previewSpec);
+  const { imageSource: source } = useEditor();
   const { active, layout, social } = useSocial();
   const selected = social.scope === 'size' ? layout : undefined;
   return useMemo(() => {
@@ -60,6 +58,7 @@ function LiveChart({ scale }: { scale: number }) {
     if (drawn) {
       try {
         checkCredits(active, frame.spec, drawn.chrome);
+        setLiveWarning(socialNoteWarning(active, mount.layout));
       } catch (error) {
         if (error instanceof ProjectFormatError) setLiveWarning(error.message);
         else {

@@ -67,3 +67,18 @@ test('a source identity cannot become a proposed public note', async () => {
     .element(studio.getByRole('button', { name: 'Add to chart notes' }))
     .not.toBeInTheDocument();
 });
+
+test.each([
+  '2024-01,A,2\n2024-02,A,4\n2024-03,A,3',
+  '2024-01-01,A,2\n2024-02-01,A,4\n2024-03-01,A,3',
+])('a monthly line explains spacing without offering an annual check (%#)', async (data) => {
+  const studio = await renderStudio({
+    project: refineProject('line', `year,company,revenue\n${data}`),
+  });
+  await expect
+    .element(studio.getByText('Horizontal spacing follows elapsed time.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Check for missing years' }))
+    .not.toBeInTheDocument();
+});

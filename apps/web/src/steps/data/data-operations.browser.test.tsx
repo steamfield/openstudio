@@ -4,6 +4,7 @@ import { newProject, prepareProject } from '@openstudio/core/project';
 import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
+import { storedCharts } from '../../library/chart-links.test-support';
 import {
   applyButton,
   choose,
@@ -22,6 +23,7 @@ import {
   summarize,
 } from '../../test/data-step';
 import { editCell, expectCell } from '../../test/grid';
+import { openedChartId } from '../../test/opened-chart-id';
 import { renderStudio } from '../../test/studio';
 
 const start = newProject(
@@ -233,12 +235,20 @@ test('JSON refuses changed prepared rows and lets an appearance edit be undone',
 });
 
 test('JSON starts a new document on Data when the rows change without a recipe', async () => {
-  const studio = await renderStudio({ project: start });
+  const studio = await renderStudio({
+    project: { ...start, spec: { ...start.spec, chrome: { title: 'Regional totals' } } },
+  });
+  const before = await downloadProject(studio);
+  const original = openedChartId();
   await documentAction(studio, 'View JSON');
   const dialog = studio.getByRole('dialog', { name: 'Portable JSON document' });
-  await dialog
-    .getByRole('textbox', { name: 'JSON spec' })
-    .fill(JSON.stringify({ ...start.spec, data: [{ region: 'East', value: 30 }] }));
+  await dialog.getByRole('textbox', { name: 'JSON spec' }).fill(
+    JSON.stringify({
+      ...start.spec,
+      chrome: { title: 'Revised totals' },
+      data: [{ region: 'East', value: 30 }],
+    }),
+  );
   await dialog.getByRole('button', { name: 'Apply document' }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   await expect
@@ -246,4 +256,26 @@ test('JSON starts a new document on Data when the rows change without a recipe',
     .toHaveAttribute('aria-current', 'step');
   await expectCell(studio, 'region', 1, 'East');
   await expectCell(studio, 'value', 1, '30');
+  const revised = openedChartId();
+  expect(revised).not.toBe(original);
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification' })
+        .getByText(
+          'The changed rows opened in a new chart. Your original chart is in All charts.',
+          { exact: true },
+        ),
+    )
+    .toBeVisible();
+  await documentAction(studio, 'Back to all charts');
+  await expect
+    .element(studio.getByRole('link', { name: 'Revised totals', exact: true }))
+    .toBeVisible();
+  expect(await storedCharts()).toEqual([
+    { id: revised, title: 'Revised totals' },
+    { id: original, title: 'Regional totals' },
+  ]);
+  await studio.getByRole('link', { name: 'Regional totals', exact: true }).click();
+  expect(await downloadProject(studio)).toEqual(before);
 });

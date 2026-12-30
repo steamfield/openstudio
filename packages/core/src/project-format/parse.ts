@@ -11,6 +11,9 @@ import {
 import { deriveChartType } from '../chart-type';
 import { MAX_IMPORT_ROWS } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
+import { checkGeography } from '../geography/reference';
+import { readColorScaleInput } from '../operations/map-input';
+import { OperationInputError } from '../operations/types';
 import { STEP_KINDS } from '../recipe/kinds';
 import { isStepKind } from '../recipe/kinds/types';
 import { checkStepOrder } from '../recipe/order';
@@ -23,6 +26,7 @@ import { checkProjectExtensions, isPlainObject, isPlainObjectList } from './fiel
 import { migrateV1 } from './migrate-v1';
 import { newProject } from './new-project';
 import { isRecipeStep } from './recipe-step';
+import { checkRefineSettings } from './refine-settings';
 import { LATEST_FORMAT_VERSION } from './saved-text';
 import { checkSocialLayouts, checkSocialReferences } from './social-references';
 import type { StudioProjectV2 } from './types';
@@ -133,6 +137,8 @@ function checkV2Fields(
     throw new ProjectFormatError(`The project's "writtenBy" field must be text.`);
   checkRecipe(recipe, writtenBy);
   checkProjectExtensions(project);
+  if (project.refineSettings !== undefined) checkRefineSettings(project.refineSettings);
+  if (project.tableSettings !== undefined) checkTableSettings(project.tableSettings);
   if (project.sequence !== undefined) {
     const checked = validateSequence(project.sequence);
     if (!checked.ok) throw new ProjectFormatError(sequenceProblem(checked.diagnostics[0]));
@@ -147,6 +153,62 @@ function checkV2Fields(
     ...(project as Omit<StudioProjectV2, 'format' | 'version'>),
     spec,
   };
+}
+
+/** @throws {ProjectFormatError} When a saved axis title, place match or color scale is invalid. */
+function checkTableSettings(settings: unknown): void {
+  if (!isPlainObject(settings)) throw new ProjectFormatError('Expected table settings.');
+  const { axisTitles, geography, color, chart, stack } = settings;
+  if (chart !== undefined) {
+    if (
+      !isPlainObject(chart) ||
+      'data' in chart ||
+      'fields' in chart ||
+      'type' in chart ||
+      'geo' in chart ||
+      !('mark' in chart)
+    )
+      throw new ProjectFormatError('Expected a saved chart design without rows.');
+    // A saved design can outlive one of its columns. Validate the channels against their
+    // own names here, then check them against the actual rows when returning to the chart.
+    const channels = isPlainObject(chart.encoding) ? Object.values(chart.encoding).flat() : [];
+    const row = Object.fromEntries(
+      channels.flatMap((channel) =>
+        isPlainObject(channel) && typeof channel.field === 'string' ? [[channel.field, null]] : [],
+      ),
+    );
+    readAnnotationLists(checkedSpec(validateSpec({ ...chart, data: [row] })));
+  }
+  if (
+    stack !== undefined &&
+    (!chart ||
+      !isPlainObject(stack) ||
+      !isRecipeStep(stack) ||
+      stack.kind !== 'stack' ||
+      stack.owner !== 'columns')
+  )
+    throw new ProjectFormatError('Expected a saved Values assignment.');
+  if (
+    axisTitles !== undefined &&
+    (!isPlainObject(axisTitles) ||
+      Object.values(axisTitles).some((title) => typeof title !== 'string'))
+  )
+    throw new ProjectFormatError('Each saved axis title must be text.');
+  if (geography !== undefined) checkGeography(geography);
+  if (color === undefined) return;
+  if (
+    !isPlainObject(color) ||
+    typeof color.field !== 'string' ||
+    (color.scheme !== undefined && typeof color.scheme !== 'string')
+  )
+    throw new ProjectFormatError('Expected a map color column and an optional palette name.');
+  if (color.scale === undefined) return;
+  try {
+    readColorScaleInput(color.scale);
+  } catch (cause) {
+    if (!(cause instanceof OperationInputError)) throw cause;
+    throw new ProjectFormatError(cause.message, { cause });
+  }
 }
 
 function wrapPlainSpec(value: unknown): StudioProjectV2 {

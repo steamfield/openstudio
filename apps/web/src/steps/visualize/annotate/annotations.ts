@@ -40,15 +40,10 @@ export function annotationLabel(note: Annotation): string {
 }
 
 /** Explains why a chart cannot anchor the named note tools. @throws Never. */
-export function rangeLineReason(
-  spec: ChartSpec,
-  tools: 'range-line' | 'all' = 'range-line',
-): string | undefined {
+export function rangeLineReason(spec: ChartSpec): string | undefined {
   const axes = noteAxes(spec);
-  if (tools === 'range-line' && axes.line && axes.range) return undefined;
+  if (axes.line && axes.range) return undefined;
   const name = chartTypeMetadata(deriveChartType(spec))?.name.toLowerCase() ?? 'chart';
   const article = /^[aeiou]/.test(name) ? 'an' : 'a';
-  return tools === 'all'
-    ? `Notes need an axis to anchor to, and ${article} ${name} has none.`
-    : `Range and Line need an axis of numbers or dates, and ${article} ${name} has none. Text notes still work.`;
+  return `Range and Line need an axis of numbers or dates, and ${article} ${name} has none. Text notes still work.`;
 }

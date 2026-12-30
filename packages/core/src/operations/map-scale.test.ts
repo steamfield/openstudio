@@ -6,7 +6,7 @@ import { readColorScale } from '../geography/color-scale';
 import { newChartFromText } from '../new-chart';
 import type { StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
-import { applied, rejectedAs, run, scaleOf, splitRange } from './map.test-support';
+import { applied, rejectedAs, run, scaleOf, splitRange, unattached } from './map.test-support';
 import type { OperationResult } from './types';
 
 /** A refusal whose sentence the plan does not fix: it must refuse or reject the input, nothing more. */
@@ -89,8 +89,28 @@ describe('map.setMeasure to another column keeps the kind of color scale', () =>
     );
   });
 
+  it('restores reopened custom breaks unless another method was chosen', () => {
+    const start = scaled({ mode: 'stepped', method: 'custom', breaks: [3, 4, 5] });
+    const off = applied(start, 'map.setColorScale', { mode: 'continuous' });
+    expect(off.label).toBe('Color the map on a continuous scale');
+    const opened = unattached(off.project);
+    const back = applied(opened, 'map.setColorScale', { mode: 'stepped' });
+    expect(back.label).toBe('Color the map in 4 custom steps');
+    expect(unattached(back.project)).toEqual(unattached(start));
+    const equal = applied(opened, 'map.setColorScale', {
+      mode: 'stepped',
+      method: 'equal',
+      classes: 3,
+    });
+    expect(equal.label).toBe('Color the map in 3 steps with equal ranges');
+    expect(equal.project.refineSettings).toBeUndefined();
+  });
+
   it('turns custom breaks into equal counts with as many steps', () => {
     const before = scaled({ mode: 'stepped', method: 'custom', breaks: [3, 4, 5] });
+    expect(applied(before, 'map.setMeasure', { field: 'Households' }).notice).toBe(
+      'Removes the custom breaks 3, 4 and 5.',
+    );
     const { range } = splitRange(scaleOf(before));
     expect(measured(before, 'Households').spec).toEqual(
       withColor(before, {

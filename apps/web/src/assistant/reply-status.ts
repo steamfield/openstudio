@@ -1,9 +1,11 @@
 /** Describes what is true of a reply's edits now, apart from the answer it gave. */
 
 import type { Transcript, TranscriptEntry } from '@openstudio/core/assistant/transcript';
+import { sameJson } from '@openstudio/core/document';
 import { isAttachedCopy } from '@openstudio/core/geography/reference';
 import type { NamedHistory } from '@openstudio/core/history';
 import type { StudioProject } from '@openstudio/core/project';
+import { isPlainObject } from '@openstudio/core/project-format/fields';
 
 /** One line beside the original answer, with the history step it may offer. */
 export interface ReplyStatus {
@@ -43,9 +45,46 @@ function locate(step: Step, history: NamedHistory) {
   return 'gone';
 }
 
-function stoppedText(count: number) {
-  if (!count) return 'Stopped. Nothing changed.';
-  return count === 1 ? 'Stopped. 1 change was applied.' : `Stopped. ${count} changes were applied.`;
+/** Check only the paths the edit touched. Unchanged branches usually share identity. */
+function changesRemain(before: unknown, after: unknown, now: unknown): boolean {
+  if (before === after || after === now) return true;
+  if (
+    isPlainObject(after) &&
+    (before === undefined || isPlainObject(before)) &&
+    isPlainObject(now)
+  ) {
+    const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after)]);
+    return [...keys].every((key) => changesRemain(before?.[key], after[key], now[key]));
+  }
+  if (
+    Array.isArray(before) &&
+    Array.isArray(after) &&
+    Array.isArray(now) &&
+    before.length === after.length &&
+    after.length === now.length
+  )
+    return after.every((item, index) => changesRemain(before[index], item, now[index]));
+  return sameJson(before, after) || sameJson(after, now);
+}
+
+export const stopCauses = {
+  viewer: 'Stopped because another tab took over the chart.',
+  edit: 'Stopped because you edited the chart.',
+  images: 'Stopped because image sharing was turned off.',
+};
+
+/** An ordinary Stop and older saved replies have no specific interruption. */
+export function stopCause(message?: string) {
+  return Object.values(stopCauses).find((cause) => cause === message);
+}
+
+function stoppedText(entry: Answer) {
+  const count = entry.changes.length;
+  const stopped = stopCause(entry.error) ?? 'Stopped.';
+  if (!count) return `${stopped} Nothing changed.`;
+  return count === 1
+    ? `${stopped} 1 change was applied.`
+    : `${stopped} ${count} changes were applied.`;
 }
 
 /** Derives the reply's present status from the two neighbors of each recorded step. */
@@ -56,7 +95,7 @@ export function replyStatus(
   reversal?: Reversal,
 ): ReplyStatus {
   const stopped = entry.status === 'stopped';
-  const ending = stopped ? stoppedText(entry.changes.length) : '';
+  const ending = stopped ? stoppedText(entry) : '';
   const prefix = ending ? `${ending} · ` : '';
   if (!steps.length && entry.reversal && entry.changes.length)
     return { kind: entry.reversal, text: prefix + markers[entry.reversal] };
@@ -83,15 +122,18 @@ export function replyStatus(
       text: prefix + (partial ? 'Partially applied. ' : '') + SPLIT,
     };
   }
-  if (positions[0] !== 'current') {
+  const current = positions[0] === 'current';
+  const before = steps[0].before.deref();
+  const after = steps[0].after.deref();
+  if (!current && (!before || !after || !changesRemain(before, after, history.present))) {
     const marker = positions[0] === 'gone' && reversal === 'redone' ? 'Redone · ' : '';
     return { kind: 'superseded', text: `${prefix}${marker}Superseded` };
   }
-  if (reversal) return { kind: 'redone', text: `${prefix}Redone`, action: 'undo' };
-  if (stopped) return { kind: 'stopped', text: ending, action: 'undo' };
-  if (entry.status !== 'done')
-    return { kind: 'partial', text: 'Partially applied', action: 'undo' };
-  return { kind: 'applied', text: 'Applied', action: 'undo' };
+  const action = current ? { action: 'undo' as const } : {};
+  if (reversal) return { kind: 'redone', text: `${prefix}Redone`, ...action };
+  if (stopped) return { kind: 'stopped', text: ending, ...action };
+  if (entry.status !== 'done') return { kind: 'partial', text: 'Partially applied', ...action };
+  return { kind: 'applied', text: 'Applied', ...action };
 }
 
 /** Session-only step identities. Neither the answers nor this index retain chart snapshots. */

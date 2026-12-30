@@ -33,7 +33,6 @@ import {
   liveEditorDeps,
   registerSessionCleanup,
   replayExchange,
-  STOPPED_COPY,
   sentBody,
   stubProviderFetch,
   TEST_KEY,
@@ -162,11 +161,17 @@ describe('createAssistantSession', () => {
     await expect.poll(() => session.view().running).toBe(false);
     expectTranscript(session, [
       { role: 'you', text: 'Long edit while lock drops' },
-      { role: 'assistant', text: '', changes: [], status: 'stopped', error: STOPPED_COPY },
+      {
+        role: 'assistant',
+        text: '',
+        changes: [],
+        status: 'stopped',
+        error: 'Stopped because another tab took over the chart.',
+      },
     ]);
   });
 
-  it('resets editor assistant state on chartOpened and imported while keeping it on outsideChartChanged', () => {
+  it('resets on chartOpened and keeps the conversation on import and outside edits', () => {
     const first = assistantChart();
     const outside = assistantChart({ title: 'Updated outside' });
     const record: AssistantRecord = {
@@ -192,7 +197,19 @@ describe('createAssistantSession', () => {
 
     const updated: AssistantRecord = {
       sendRows: false,
-      transcript: { entries: [{ role: 'you', id: 'u2', text: 'Changed' }] },
+      requestMode: { replyId: 'a2', kind: 'edit' },
+      transcript: {
+        entries: [
+          { role: 'you', id: 'u2', text: 'Changed' },
+          {
+            role: 'assistant',
+            id: 'a2',
+            text: 'Using the previous rows',
+            changes: [],
+            status: 'running',
+          },
+        ],
+      },
     };
     const changed = editorReducer(afterOutside, {
       type: 'assistantRecordChanged',
@@ -205,7 +222,22 @@ describe('createAssistantSession', () => {
     const viewer = editorReducer(changed, { type: 'chartLockLost' });
     expect(editorReducer(viewer, { type: 'assistantRecordChanged', record })).toBe(viewer);
 
-    expect(editorReducer(changed, { type: 'imported' }).assistant).toBeNull();
+    expect(editorReducer(changed, { type: 'imported' }).assistant).toEqual({
+      sendRows: false,
+      transcript: {
+        entries: [
+          { role: 'you', id: 'u2', text: 'Changed' },
+          {
+            role: 'assistant',
+            id: 'a2',
+            text: 'Using the previous rows',
+            changes: [],
+            status: 'stopped',
+          },
+          { role: 'divider', id: expect.any(String), text: 'Data changed: 4 rows to 4 rows.' },
+        ],
+      },
+    });
     expect(
       editorReducer(changed, { type: 'chartOpened', project: first, revision: 2 }).assistant,
     ).toBeNull();

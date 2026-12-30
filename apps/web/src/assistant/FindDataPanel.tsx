@@ -13,6 +13,7 @@ import type { AssistantSession, AssistantView } from './assistant-session';
 import { ConnectionModelPicker } from './ConnectionModelPicker';
 import { DataPlanCard } from './DataPlanCard';
 import { DescribeData } from './DescribeData';
+import { reviewCopy } from './data-review-copy';
 import { FindDataSteps } from './FindDataSteps';
 import { ImportOptions } from './ImportOptions';
 import { OpenDataKeyForm, OpenDataWait } from './keys/OpenDataKeyForm';
@@ -267,7 +268,33 @@ export function FindDataPanel({
           <Notice tone="danger" title={openData.error} />
         </div>
       )}
-      <FindDataSteps activity={view.activity} steps={data.steps} running={data.running} />
+      {data.proposal && data.review && (
+        <DataPlanCard
+          heading={heading}
+          proposed={data.proposal}
+          outline={outline}
+          review={data.review}
+          busy={data.running || !!data.checking}
+        >
+          <ImportOptions
+            review={data.review}
+            request={data.request}
+            previous={data.previous}
+            rows={data.proposal.result.rows.length}
+            session={session}
+            busy={view.running || data.running || view.readOnly || setup || !!data.checking}
+            draft={data.draft}
+            primary={!setup && !data.draft?.trim()}
+            onEdit={(text) => onRequest(text ?? (data.draft || undefined))}
+          />
+        </DataPlanCard>
+      )}
+      <FindDataSteps
+        activity={view.activity}
+        steps={data.steps}
+        running={data.running}
+        proposal={data.proposal?.proposal}
+      />
       {data.reply && (
         <article aria-label="Assistant reply" className="p-3">
           <ReplyText text={data.reply} />
@@ -314,7 +341,18 @@ export function FindDataPanel({
             tone="danger"
             title={data.error}
             actions={
-              !data.needs && data.review?.status !== 'stale' ? (
+              data.error === reviewCopy.noQuery ? (
+                <Button
+                  isDisabled={view.readOnly}
+                  href={formatAppRoute({
+                    name: 'new',
+                    view: 'find',
+                    q: data.draft?.trim() || data.request.question,
+                  })}
+                >
+                  Start a new search
+                </Button>
+              ) : !data.needs && data.review?.status !== 'stale' ? (
                 <Button isDisabled={view.readOnly || data.running} onPress={session.retryFindData}>
                   Retry
                 </Button>
@@ -324,27 +362,6 @@ export function FindDataPanel({
             {data.detail && <Disclosure label="Details">{data.detail}</Disclosure>}
           </Notice>
         </div>
-      )}
-      {data.proposal && data.review && (
-        <DataPlanCard
-          heading={heading}
-          proposed={data.proposal}
-          outline={outline}
-          review={data.review}
-          busy={data.running || !!data.checking}
-        >
-          <ImportOptions
-            review={data.review}
-            request={data.request}
-            previous={data.previous}
-            rows={data.proposal.result.rows.length}
-            session={session}
-            busy={view.running || data.running || view.readOnly || setup || !!data.checking}
-            draft={data.draft}
-            primary={!setup && !data.draft?.trim()}
-            onEdit={(text) => onRequest(text ?? (data.draft || undefined))}
-          />
-        </DataPlanCard>
       )}
     </div>
   );

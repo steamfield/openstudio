@@ -102,14 +102,14 @@ export async function assistantSettings(
 }
 
 function checkLimit(value: number | null, field: 'weeklyUsd' | 'defaultWeeklyLimitUsd'): void {
-  if (
-    value !== null &&
-    (!Number.isFinite(value) ||
-      value < 0 ||
-      value > 1_000_000 ||
-      value !== Math.round(value * 100) / 100)
-  )
-    throw new AssistantInputError(field, 'Enter a weekly limit in dollars, such as 25.');
+  if (value === null) return;
+  if (!Number.isFinite(value) || value < 0 || value > 1_000_000)
+    throw new AssistantInputError(field, 'Enter a weekly limit between $0 and $1,000,000.');
+  if (value !== Math.round(value * 100) / 100)
+    throw new AssistantInputError(
+      field,
+      'Use at most two decimal places for cents, such as 25.50.',
+    );
 }
 
 function writeSetting(db: SqlDatabase, key: string, value: string | null): void {

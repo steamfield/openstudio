@@ -1,5 +1,6 @@
 /** The portable folder, local preview and paste-in embed code. */
 
+import { EmbedRefusedError } from '@openstudio/core/embed-document';
 import { embedHeight, embedSlug, embedSnippets } from '@openstudio/core/embed-folder';
 import { imageTitle } from '@openstudio/core/export-options';
 import type { Publication } from '@openstudio/core/publication';
@@ -30,8 +31,16 @@ export function EmbedSection({
   publication?: Publication;
   focusRequest?: SectionProps['focusRequest'];
 }): JSX.Element {
-  const { state, hasData, stalePreparation, downloadEmbed, openTestEmbed, themeFonts } =
-    useEditor();
+  const {
+    state,
+    apply,
+    hasData,
+    stalePreparation,
+    outputProblem,
+    downloadEmbed,
+    openTestEmbed,
+    themeFonts,
+  } = useEditor();
   const project = state.history.present;
   const darkMode = darkModeOf(project);
   const [siteAddress, setSiteAddress] = useState(readSiteAddress);
@@ -112,8 +121,7 @@ export function EmbedSection({
         : embedSnippets(slug, snippetTitle, height ?? 0, siteAddress),
     [slug, snippetTitle, height, siteAddress],
   );
-  const disabled =
-    !hasData || state.renderError !== null || state.exporting || stalePreparation !== undefined;
+  const disabled = state.exporting || outputProblem !== undefined;
   async function run(action: 'download' | 'test') {
     setWorking(action);
     setFeedback(undefined);
@@ -170,6 +178,13 @@ export function EmbedSection({
           >
             {message.body}
           </Notice>
+          {embed instanceof EmbedRefusedError && (
+            <Button
+              onPress={() => apply({ name: 'published.setColumns', input: { columns: 'chart' } })}
+            >
+              Publish the columns the chart reads
+            </Button>
+          )}
         </div>
       )}
       {state.renderError !== null && (

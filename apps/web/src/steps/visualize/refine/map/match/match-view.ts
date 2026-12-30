@@ -19,6 +19,7 @@ const MATCH_CODES: ReadonlySet<MapDataIssueCode> = new Set([
   'county-needs-state',
   'value-is-text',
   'no-value-column',
+  'outside-projection',
 ]);
 
 /**
@@ -84,14 +85,15 @@ export function matchView(report: MatchReport | undefined, issues: MapDataIssue[
   const partly = issues.find(({ code }) => code === 'partly-matched');
   const hidden = notes.some(({ code }) => REPORT_HIDDEN_BY.has(code));
   const showsLists = report !== undefined && !hidden;
+  const gap = notes.some(({ code }) => code === 'outside-projection');
   const settled = report !== undefined && report.unmatched.length + report.ambiguous.length === 0;
   return {
-    meta: metaOf(report, hidden),
+    meta: gap ? 'Places off the map' : metaOf(report, hidden),
     notes,
     partly: showsLists ? partly : undefined,
     showsLists,
     showsDuplicates: !notes.some(({ code }) => code === 'several-rows-per-place'),
-    allMatched: showsLists && settled ? allMatchedLine(report.matched.length) : undefined,
+    allMatched: showsLists && settled && !gap ? allMatchedLine(report.matched.length) : undefined,
   };
 }
 

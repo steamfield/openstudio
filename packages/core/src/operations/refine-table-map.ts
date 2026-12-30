@@ -9,10 +9,12 @@ import {
 } from '@opendata-ai/openchart-core';
 import { channelUnits } from '../chart-types/unit-defaults';
 import { fieldChannel, visibleFields } from '../composition';
-import { carryColorScale, recolorColorScale } from '../geography/color-scale';
+import { carryColorScale, readColorScale, recolorColorScale } from '../geography/color-scale';
 import { REGION_KEY_FIELD } from '../geography/types';
+import { andList, groupedValue } from '../geography/wording';
 import { type StudioProject, updateSpec } from '../project';
 import { paletteName } from '../refine/palettes';
+import { withSavedSetting } from '../refine/saved-settings';
 import { mapOf } from '../spec-kind';
 import { callInput, defineOperation, readBoolean, readOptional, readString } from './define';
 import { notAMap } from './map-input';
@@ -140,17 +142,29 @@ export const refineTableMapOperations = [
         ? { ...spec, geo: { ...spec.geo, idField } }
         : spec,
   }),
-  mapOperation({
+  defineOperation({
     name: 'map.setMeasure',
     callInput: callInput<{ field: string }>(),
     parse: (input) => readString(input, 'field'),
     label: (field) => `Set the map measure to ${field}`,
-    edit(spec, field, project) {
+    run(project, field) {
+      const spec = mapOf(project.spec);
+      if (!spec) throw new OperationRefusedError(notAMap(project));
       requireMapField(spec, field);
       refusePlaceMeasure(project, field);
-      if (spec.encoding.color?.field === field) return spec;
+      if (spec.encoding.color?.field === field) return project;
       const color = channelUnits(fieldChannel(spec, field), project.columns);
-      return carryColorScale(spec, withMapColor(spec, color));
+      const next = updateSpec(
+        withSavedSetting(project, 'steps', undefined),
+        carryColorScale(spec, withMapColor(spec, color)),
+      );
+      const scale = project.refineSettings?.steps?.scale ?? readColorScale(spec);
+      return scale?.mode === 'stepped' && scale.method === 'custom'
+        ? {
+            project: next,
+            notice: `Removes the custom breaks ${andList(scale.breaks.map(groupedValue))}.`,
+          }
+        : next;
     },
   }),
   mapOperation({

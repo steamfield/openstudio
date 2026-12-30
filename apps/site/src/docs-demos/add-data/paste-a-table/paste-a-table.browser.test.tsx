@@ -82,7 +82,7 @@ async function mount({
         await root.getByRole('button', { name: 'Import data', exact: true }).click();
       await root.getByRole('textbox', { name: 'Or paste data' }).fill(PASTE_TABLE_TSV);
       await root
-        .getByRole('button', { name: 'Start a new chart Import action', exact: true })
+        .getByRole('button', { name: 'Replace data · keep this design Import action', exact: true })
         .click();
       await root
         .getByRole('option', { name: 'Replace data · keep this design', exact: true })
@@ -151,6 +151,21 @@ describe('W2 replacement data', () => {
     await view.root.getByRole('button', { name: 'Play demo', exact: true }).click();
     await playUntil(view.root.getByRole('button', { name: 'Replay demo', exact: true }));
     await expect.element(undo(view.root)).toHaveAccessibleDescription('Replace data');
+    const chart = view.root.getByRole('region', { name: 'Chart', exact: true });
+    await expect
+      .element(chart.getByText('Student rides rise in spring', { exact: true }))
+      .toBeVisible();
+    const strokes = () =>
+      ['Monthly pass', 'Student pass'].map((series) => {
+        const line = chart
+          .getByLabelText(`${series}: line with 3 data points`, { exact: true })
+          .element();
+        return Array.from(
+          line.getElementsByTagName('path'),
+          (path) => getComputedStyle(path).stroke,
+        );
+      });
+    await expect.poll(strokes).toEqual([['rgb(212, 212, 216)'], ['rgb(150, 0, 0)']]);
     await view.root.getByRole('link', { name: 'Data', exact: true }).click();
     expect(view.read().rows).toEqual(NEW_ROWS);
     await undo(view.root).click();
@@ -179,10 +194,10 @@ describe('W2 replacement data', () => {
     const before = view.read().rows;
     const text = 'Month,Month\n2024-01,30';
     await view.root.getByRole('textbox', { name: 'Or paste data' }).fill(text);
-    await view.root.getByRole('button', { name: 'Preview your data' }).click();
+    await view.root.getByRole('button', { name: 'Replace data' }).click();
     await expect
       .element(view.root.getByRole('alert'))
-      .toHaveTextContent('Give every column a unique, nonempty heading.');
+      .toHaveTextContent('Row 1 is the header. Columns 1 and 2 are both called Month.');
     await expect
       .element(view.root.getByRole('textbox', { name: 'Or paste data' }))
       .toHaveValue(text);

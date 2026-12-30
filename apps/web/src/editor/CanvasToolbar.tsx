@@ -102,13 +102,12 @@ function HeightControls({
   );
 }
 
-/** Undo, redo and replay. */
-function HistoryControls(): JSX.Element {
+/** Optional sequence and replay controls. */
+function PlaybackControls(): JSX.Element | null {
   const { dispatch, state, hasData, isChart } = useEditor();
-  if (state.social.enabled) return <HistoryButtons />;
+  if (state.social.enabled) return null;
   return (
     <div className="flex items-center gap-1">
-      <HistoryButtons />
       {(isChart || state.history.present.sequence) && <SequenceLauncher toolbar />}
       {hasData && !state.history.present.sequence && (
         <Button variant="ghost" onPress={() => dispatch({ type: 'replayed' })}>
@@ -153,19 +152,24 @@ export function CanvasToolbar({ draftHeight }: { draftHeight?: number }): JSX.El
   const reasonId = useId();
   return (
     <div className="grid min-w-0 gap-1 border-b border-line bg-canvas px-4 py-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <SocialMode />
-        {state.social.enabled ? (
-          <SocialToolbar />
-        ) : (
-          <>
-            <WidthControls />
-            <HeightControls draftHeight={draftHeight} reasonId={reasonId} />
-          </>
-        )}
-        {showYear && <YearControl captionId={captionId} />}
-        <div className="ml-auto">
-          <HistoryControls />
+      <div className="flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+          <SocialMode />
+          {state.social.enabled ? (
+            <SocialToolbar />
+          ) : (
+            <>
+              <WidthControls />
+              <HeightControls draftHeight={draftHeight} reasonId={reasonId} />
+            </>
+          )}
+          {showYear && <YearControl captionId={captionId} />}
+          <div className="ml-auto">
+            <PlaybackControls />
+          </div>
+        </div>
+        <div className="flex shrink-0 gap-1">
+          <HistoryButtons />
         </div>
       </div>
       {state.social.enabled ? (

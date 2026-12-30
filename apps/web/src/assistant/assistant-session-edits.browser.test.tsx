@@ -168,7 +168,7 @@ describe('createAssistantSession', () => {
         role: 'assistant',
         text: '',
         status: 'stopped',
-        error: STOPPED_COPY,
+        error: 'Stopped because you edited the chart.',
         changes: [
           {
             operation: 'annotation.add',

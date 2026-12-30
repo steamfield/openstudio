@@ -13,10 +13,6 @@ export async function seedPasteTable(page: Page, chapter: DemoChapter): Promise<
   await page.getByRole('button', { name: 'Import data', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Start with your data', exact: true });
   if (ui.paste === 'sample') await dialog.getByRole('textbox', { name: 'Or paste data', exact: true }).fill(PASTE_TABLE_TSV);
-  if (ui.mode === 'replace') {
-    await dialog.getByRole('button', { name: 'Start a new chart Import action', exact: true }).click();
-    await page.getByRole('option', { name: 'Replace data · keep this design', exact: true }).click();
-  }
   if (ui.Trips === 'Rides') {
     await dialog.getByRole('button', { name: 'Choose replacement column Trips', exact: true }).click();
     await page.getByRole('option', { name: 'Rides', exact: true }).click();

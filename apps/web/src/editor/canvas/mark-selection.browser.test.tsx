@@ -1,6 +1,6 @@
 /** A bar click names one mark for Refine's actions; tools, Escape, other selections and repeats. */
 import { expect, test } from 'vitest';
-import { bar, selectedMark } from '../../test/branches';
+import { bar, outlinedBars, selectedMark } from '../../test/branches';
 import { details } from '../../test/canvas-step';
 import { goToStep, goToTab } from '../../test/data-step';
 import {
@@ -107,8 +107,9 @@ test('a keyboard selection of the title replaces the clicked bar', async () => {
   const studio = await renderStudio({ project: branchesProject() });
   await bar(studio, 'Central: 8.7k').click();
   await expect.element(offeredFor(studio, 'Central')).toBeVisible();
-  // The click left focus on the chart, where Tab selects its next part: the title, on Annotate.
   await studio.userEvent.keyboard('{Tab}');
+  await expect.element(tab(studio, 'Refine')).toHaveAttribute('aria-selected', 'true');
+  await studio.userEvent.keyboard('[Space]');
   await expect.element(tab(studio, 'Annotate')).toHaveAttribute('aria-selected', 'true');
   await goToTab(studio, 'Refine');
   await expect.element(sectionHead(studio, /^Colors/)).toBeVisible();
@@ -126,4 +127,19 @@ test('a bar click on Publish only pins its values and leaves Visualize without b
   await goToTab(studio, 'Refine');
   await expect.element(sectionHead(studio, /^Colors/)).toBeVisible();
   await expect.element(selectedMark(studio)).not.toBeInTheDocument();
+});
+
+test.each([
+  ['bar', '#/visualize/refine'],
+  ['column', '#/visualize/annotate'],
+] as const)('only the clicked %s has an outline', async (noun, hash) => {
+  const studio = await renderStudio({ project: branchesProject(noun), hash });
+  const central = bar(studio, 'Central: 8.7k');
+  await central.click();
+  await expect
+    .element(selectedMark(studio, noun).getByText('Central', { exact: true }))
+    .toBeVisible();
+  await expect.poll(() => outlinedBars(studio)).toEqual([['Central: 8.7k']]);
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.poll(() => outlinedBars(studio)).toEqual([]);
 });

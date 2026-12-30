@@ -10,6 +10,7 @@ import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartRecord, PutOptions } from '@openstudio/library/types';
+import { MissingChartError } from '../file-store/missing-chart';
 import type { PersonParts } from '../file-store/person-parts';
 import { agentInput } from './results';
 import type { ToolContext } from './run';
@@ -68,7 +69,12 @@ export async function saveNewChart(
   } catch (cause) {
     if (!(cause instanceof StaleWriteError) || (cause.current && cause.current.id !== id))
       throw cause;
-    throw new OperationInputError(takenId(id), { cause });
+    throw new OperationInputError(
+      cause instanceof MissingChartError ? cause.message : takenId(id),
+      {
+        cause,
+      },
+    );
   }
 }
 

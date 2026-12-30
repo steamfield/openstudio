@@ -97,12 +97,22 @@ export function ColorsSection({ chart, operations }: ColorsSectionProps) {
       change({ name: 'colors.setHighlight', input: { values } });
       return;
     }
+    const saved = project.refineSettings?.colors;
+    const color = saved?.field === field ? saved?.color : undefined;
+    const highlighted = color && 'field' in color && color.highlight?.length;
+    const stop = { name: 'colors.setByValue', input: { scheme: null } } as const;
+    if (Boolean(highlighted) === Boolean(values.length)) {
+      change(stop);
+      return;
+    }
     applyAll(
       [
-        { name: 'colors.setByValue', input: { scheme: null } },
-        { name: 'colors.setHighlight', input: { values } },
+        stop,
+        !values.length && color && 'field' in color && !color.scale
+          ? { name: 'colors.setField', input: { field: '' } }
+          : { name: 'colors.setHighlight', input: { values } },
       ],
-      `Highlight ${values[0]}`,
+      values.length ? `Highlight ${values[0]}` : 'Stop coloring by value',
       (message) => setError({ project, message }),
     );
   };

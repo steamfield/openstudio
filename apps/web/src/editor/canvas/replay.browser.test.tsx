@@ -1,4 +1,5 @@
 /** Replay plays chart entrances without resetting editor selection. */
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { expect, test, vi } from 'vitest';
 import { annotationRow } from '../../test/annotate-step';
 import { details, pinObservation } from '../../test/canvas-step';
@@ -85,4 +86,42 @@ test('an ended entrance stays ended when Replay is not pressed', async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+test('clicking a line during its entrance selects that series', async () => {
+  const project = authored(
+    'line',
+    (chart) => {
+      chart.animation = { enter: { duration: 3000 } };
+      chart.endpointLabels = false;
+    },
+    'year,company,revenue\n2021-01-01,Acme,10\n2022-01-01,Acme,15\n2023-01-01,Acme,20\n2021-01-01,Beta,30\n2022-01-01,Beta,35\n2023-01-01,Beta,40',
+  );
+  const studio = await renderStudio({ project });
+  const paper = preview(studio);
+  const chart = await paper.findElement();
+  const line = paper.getByLabelText('Beta: line with 3 data points', { exact: true });
+  await line.findElement();
+  const animations = chart.getAnimations({ subtree: true });
+  expect(animations.length).toBeGreaterThan(0);
+  for (const animation of animations) {
+    animation.pause();
+    animation.currentTime = 100;
+  }
+  // Three evenly spaced observations put the middle one halfway along the stroke.
+  const bounds = line.element().getBoundingClientRect();
+  const area = chart.getBoundingClientRect();
+  await paper.click({
+    position: {
+      x: bounds.left + bounds.width / 2 - area.left,
+      y: bounds.top + bounds.height / 2 - area.top,
+    },
+  });
+  await expect
+    .element(paper.getByText('Selected Series: Beta', { exact: true }))
+    .toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Beta color', exact: true }))
+    .toHaveFocus();
+  for (const animation of animations) animation.finish();
 });

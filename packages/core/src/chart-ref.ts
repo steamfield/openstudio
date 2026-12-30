@@ -154,8 +154,9 @@ export function refFromElement(element: ElementRef, spec: SupportedSpec): ChartR
       return element.axis === 'x2' || element.axis === 'y2'
         ? null
         : { kind: 'axis', axis: element.axis };
+    case 'mark':
     case 'series':
-      return element.series === null ? null : { kind: 'series', name: element.series };
+      return typeof element.series === 'string' ? { kind: 'series', name: element.series } : null;
     case 'annotation': {
       const annotations = annotationsOf(spec);
       const id = element.id ?? annotations[element.index]?.id;

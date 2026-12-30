@@ -21,11 +21,11 @@ Point at a column heading to see its reading, a summary of the values and the fi
 
 A column is read as numbers or dates only when every filled cell fits; placeholders such as "n/a" count as missing. In the sample, "120" and "150" look like numbers, but "unknown" keeps **Visitors** as text. The notice names the odd row.
 
-Fix that cell if you know the value, or press **Read as number, leave row 3 empty** to leave it missing. This replaces "unknown" with an empty cell. **Undo** restores the previous reading and its values.
+Fix that cell if you know the value, or press **Read as number, leave row 3 empty** to leave it missing. This replaces "unknown" with an empty cell. If several cells would become empty, the button lists the rows or gives a count. If the date fix leaves blanks and offers **Sum** or **Average**, both leave undated rows out of the chart. Choose **Show a table** to keep every row in view. **Undo** restores the previous reading and its values.
 
 ## Choose a date or number format
 
-Open the column menu and choose **Text**, **Number** or **Date** under **Read as**. Years such as "2023" start as dates with format **YYYY**, so each year is a point in time. Choose **Number** if the year should be a numeric value instead.
+Open the column menu and choose **Text**, **Number** or **Date** under **Read as**. Years such as "2023" start as dates with format **YYYY**, so each year is a point in time. Choose **Number** if the year should be a numeric value instead. Changing how a column is read keeps the chart’s axis settings. If you read **Month** as text on a time chart, the horizontal axis can still show dates.
 
 For dates like "03/04/2024", the editor may say **Dates in Day could be read two ways** (with your column's name in place of Day). Choose **Day first** for 3 April or **Month first** for March 4. Check the examples before you choose.
 

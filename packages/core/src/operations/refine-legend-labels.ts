@@ -1,9 +1,10 @@
 /** Legend placement, visibility and value-label edits for Refine. */
 import type { LegendPosition } from '@opendata-ai/openchart-core';
+import { markOf } from '../chart-type';
 import { isNumberFormat } from '../number-format';
 import { highlightOf } from '../refine/color-controls';
 import { requireRefineOperation } from '../refine/controls';
-import { itemNoun } from '../refine/orientation';
+import { itemNoun, valueAxisOf } from '../refine/orientation';
 import { dataLabelsValue, endpointLabelsValue } from '../refine/readers';
 import { chartOf } from '../spec-kind';
 import {
@@ -16,6 +17,7 @@ import {
   readString,
 } from './define';
 import { chartEdit } from './refine-chart-edit';
+import { requireAmountAffixes } from './refine-chart-spec';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 const LABEL_FIELDS = ['format', 'prefix', 'suffix'] as const;
@@ -82,6 +84,7 @@ export const refineLegendLabelOperations = [
     run: (project, { prefix, suffix }) => {
       requireRefineOperation(project, 'labels.setEndpointAffixes');
       return chartEdit(project, (chart) => {
+        requireAmountAffixes(chart.encoding[valueAxisOf(chart)], prefix, suffix);
         if (endpointLabelsValue(chart) === 'off')
           throw new OperationRefusedError('Show endpoint labels first.');
         const endpointLabels = {
@@ -161,11 +164,24 @@ export const refineLegendLabelOperations = [
     run: (project, fields) => {
       requireRefineOperation(project, 'labels.setFormat');
       return chartEdit(project, (chart) => {
+        requireAmountAffixes(chart.encoding[valueAxisOf(chart)], fields.prefix, fields.suffix);
         if (chart.labels === false) throw new OperationRefusedError('Show value labels first.');
         const labels = { ...(typeof chart.labels === 'object' ? chart.labels : {}) };
         for (const key of LABEL_FIELDS) {
           if (fields[key] === '') delete labels[key];
           else if (fields[key] !== undefined) labels[key] = fields[key];
+        }
+        if (markOf(chart) === 'arc') {
+          if (!labels.format && (labels.prefix || labels.suffix))
+            throw new OperationRefusedError(
+              fields.format === ''
+                ? 'Clear the prefix and suffix before switching to Automatic.'
+                : 'Automatic shows shares. Choose a number format before adding a prefix or suffix.',
+            );
+          if (labels.format && (/%|p$/.test(labels.format) || labels.format === 'percent'))
+            throw new OperationRefusedError(
+              'Use Automatic for slice percentages. A number format applies to the amount.',
+            );
         }
         return { ...chart, labels };
       });

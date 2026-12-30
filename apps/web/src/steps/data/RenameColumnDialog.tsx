@@ -3,7 +3,7 @@
  * `data.renameColumn`. A refused name keeps the dialog open with the refusal under the field.
  */
 
-import { type JSX, useState } from 'react';
+import { type JSX, useEffect, useRef, useState } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Dialog, Field, TextField } from '../../ui';
 
@@ -20,6 +20,8 @@ export interface RenameColumnDialogProps {
 /** The open dialog's form, mounted fresh on each open so it starts from the current name. */
 function RenameColumnForm({ column, onClose }: Omit<RenameColumnDialogProps, 'isOpen'>) {
   const { applyInDialog } = useEditor();
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.select(), []);
   const [name, setName] = useState(column);
   const [error, setError] = useState('');
   const rename = () => {
@@ -46,13 +48,21 @@ function RenameColumnForm({ column, onClose }: Omit<RenameColumnDialogProps, 'is
       }
     >
       <form
+        noValidate
+        onChange={() => setError('')}
         onSubmit={(event) => {
           event.preventDefault();
           rename();
         }}
       >
         <Field label="Column name" layout="stack" error={error}>
-          <TextField label="Column name" value={name} onChange={setName} />
+          <TextField
+            autoFocus
+            inputRef={input}
+            label="Column name"
+            value={name}
+            onChange={setName}
+          />
         </Field>
       </form>
     </Dialog>

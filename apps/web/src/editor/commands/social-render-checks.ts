@@ -13,6 +13,7 @@ import {
   type ResolvedLabel,
 } from '@opendata-ai/openchart-core';
 import { ProjectFormatError } from '@openstudio/core/errors';
+import { noteOverlaps } from '@openstudio/core/render-report/note-overlap';
 import type { SocialFrame } from '@openstudio/core/social-frame';
 import { legendDormant, type SocialLayout } from '@openstudio/core/social-layout';
 import type { SocialTarget } from '@openstudio/core/social-sizes';
@@ -268,4 +269,14 @@ function inside(rect: Rect, frame: Rect): boolean {
     rect.x + rect.width <= frame.x + frame.width &&
     rect.y + rect.height <= frame.y + frame.height
   );
+}
+
+/** Names the size being reviewed, since a clear note can cover data in a narrower frame. */
+export function socialNoteWarning(
+  target: SocialTarget,
+  drawn: ChartLayout | null,
+): string | undefined {
+  if (!drawn) return undefined;
+  const messages = noteOverlaps(drawn).map(({ message }) => message);
+  return messages.length ? `${target.name}. ${messages.join(' ')}` : undefined;
 }

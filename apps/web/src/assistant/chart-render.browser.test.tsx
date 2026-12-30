@@ -11,6 +11,7 @@ import {
 import { type ModelBody, modelText, modelTools, stubCustomModel } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 import type { Studio } from '../test/visualize-step';
+import { held } from './conversation.test-support';
 import { forgetKey } from './keys/vault';
 
 afterEach(() => forgetKey('custom'));
@@ -37,6 +38,24 @@ async function send(studio: Studio, request: string) {
 function toolText(body: ModelBody) {
   return body.messages.findLast((m) => m.role === 'tool')?.content;
 }
+
+it('explains why turning off image sharing stops the reply', async () => {
+  const live = held();
+  stubCustomModel([live.response]);
+  const studio = await renderStudio();
+  await connectEndpoint(studio);
+  await enable(studio);
+  await send(studio, 'Review this');
+  await expect.element(studio.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  const options = await openSentOptions(studio);
+  await options.getByText(share).click();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect
+    .element(studio.getByRole('log'))
+    .toHaveTextContent(
+      'Review thisStopped because image sharing was turned off. Nothing changed.Edit requestTry again',
+    );
+});
 
 it('withholds both formats by default even when the endpoint asks for them', async () => {
   const { bodies } = stubCustomModel([

@@ -143,13 +143,33 @@ export default function AssistantPanel({
   const remaining = useRemainingRequest(view.receipt, drafts);
   const continuation = active || sizeReview ? undefined : remaining.active;
   const editingRequest = continuation || (!active && !sizeReview && remaining.changeData);
-  const draft = active
-    ? (active.draft ?? '')
-    : sizeReview
-      ? reviewDraft
-      : editingRequest
-        ? remaining.text
-        : ordinaryDraft;
+  const draft = drafts.blocked
+    ? ''
+    : active
+      ? (active.draft ?? '')
+      : sizeReview
+        ? reviewDraft
+        : editingRequest
+          ? remaining.text
+          : ordinaryDraft;
+  // An edited OpenData follow-up is still the author's text after its source is replaced.
+  const lastEntry = view.transcript.entries.at(-1);
+  const previousEdit = useRef({ edit: drafts.continuation, lastEntry });
+  useLayoutEffect(() => {
+    const { edit, lastEntry: previous } = previousEdit.current;
+    previousEdit.current = { edit: drafts.continuation, lastEntry };
+    if (
+      !edit?.text ||
+      previous?.id === lastEntry?.id ||
+      drafts.continuation ||
+      drafts.blocked ||
+      lastEntry?.role !== 'divider' ||
+      !lastEntry.text.startsWith('Data changed:')
+    )
+      return;
+    if (ordinaryDraft) setOffer({ text: edit.text });
+    else setDraft({ text: edit.text });
+  }, [drafts.continuation, drafts.blocked, lastEntry, ordinaryDraft, setDraft]);
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const appliedRequestKey = useRef<string | null>(null);
   const request = editor.state.assistantRequest;
@@ -167,7 +187,8 @@ export default function AssistantPanel({
     appliedRequestKey.current = key;
     if (!request || drafts.blocked) {
       setOffer(undefined);
-      setDraft((current) => (current.checks ? { ...current, checks: undefined } : current));
+      if (!drafts.blocked)
+        setDraft((current) => (current.checks ? { ...current, checks: undefined } : current));
       return;
     }
     if (request.reviewSizes) {
@@ -326,7 +347,7 @@ export default function AssistantPanel({
     cohort: sizeReview || editingRequest ? undefined : ordinary.cohort,
     trend: sizeReview || editingRequest ? undefined : ordinary.trend,
   };
-  const operation = pendingOperation(view);
+  const operation = chartRequest ? 'suggest' : pendingOperation(view);
   const disclose = (kind: RequestOperation, text = draft.trim()) =>
     requestDisclosure({ operation: kind, view, preview: session.preview(text, context, kind) });
   const failed = session.failedRequest();
@@ -362,6 +383,7 @@ export default function AssistantPanel({
     else setDraft((current) => changeDraft(current, text));
   }
   function send() {
+    if (chartRequest) return suggestCharts(draft);
     if (active) {
       lastDataRequest.current = draft;
       if (active.needs === 'send') session.sendFindData(draft);
@@ -433,9 +455,10 @@ export default function AssistantPanel({
             <output
               aria-live="off"
               aria-label="Usage this session"
-              className="type-caption wrap-anywhere text-muted"
+              title={`Usage this session · ${meter}`}
+              className="type-caption truncate text-muted"
             >
-              Usage this session · {meter}
+              {meter}
             </output>
           )
         )
@@ -535,29 +558,17 @@ export default function AssistantPanel({
       {showingChat && !view.readOnly && !sizeReview && (
         <RequestRecovery
           brief={drafts.suggestion ?? view.candidates?.request}
-          failed={failed?.context?.reviewSizes && !canReviewSizes ? undefined : failed?.text}
           current={draft}
           focusAfterStop={stopFocus}
           disabled={view.running}
           onClear={!view.candidates ? () => drafts.setSuggestion(undefined) : undefined}
-          onEditFailed={editFailedRequest}
           onEdit={(text) => {
             target.release();
             if (editingRequest) remaining.change(text);
             else setDraft({ text });
             setRequestFocusKey(crypto.randomUUID());
           }}
-        >
-          {connected?.model &&
-            failed &&
-            last?.role === 'assistant' &&
-            last.status === 'stopped' && (
-              <RetryButtons
-                onRetry={(options) => retry(last.id, options)}
-                undoable={view.undoReplyId === last.id}
-              />
-            )}
-        </RequestRecovery>
+        />
       )}
       {!connecting &&
         !changing &&
@@ -600,6 +611,27 @@ export default function AssistantPanel({
         <Conversation
           // A replaced transcript mounts fresh, so its entries show at once instead of fading in.
           key={view.recordVersion}
+          recovery={
+            showingChat &&
+            !view.readOnly &&
+            !sizeReview &&
+            failed &&
+            (!failed.context?.reviewSizes || canReviewSizes) && (
+              <RequestRecovery
+                failed={failed.text}
+                current={draft}
+                disabled={view.running}
+                onEdit={editFailedRequest}
+              >
+                {connected?.model && last?.role === 'assistant' && last.status === 'stopped' && (
+                  <RetryButtons
+                    onRetry={(options) => retry(last.id, options)}
+                    undoable={view.undoReplyId === last.id}
+                  />
+                )}
+              </RequestRecovery>
+            )
+          }
           entries={view.transcript.entries}
           comparisons={view.comparisons}
           bottom={bottom}
@@ -636,12 +668,14 @@ export default function AssistantPanel({
           {view.suggestions.options.map((option, index) => (
             <div key={`${index}:${option}`} className="flex items-start gap-2">
               <p className="type-body flex-1 text-ink">{option}</p>
-              <Button
-                isDisabled={view.readOnly || view.running}
-                onPress={() => session.applySuggestion(option)}
-              >
-                Use this
-              </Button>
+              {view.suggestions?.field && (
+                <Button
+                  isDisabled={view.readOnly || view.running}
+                  onPress={() => session.applySuggestion(option)}
+                >
+                  Use this
+                </Button>
+              )}
             </div>
           ))}
         </div>
@@ -745,6 +779,7 @@ export default function AssistantPanel({
           requestKey={isOpen ? requestFocusKey : undefined}
           value={draft}
           selected={target.label}
+          missingNote={target.missingNote}
           onRemoveSelected={target.remove}
           onChange={changeText}
           onDiscard={discardDraft}

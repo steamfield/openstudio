@@ -23,7 +23,7 @@ export function periodCopy({ filter, observed, conflict }: SourceFacts): string[
       filter.kind === 'verified' &&
       filter.coverage.kind === 'values' &&
       filter.coverage.values.join(', ') === rows;
-    if (!same || conflict) lines.push(`Visible rows: ${rows}`);
+    if (!same || conflict) lines.push(`Periods shown: ${rows}`);
   }
   if (conflict) lines.push('The source rows conflict with the filter.');
   return lines;

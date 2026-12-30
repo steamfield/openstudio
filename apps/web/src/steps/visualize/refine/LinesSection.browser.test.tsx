@@ -86,10 +86,9 @@ test('Area stack mode', async () => {
     await expect.element(options.nth(index)).toHaveAccessibleName(name);
   await expect.element(stack.getByRole('radio', { name: 'Stacked', exact: true })).toBeChecked();
   await pressChoice(studio, 'Stack mode', 'Percent');
-  expect((await readChartDocument(studio)).encoding.y).toMatchObject({
-    stack: 'normalize',
-    axis: { format: '.0%' },
-  });
+  const channel = (await readChartDocument(studio)).encoding.y;
+  expect(channel?.stack).toBe('normalize');
+  expect(typeof channel?.axis === 'object' && channel.axis?.format).toBeUndefined();
   await expectUndo(studio, 'Show areas as share of total');
   await pressChoice(studio, 'Stack mode', 'Overlapping');
   expect((await readChartDocument(studio)).encoding.y?.stack).toBeNull();

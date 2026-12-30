@@ -4,8 +4,11 @@ import { applyOk, expectEdit, run } from '../../test/fixtures/operation-assertio
 import { filteredPublication } from '../../test/fixtures/phase-3-projects';
 import { dataTable } from '../../test/generate/tables-custom';
 import { assistantTools, WONT_EXPOSE } from '../assistant/tools';
+import { profileColumns } from '../chart-types/assign';
+import { suggestChartTypes } from '../chart-types/suggest';
 import { importDelimited } from '../document';
 import { pendingTableProject, tableProject } from '../new-chart';
+import { importedFromResult } from '../opendata/columnar';
 import { newProject, replacedSource, type StudioProject } from '../project';
 import { checkDataOrigin } from '../project-format/data-origin';
 import type { DataOrigin } from '../project-format/types';
@@ -147,10 +150,11 @@ it.each([
 
 it('data.replaceData clears earlier provenance while preserving the rest of the replacement', () => {
   const before = pendingTableProject('Rent');
+  const next = tableProject(imported);
   expectEdit(
     { ...before, dataOrigin: origin },
     { name: 'data.replaceData', input: { imported, mapping } },
-    replacedData(before, imported, mapping).project,
+    { ...next, spec: { ...next.spec, chrome: before.spec.chrome } },
     'Replace data',
   );
 });
@@ -427,4 +431,129 @@ it.each([
 ] as const)('keeps the saved query on %s', (name, project, change, label) => {
   const edited = applyOk({ ...project, dataOrigin: origin }, name, change);
   expect({ label: edited.label, origin: edited.project.dataOrigin }).toEqual({ label, origin });
+});
+
+it('a fresh OpenData year series reads like paste and keeps its query and year filter on refresh', () => {
+  const result = {
+    columns: ['year', 'series', 'life'],
+    rows: [
+      [2019, 'Japan', 84],
+      [2020, 'Japan', 85],
+      [2019, 'Brazil', 75],
+      [2020, 'Brazil', 76],
+    ],
+  };
+  const query = {
+    ...origin,
+    sql: 'SELECT year, series, life FROM "health/life" WHERE year >= ?',
+    params: [2019],
+  };
+  const call = {
+    name: 'data.importOpenData',
+    input: { ...input, origin: query, imported: importedFromResult(result) },
+  } as const;
+  const accepted = applyOk(pendingTableProject('Life'), call.name, call.input);
+  expect(accepted.label).toBe('Use OpenData data');
+  const table = accepted.project;
+  expect(table.columns?.year).toEqual({
+    format: { type: 'date', date: 'YYYY' },
+    importedAs: 'year',
+  });
+  expect(suggestChartTypes(profileColumns(table.spec), undefined, table.source)).toEqual([
+    'line',
+    'area',
+    'column',
+  ]);
+  const line = applyOk(table, 'chartType.choose', { type: 'line' }).project;
+  expect('encoding' in line.spec && line.spec.encoding).toEqual({
+    key: { field: '_rowId', type: 'nominal' },
+    x: { field: 'year', type: 'temporal' },
+    y: { field: 'life', type: 'quantitative' },
+    color: { field: 'series', type: 'nominal' },
+  });
+  const filtered = applyOk(line, 'recipe.setFilter', {
+    match: 'all',
+    conditions: [{ column: 'year', op: 'gte', value: '2020' }],
+  }).project;
+  const refreshed = applyOk(filtered, call.name, call.input).project;
+  expect(refreshed.spec.data.map(({ year, series, life }) => [year, series, life])).toEqual([
+    ['2020', 'Japan', 85],
+    ['2020', 'Brazil', 76],
+  ]);
+  expect(refreshed.dataOrigin).toEqual(query);
+  expect(refreshed.source.map(({ year, series, life }) => [year, series, life])).toEqual([
+    ['2019', 'Japan', 84],
+    ['2020', 'Japan', 85],
+    ['2019', 'Brazil', 75],
+    ['2020', 'Brazil', 76],
+  ]);
+});
+
+it('a saved numeric year filter keeps its reading and query on OpenData refresh', () => {
+  const imported = importedFromResult({
+    columns: ['year', 'series', 'life'],
+    rows: [
+      [2019, 'Japan', 84],
+      [2020, 'Japan', 85],
+      [2019, 'Brazil', 75],
+      [2020, 'Brazil', 76],
+    ],
+  });
+  const filtered = applyOk(tableProject(imported), 'recipe.setFilter', {
+    match: 'all',
+    conditions: [{ column: 'year', op: 'gte', value: '2020' }],
+  }).project;
+  const refreshed = applyOk({ ...filtered, dataOrigin: origin }, 'data.importOpenData', {
+    ...input,
+    imported,
+  });
+  expect(refreshed.label).toBe('Use OpenData data');
+  expect(refreshed.project.dataOrigin).toEqual(origin);
+  expect(refreshed.project.columns?.year).toEqual(filtered.columns?.year);
+  expect(refreshed.project.recipe).toEqual(filtered.recipe);
+  expect(refreshed.project.spec.data.map(({ year, series, life }) => [year, series, life])).toEqual(
+    [
+      [2020, 'Japan', 85],
+      [2020, 'Brazil', 76],
+    ],
+  );
+});
+
+it('warns about the imported source after a paste but respects an edited name on the same link', () => {
+  const accepted = applyOk(pendingTableProject('Rent'), 'data.importOpenData', input);
+  expect(accepted.label).toBe('Use OpenData data');
+  const next = importDelimited('State,Rent\nOhio,950');
+  const replace = { imported: next, mapping };
+  const result = applyOk(accepted.project, 'data.replaceData', replace);
+  const { dataOrigin: _origin, ...before } = accepted.project;
+  expect(result).toEqual({
+    ok: true,
+    label: 'Replace data',
+    notice:
+      'The previous query was removed. The source still says “U.S. Department of Housing and Urban Development”. Edit Source name in Visualize under Annotate.',
+    project: { ...before, source: next.rows, spec: { ...before.spec, data: next.rows } },
+  });
+  const edited = applyOk(accepted.project, 'text.set', { key: 'source', text: 'Local survey' });
+  const custom = applyOk(edited.project, 'data.replaceData', replace);
+  expect([custom.label, custom.notice, custom.project.spec.chrome?.source]).toEqual([
+    'Replace data',
+    undefined,
+    { ...credit, text: 'Local survey' },
+  ]);
+});
+
+it('remembers an imported agency credit that links to a separate website', () => {
+  const agency = { text: 'HUD', href: 'https://www.hud.gov/' };
+  const accepted = applyOk(pendingTableProject('Rent'), 'data.importOpenData', {
+    ...input,
+    credit: agency,
+  });
+  expect(accepted.label).toBe('Use OpenData data');
+  const replace = { imported: importDelimited('State,Rent\nOhio,950'), mapping };
+  const result = applyOk(accepted.project, 'data.replaceData', replace);
+  expect([result.label, result.notice, result.project.spec.chrome?.source]).toEqual([
+    'Replace data',
+    'The previous query was removed. The source still says “HUD”. Edit Source name in Visualize under Annotate.',
+    agency,
+  ]);
 });

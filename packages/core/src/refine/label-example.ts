@@ -1,13 +1,27 @@
 /** Values and number formatting used by label examples in Refine. */
 import {
   type ChartSpec,
+  computeFieldFormatContext,
   defaultNumberFormatter,
   type FieldFormatContext,
   resolveNumberFormatter,
 } from '@opendata-ai/openchart-core';
 import { markOf } from '../chart-type';
 import { encodingRows } from '../composition';
+import { decimalsIn } from '../number-format';
 import { labelAffixesOf, stackOf } from './readers';
+
+/** The context a chart formats a field's values with, including the decimals they share. @throws Never. */
+export function chartFormatContext(values: readonly unknown[]): FieldFormatContext {
+  // OpenChart shares up to two decimals between the values it doesn't abbreviate.
+  const rounded = values.flatMap((value) =>
+    typeof value === 'number' && Math.abs(value) < 1000 ? [Number(value.toFixed(2))] : [],
+  );
+  return {
+    ...computeFieldFormatContext(values, 'chart'),
+    fractionDigits: decimalsIn(rounded),
+  };
+}
 
 /** Formats a value with the authored format and surrounding text. @throws Never. */
 export function formatExample(

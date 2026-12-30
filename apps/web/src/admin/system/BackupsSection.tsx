@@ -1,6 +1,7 @@
 /** Takes a server snapshot and reports its destination and latest result. */
+import { SignedOutError } from '@openstudio/library/errors';
 import { useState } from 'react';
-import type { AccountsApi, SystemStatus } from '../../accounts/api';
+import type { AccountsApi, Backup, SystemStatus } from '../../accounts/api';
 import { Button, CodeBlock, Notice, Working } from '../../ui';
 import { adminFailure } from '../admin-failure';
 import { SystemSection } from './SystemSection';
@@ -20,14 +21,28 @@ export function BackupsSection({
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const [saved, setSaved] = useState<Backup>();
+  const last =
+    saved && (!backups.last || saved.createdAt > backups.last.createdAt) ? saved : backups.last;
   async function backUp() {
     setBusy(true);
     setProblem(undefined);
     try {
-      await api.takeBackup();
-      await reload();
+      setSaved(await api.takeBackup());
     } catch (cause) {
       setProblem(adminFailure(cause));
+      setBusy(false);
+      return;
+    }
+    try {
+      await reload();
+    } catch (cause) {
+      adminFailure(cause);
+      setProblem(
+        cause instanceof SignedOutError
+          ? 'Backup saved. Sign in again to refresh this page.'
+          : 'Backup saved. The page could not refresh.',
+      );
     } finally {
       setBusy(false);
     }
@@ -47,8 +62,8 @@ export function BackupsSection({
           </div>
         ) : (
           <p className="type-caption text-muted">
-            {backups.last
-              ? `Last backup ${pastLabel(backups.last.createdAt, Date.now())}, ${bytesLabel(backups.last.bytes)}`
+            {last
+              ? `Last backup ${pastLabel(last.createdAt, Date.now())}, ${bytesLabel(last.bytes)}`
               : 'No backups yet.'}
           </p>
         )}

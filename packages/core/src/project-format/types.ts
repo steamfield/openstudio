@@ -1,7 +1,18 @@
-import type { DataRow, FieldMetadata, SequenceSpec, TableSpec } from '@opendata-ai/openchart-core';
+import type {
+  Annotation,
+  AxisConfig,
+  Breakpoint,
+  ChartSpec,
+  DataRow,
+  EncodingChannel,
+  FieldMetadata,
+  SequenceSpec,
+  TableSpec,
+} from '@opendata-ai/openchart-core';
 import type { QueryParam } from '../assistant/find-data';
 import type { ChartTypeId } from '../chart-type';
-import type { GeographyRef } from '../geography/types';
+import type { ColorScaleModel } from '../geography/color-scale';
+import type { BundledGeographyId, GeographyMatch, GeographyRef } from '../geography/types';
 import type { ColumnFormat } from '../reading/types';
 import type { RecipeStep } from '../recipe/types';
 import type { SupportedSpec } from '../spec-kind';
@@ -13,6 +24,32 @@ import type { ChartTheme } from '../theme/types';
  * only. Any top-level key not named here is kept and written back unchanged,
  * so a file from a later 2.x build survives a round trip.
  */
+
+/** Settings that have no place in the active OpenChart spec while a control is off. */
+export interface RefineSettings {
+  x?: { field: string; axis: AxisConfig };
+  y?: { field: string; axis: AxisConfig };
+  format?: { field: string; value: string };
+  units?: {
+    field: string;
+    labelPrefix?: string;
+    labelSuffix?: string;
+    channelFormat?: string;
+    annotations?: { index: number; note: Annotation; view?: Breakpoint }[];
+    range?: Pick<NonNullable<EncodingChannel['scale']>, 'domain' | 'domainMin' | 'domainMax'>;
+    tickStep?: number;
+    labels?: { prefix?: string; suffix?: string; format?: string };
+    endpointLabels?: { prefix?: string; suffix?: string; format?: string };
+  };
+  picked?: { field: string; names: string[] };
+  colors?: {
+    field: string;
+    color?: ChartSpec['encoding']['color'];
+    paint?: { fill?: string; stroke?: string };
+  };
+  steps?: { field: string; scale: Extract<ColorScaleModel, { mode: 'stepped' }> };
+  matches?: Partial<Record<BundledGeographyId, GeographyMatch>>;
+}
 
 /** Room reserved for a later spec: any plain object, preserved verbatim, never written by this sprint. */
 export type Reserved = { readonly [key: string]: unknown };
@@ -62,6 +99,8 @@ export interface PublishedDataPolicy {
  */
 export interface DataOrigin {
   kind: 'opendata';
+  /** Imported name if the credit uses a different link or the author has edited the name. */
+  originalCredit?: string;
   /** The data plan's title. */
   title: string;
   /** Every `provider/dataset` the query reads, in first appearance order in the SQL. */
@@ -92,6 +131,16 @@ export interface StudioProjectV2 {
   sourceKey?: string;
   /** A table's authored columns, kept while a summary hides some of them. */
   sourceColumns?: TableSpec['columns'];
+  /** Settings a table cannot draw, kept until the next type choice. Never holds boundaries or rows. */
+  tableSettings?: {
+    chart?: Omit<ChartSpec, 'data' | 'fields'>;
+    stack?: import('../recipe/stack').StackRecipeStep;
+    axisTitles?: Record<string, string>;
+    geography?: GeographyRef;
+    color?: { field: string; scheme?: string; scale?: ColorScaleModel };
+  };
+  /** Inactive controls. Each entry goes away when the setting returns to the spec. */
+  refineSettings?: RefineSettings;
   /** Field metadata of the source columns. */
   sourceFields?: Record<string, FieldMetadata>;
   /** Ordered steps from the source rows to the prepared rows. */

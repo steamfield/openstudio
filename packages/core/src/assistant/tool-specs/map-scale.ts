@@ -17,7 +17,7 @@ const breaks: JsonSchema = {
 export const mapScaleToolSpecs: ToolSpecs = {
   'map.setColorScale': {
     description:
-      'Color a numeric map measure on a continuous gradient, or in stepped classes: equal or quantile steps with 2 to 9 classes, or 2 to 8 custom ascending breaks. A midpoint centers a diverging palette on a continuous scale or quantile steps; equal ranges and custom breaks refuse it.',
+      'Color a numeric map measure on a continuous gradient, or in stepped classes: equal or quantile steps with 2 to 9 classes, or 2 to 8 custom ascending breaks. Use stepped alone to restore the previous steps for this measure or start with five equal counts. A midpoint centers a diverging palette on a continuous scale or quantile steps; equal ranges and custom breaks refuse it.',
     input: {
       type: 'object',
       additionalProperties: false,
@@ -30,6 +30,7 @@ export const mapScaleToolSpecs: ToolSpecs = {
       },
       required: ['mode'],
       anyOf: [
+        { properties: { mode: { const: 'stepped' } }, additionalProperties: false },
         {
           properties: { mode: { const: 'continuous' }, midpoint },
           additionalProperties: false,

@@ -14,6 +14,7 @@ import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { onGeographyLoaded } from '../charts/geography';
 import { editorOver } from '../charts/geography-editor.test-support';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
+import { downloadProject } from '../test/data-step';
 import {
   buildFindDataChart,
   DATASET,
@@ -27,7 +28,7 @@ import {
   sendSessionFindData,
 } from '../test/find-data';
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
-import { stubOpenData } from '../test/opendata';
+import { discoverResponse, FAIR_MARKET_RENTS, stubOpenData } from '../test/opendata';
 import { renderStudio } from '../test/studio';
 import { createAssistantSession } from './assistant-session';
 import { openDataNetwork } from './find-data-panel.test-support';
@@ -88,10 +89,24 @@ function revision(columns = ['State', 'Rent', 'Year']) {
     () => modelTools([{ name: 'propose_data', input: proposal }]),
     () => modelText(),
     () => modelText('No changes.'),
+    () => modelTools([{ name: 'propose_data', input: proposedData().proposal }]),
+    () => modelText(),
   ]);
   const network = stubOpenData({
-    '/v1/query': () =>
-      Response.json({
+    '/v1/query': ({ body }) => {
+      if ((body as { sql: string }).sql !== proposal.sql)
+        return Response.json({
+          columns: ['State', 'Rent'],
+          types: ['VARCHAR', 'INTEGER'],
+          rows: [
+            ['Illinois', 1300],
+            ['Iowa', 1000],
+          ],
+          row_count: 2,
+          truncated: false,
+          warnings: [],
+        });
+      return Response.json({
         columns,
         types: columns.map((name) => (name === 'State' ? 'VARCHAR' : 'INTEGER')),
         rows: rows.map((row) =>
@@ -100,7 +115,8 @@ function revision(columns = ['State', 'Rent', 'Year']) {
         row_count: rows.length,
         truncated: false,
         warnings: [],
-      }),
+      });
+    },
   });
   return () => structuredClone([model.bodies, network.requests]);
 }
@@ -151,7 +167,11 @@ it('a refused import disables Use, offers Edit request and gives chat the remedy
   const { studio, request, button, sent } = await reviewPanel(['State', 'Year']);
   const before = sent();
   await expect
-    .element(studio.getByText('Map the replacement fields: Rent.', { exact: true }))
+    .element(
+      studio.getByText('The new rows have no Rent column. Edit the request to include it.', {
+        exact: true,
+      }),
+    )
     .toBeVisible();
   await expect.element(button('Use this data')).toBeDisabled();
   await expect.element(button('Retry')).not.toBeInTheDocument();
@@ -165,9 +185,16 @@ it('a refused import disables Use, offers Edit request and gives chat the remedy
   await expect.element(studio.getByText('No changes.', { exact: true })).toBeVisible();
   const messages = sent()[0].at(-1);
   expect(JSON.stringify(messages)).toContain(
-    'Map the replacement fields: Rent. Edit the data request.',
+    'The new rows have no Rent column. Edit the request to include it.',
   );
   expect(JSON.stringify(messages)).not.toContain('2023');
+  await button('Review result').click();
+  await button('Edit request').click();
+  await request.fill('Show the latest Rent for each state');
+  await button('Send').click();
+  await button('Use this data').click();
+  await expect.element(button('Undo')).toHaveAccessibleDescription('Use OpenData data');
+  await expect.element(studio.getByRole('region', { name: 'Next step' })).toBeVisible();
 });
 
 it('line review names the note and size, and Cancel never approves the removal', async () => {
@@ -235,7 +262,9 @@ it('an approved conversion resets only the reviewed position and one Undo and Re
   const presses = [session.useProposal(option, true), session.useProposal(option, true)];
   expect(await Promise.all(presses)).toEqual([true, false]);
   const after = history();
-  expect(after.past).toEqual([{ label: 'Use OpenData data', project: before.present }]);
+  expect(after.past).toEqual([
+    { label: 'Use OpenData data', project: before.present, notice: 'Removes the note “Highest”.' },
+  ]);
   const chart = chartOf(after.present.spec);
   expect(chart?.encoding).toEqual({
     key: { field: '_rowId', type: 'nominal' },
@@ -371,4 +400,43 @@ it('a size-only editor cannot approve an import until the author chooses Global'
   session.editorChanged();
   expect(session.view().findData?.review?.reason).toBe('2 categories repeat.');
   expect(await session.useProposal(line, true)).toBe(false);
+});
+
+it('an OpenData table with integer years suggests and draws a grouped line by hand', async () => {
+  await findDataKeys();
+  stubFindDataModel(proposalAnswers());
+  stubOpenData({
+    '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
+    '/v1/query': () =>
+      Response.json({
+        columns: ['year', 'series', 'rent'],
+        types: ['INTEGER', 'VARCHAR', 'INTEGER'],
+        rows: rows.map(([state, rent, year]) => [year, state, rent]),
+        row_count: 4,
+        truncated: false,
+        warnings: [],
+      }),
+  });
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  await studio.getByRole('button', { name: 'Use this data', exact: true }).click();
+  await expect.element(studio.getByRole('grid', { name: 'Data editor' })).toBeVisible();
+  const grid = studio.getByRole('grid', { name: 'Suggested for your data' });
+  expect(
+    grid
+      .getByRole('row')
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual(['Line', 'Area', 'TableIn use']);
+  await grid.getByRole('row', { name: 'Line', exact: true }).click();
+  const chart = chartOf((await downloadProject(studio)).spec);
+  expect(chart?.encoding).toEqual({
+    key: { field: '_rowId', type: 'nominal' },
+    x: { field: 'year', type: 'temporal' },
+    y: { field: 'rent', type: 'quantitative' },
+    color: { field: 'series', type: 'nominal' },
+  });
+  expect(chart?.data.map(({ year, series, rent }) => [year, series, rent])).toEqual(
+    rows.map(([state, rent, year]) => [String(year), state, rent]),
+  );
 });

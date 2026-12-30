@@ -229,11 +229,47 @@ describe('table refusals are typed and say what to do', () => {
       ],
     ],
   ])('refuses %s', (_name, cells) => {
-    expectRefusal(
-      () => tableFromCells(cells),
-      ImportRefusedError,
-      'Give every column a unique, nonempty heading.',
-    );
+    const error = thrownBy(() => tableFromCells(cells));
+    expect(error).toBeInstanceOf(ImportRefusedError);
+    const duplicate = _name === 'a duplicate heading';
+    expect(error).toMatchObject({
+      message: duplicate
+        ? 'Row 1 is the header. Columns 1 and 2 are both called a.'
+        : 'Row 1 is the header. Column 2 has no heading.',
+      numbered: [
+        ['a', duplicate ? 'a 2' : 'Column 2'],
+        ['1', '2'],
+      ],
+    });
+  });
+
+  it('offers a header repair only for a complete row of names above matching data', () => {
+    const title = ['Report'];
+    const columnNames = ['Region', 'Sales'];
+    const east = ['East', '4'];
+    const west = ['West', '5'];
+    const issue = thrownBy(() => tableFromCells([title, columnNames, east, west]));
+    expect(issue).toBeInstanceOf(ImportRefusedError);
+    expect(issue).toMatchObject({
+      message: 'Row 1 is the header and has 1 column. Row 2 has 2 values.',
+      repairs: [
+        { label: 'Use row 2 as headings and skip 1 row', cells: [columnNames, east, west] },
+      ],
+    });
+    for (const rows of [
+      [east, west],
+      [['Region', 'Region'], east],
+      [['Region', ''], east],
+      [['Region', '__proto__'], east],
+      [columnNames, ['East', '4', '5']],
+      [columnNames],
+    ]) {
+      expectRefusal(
+        () => tableFromCells([title, ...rows]),
+        ProjectFormatError,
+        'Row 1 is the header and has 1 column. Row 2 has 2 values. Remove any title rows above the headings.',
+      );
+    }
   });
 
   it('refuses a reserved heading', () => {

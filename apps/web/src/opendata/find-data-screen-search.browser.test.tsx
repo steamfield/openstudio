@@ -248,8 +248,9 @@ test.each(['#/new', '#/new/find'])(
     const { requests } = stubOpenData({ [path]: () => discoverResponse([]) });
     const studio = await renderStudio({ hash });
     const field = studio.getByRole('textbox', { name: 'Search public data' });
-    await field.click();
-    await studio.userEvent.type(field, 'x'.repeat(501));
+    // Only the keys around the limit matter. Typing all 501 takes a loaded runner past the timeout.
+    await field.fill('x'.repeat(499));
+    await studio.userEvent.type(field, 'xx');
     await expect.element(field).toHaveValue('x'.repeat(500));
     await studio.getByRole('button', { name: 'Search', exact: true }).click();
     await expect.poll(() => location.hash).toBe(`#/new/find?q=${'x'.repeat(500)}`);

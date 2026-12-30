@@ -212,7 +212,8 @@ describe('editor commands: downloadProject', () => {
         message: 'This project exceeds 20 MB.',
         body: 'Reduce the source data before saving.',
         tone: 'danger',
-        actions: ['downloadProject', 'openJson'],
+        actions: ['goToData', 'openJson'],
+        refusal: true,
       },
     ]);
   });
@@ -338,8 +339,8 @@ describe('editor commands: chart type edits', () => {
     };
     expect(commands.apply(composition)).toBe(true);
     const changed = dispatched.reduce(editorReducer, start);
+    expect(changed.history.present.spec).toEqual(spec);
     expect(changed.history.present).toMatchObject({
-      spec,
       chartType: 'stacked-area',
       source: original.source,
     });

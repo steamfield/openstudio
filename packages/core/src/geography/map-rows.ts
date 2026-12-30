@@ -47,7 +47,7 @@ export function checkRegionKeyIsFree(
 function regionKeyedRows(project: StudioProjectV2, rows: DataRow[]): DataRow[] {
   const map = mapOf(project.spec);
   const match = regionKeyMatch(project);
-  return map && match ? withRegionKeys(rows, match, map.geo) : rows;
+  return map && match ? withRegionKeys(rows, match, map.geo, project.geography) : rows;
 }
 
 /**

@@ -7,6 +7,7 @@
 
 import { type JSX, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
+import { workingName } from '../charts/library-actions';
 import { Button, Field, Icon, Popover, TextField } from '../ui';
 import { useEditor } from './EditorProvider';
 import { LastAgentEdit } from './LastAgentEdit';
@@ -138,7 +139,14 @@ function ChartActions({
 /** The title's menu for renaming, copying, downloading and deleting a chart. */
 export function DocumentMenu({ origin }: { origin?: Origin }): JSX.Element {
   const { title, rename, state, chartId } = useEditor();
-  const { token } = useChartStore();
+  const { token, store } = useChartStore();
+  const display = workingName(store, chartId, title);
+  useEffect(() => {
+    document.title = `${display} | OpenStudio`;
+    return () => {
+      document.title = 'OpenStudio';
+    };
+  }, [display]);
   const { isOpen, name, setName, changeOpen, finishNameOnKey, closeThenRun } = useDocumentName(
     title,
     rename,
@@ -148,7 +156,7 @@ export function DocumentMenu({ origin }: { origin?: Origin }): JSX.Element {
     <>
       <Popover
         label={title}
-        trigger={<DocumentMenuTrigger title={title} />}
+        trigger={<DocumentMenuTrigger title={display} />}
         isOpen={isOpen}
         onOpenChange={changeOpen}
       >

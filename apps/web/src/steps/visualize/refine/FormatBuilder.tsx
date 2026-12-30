@@ -1,10 +1,10 @@
 /** Number formatting rows for a quantitative axis. */
-import { type ChartSpec, computeFieldFormatContext } from '@opendata-ai/openchart-core';
+import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { encodingRows } from '@openstudio/core/composition';
 import { decimalsIn, numberFormatOf, parseNumberFormat } from '@openstudio/core/number-format';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationName } from '@openstudio/core/operations/types';
-import { formatExample } from '@openstudio/core/refine/label-example';
+import { chartFormatContext, formatExample } from '@openstudio/core/refine/label-example';
 import { axisConfigOf } from '@openstudio/core/refine/readers';
 import { useState } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
@@ -48,7 +48,8 @@ export function FormatBuilder(props: AxisProps & { operations: readonly Operatio
       ) : (
         <BuilderPrecision {...props} />
       )}
-      {props.operations.includes('axis.setAffixes') && <AxisAffixes {...props} />}
+      {props.chart.encoding[props.axis]?.stack !== 'normalize' &&
+        props.operations.includes('axis.setAffixes') && <AxisAffixes {...props} />}
       <FormatExample {...props} />
       {!isCustom && (
         <div>
@@ -123,11 +124,12 @@ function AxisAffixes({ chart, axis }: AxisProps) {
 }
 
 function FormatExample(props: AxisProps) {
+  if (props.chart.encoding[props.axis]?.stack === 'normalize') return null;
   const values = axisValues(props);
   if (!values.length) return null;
   const channel = props.chart.encoding[props.axis];
   const config = axisConfigOf(channel);
-  const context = computeFieldFormatContext(values);
+  const context = chartFormatContext(values);
   const shown = formatExample(
     values[0],
     formatOf(props),

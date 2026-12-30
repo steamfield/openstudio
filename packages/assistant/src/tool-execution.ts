@@ -263,13 +263,13 @@ function runCandidateTool(
   };
 }
 
-async function runOperationTool(
+function operationRefusal(
+  project: StudioProject,
   call: OperationCall,
   options: ReplyOptions,
   state: LoopState,
   upcoming: readonly ToolCallEvent[],
-): Promise<ToolExecution> {
-  const project = options.project();
+): Extract<ToolExecution, { ok: false }> | undefined {
   if (!options.sendRows) {
     const refusal = sequenceRowsRefusal(call, project);
     if (refusal) return { ok: false, ...refusal, correctable: true };
@@ -278,8 +278,27 @@ async function runOperationTool(
     const figureCheck = checkDraftingCall(call, figureSource(project, options, state, upcoming));
     if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
   }
-  const outcome = await options.apply(call);
+}
+
+/** Let an approval show subsequent edits up to the next read, refusal or turn boundary. */
+async function runOperationTool(
+  call: OperationCall,
+  options: ReplyOptions,
+  state: LoopState,
+  upcoming: readonly ToolCallEvent[],
+): Promise<ToolExecution> {
+  const refusal = operationRefusal(options.project(), call, options, state, upcoming);
+  if (refusal) return refusal;
+  const outcome = await options.apply(call, (index, project) => {
+    const next = upcoming[index];
+    if (!next || typeof next.input === 'string') return;
+    const name = toolOperation(next.name, options.tools);
+    if (!name) return;
+    const edit = { name, input: next.input };
+    if (!operationRefusal(project, edit, options, state, upcoming.slice(index + 1))) return edit;
+  });
   if (!outcome.ok) return outcome;
+  if (outcome.alreadyApplied) return { ok: true, content: outcome.label };
   const change: ReplyChange = {
     operation: call.name,
     label: outcome.label,

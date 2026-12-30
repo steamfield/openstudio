@@ -18,7 +18,7 @@ export function ProviderKeys({
 }: {
   api: AccountsApi;
   keys: ProviderKeyInfo[];
-  onChanged: (provider: OrganizationProvider, removed: boolean) => Promise<void>;
+  onChanged: (provider: OrganizationProvider, key: ProviderKeyInfo | null) => void;
 }) {
   return (
     <div className="grid gap-4">
@@ -66,7 +66,7 @@ function KeyRow({
   api: AccountsApi;
   provider: OrganizationProvider;
   info?: ProviderKeyInfo;
-  onChanged: (provider: OrganizationProvider, removed: boolean) => Promise<void>;
+  onChanged: (provider: OrganizationProvider, key: ProviderKeyInfo | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState('');
@@ -84,9 +84,9 @@ function KeyRow({
     setField('');
     setError('');
     try {
-      await api.putProviderKey(provider, key);
+      const saved = await api.putProviderKey(provider, key);
       close();
-      await onChanged(provider, false);
+      onChanged(provider, saved);
     } catch (cause) {
       if (cause instanceof AccountError && cause.field === 'key') setField(cause.message);
       else setError(adminFailure(cause));
@@ -99,13 +99,16 @@ function KeyRow({
     setError('');
     try {
       await api.deleteProviderKey(provider);
-      close();
-      await onChanged(provider, true);
     } catch (cause) {
-      setError(adminFailure(cause));
+      if (!(cause instanceof AccountError && cause.code === 'not_found')) {
+        setError(adminFailure(cause));
+        return;
+      }
     } finally {
       setBusy(false);
     }
+    close();
+    onChanged(provider, null);
   }
   return (
     <li aria-label={label} className="grid gap-3 border-b border-line py-3">

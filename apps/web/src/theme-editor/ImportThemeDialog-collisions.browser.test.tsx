@@ -62,7 +62,7 @@ test('collision offers replacement and copying, and replace updates the stored t
   ).toEqual([
     'Choose a theme file exported from OpenStudio. Its fonts come with it.',
     '“Changed Herald” is already in this browser with different settings.',
-    'Replace changes it for the 0 charts that use it the next time they apply it.',
+    'No charts use it.',
     'A copy is added beside it.',
   ]);
   expect(
@@ -130,14 +130,7 @@ test('built-in collision cannot replace the built-in', async () => {
   const studio = await openMissing([herald]);
   const dialog = await upload(studio, changed);
   await expect.element(dialog.getByRole('button', { name: 'Replace', exact: true })).toBeVisible();
-  await expect
-    .element(
-      dialog.getByText(
-        'Replace changes it for the 0 charts that use it the next time they apply it.',
-        { exact: true },
-      ),
-    )
-    .toBeVisible();
+  await expect.element(dialog.getByText('No charts use it.', { exact: true })).toBeVisible();
   await upload(studio, { ...BUILT_IN_THEMES[0], name: 'Different' });
   await expect
     .element(

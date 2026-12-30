@@ -1,6 +1,7 @@
 /** Opens a new chart or returns a dataset choice to an existing draft. */
 
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { HeadingError } from '@openstudio/core/import/headings';
 import { isPendingData } from '@openstudio/core/pending-data';
 import type { StudioProject } from '@openstudio/core/project';
 import { chartTitle } from '@openstudio/library/chart-record';
@@ -48,6 +49,7 @@ export function useStartChart(projectId?: string) {
   } = useChartStore();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
+  const [headings, setHeadings] = useState<HeadingError>();
   const saving = useRef(false);
   const active = useRef(true);
   useEffect(() => {
@@ -78,6 +80,7 @@ export function useStartChart(projectId?: string) {
     saving.current = true;
     setPending(true);
     setFailure('');
+    setHeadings(undefined);
     const startingHash = location.hash;
     const isCurrent = () => active.current && location.hash === startingHash;
     try {
@@ -114,7 +117,10 @@ export function useStartChart(projectId?: string) {
       if (!refusal && !(cause instanceof ProjectError))
         console.error('Could not create the chart.', cause);
       const message = refusal ? cause.message : libraryFailureDetail(cause, storeLocation);
-      if (isCurrent()) setFailure(message);
+      if (isCurrent()) {
+        setFailure(message);
+        if (cause instanceof HeadingError) setHeadings(cause);
+      }
       return message;
     } finally {
       saving.current = false;
@@ -122,7 +128,17 @@ export function useStartChart(projectId?: string) {
     }
   }
 
-  return { unavailableReason, start, pending, failure, clearFailure: () => setFailure('') };
+  return {
+    unavailableReason,
+    start,
+    pending,
+    failure,
+    headings,
+    clearFailure: () => {
+      setFailure('');
+      setHeadings(undefined);
+    },
+  };
 }
 
 interface WaitingDraft {

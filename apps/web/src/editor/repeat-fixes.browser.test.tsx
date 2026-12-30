@@ -1,5 +1,7 @@
 /** Repeat recovery availability and cleanup on each refusal surface. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { tableProject } from '@openstudio/core/new-chart';
+import { importedFromResult } from '@openstudio/core/opendata/columnar';
 import { newProject } from '@openstudio/core/project';
 import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
@@ -264,4 +266,52 @@ test('a refused Data suggestion stays on the source until Sum opens the recovere
   await expect.element(undo).toHaveAccessibleDescription('Sum repeated categories');
   await undo.click();
   expect(await downloadProject(studio)).toEqual(original);
+});
+
+test('a saved numeric year table offers a line without adding a summary', async () => {
+  const project = tableProject(
+    importedFromResult({
+      columns: ['year', 'series', 'life'],
+      rows: [
+        [2019, 'Japan', 84],
+        [2020, 'Japan', 85],
+        [2019, 'Brazil', 75],
+        [2020, 'Brazil', 76],
+      ],
+    }),
+  );
+  const studio = await renderStudio({ hash: '#/visualize/chart-type', project });
+  const before = await downloadProject(studio);
+  await studio
+    .getByRole('grid', { name: 'Lines and areas', exact: true })
+    .getByRole('row', { name: 'Line', exact: true })
+    .click();
+  const alert = studio.getByRole('tabpanel').getByRole('alert');
+  await expect.element(alert).toBeVisible();
+  expect(
+    alert
+      .getByRole('button')
+      .elements()
+      .map((b) => b.textContent),
+  ).toEqual(['Read year as a date', 'Sum', 'Average', 'Show a table']);
+  await alert.getByRole('button', { name: 'Read year as a date' }).click();
+  const after = await downloadProject(studio);
+  expect(after.chartType).toBe('line');
+  expect(after.recipe).toEqual([]);
+  expect(
+    after.spec.data.map((row: { year: string; series: string; life: number }) => [
+      row.year,
+      row.series,
+      row.life,
+    ]),
+  ).toEqual([
+    ['2019', 'Japan', 84],
+    ['2020', 'Japan', 85],
+    ['2019', 'Brazil', 75],
+    ['2020', 'Brazil', 76],
+  ]);
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Read year as a date and choose Line');
+  await undo.click();
+  expect(await downloadProject(studio)).toEqual(before);
 });

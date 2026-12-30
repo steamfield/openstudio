@@ -1,11 +1,14 @@
 /** Stack, spacing and line style edits for Refine. */
-import type { ChartSpec, MarkDef } from '@opendata-ai/openchart-core';
+import type { ChartSpec, EncodingChannel, MarkDef } from '@opendata-ai/openchart-core';
 import { markOf } from '../chart-type';
 import { seriesField } from '../chart-types/shape';
 import { encodingRows } from '../composition';
+import { type StudioProject, updateSpec } from '../project';
+import type { RefineSettings } from '../project-format/types';
 import { requireRefineOperation } from '../refine/controls';
 import { itemNoun, valueAxisOf } from '../refine/orientation';
 import { axisConfigOf } from '../refine/readers';
+import { withSavedSetting } from '../refine/saved-settings';
 import { seriesNames } from '../series-style';
 import { chartOf } from '../spec-kind';
 import {
@@ -19,6 +22,7 @@ import {
 } from './define';
 import { chartEdit } from './refine-chart-edit';
 import { checkedEncoding } from './refine-chart-spec';
+import { exchangePositions, positionNotice } from './stack-units';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 function boundedNumber(input: unknown, field: string, min: number, max: number): number {
@@ -51,23 +55,109 @@ function seriesStyleInput(input: unknown) {
   };
 }
 
-function withStack(chart: ChartSpec, choice: 'stacked' | 'grouped' | 'percent'): ChartSpec {
-  if (!seriesField(chart))
+function withStack(project: StudioProject, choice: 'stacked' | 'grouped' | 'percent') {
+  let chart = chartOf(project.spec);
+  if (!chart || !seriesField(chart))
     throw new OperationRefusedError('Choose a Group by column in Chart type first.');
   const axis = valueAxisOf(chart);
   const channel = chart.encoding[axis];
   if (!channel) throw new OperationRefusedError('Choose a Group by column in Chart type first.');
   const stack = choice === 'grouped' ? null : choice === 'percent' ? 'normalize' : 'zero';
-  const next = { ...channel, stack };
-  const config = axisConfigOf(channel);
-  if (channel.axis !== false && channel.axis !== null) {
-    if (choice === 'percent') next.axis = { ...config, format: '.0%' };
-    else if (channel.stack === 'normalize' && config.format === '.0%') {
-      const { format: _, ...withoutPercent } = config;
-      next.axis = withoutPercent;
+  const next: EncodingChannel = { ...channel, stack };
+  const hidden = project.refineSettings?.[axis];
+  const visible = channel.axis !== false && channel.axis !== null;
+  const config = !visible && hidden?.field === channel.field ? hidden.axis : axisConfigOf(channel);
+  const previous = project.refineSettings?.format;
+  const percent = stack === 'normalize';
+  if (percent === (channel.stack === 'normalize'))
+    return updateSpec(project, checkedEncoding(chart, { ...chart.encoding, [axis]: next }));
+  const outgoing: NonNullable<RefineSettings['units']> = { field: channel.field };
+  const saved = project.refineSettings?.units;
+  let changed = { ...config };
+  if (percent) {
+    project = withSavedSetting(
+      project,
+      'format',
+      config.format ? { field: channel.field, value: config.format } : undefined,
+    );
+    // Normalized axes already use percentages. A forced format also multiplies raw tooltip values by 100.
+    const { labelPrefix, labelSuffix, format: _format, ...rest } = config;
+    changed = rest;
+    const units = outgoing;
+    if (labelPrefix !== undefined) units.labelPrefix = labelPrefix;
+    if (labelSuffix !== undefined) units.labelSuffix = labelSuffix;
+    if (channel.format !== undefined) units.channelFormat = channel.format;
+    delete next.format;
+    for (const key of ['labels', 'endpointLabels'] as const) {
+      const labels: ChartSpec[typeof key] = chart[key];
+      if (typeof labels !== 'object' || !labels) continue;
+      const { prefix, suffix, format, ...style } = labels;
+      if (prefix === undefined && suffix === undefined && format === undefined) continue;
+      units[key] = {
+        ...(prefix !== undefined && { prefix }),
+        ...(suffix !== undefined && { suffix }),
+        ...(format !== undefined && { format }),
+      };
+      chart = { ...chart, [key]: style };
     }
+  } else {
+    if (config.format === undefined || config.format === '.0%') {
+      const { format: _, ...rest } = config;
+      changed = previous?.field === channel.field ? { ...rest, format: previous.value } : rest;
+    }
+    const units = saved;
+    if (units?.field === channel.field) {
+      const { channelFormat, labels, endpointLabels, labelPrefix, labelSuffix } = units;
+      changed = {
+        ...(labelPrefix !== undefined && { labelPrefix }),
+        ...(labelSuffix !== undefined && { labelSuffix }),
+        ...changed,
+      };
+      if (
+        channelFormat !== undefined &&
+        channel.format === undefined &&
+        config.format === undefined
+      )
+        next.format = channelFormat;
+      if (labels)
+        chart = {
+          ...chart,
+          labels: { ...labels, ...(typeof chart.labels === 'object' ? chart.labels : {}) },
+        };
+      if (endpointLabels)
+        chart = {
+          ...chart,
+          endpointLabels: {
+            ...endpointLabels,
+            ...(typeof chart.endpointLabels === 'boolean'
+              ? { show: chart.endpointLabels }
+              : chart.endpointLabels),
+          },
+        };
+    }
+    project = withSavedSetting(project, 'format', undefined);
   }
-  return checkedEncoding(chart, { ...chart.encoding, [axis]: next });
+  chart = exchangePositions(
+    chart,
+    axis,
+    next,
+    changed,
+    saved?.field === channel.field ? saved : undefined,
+    outgoing,
+  );
+  project = withSavedSetting(
+    project,
+    'units',
+    Object.keys(outgoing).length > 1 ? outgoing : undefined,
+  );
+  if (Object.keys(changed).length || channel.axis !== undefined || hidden) {
+    if (visible) next.axis = changed;
+    else if (hidden)
+      project = withSavedSetting(project, axis, { field: channel.field, axis: changed });
+  }
+  const edited = updateSpec(project, checkedEncoding(chart, { ...chart.encoding, [axis]: next }));
+  const notice = positionNotice(outgoing, percent);
+  return notice ? { project: edited, notice } : edited;
 }
 
 /** Mark operations preserve authored settings outside their controls. @throws Through each operation's parse and run. */
@@ -139,7 +229,7 @@ export const refineMarkOperations = [
     },
     run: (project, { choice }) => {
       requireRefineOperation(project, 'mark.setStack');
-      return chartEdit(project, (chart) => withStack(chart, choice));
+      return withStack(project, choice);
     },
   }),
   defineOperation({

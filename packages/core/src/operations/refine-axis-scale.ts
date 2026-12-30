@@ -1,9 +1,11 @@
 /** Edits axis ranges, ticks, grids and affixes, or exchanges Cartesian channels. */
 import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
+import { markOf } from '../chart-type';
 import { swappedSort } from '../chart-types/bar-rotation';
 import { encodingRows } from '../composition';
 import { requireRefineOperation } from '../refine/controls';
 import { authoredDomainOf, axisConfigOf } from '../refine/readers';
+import { chartOf } from '../spec-kind';
 import { AXIS_NAMES, type Axis } from './axes';
 import {
   callInput,
@@ -15,7 +17,7 @@ import {
   readString,
 } from './define';
 import { axisEdit, axisInput, chartEdit } from './refine-chart-edit';
-import { checkedEncoding } from './refine-chart-spec';
+import { checkedEncoding, requireAmountAffixes } from './refine-chart-spec';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 function rangeInput(input: unknown) {
@@ -51,7 +53,12 @@ function withScaleType(channel: EncodingChannel, chart: ChartSpec, type: 'linear
   if (type === 'log') {
     const count = encodingRows(chart).filter((row) => {
       const value = row[channel.field];
-      return typeof value !== 'number' || !Number.isFinite(value) || value <= 0;
+      if (value == null || (typeof value === 'string' && !value.trim())) return false;
+      if (typeof value !== 'number' || !Number.isFinite(value))
+        throw new OperationRefusedError(
+          `Log scale needs finite numbers. Check the ${channel.field} column.`,
+        );
+      return value <= 0;
     }).length;
     if (count)
       throw new OperationRefusedError(
@@ -116,6 +123,7 @@ function withGrid(channel: EncodingChannel, axis: Axis, choice: 'auto' | 'on' | 
 
 function withAxisAffixes(channel: EncodingChannel, axis: Axis, prefix: string, suffix: string) {
   const config = { ...shownAxisConfig(channel, axis) };
+  requireAmountAffixes(channel, prefix, suffix);
   if (prefix) config.labelPrefix = prefix;
   else delete config.labelPrefix;
   if (suffix) config.labelSuffix = suffix;
@@ -215,7 +223,29 @@ export const refineAxisScaleOperations = [
     },
     run: (project, { axis, prefix, suffix }) => {
       requireRefineOperation(project, 'axis.setAffixes');
-      return axisEdit(project, axis, (channel) => withAxisAffixes(channel, axis, prefix, suffix));
+      const edited = axisEdit(project, axis, (channel) =>
+        withAxisAffixes(channel, axis, prefix, suffix),
+      );
+      const original = chartOf(project.spec);
+      if (axis !== 'y' || !original || !['line', 'area'].includes(markOf(original))) return edited;
+      const old = axisConfigOf(original.encoding.y);
+      return chartEdit(edited, (chart) => {
+        const ends =
+          typeof chart.endpointLabels === 'boolean'
+            ? { show: chart.endpointLabels }
+            : { ...chart.endpointLabels };
+        if (ends.valueField && ends.valueField !== chart.encoding.y?.field) return chart;
+        // A distinct endpoint unit belongs to the author, even when the axis changes.
+        if (!ends.prefix || ends.prefix === old.labelPrefix) {
+          if (prefix) ends.prefix = prefix;
+          else delete ends.prefix;
+        }
+        if (!ends.suffix || ends.suffix === old.labelSuffix) {
+          if (suffix) ends.suffix = suffix;
+          else delete ends.suffix;
+        }
+        return { ...chart, endpointLabels: Object.keys(ends).length ? ends : undefined };
+      });
     },
   }),
   defineOperation({

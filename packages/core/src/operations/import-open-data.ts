@@ -2,6 +2,7 @@
 import { isSafeLink, type TableSpec } from '@opendata-ai/openchart-core';
 import type { ImportedData } from '../document';
 import { tableProject } from '../new-chart';
+import { numericSeriesYear } from '../opendata/import-line';
 import { isPendingData } from '../pending-data';
 import { type ReplacedSource, replacedSource, type StudioProject } from '../project';
 import { checkDataOrigin } from '../project-format/data-origin';
@@ -56,11 +57,14 @@ export function defineImportOpenData(readReplacement: (input: unknown) => Replac
     parse,
     label: () => 'Use OpenData data',
     run: (project, { imported, mapping, origin, credit, ...choices }) => {
-      const replacement = replacedData(project, imported, mapping, choices);
+      // Replacements already re-read each mapped field in the chart's saved format.
+      const incoming = isPendingData(project) ? readYears(imported) : imported;
+      const replacement = replacedData(project, incoming, mapping, choices);
       const next = replacement.project;
       const accepted = {
         ...next,
-        dataOrigin: origin,
+        dataOrigin:
+          credit.href === origin.url ? origin : { ...origin, originalCredit: credit.text },
         spec: { ...next.spec, chrome: { ...next.spec.chrome, source: credit } },
       };
       return replacement.notice === undefined
@@ -68,6 +72,23 @@ export function defineImportOpenData(readReplacement: (input: unknown) => Replac
         : { project: accepted, notice: replacement.notice };
     },
   });
+}
+
+function readYears(imported: ImportedData): ImportedData {
+  const columns = Object.entries(imported.fields).map(([field, type]) => ({ field, type }));
+  const year = numericSeriesYear(columns, imported.rows);
+  if (!year) return imported;
+  return {
+    ...imported,
+    fields: { ...imported.fields, [year]: 'date' },
+    columns: {
+      ...imported.columns,
+      [year]: { ...imported.columns?.[year], format: { type: 'date', date: 'YYYY' } },
+    },
+    rows: imported.rows.map((row) =>
+      row[year] == null ? row : { ...row, [year]: String(row[year]) },
+    ),
+  };
 }
 
 /**

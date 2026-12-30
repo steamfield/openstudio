@@ -160,3 +160,21 @@ test('a token revoked elsewhere shows the server refusal and refreshes the stale
     .not.toBeInTheDocument();
   expect(await (await server.request('/me/tokens')).json()).toEqual([]);
 });
+
+test('correcting a refused token name clears the error and Enter creates the token', async () => {
+  await accountsServer();
+  const { studio, dialog } = await openTokens();
+  const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
+  await name.fill('   ');
+  await studio.userEvent.keyboard('{Enter}');
+  const error = dialog.getByRole('alert');
+  await expect
+    .element(error)
+    .toHaveTextContent('Name the token with 1 to 60 characters, such as "Claude on my laptop".');
+  await name.fill('Studio');
+  await expect.element(error).not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .element(dialog.getByRole('textbox', { name: 'Token', exact: true }))
+    .toHaveValue(expect.stringMatching(/^os_[A-Za-z0-9_-]{43}$/));
+});

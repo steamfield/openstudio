@@ -46,7 +46,7 @@ function inspector(studio: Studio) {
   return studio.getByRole('tabpanel');
 }
 
-/** The region the map draws under `name`, as OpenChart labels it ("Riverside: 4.10"). */
+/** The region the map draws under `name`, as OpenChart labels it ("Riverside: 4.1"). */
 function region(studio: Studio, name: string) {
   return preview(studio).getByRole('listitem', { name, exact: true });
 }
@@ -109,7 +109,7 @@ test('Use these boundaries makes the table a map in one undo step, each region i
     fills.get(name),
   );
   expect(new Set(matched).size).toBe(4);
-  await expect.element(region(studio, 'Riverside: 4.10')).toBeVisible();
+  await expect.element(region(studio, 'Riverside: 4.1')).toBeVisible();
 
   await undoButton(studio).click();
   await expect.element(undoButton(studio)).toBeDisabled();
@@ -163,7 +163,7 @@ test('Geography names the uploaded file, and Region names matches the rows again
   await expect
     .element(refine.getByText('Your file. Its boundaries are saved in the chart.', { exact: true }))
     .toBeVisible();
-  await expect.element(region(studio, 'Riverside: 4.10')).toBeVisible();
+  await expect.element(region(studio, 'Riverside: 4.1')).toBeVisible();
 
   await refine.getByRole('button', { name: /Region names$/ }).click();
   const options = studio.getByRole('listbox').getByRole('option');
@@ -173,7 +173,7 @@ test('Geography names the uploaded file, and Region names matches the rows again
   await expect.element(region(studio, 'Riverside: no data')).toBeVisible();
 
   await undoButton(studio).click();
-  await expect.element(region(studio, 'Riverside: 4.10')).toBeVisible();
+  await expect.element(region(studio, 'Riverside: 4.1')).toBeVisible();
 });
 
 test('Match fixes a place by hand on uploaded shapes, and a new file keeps the hand matches it still has', async () => {
@@ -187,7 +187,7 @@ test('Match fixes a place by hand on uploaded shapes, and a new file keeps the h
     .getByRole('option', { name: /^Harbor/ })
     .click();
   await expectUndo(studio, 'Match “Harbour” to Harbor');
-  await expect.element(region(studio, 'Harbor: 2.50')).toBeVisible();
+  await expect.element(region(studio, 'Harbor: 2.5')).toBeVisible();
 
   await uploadFromChange(studio);
   await useFile(studio, wardsWithout('wards-2024.geojson', ['Harbor']), 'name');
@@ -198,15 +198,15 @@ test('Match fixes a place by hand on uploaded shapes, and a new file keeps the h
     .element(studio.getByRole('status').filter({ hasText: 'unmatched again' }))
     .toHaveTextContent(dropped);
   await expect.element(refine.getByText('wards-2024', { exact: true })).toBeVisible();
-  await expect.element(region(studio, 'Harbor: 2.50')).not.toBeInTheDocument();
-  await expect.element(region(studio, 'Riverside: 4.10')).toBeVisible();
+  await expect.element(region(studio, 'Harbor: 2.5')).not.toBeInTheDocument();
+  await expect.element(region(studio, 'Riverside: 4.1')).toBeVisible();
 });
 
 test('a bundled set chosen from Change replaces the upload as one undo step, and Undo brings the upload back', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await wardsMap(studio, STATE_WARD_TABLE);
   const refine = inspector(studio);
-  await expect.element(region(studio, 'Riverside: 4.10')).toBeVisible();
+  await expect.element(region(studio, 'Riverside: 4.1')).toBeVisible();
   await refine.getByRole('button', { name: 'Change', exact: true }).click();
   const picker = studio.getByRole('dialog', { name: PICKER_NAME, exact: true });
   const inChart = picker.getByRole('region', { name: 'In this chart', exact: true });
@@ -223,5 +223,5 @@ test('a bundled set chosen from Change replaces the upload as one undo step, and
 
   await undoButton(studio).click();
   await expect.element(refine.getByText('wards', { exact: true })).toBeVisible();
-  await expect.element(region(studio, 'Riverside: 4.10')).toBeVisible();
+  await expect.element(region(studio, 'Riverside: 4.1')).toBeVisible();
 });

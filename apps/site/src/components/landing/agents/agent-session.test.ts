@@ -122,13 +122,13 @@ describe('the agents session', () => {
     expect(session.turns).toEqual(playListed());
   });
 
-  it('imports the stored OpenData rows as they are', () => {
+  it('imports the stored OpenData rows with their years read as dates', () => {
     const imported = session.turns[0]?.end.project.source.map(({ year, source, share }) => ({
       year,
       source,
       share,
     }));
-    expect(imported).toEqual(worldEnergyShare);
+    expect(imported).toEqual(worldEnergyShare.map((row) => ({ ...row, year: String(row.year) })));
   });
 
   it('gives the assistant only operations it may call, and leaves the import and the pick to the reader', () => {

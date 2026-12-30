@@ -86,7 +86,7 @@ Other MCP clients connect to the same URL with the HTTP transport. Clients built
 | `list_charts` | Lists up to 200 charts, optionally filtered by title, chart ID or project, names the project each filed chart is in, and marks the default visible target. |
 | `read_chart` | Chart ID, revision, editor link, theme, columns, settings, prepared rows, recipe, publication details and what a person set since an agent last saved. Values in identity and hidden columns are withheld; their names and types are not. |
 | `create_chart` | Makes a chart from `csv`, `rows`, an OpenData `columnar` result or an [OpenChart](https://openchart.steamfield.io) `spec`. `value` picks the number column it plots, `assignment` [plots several](#finish-a-new-chart-in-one-call), and `operations` sets its text and style [before it is saved](#finish-a-new-chart-in-one-call). Pass `id` to name it and `open: false` to leave the visible tab where it is. A map type also takes `geography`. `project` files it in an existing project by name. |
-| `duplicate_chart` | Copies the chart `id` at a specific revision. Pass `newId` to name the copy and `operations` to change it. Returns links to both charts. `project` files the copy by name. Otherwise the copy stays in the source's active project. Copies of examples and archived charts start unfiled. |
+| `duplicate_chart` | Copies the chart `id` at a specific revision. Pass `newId` to name the copy and `operations` to change it. Returns links to both charts. `project` files the copy by name. Otherwise the copy stays in the source's active project. Copies of examples and charts in archived projects start unfiled. The receipt names the archived project. |
 | `change_chart` | Applies a list of operation calls as one all-or-nothing change. A change to a [part a person set](#keep-what-a-person-set) is refused unless `accept` names it. |
 | `replace_data` | Previews or [replaces source data](#replace-source-data). A risky replacement requires confirmation against the chart ID and revision. |
 | `list_operations` | The operations `create_chart`, `change_chart`, `duplicate_chart` and `check_chart` accept. With no arguments it is a short index of names by area. `names` or `area` returns full descriptions and input schemas. |
@@ -104,8 +104,8 @@ Agents change charts with the same operations as the in-app assistant, and `chan
 ### What a new chart starts with
 
 Give `create_chart` one source. For `csv`, `rows` or `columnar`, Studio suggests
-a type unless you name one from `list_chart_types`. If no type fits, the data stays
-in a table.
+a type unless you name one from `list_chart_types`. If Studio cannot build its first suggestion, the data stays
+in a table. The receipt names grouped types when both can draw the data.
 
 For `spec`, pass a single [OpenChart](https://openchart.steamfield.io) object with its rows inline. Studio keeps
 the drawing unless you supply `type`, which it applies after import. A chart
@@ -374,7 +374,7 @@ An unpinned check reads the latest saved draft. A revision by itself could match
 
 Before switching type, preview `chartType.choose` through `check_chart` or `render_chart` with the chart ID, revision and proposed operations. Both previews name any notes, highlights or sorting the change would remove. Switching between Bar and Column keeps compatible edits on the same fields. If the result is right, send the same operations and revision to `change_chart`.
 
-If `read_chart` says “Showing previous data”, the editor is displaying an older picture for reference. The saved revision is current, but its recipe cannot prepare the new rows. Calculations, step details, checks and pictures are unavailable until the recipe runs. A saved edit still returns its revision. You can preview a repair with `check_chart` and `operations`, or send the replacement data again. For example, if the filter needs Region and the new heading is Area, pass `"mapping":{"Region":"Area"}` to `replace_data`. Check the new revision before reporting figures.
+If `read_chart` says “Showing previous data”, the editor is displaying an older picture for reference. The saved revision is current, but its recipe cannot prepare the new rows. The response identifies the first broken recipe step, for example `Broken step: {"id":"west","kind":"filter"}`. It omits rows, values and filter conditions. If the filter is no longer needed, send `{"name":"recipe.removeStep","input":{"id":"west"}}` in `change_chart` with the chart ID and revision from that read. Calculations, sequence step details, checks and pictures are unavailable until the recipe runs. A saved edit still returns its revision. You can preview a repair with `check_chart` and `operations`, or send the replacement data again. For example, if the filter needs Region and the new heading is Area, pass `"mapping":{"Region":"Area"}` to `replace_data`. Check the new revision before reporting figures.
 
 To move an existing Zoom to 7.5 seconds and keep the next start fixed, substitute the chart ID and revision you read and send this to `check_chart`.
 

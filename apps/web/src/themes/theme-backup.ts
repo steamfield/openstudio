@@ -26,6 +26,7 @@ export interface ThemeBackupEntry {
 }
 export interface ThemeBackupFailure {
   name: string;
+  missingFonts?: string[];
   reason: string;
 }
 
@@ -56,7 +57,26 @@ export async function themeBackupEntries(store: ThemeStore): Promise<{
       continue;
     }
     try {
-      const file = await exportThemeFile(store, parseTheme(JSON.parse(body)));
+      const theme = parseTheme(JSON.parse(body));
+      let file: ThemeBackupEntry;
+      try {
+        file = await exportThemeFile(store, theme);
+      } catch (cause) {
+        if (!(cause instanceof ThemeAssetMissingError)) throw cause;
+        const missing = new Set(cause.assetIds);
+        const fonts = theme.fonts.filter((font) => !missing.has(font.assetId));
+        const missingFonts = [
+          ...new Set(
+            theme.fonts.filter((font) => missing.has(font.assetId)).map((font) => font.family),
+          ),
+        ];
+        file = await exportThemeFile(store, { ...theme, fonts });
+        failed.push({
+          name: meta.name,
+          missingFonts,
+          reason: `“${meta.name}” was backed up without ${missingFonts.join(', ')}. ${cause.assetIds.length === 1 ? 'The font file is missing.' : 'The font files are missing.'}`,
+        });
+      }
       entries.push({ ...file, name: `themes/${file.name}` });
     } catch (cause) {
       failed.push({

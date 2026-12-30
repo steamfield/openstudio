@@ -42,6 +42,16 @@ export function checkedEncoding(chart: ChartSpec, encoding: Encoding): ChartSpec
   return { ...chart, encoding } as ChartSpec;
 }
 
+/** @throws OperationRefusedError When amount units would be applied to shares. */
+export function requireAmountAffixes(
+  channel: EncodingChannel | undefined,
+  prefix?: string,
+  suffix?: string,
+) {
+  if (channel?.stack === 'normalize' && (prefix || suffix))
+    throw new OperationRefusedError('Switch out of Percent to add a prefix or suffix.');
+}
+
 /** Sets the title while preserving the other axis settings. @throws Never. */
 export function withAxisTitle(channel: EncodingChannel, title: string): EncodingChannel {
   return { ...channel, axis: { ...axisConfigOf(channel), title } };
@@ -49,7 +59,7 @@ export function withAxisTitle(channel: EncodingChannel, title: string): Encoding
 
 /** Shows the default axis or hides it. @throws Never. */
 export function withAxisShown(channel: EncodingChannel, shown: boolean): EncodingChannel {
-  return { ...channel, axis: shown ? {} : false };
+  return { ...channel, axis: shown ? axisConfigOf(channel) : false };
 }
 
 /** Sets the value and axis formats together, or leaves both automatic. @throws Never. */
@@ -93,7 +103,7 @@ export function withDataLabels(
   choice: 'auto' | 'none' | 'all' | 'endpoints',
 ): ChartSpec {
   const existing = typeof chart.labels === 'object' ? chart.labels : undefined;
-  return { ...chart, labels: choice === 'none' ? false : { ...existing, density: choice } };
+  return { ...chart, labels: { ...existing, density: choice } };
 }
 
 /** Sets or clears the categorical color or panel field. @throws Never. */

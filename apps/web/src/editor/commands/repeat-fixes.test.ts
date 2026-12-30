@@ -49,7 +49,13 @@ it.each([
       ],
     });
     expect(commands.applyAll(fix.calls, fix.undoLabel)).toBe(true);
-    expect(state.history.past).toEqual([{ project: original, label: undoLabel }]);
+    expect(state.history.past).toEqual([
+      {
+        project: original,
+        label: undoLabel,
+        notice: 'Removes line styles for Amazon, Apple and Alphabet. Removes end labels.',
+      },
+    ]);
     expect(state.history.present.chartType).toBe('bar');
     expect(readAssignment(state.history.present.spec)).toEqual({
       labels: ['year'],
@@ -148,6 +154,11 @@ it('Undo of a switch restores every dropped note', () => {
   const switched = chartOf(state.history.present.spec);
   if (!switched) throw new Error('Expected pie');
   expect(switched.annotations ?? []).toEqual([]);
+  const notice = 'Removes the note “First” and 1 more.';
+  expect(state.notice?.message).toBe(notice);
   commands.undo();
   expect(state.history.present).toEqual(original);
+  expect(state.notice).toBeNull();
+  commands.redo();
+  expect(state.notice?.message).toBe(notice);
 });

@@ -36,7 +36,23 @@
           "revenue": 638,
           "company": "Amazon"
         }
+      ],
+      "/recipe": [
+        {
+          "id": "id-1",
+          "owner": "data",
+          "kind": "filter",
+          "match": "all",
+          "conditions": [
+            {
+              "column": "company",
+              "op": "equals",
+              "value": "Amazon"
+            }
+          ]
+        }
       ]
-    }
+    },
+    "alsoChanges": ["/spec/data"]
   }
 }

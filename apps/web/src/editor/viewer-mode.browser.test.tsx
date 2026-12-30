@@ -7,7 +7,13 @@ import { parseAppRoute } from '../app/routes';
 import { LIBRARY_CHANNEL } from '../charts/library-events';
 import { openStore } from '../store/open-store';
 import { holdChartLock, storedTitle } from '../test/chart-lock';
-import { documentTrigger, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
+import {
+  captureProjectDownload,
+  documentTrigger,
+  renameDocument,
+  SAMPLE_TITLE,
+} from '../test/document-menu';
+import { failChartWrites, restoreChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { AUTOSAVE_DELAY_MS } from './autosave';
 
@@ -47,6 +53,7 @@ test('a chart locked by another tab opens read-only with Take over primary and i
     .toBeVisible();
 
   await expect.element(studio.getByText(READ_ONLY_NOTICE, { exact: true })).toBeVisible();
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
   const takeOver = studio.getByRole('button', { name: 'Take over', exact: true });
   await expect.element(takeOver).toBeVisible();
   await expect
@@ -57,6 +64,14 @@ test('a chart locked by another tab opens read-only with Take over primary and i
     .getByRole('complementary', { name: 'Inspector', includeHidden: true })
     .findElement();
   expect(inspector.closest('[inert]')).not.toBeNull();
+  const proceed = await studio
+    .getByRole('button', { name: 'Proceed', includeHidden: true })
+    .findElement();
+  expect(getComputedStyle(proceed).backgroundColor).not.toBe(primaryFill);
+  const undo = await studio
+    .getByRole('button', { name: 'Undo', exact: true, includeHidden: true })
+    .findElement();
+  expect(getComputedStyle(proceed).color).toBe(getComputedStyle(undo).color);
 
   const replay = await studio
     .getByRole('button', { name: 'Replay', exact: true, includeHidden: true })
@@ -164,7 +179,7 @@ test('losing the chart lock with an edit pending reports it unsaved and never wr
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
   await holdChartLock(route.id, true);
   await expect.element(studio.getByText(READ_ONLY_NOTICE, { exact: true })).toBeVisible();
-  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
   await expect.element(status).toMatchTextContent(/^Not saved$/);
   await expect
     .element(studio.getByRole('region', { name: 'Notification', exact: true }))
@@ -231,4 +246,54 @@ test('releasing the other tab lock promotes the viewer and reloads saved changes
     .toBeVisible();
   const inspector = await studio.getByRole('complementary', { name: 'Inspector' }).findElement();
   expect(inspector.closest('[inert]')).toBeNull();
+});
+
+async function unsavedViewer() {
+  const studio = await renderStudio();
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart') throw new Error('Expected the seeded chart to be open.');
+  failChartWrites();
+  await renameDocument(studio, 'Unsaved after lock loss');
+  await expect
+    .element(studio.getByRole('banner').getByRole('status'))
+    .toMatchTextContent(/^Not saved$/);
+  await holdChartLock(route.id, true);
+  await expect.element(studio.getByText(DROPPED_EDIT)).toBeVisible();
+  restoreChartWrites();
+  await saveTitleInStore(route.id, 'Saved elsewhere');
+  const take = studio.getByRole('button', { name: 'Take over', exact: true });
+  return { studio, take, route };
+}
+
+test('Take over protects the only copy until download and reloads the newer saved chart', async () => {
+  const { studio, take, route } = await unsavedViewer();
+  await take.click();
+  const dialog = studio.getByRole('dialog');
+  await expect
+    .element(dialog)
+    .toHaveTextContent(
+      'Take over this chart?Taking over replaces this tab’s unsaved edits with the latest saved chart. Download the project first to keep a copy.CancelDownload projectDiscard edits and take over',
+    );
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect.element(documentTrigger(studio)).toMatchTextContent('Unsaved after lock loss');
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+  await take.click();
+  const files = captureProjectDownload();
+  await dialog.getByRole('button', { name: 'Download project' }).click();
+  await expect.poll(() => files.length).toBe(1);
+  expect(JSON.parse(await files[0].text).spec.chrome.title).toBe('Unsaved after lock loss');
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  await take.click();
+  await expect.element(documentTrigger(studio)).toHaveTextContent('Saved elsewhere');
+  expect(await storedTitle(route.id)).toBe('Saved elsewhere');
+});
+
+test('discarding the unsaved copy takes over without changing the saved chart', async () => {
+  const { studio, take, route } = await unsavedViewer();
+  await take.click();
+  await studio.getByRole('button', { name: 'Discard edits and take over' }).click();
+  await expect.element(documentTrigger(studio)).toHaveTextContent('Saved elsewhere');
+  await expect.element(take).not.toBeInTheDocument();
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  expect(await storedTitle(route.id)).toBe('Saved elsewhere');
 });

@@ -7,6 +7,7 @@ import type {
   SpecPatch,
 } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
+import { addDivider, settleTranscript } from '@openstudio/core/assistant/transcript';
 import type { DrawnTicks } from '@openstudio/core/axis-ticks';
 import type { ChartRef } from '@openstudio/core/chart-ref';
 import type { RepeatedObservationsError } from '@openstudio/core/composition';
@@ -27,6 +28,7 @@ import type { OperationName } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { DEFAULT_CHART_WIDTH } from '@openstudio/core/render-report/sizes';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartColumns } from '@openstudio/core/shipped-data';
 import type { SocialLayout } from '@openstudio/core/social-layout';
 import { tableOf } from '@openstudio/core/spec-kind';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
@@ -34,12 +36,12 @@ import type { ChartPerson } from '@openstudio/library/chart-person';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
-
 import type { AgentChange } from '../../charts/library-events';
 import { outsideEditLabel } from '../../charts/store-words';
 import type { FindDataRequest } from '../../opendata/request';
 import { optionalChartRef } from '../../shared/optional-chart-ref';
 import { canvasReducers } from './canvasReducers';
+import { importDivider } from './import-divider';
 import { overlayReducers } from './overlayReducers';
 import { perChartReset } from './per-chart';
 import { markAfterEdit, type SelectedMark } from './selected-mark';
@@ -64,7 +66,7 @@ export type DataView = 'source' | 'prepared';
 export type SaveStatus = 'idle' | 'pending' | 'saved' | 'failed' | 'conflict';
 
 /** The kind of failure reported by a chart write. */
-export type SaveFailureKind = 'full' | 'failed';
+export type SaveFailureKind = 'full' | 'failed' | 'retryable';
 
 /** Whether this tab owns the chart's edit lock or views it read-only. */
 export type ChartAccess = 'owner' | 'viewer';
@@ -73,16 +75,15 @@ export type ChartAccess = 'owner' | 'viewer';
 export type EditorDialog = 'import' | 'json' | 'fix';
 
 /**
- * What raised a notice: opening the draft slot, a failed save, an export, or
- * any other command. The notice row offers "Download project" only for `save`.
+ * Edit notices follow history. The notice row offers "Download project" only for `save`.
  */
-export type NoticeSource = 'draft' | 'save' | 'export' | 'command' | 'conflict';
+export type NoticeSource = 'draft' | 'save' | 'edit' | 'export' | 'command' | 'conflict';
 
 /** `info` for progress and recoveries, `warning` for a refusal the author can fix, `danger` for a failure. */
 export type EditorNoticeTone = 'info' | 'warning' | 'danger';
 
 /** A recovery the notice row offers as a button. */
-export type EditorNoticeAction = 'downloadProject' | 'openJson';
+export type EditorNoticeAction = 'downloadProject' | 'openJson' | 'goToData';
 
 /** A message in the notice row under the top bar. */
 export interface EditorNotice {
@@ -95,7 +96,7 @@ export interface EditorNotice {
   /** Further validation messages, behind Details. */
   details?: readonly string[];
   /** Set on a refused operation, the kind of notice a later good edit may clear. */
-  refusal?: true;
+  refusal?: true | { column: string };
   /** Recoveries offered as buttons, in order. */
   actions?: readonly EditorNoticeAction[];
   /** What raised it, which decides the actions the row offers. */
@@ -169,7 +170,7 @@ export interface EditorState {
   unavailableReason: string | null;
   /** The Visualize tab the step link reopens. */
   visualizeTab: VisualizeTab;
-  /** The step the last `routeChanged` named, so a refusal clears on a step change and not a tab change. */
+  /** The step the last `routeChanged` named. */
   routeStep: EditorRoute['name'] | null;
 
   /** The question the chart type suggestions answer. */
@@ -204,6 +205,8 @@ export interface EditorState {
    * cleared by any other selection, and kept through an edit only while it names one mark.
    */
   selectedMark: SelectedMark | null;
+  /** Unsubmitted notes by category field, category and measure, for this chart only. */
+  markDrafts: ReadonlyMap<string, string>;
   /** Whether the visible assistant setup owns the primary action. */
   assistantSetupVisible: boolean;
   /** The assistant change whose inspector section is revealed; each press has a fresh key. */
@@ -290,6 +293,7 @@ export function initialEditorState(width: number = DEFAULT_CHART_WIDTH): EditorS
     selectedPart: null,
     requestTarget: null,
     selectedMark: null,
+    markDrafts: new Map(),
     assistantSetupVisible: false,
     markedChange: null,
     changeReveal: null,
@@ -334,7 +338,13 @@ export type EditorAction =
   | { type: 'findDataRequested'; request: FindDataRequest }
   | { type: 'findDataCleared' }
   | { type: 'assistantRequested'; reviewSizes?: boolean; text: string; checks: string[] }
-  | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
+  | {
+      type: 'operationApplied';
+      project: StudioProject;
+      label: string;
+      group?: string;
+      notice?: string;
+    }
   | { type: 'editGroupClosed'; group?: string }
   | { type: 'editGroupReopened'; group: string }
   | { type: 'undone' }
@@ -360,6 +370,7 @@ export type EditorAction =
   | { type: 'mapReviewRequested'; group: 'Several rows' | 'Not matched' | 'Matches two regions' }
   | { type: 'focusRequestHandled'; key: string }
   | { type: 'partDeselected'; part: ChartRef }
+  | { type: 'markDraftChanged'; key: string; text: string }
   | { type: 'markSelected'; mark: SelectedMark | null }
   | { type: 'placementReported'; ids: string[] }
   | { type: 'ticksReported'; ticks: DrawnTicks }
@@ -391,7 +402,7 @@ export type EditorAction =
       tone: EditorNoticeTone;
       body?: string;
       details?: readonly string[];
-      refusal?: true;
+      refusal?: EditorNotice['refusal'];
       actions?: readonly EditorNoticeAction[];
       repeats?: EditorNotice['repeats'];
       socialLoss?: EditorNotice['socialLoss'];
@@ -422,14 +433,21 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
   // A viewer's tab never saves, so an edit there would only be lost. runOperation refuses it
   // first with a reason; this backstop also covers undo, redo and any path that skips it.
   if (history === state.history || state.access === 'viewer') return state;
+  const message = history.past.at(-1)?.notice;
+  const refusal = state.notice?.refusal;
+  const resolved =
+    refusal === true || (refusal && !chartColumns(history.present.spec).includes(refusal.column));
+  const notice = resolved || state.notice?.source === 'edit' ? null : state.notice;
   // The edit actions carry no time and their dispatchers live outside this module, so the
   // first unsaved edit is stamped here. Later edits keep the earlier time.
   return {
     ...state,
     history,
+    // Data has no live renderer to replace the previous chart's checks.
+    diagnostics: history.present.spec === state.history.present.spec ? state.diagnostics : [],
     autosaveArmed: true,
     unsavedSince: state.unsavedSince ?? Date.now(),
-    notice: state.notice?.refusal ? null : state.notice,
+    notice: message && !notice ? { source: 'edit', tone: 'info', message } : notice,
     requestTarget: targetAfterEdit(state.requestTarget, history.present.spec),
     selectedMark: markAfterEdit(state.selectedMark, history.present.spec),
   };
@@ -493,7 +511,12 @@ const documentReducers = {
               // Equal outside projects must still become the saved snapshot autosave tracks.
               present: project,
             },
-      notice: state.notice?.refusal || state.notice?.source === 'conflict' ? null : state.notice,
+      notice:
+        state.notice?.refusal ||
+        state.notice?.source === 'edit' ||
+        state.notice?.source === 'conflict'
+          ? null
+          : state.notice,
       patch: null,
       assistantRequest: null,
       markedChange: null,
@@ -530,8 +553,8 @@ const documentReducers = {
       unsavedSince: state.unsavedSince ?? Date.now(),
     };
   },
-  operationApplied: (state, { project, label, group }) =>
-    applyHistory(state, recordOperation(state.history, project, label, group)),
+  operationApplied: (state, { project, label, group, notice }) =>
+    applyHistory(state, recordOperation(state.history, project, label, group, notice)),
   editGroupClosed: (state, { group }) => {
     const history = closeGroup(state.history, group);
     return history === state.history ? state : { ...state, history };
@@ -555,7 +578,19 @@ const documentReducers = {
             message: 'The remaining request was set aside because its data is no longer current.',
           }
         : null),
-    assistant: null,
+    assistant: state.assistant?.transcript.entries.length
+      ? {
+          sendRows: false,
+          transcript: addDivider(
+            settleTranscript(state.assistant.transcript),
+            crypto.randomUUID(),
+            importDivider(
+              state.history.past.at(-1)?.project ?? state.history.present,
+              state.history.present,
+            ),
+          ),
+        }
+      : null,
     findDataRequest: null,
   }),
 } satisfies Partial<ActionReducers>;
@@ -575,6 +610,12 @@ function withChangedColumn(
 
 /** Which part of the chart the inspector is set to. Not an edit, so it never arms autosave. */
 const inspectorReducers = {
+  markDraftChanged: (state, { key, text }) => {
+    const markDrafts = new Map(state.markDrafts);
+    if (text) markDrafts.set(key, text);
+    else markDrafts.delete(key);
+    return { ...state, markDrafts };
+  },
   findDataRequested: (state, { request }) => ({ ...state, findDataRequest: request }),
   findDataCleared: (state) => ({ ...state, findDataRequest: null }),
   assistantRequested: (state, { text, checks, reviewSizes }) => ({
@@ -664,9 +705,7 @@ const reducers: ActionReducers = {
   },
   routeChanged: (state, action) => {
     const { route } = action;
-    const routed = { ...canvasReducers.routeChanged(state, action), routeStep: route.name };
-    const stepChanged = state.routeStep !== null && state.routeStep !== route.name;
-    const next = stepChanged && routed.notice?.refusal ? { ...routed, notice: null } : routed;
+    const next = { ...canvasReducers.routeChanged(state, action), routeStep: route.name };
     const stays = route.name === 'visualize' && route.tab === state.changeReveal?.tab;
     const revealed = state.changeReveal === null || stays ? next : { ...next, changeReveal: null };
     // Outside Visualize the chart only reads, so a clicked mark has no actions left to offer.

@@ -232,15 +232,21 @@ it('reports damaged browser themes while copying readable themes and settling th
   expect(themeCopySettled(server.folder)).toBe(true);
 });
 
-it('reports a partial copy failure and still settles the host', async () => {
+it('reports a partial copy failure and retries only Ledger before settling the host', async () => {
   const server = await accountsServer();
+  let full = true;
   network.use(
-    refuseRequests('PUT', (path) => path.endsWith('/themes/ledger'), {
-      status: 507,
-      code: 'insufficient_storage',
-      message: 'The server disk is full.',
-      requestId: 'copy-refused',
-    }),
+    refuseRequests(
+      'PUT',
+      (path) => path.endsWith('/themes/ledger'),
+      {
+        status: 507,
+        code: 'insufficient_storage',
+        message: 'The server disk is full.',
+        requestId: 'copy-refused',
+      },
+      () => full,
+    ),
   );
   const studio = await renderStudio({
     hash: '#/themes/clarity',
@@ -248,12 +254,24 @@ it('reports a partial copy failure and still settles the host', async () => {
   });
   await studio.getByRole('button', { name: 'Copy themes', exact: true }).click();
   await expect
-    .element(studio.getByRole('region', { name: 'Browser theme copy' }))
-    .toHaveTextContent(`Copied 1 theme to ${server.folder}.The server disk is full.`);
+    .element(studio.getByText('Ledger. The server disk is full.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByText(`Copied 1 theme to ${server.folder}.`, { exact: true }))
+    .toBeVisible();
   expect(await commands.accountsThemes(server.key)).toEqual({
     themes: [record(herald)],
     defaultId: null,
   });
+  expect(themeCopySettled(server.folder)).toBe(false);
+  full = false;
+  await studio.getByRole('button', { name: 'Retry 1 theme', exact: true }).click();
+  await expect
+    .poll(() => commands.accountsThemes(server.key))
+    .toEqual({ themes: [record(herald), record(ledger)], defaultId: null });
+  await expect
+    .element(studio.getByRole('region', { name: 'Browser theme copy' }))
+    .toHaveTextContent(`Copied 1 theme to ${server.folder}.`);
   expect(themeCopySettled(server.folder)).toBe(true);
   await remount();
 });
@@ -303,7 +321,7 @@ it('keeps the browser offer after copying is refused by the signed-out server', 
   await expect
     .element(studio.getByRole('region', { name: 'Browser theme copy', exact: true }))
     .toHaveTextContent(
-      `Copied 0 themes to ${server.folder}.Signed out. Sign in again to save.Signed out. Sign in again to save.`,
+      `Copied 0 themes to ${server.folder}.Herald. Signed out. Sign in again to save.Ledger. Signed out. Sign in again to save.`,
     );
   expect(themeCopySettled(server.folder)).toBe(false);
   await server.signIn(server.accounts.admin.email);

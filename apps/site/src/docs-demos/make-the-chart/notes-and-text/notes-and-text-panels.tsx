@@ -67,7 +67,7 @@ export function NotesPanel({
           {ui.tool === 'range'
             ? 'Drag across the years on the chart to place the range. Esc turns Range off.'
             : ui.tool === 'refline'
-              ? 'Click the chart where the line goes. Esc turns Line off.'
+              ? 'Click the chart where the vertical line goes. Esc turns Line off.'
               : ui.tool === 'text'
                 ? 'Click the chart where the note goes. Esc turns Text off.'
                 : 'Double-click the chart where the note goes.'}

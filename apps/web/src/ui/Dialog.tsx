@@ -16,6 +16,8 @@ export interface DialogProps {
   /** The heading and the dialog's accessible name, such as "Start with your data". */
   title: string;
   wide?: boolean;
+  /** Anchor growing content to the top so controls stay under the pointer. */
+  alignTop?: boolean;
   /** Whether the dialog is open. Controlled, so any code can open it. */
   isOpen: boolean;
   /** Called with false when the author dismisses it. */
@@ -27,8 +29,7 @@ export interface DialogProps {
 }
 
 /** A flat translucent ink over the page, with no blur. */
-const BACKDROP_CLASSES =
-  'fixed inset-0 flex items-center justify-center bg-scrim overflow-hidden p-4';
+const BACKDROP_CLASSES = 'fixed inset-0 flex justify-center bg-scrim overflow-hidden p-4';
 const FRAME_CLASSES = 'flex max-h-full max-w-full flex-col overlay-frame';
 const DIALOG_CLASSES = 'flex min-h-0 flex-col outline-none';
 const HEAD_CLASSES = 'flex shrink-0 items-start justify-between gap-2 px-4 pt-4 pb-2';
@@ -37,13 +38,21 @@ const BODY_CLASSES = 'type-body-large grid min-h-0 gap-3 overflow-auto px-4 pb-4
 const FOOT_CLASSES = 'flex shrink-0 justify-end gap-2 border-t border-line px-4 py-3';
 
 /** A modal dialog. */
-export function Dialog({ title, wide, isOpen, onOpenChange, children, actions }: DialogProps) {
+export function Dialog({
+  title,
+  wide,
+  alignTop,
+  isOpen,
+  onOpenChange,
+  children,
+  actions,
+}: DialogProps) {
   return (
     <ModalOverlay
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       isDismissable
-      className={BACKDROP_CLASSES}
+      className={BACKDROP_CLASSES + (alignTop ? ' items-start' : ' items-center')}
     >
       <Modal className={FRAME_CLASSES + (wide ? ' w-280' : ' w-110')}>
         <AriaDialog className={DIALOG_CLASSES}>
