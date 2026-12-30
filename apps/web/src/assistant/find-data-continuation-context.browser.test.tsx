@@ -1,5 +1,6 @@
 /** Checks which accepted instructions reach a later chart request and its exact preview. */
 import { beforeAll, expect, it } from 'vitest';
+import { openStore } from '../store/open-store';
 import { seeSentPreview, WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import {
   buildFindDataChart,
@@ -7,7 +8,8 @@ import {
   proposalAnswers,
   renderFindDataSession,
 } from '../test/find-data';
-import { modelText, stubFindDataModel } from '../test/network/models';
+import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
+import { openedChartId } from '../test/opened-chart-id';
 import { sentBody } from './assistant-session.test-support';
 import { openDataNetwork } from './find-data-panel.test-support';
 import { planReady } from './find-data-session.test-support';
@@ -43,6 +45,48 @@ it('includes the unfinished title when the author replaces the prefill with a re
     `${reference}\n\nAuthor request:\n${followUp}`,
   );
   expect(bodies[3].tools.map((tool) => tool.function.name)).not.toContain('revise_opendata');
+});
+
+it('keeps the note request when the assistant finishes only the title', async () => {
+  await findDataKeys();
+  stubFindDataModel([
+    ...proposalAnswers(),
+    () => modelTools([{ name: 'text_set', input: { key: 'title', text: 'Rents' } }]),
+    () => modelText('Shortened.'),
+    () =>
+      modelTools([
+        { name: 'text_set', input: { key: 'title', text: 'Rent' } },
+        { name: 'text_set', input: { key: 'footer', text: 'Rents changed across states.' } },
+      ]),
+    () => modelText('Added the note and shortened the title.'),
+  ]);
+  openDataNetwork();
+  const studio = await buildFindDataChart();
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  const words = 'Add a note about the 2023 change and shorten the title';
+  await request.fill(words);
+  await button('Send').click();
+  await button('Use this data').click();
+  await expect.element(request).toHaveValue(words);
+  await button('Send').click();
+  await expect.element(button('Rents, document menu')).toBeVisible();
+  await expect.element(studio.getByText('Shortened.', { exact: true })).toBeVisible();
+  await button('Use saved request').click();
+  await expect.element(request).toHaveValue(words);
+  const { store } = await openStore();
+  await expect
+    .poll(async () => (await store.getAssistant(openedChartId()))?.continuation?.brief)
+    .toEqual([words]);
+  await button('Send').click();
+  await expect
+    .element(studio.getByText('Added the note and shortened the title.', { exact: true }))
+    .toBeVisible();
+  await expect.element(button('Rent, document menu')).toBeVisible();
+  await expect.element(studio.getByRole('region', { name: 'Next step' })).not.toBeInTheDocument();
+  await expect
+    .poll(async () => (await store.getAssistant(openedChartId()))?.continuation)
+    .toBeUndefined();
 });
 
 async function accepted() {

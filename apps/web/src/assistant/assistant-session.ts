@@ -875,7 +875,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function completeContinuation(replyId: string) {
     if (state.requestMode?.kind !== 'continuation' || state.requestMode.replyId !== replyId) return;
     const answer = state.transcript.entries.find((entry) => entry.id === replyId);
-    if (completedEdit(answer)) setReceipt(undefined);
+    if (state.continuation && completedEdit(answer, state.continuation.brief))
+      setReceipt(undefined);
   }
 
   function setReceipt(next?: Receipt) {

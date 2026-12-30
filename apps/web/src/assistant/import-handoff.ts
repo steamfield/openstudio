@@ -73,8 +73,24 @@ export function acceptedReceipt(project: StudioProject, brief: string[], columns
 }
 
 /** Only a completed edit resolves the request. A partial reply may already have made changes. */
-export function completedEdit(answer?: TranscriptEntry) {
-  return answer?.role === 'assistant' && answer.status === 'done' && answer.changes.length > 0;
+export function completedEdit(answer: TranscriptEntry | undefined, brief: readonly string[]) {
+  if (answer?.role !== 'assistant' || answer.status !== 'done' || !answer.changes.length)
+    return false;
+  // A finished turn can still have skipped a requested part of the chart.
+  const words = brief.join(' ');
+  if (
+    /\b(?:add|write|include|place)\s+(?:(?:a|an|the)\s+)?(?:note|annotation)\b/i.test(words) &&
+    !answer.changes.some(
+      (change) => change.operation === 'annotation.add' || change.ref === 'chrome:footer',
+    )
+  )
+    return false;
+  if (
+    /\b(?:shorten|change|set|write|add)\s+(?:(?:a|the)\s+)?(?:title|headline)\b/i.test(words) &&
+    !answer.changes.some((change) => change.ref === 'chrome:title')
+  )
+    return false;
+  return true;
 }
 
 /** Restores only instructions saved against this exact source. */
