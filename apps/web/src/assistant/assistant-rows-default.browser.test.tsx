@@ -470,8 +470,10 @@ it('restores the approved source on Undo of a reply and shares it on the next Se
   expect(editor.commandDeps.getState().history.present).toEqual(project);
   session.send('Check codes');
   await expect.poll(() => session.view().running).toBe(false);
+  // The model still sees the reply that made the edit, so it is told the edit was undone.
+  const request = 'Check codes\n\nCurrent edit status by earlier request:\n1. Undone';
   expect(bodies.slice(2).map((body) => body.messages.at(-1))).toEqual([
-    user(buildTurnMessage(project, true, 'Check codes').text),
+    user(buildTurnMessage(project, true, request).text),
   ]);
 });
 
