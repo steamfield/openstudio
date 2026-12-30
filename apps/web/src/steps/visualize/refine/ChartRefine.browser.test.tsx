@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { annotationRow } from '../../../test/annotate-step';
 import { goToTab } from '../../../test/data-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
+import { emulateReducedMotion } from '../../../test/reduced-motion';
 import { renderStudio } from '../../../test/studio';
 import {
   chooseSample,
@@ -183,6 +184,8 @@ describe('canvas selection opens and marks only its inspector section', () => {
 });
 
 test('a single line opens Chart color when its stroke is clicked', async () => {
+  // The line draws in from the left, and its middle isn't there to click until it has.
+  await emulateReducedMotion();
   const studio = await renderStudio({ project: singleLineProject() });
   const colors = sectionHead(studio, 'Colors One color');
   if ((await colors.findElement()).getAttribute('aria-expanded') === 'true') await colors.click();
