@@ -1,7 +1,7 @@
 /** Verifies that process startup collects attribution after purging expired trash. */
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
-import { writeFile } from 'node:fs/promises';
+import { unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { PASSWORD } from '../../helpers/accounts';
@@ -12,7 +12,7 @@ test('accounts main startup prunes expired rows and ignores attribution on exter
   const f = await fixture();
   const store = f.attribution.storeFor(f.store, f.ada.id);
   const assistant = { sendRows: true, transcript: { entries: [] } };
-  for (const id of ['expired', 'live', 'recent-trash'])
+  for (const id of ['expired', 'live', 'missing', 'recent-trash'])
     await store.put({ ...chartFixture(id), assistant });
   await store.delete('expired', 1);
   await store.delete('recent-trash', Date.now());
@@ -25,6 +25,7 @@ test('accounts main startup prunes expired rows and ignores attribution on exter
   await f.store.changed('reused.studio.json');
   const reused = await f.rawMeta('reused');
   await f.store.close();
+  await unlink(join(f.folder, 'charts/missing.studio.json'));
   const databasePath = join(f.folder, '.openstudio/server.db');
   await writeFile(databasePath, f.deps.db.serialize());
   const harness = processHarness();
@@ -68,13 +69,18 @@ test('accounts main startup prunes expired rows and ignores attribution on exter
       headers: { cookie },
     });
     expect([privateRecord.status, await privateRecord.json()]).toEqual([200, null]);
+    await writeFile(join(f.folder, 'charts/missing.studio.json'), chartFixture('missing').body);
+    const returned = await fetch(`${origin}/_studio/v1/charts/missing/assistant`, {
+      headers: { cookie },
+    });
+    expect([returned.status, await returned.json()]).toEqual([200, assistant]);
     running.child.kill('SIGTERM');
     expect(await running.exited).toBe(0);
     expect(running.output().stderr).toBe('');
     const db = new Database(databasePath, { readonly: true });
     try {
       expect(db.query('SELECT * FROM chart_author ORDER BY chartId').all()).toEqual(
-        ['live', 'recent-trash'].map((chartId) => ({
+        ['live', 'missing', 'recent-trash'].map((chartId) => ({
           chartId,
           createdBy: f.ada.id,
           updatedBy: f.ada.id,
@@ -83,7 +89,7 @@ test('accounts main startup prunes expired rows and ignores attribution on exter
         })),
       );
       expect(db.query('SELECT * FROM chart_assistant ORDER BY chartId').all()).toEqual(
-        ['live', 'recent-trash'].map((chartId) => ({
+        ['live', 'missing', 'recent-trash'].map((chartId) => ({
           chartId,
           userId: f.ada.id,
           record: JSON.stringify(assistant),

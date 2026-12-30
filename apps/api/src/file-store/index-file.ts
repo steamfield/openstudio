@@ -26,6 +26,8 @@ export interface IndexEntry {
 export interface FileIndex {
   seeded: boolean;
   charts: Record<string, IndexEntry>;
+  /** One identity per absent file, until it returns. Filing stays in the catalogue. */
+  missing?: Record<string, { createdAt: number; revision: number; sha256: string }>;
 }
 
 const searchSchema = z.object({
@@ -53,6 +55,16 @@ const metaSchema = z.object({
 });
 const indexSchema = z.object({
   seeded: z.boolean(),
+  missing: z
+    .record(
+      z.string().refine(isChartId),
+      z.object({
+        createdAt: z.number(),
+        revision: z.number().int().positive(),
+        sha256: z.string().regex(/^[a-f0-9]{64}$/),
+      }),
+    )
+    .optional(),
   charts: z.record(
     z.string().refine(isChartId),
     z.object({
