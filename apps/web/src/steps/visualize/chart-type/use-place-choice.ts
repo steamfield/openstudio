@@ -1,10 +1,11 @@
 /**
  * Which place columns the geography picker reads for each set: the author's own choice in the
- * dialog, else the map's match for the set it already draws, else the ranking's columns. From that
+ * dialog, else the saved match for that set, else the ranking's columns. From that
  * it gives each set's count, the match the data checks read, and the columns a press sends, which
  * are left out when they are what the map would choose itself.
  */
 import type { BundledGeographyId, GeographyMatch } from '@openstudio/core/geography/types';
+import { keptMatch } from '@openstudio/core/operations/chart-type-map';
 import type { StudioProject } from '@openstudio/core/project';
 import { useCallback, useMemo, useState } from 'react';
 import { matchedPlaces, type PickerCount, type PickerSet, type Ranking } from './geography-ranking';
@@ -14,10 +15,7 @@ export interface PlaceChoiceInput {
   rows: StudioProject['spec']['data'];
   sets: readonly PickerSet[] | undefined;
   ranking: Ranking | undefined;
-  /** The set the map draws now, if it is a map. */
-  current: BundledGeographyId | undefined;
-  /** The map's match on `current`, if any. */
-  seed: GeographyMatch | undefined;
+  project: StudioProject;
 }
 
 /** What {@link usePlaceChoice} gives the dialog. */
@@ -40,18 +38,9 @@ const sameColumns = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((column, position) => column === b[position]);
 
 /** The picker's place columns per set; see the module comment. */
-export function usePlaceChoice({
-  rows,
-  sets,
-  ranking,
-  current,
-  seed,
-}: PlaceChoiceInput): PlaceChoice {
+export function usePlaceChoice({ rows, sets, ranking, project }: PlaceChoiceInput): PlaceChoice {
   const [edited, setEdited] = useState<Partial<Record<BundledGeographyId, string[]>>>({});
-  const seeded = useCallback(
-    (id: BundledGeographyId) => (id === current ? seed : undefined),
-    [current, seed],
-  );
+  const seeded = useCallback((id: BundledGeographyId) => keptMatch(project, id), [project]);
   const columnsOf = useCallback(
     (id: BundledGeographyId) =>
       edited[id] ?? seeded(id)?.columns ?? ranking?.fits[id]?.columns ?? [],

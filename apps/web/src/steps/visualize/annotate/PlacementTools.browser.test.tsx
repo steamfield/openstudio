@@ -127,10 +127,13 @@ test('placing a line in the phone override leaves the base inspector alone', asy
     .toHaveValue('Peak');
 });
 
-test('Line click adds one refline', async () => {
+test('Line click describes and adds one vertical refline', async () => {
   const studio = await renderStudio({ hash: '#/visualize/annotate' });
   await expect.element(tools(studio)).toBeVisible();
   await tools(studio).getByRole('button', { name: 'Line', exact: true }).click();
+  await expect
+    .element(studio.getByRole('status').filter({ hasText: 'Esc turns Line off.' }))
+    .toHaveTextContent('Click the chart where the vertical line goes. Esc turns Line off.');
   await plotClick(studio);
   await studio.userEvent.keyboard('{Enter}');
   expect((await readChartDocument(studio)).annotations).toEqual([

@@ -159,6 +159,8 @@ test.each([
     project,
     { name: 'axis.setAffixes', input: { axis: 'y', prefix, suffix } },
     (chart) => {
+      if (prefix || suffix)
+        chart.endpointLabels = { ...(prefix && { prefix }), ...(suffix && { suffix }) };
       chart.encoding.y!.axis = {
         labelAngle: -45,
         ...(prefix && { labelPrefix: prefix }),

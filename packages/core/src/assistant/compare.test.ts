@@ -343,3 +343,30 @@ it('rounds high precision differences with the field unit after ranking', () => 
     conclusion: 'B had the largest absolute gain at +5.72 years.',
   });
 });
+
+it('a single series uses its axis unit and rounds both values and the difference', () => {
+  const chart = newProject({
+    mark: 'line',
+    data: [
+      { Year: '2023', Sales: 75.1234567891011 },
+      { Year: '2024', Sales: 76.8893104476377 },
+    ],
+    encoding: {
+      x: { field: 'Year', type: 'ordinal' },
+      y: { field: 'Sales', type: 'quantitative', axis: { labelSuffix: ' years' } },
+    },
+  });
+  const { conclusion, rows } = compare(chart, {
+    shape: 'long',
+    time: 'Year',
+    value: 'Sales',
+    start: '2023',
+    end: '2024',
+    measure: 'absolute',
+    ranking: 'largestGain',
+  });
+  expect({ conclusion, changes: rows.map((row) => row.absoluteText) }).toEqual({
+    conclusion: 'Sales rose from 75.123 years to 76.889 years, +1.766 years.',
+    changes: ['+1.766 years'],
+  });
+});

@@ -38,6 +38,8 @@ Press **Test locally** in the editor to open the embed in a new tab from your br
 
 The zip contains one folder with `index.html`, the chart's data and settings, the script that draws it, the fonts it uses and a fallback image for readers whose browser doesn't run scripts. Upload all of it together. Only the columns the chart uses go into the folder by default, after any filters. A map's folder also holds its boundaries, and its place column ships with the values; see [What a published map includes](/docs/make-the-chart/maps/#what-a-published-map-includes).
 
+When you plot **Bus**, **Rail** and **Bike** as separate lines, the published rows list their names in **Series** and their figures in **Value**. The embed and published CSV include those figures. In **Get the data**, selecting **Value** shares all three lines' figures in the reader download. Clearing it changes only that download.
+
 ## Let readers get the data
 
 Turn on **Get the data** to add a CSV download link under the embedded chart. CSV is a plain-text table that readers can open in a spreadsheet. Choose the columns in **Columns readers can download**. Keep at least one selected, or turn off **Get the data**. If a refresh removes every selected column, the link disappears. Choose a new column to restore it.

@@ -2,7 +2,7 @@
 
 import type { DataRow, DesignQuestion } from '@opendata-ai/openchart-core';
 import { numericSeriesYear } from '../opendata/import-line';
-import { autoAssign } from './assign';
+import { autoAssign, comparisonCategory } from './assign';
 import { chartTypeDef } from './registry';
 import type { ColumnAssignment, ColumnProfile, GalleryTypeId } from './types';
 
@@ -48,7 +48,8 @@ export function suggestChartTypes(
         return Boolean(assignment.groupBy?.length) || (assignment.values?.length ?? 0) > 1;
       })
       .slice(0, 3);
-  } else if ((xType === 'date' && profile.numbers >= 1) || yearSeries)
+  } else if (comparisonCategory(profile, rows)) suggestions = ['bar', 'column', 'donut'];
+  else if ((xType === 'date' && profile.numbers >= 1) || yearSeries)
     suggestions = ['line', 'area', 'column'];
   else if (profile.texts >= 1 && profile.numbers >= 1) suggestions = ['bar', 'column', 'donut'];
   else if (profile.numbers >= 2) suggestions = ['point', 'histogram'];

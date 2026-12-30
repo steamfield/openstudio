@@ -53,15 +53,24 @@ export function CompareValues({
   propose: ColumnsSectionProps['propose'];
 }) {
   const name = chartTypeDef(type)?.name;
-  const compare = (values: string[]) =>
-    propose({ name: 'chartType.choose', input: { type, assignment: { labels, values } } });
+  const compare = (values: string[], target: Comparison['type'] | 'stacked-bar' = type) =>
+    propose({ name: 'chartType.choose', input: { type: target, assignment: { labels, values } } });
   if (columns.length === 2)
     return (
-      <Button variant="ghost" wrap onPress={() => compare(columns)}>
-        <span className="wrap-anywhere">
-          Compare {columns[0]} and {columns[1]} in {name}
-        </span>
-      </Button>
+      <>
+        <Button variant="ghost" wrap onPress={() => compare(columns)}>
+          <span className="wrap-anywhere">
+            Compare {columns[0]} and {columns[1]} in {name}
+          </span>
+        </Button>
+        {type === 'grouped-bar' && (
+          <Button variant="ghost" wrap onPress={() => compare(columns, 'stacked-bar')}>
+            <span className="wrap-anywhere">
+              Stack {columns[0]} and {columns[1]} in Stacked bar
+            </span>
+          </Button>
+        )}
+      </>
     );
   return (
     <Field label="Compare with" help={`Choose a second column to switch to ${name}.`}>

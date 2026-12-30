@@ -471,6 +471,8 @@ it('Compare values shows years at the precision of the less precise observation'
         { year: 2020, series: 'Japan', life_expectancy: 83.8429268292683 },
         { year: 1990, series: 'Brazil', life_expectancy: 66.123 },
         { year: 2020, series: 'Brazil', life_expectancy: 74.767 },
+        { year: 1990, series: 'United States of America', life_expectancy: 75.1234567891011 },
+        { year: 2020, series: 'United States of America', life_expectancy: 76.8893104476377 },
       ],
       { fields: { life_expectancy: { type: 'number', unit: 'years' } } },
     ),
@@ -489,7 +491,20 @@ it('Compare values shows years at the precision of the less precise observation'
       .getByRole('row')
       .elements()
       .map((row) => row.textContent),
-  ).toEqual(['seriesAbsolutePercentage', 'Japan+5.72 years+7.33%', 'Brazil+8.644 years+13.07%']);
+  ).toEqual([
+    'seriesAbsolutePercentage',
+    'Japan+5.72 years+7.33%',
+    'Brazil+8.644 years+13.07%',
+    'United States of America+1.766 years+2.35%',
+  ]);
+  await document.fonts.ready;
+  const table = log.getByRole('table').element();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true }).element();
+  expect(table.getBoundingClientRect().right).toBeLessThanOrEqual(
+    panel.getBoundingClientRect().right,
+  );
+  for (const cell of log.getByRole('cell').elements())
+    expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth);
   await expect
     .element(
       log.getByText('Brazil had the largest absolute gain at +8.644 years.', { exact: true }),

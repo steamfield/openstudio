@@ -539,3 +539,36 @@ describe('Assignment edge cases', () => {
     expect(suggestChartTypes(profileColumns(spec))).toEqual(['bar', 'column', 'donut']);
   });
 });
+
+it('keeps a single regional trend, separates shared dates and compares regions on a common date', () => {
+  const profile = {
+    columns: [
+      { field: 'Date', type: 'date' as const },
+      { field: 'Region', type: 'text' as const },
+      { field: 'Count', type: 'number' as const },
+    ],
+    texts: 1,
+    dates: 1,
+    numbers: 1,
+  };
+  const rows = [
+    { Date: '2024-01-01', Region: 'West', Count: 40 },
+    { Date: '2024-02-01', Region: 'West', Count: 50 },
+    { Date: '2024-01-01', Region: 'East', Count: 30 },
+    { Date: '2024-02-01', Region: 'East', Count: 20 },
+  ];
+  expect(autoAssign(definition('line'), profile, rows.slice(0, 2))).toEqual({
+    labels: ['Date'],
+    values: ['Count'],
+  });
+  expect(autoAssign(definition('line'), profile, rows)).toEqual({
+    labels: ['Date'],
+    values: ['Count'],
+    groupBy: ['Region'],
+  });
+  const snapshot = [rows[0], rows[2]];
+  expect(
+    autoAssign(definition('bar'), profile, snapshot, { labels: ['Date'], values: ['Count'] }),
+  ).toEqual({ labels: ['Region'], values: ['Count'] });
+  expect(suggestChartTypes(profile, undefined, snapshot)).toEqual(['bar', 'column', 'donut']);
+});
