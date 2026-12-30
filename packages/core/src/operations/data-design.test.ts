@@ -494,6 +494,12 @@ it('Percent keeps its set-aside units through a rename and a visit to Table', ()
     ),
     refine: 0,
     edits: [
+      {
+        name: 'annotation.add',
+        input: { draft: { kind: 'text', text: 'Start', x: 'Q1', y: '4' } },
+      },
+      { name: 'axis.setRange', input: { axis: 'y', min: 0, max: 15 } },
+      { name: 'axis.setTickStep', input: { axis: 'y', step: 5 } },
       { name: 'axis.setAffixes', input: { axis: 'y', prefix: '$', suffix: ' m' } },
       { name: 'labels.setDataLabels', input: { choice: 'all' } },
       { name: 'labels.setFormat', input: { format: ',.1f', prefix: '$' } },
@@ -505,6 +511,10 @@ it('Percent keeps its set-aside units through a rename and a visit to Table', ()
     { choice: 'percent' },
     'Show columns as share of total',
   );
+  const shares = chartOf(percent.project.spec)!;
+  expect(shares.annotations ?? []).toEqual([]);
+  expect(shares.encoding.y?.scale?.domainMax).toBeUndefined();
+  expect(shares.encoding.y?.axis).not.toHaveProperty('tickStep');
   const table = edit(
     percent.project,
     'chartType.choose',
@@ -517,13 +527,108 @@ it('Percent keeps its set-aside units through a rename and a visit to Table', ()
     { column: 'Sales', name: 'Revenue' },
     'Rename Sales to Revenue',
   );
+  const corrected = edit(
+    renamedValue.project,
+    'data.setCells',
+    cells('Quarter', 'Spring', 'Spring'),
+    'Paste 2 cells',
+  );
   const back = edit(
-    parseProject(serializeProject(renamedValue.project)),
+    parseProject(serializeProject(corrected.project)),
     'chartType.choose',
     { type: 'stacked-column' },
     'Change chart type to Stacked column',
   );
-  compare(percent.project, back.project, { Sales: 'Revenue' });
+  compare(percent.project, back.project, { Sales: 'Revenue', Q1: 'Spring' });
   const amounts = edit(back.project, 'mark.setStack', { choice: 'stacked' }, 'Stack the columns');
-  compare(stacked, amounts.project, { Sales: 'Revenue' });
+  compare(stacked, amounts.project, { Sales: 'Revenue', Q1: 'Spring' });
+});
+
+it('a share line and interval wait for Percent while amounts are shown', () => {
+  const project = chartProject('stacked-bar', {
+    refine: 0,
+    edits: [
+      { name: 'mark.setStack', input: { choice: 'percent' } },
+      {
+        name: 'annotation.add',
+        input: { draft: { kind: 'refline', axis: 'x', x: '0.5', text: 'Half' } },
+      },
+      { name: 'axis.setTickStep', input: { axis: 'x', step: 0.1 } },
+    ],
+  });
+  const amount = edit(project, 'mark.setStack', { choice: 'stacked' }, 'Stack the bars');
+  expect(amount.notice).toBe('Set aside until you return to Percent: line “Half”, tick interval.');
+  expect(chartOf(amount.project.spec)?.annotations ?? []).toEqual([]);
+  const restored = edit(
+    parseProject(serializeProject(amount.project)),
+    'mark.setStack',
+    { choice: 'percent' },
+    'Show bars as share of total',
+  );
+  compare(project, restored.project);
+});
+
+it('merging individually painted bars keeps the destination paint and names what was lost', () => {
+  const project = chartProject('bar', {
+    refine: 0,
+    table: dataTable(
+      [
+        { State: 'Ohio', Sales: 4 },
+        { State: 'Iowa', Sales: 6 },
+      ],
+      { roles: { labels: ['State'], values: ['Sales'] } },
+    ),
+    edits: [
+      {
+        name: 'colors.setSeriesColor',
+        input: { ref: 'series:Ohio', color: '#db2777', preserveOthers: true },
+      },
+      {
+        name: 'colors.setSeriesColor',
+        input: { ref: 'series:Iowa', color: '#cc3300', preserveOthers: true },
+      },
+      { name: 'data.setSummary', input: { groupby: ['State'], field: 'Sales', op: 'sum' } },
+    ],
+  });
+  const merged = edit(project, 'data.setCells', cells('State', 'Iowa'), 'Edit State, row 1');
+  expect(merged.notice).toBe('Iowa kept its color. Removed #db2777 from Ohio.');
+  expect(chartOf(merged.project.spec)?.encoding.color).toEqual({
+    condition: [{ test: { field: 'State', equal: 'Iowa' }, value: '#cc3300' }],
+  });
+});
+
+it('a merged series keeps each destination choice across reload and names the lost color and width', () => {
+  const picked = edit(
+    series,
+    'colors.setHighlight',
+    { values: ['Ohio'], color: '#db2777' },
+    'Highlight Ohio in #db2777',
+  );
+  const other = edit(
+    picked.project,
+    'colors.setSeriesColor',
+    { ref: 'series:Iowa', color: '#cc3300' },
+    'Set the Iowa series color to #cc3300',
+  );
+  const wide = edit(
+    other.project,
+    'lines.setSeriesStyle',
+    { ref: 'series:Iowa', strokeWidth: 6 },
+    'Set the Iowa line width to 6',
+  );
+  const merged = edit(
+    parseProject(serializeProject(wide.project)),
+    'data.setCells',
+    cells('State', 'Iowa'),
+    'Edit State, row 1',
+  );
+  expect(merged.notice).toBe(
+    'Iowa kept its color. Removed #db2777 from Ohio. Iowa kept its line width (6) instead of Ohio’s (3).',
+  );
+  const chart = chartOf(merged.project.spec)!;
+  expect(chart.seriesStyles).toEqual({ Iowa: { lineStyle: 'dashed', strokeWidth: 6 } });
+  expect(chart.encoding.color).toMatchObject({
+    highlight: ['Iowa'],
+    scale: { domain: ['Iowa'], range: ['#cc3300'] },
+  });
 });

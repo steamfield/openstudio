@@ -1,7 +1,10 @@
 import type {
+  Annotation,
   AxisConfig,
+  Breakpoint,
   ChartSpec,
   DataRow,
+  EncodingChannel,
   FieldMetadata,
   SequenceSpec,
   TableSpec,
@@ -32,9 +35,13 @@ export interface RefineSettings {
     labelPrefix?: string;
     labelSuffix?: string;
     channelFormat?: string;
+    annotations?: { index: number; note: Annotation; view?: Breakpoint }[];
+    range?: Pick<NonNullable<EncodingChannel['scale']>, 'domain' | 'domainMin' | 'domainMax'>;
+    tickStep?: number;
     labels?: { prefix?: string; suffix?: string; format?: string };
     endpointLabels?: { prefix?: string; suffix?: string; format?: string };
   };
+  picked?: { field: string; names: string[] };
   colors?: {
     field: string;
     color?: ChartSpec['encoding']['color'];

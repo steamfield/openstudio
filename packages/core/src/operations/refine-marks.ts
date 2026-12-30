@@ -22,6 +22,7 @@ import {
 } from './define';
 import { chartEdit } from './refine-chart-edit';
 import { checkedEncoding } from './refine-chart-spec';
+import { exchangePositions, positionNotice } from './stack-units';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 function boundedNumber(input: unknown, field: string, min: number, max: number): number {
@@ -67,8 +68,13 @@ function withStack(project: StudioProject, choice: 'stacked' | 'grouped' | 'perc
   const visible = channel.axis !== false && channel.axis !== null;
   const config = !visible && hidden?.field === channel.field ? hidden.axis : axisConfigOf(channel);
   const previous = project.refineSettings?.format;
-  let changed = config;
-  if (stack === 'normalize' && channel.stack !== 'normalize') {
+  const percent = stack === 'normalize';
+  if (percent === (channel.stack === 'normalize'))
+    return updateSpec(project, checkedEncoding(chart, { ...chart.encoding, [axis]: next }));
+  const outgoing: NonNullable<RefineSettings['units']> = { field: channel.field };
+  const saved = project.refineSettings?.units;
+  let changed = { ...config };
+  if (percent) {
     project = withSavedSetting(
       project,
       'format',
@@ -77,7 +83,7 @@ function withStack(project: StudioProject, choice: 'stacked' | 'grouped' | 'perc
     // Normalized axes already use percentages. A forced format also multiplies raw tooltip values by 100.
     const { labelPrefix, labelSuffix, format: _format, ...rest } = config;
     changed = rest;
-    const units: NonNullable<RefineSettings['units']> = { field: channel.field };
+    const units = outgoing;
     if (labelPrefix !== undefined) units.labelPrefix = labelPrefix;
     if (labelSuffix !== undefined) units.labelSuffix = labelSuffix;
     if (channel.format !== undefined) units.channelFormat = channel.format;
@@ -94,16 +100,19 @@ function withStack(project: StudioProject, choice: 'stacked' | 'grouped' | 'perc
       };
       chart = { ...chart, [key]: style };
     }
-    project = withSavedSetting(project, 'units', Object.keys(units).length > 1 ? units : undefined);
-  } else if (stack !== 'normalize' && channel.stack === 'normalize') {
+  } else {
     if (config.format === undefined || config.format === '.0%') {
       const { format: _, ...rest } = config;
       changed = previous?.field === channel.field ? { ...rest, format: previous.value } : rest;
     }
-    const units = project.refineSettings?.units;
+    const units = saved;
     if (units?.field === channel.field) {
-      const { field: _, channelFormat, labels, endpointLabels, ...affixes } = units;
-      changed = { ...affixes, ...changed };
+      const { channelFormat, labels, endpointLabels, labelPrefix, labelSuffix } = units;
+      changed = {
+        ...(labelPrefix !== undefined && { labelPrefix }),
+        ...(labelSuffix !== undefined && { labelSuffix }),
+        ...changed,
+      };
       if (
         channelFormat !== undefined &&
         channel.format === undefined &&
@@ -126,15 +135,29 @@ function withStack(project: StudioProject, choice: 'stacked' | 'grouped' | 'perc
           },
         };
     }
-    project = withSavedSetting(project, 'units', undefined);
     project = withSavedSetting(project, 'format', undefined);
   }
-  if (changed !== config) {
+  chart = exchangePositions(
+    chart,
+    axis,
+    next,
+    changed,
+    saved?.field === channel.field ? saved : undefined,
+    outgoing,
+  );
+  project = withSavedSetting(
+    project,
+    'units',
+    Object.keys(outgoing).length > 1 ? outgoing : undefined,
+  );
+  if (Object.keys(changed).length || channel.axis !== undefined || hidden) {
     if (visible) next.axis = changed;
     else if (hidden)
       project = withSavedSetting(project, axis, { field: channel.field, axis: changed });
   }
-  return updateSpec(project, checkedEncoding(chart, { ...chart.encoding, [axis]: next }));
+  const edited = updateSpec(project, checkedEncoding(chart, { ...chart.encoding, [axis]: next }));
+  const notice = positionNotice(outgoing, percent);
+  return notice ? { project: edited, notice } : edited;
 }
 
 /** Mark operations preserve authored settings outside their controls. @throws Through each operation's parse and run. */

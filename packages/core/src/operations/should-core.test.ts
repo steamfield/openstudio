@@ -187,6 +187,7 @@ test('highlight color freezes unmuted category colors while keeping the highligh
       };
     },
     'Set the highlight color to #d9622b',
+    { field: 'company', names: ['Acme'] },
   );
 });
 
@@ -222,6 +223,7 @@ test('a series color under highlight freezes non-gray colors and retains highlig
       };
     },
     'Set the Acme series color to #d9622b',
+    { field: 'company', names: ['Acme'] },
   );
 });
 
@@ -338,6 +340,7 @@ test('highlight color preserves authored colors for every unhighlighted category
       color.scale = { ...color.scale, range: ['#123456', '#d9622b', '#d9622b'] };
     },
     'Set the highlight color to #d9622b',
+    { field: 'company', names: ['Core', 'Beta', 'Acme'] },
   );
   const changed = run(project, 'colors.setHighlightColor', { color: '#d9622b' });
   if (!changed.ok) throw new Error(changed.message);

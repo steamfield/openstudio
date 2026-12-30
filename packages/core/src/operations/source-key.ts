@@ -29,6 +29,7 @@ export function followEditedKey(
   before: StudioProject,
   source: DataRow[],
   targets: readonly string[],
+  losses: string[],
 ): StudioProject {
   const chart = chartOf(before.spec) ?? before.tableSettings?.chart;
   if (!chart) return before;
@@ -48,7 +49,7 @@ export function followEditedKey(
     if (names.size) changes.set(channel.field, names);
   }
   if (!changes.size) return before;
-  const next = renameValues(before, changes);
+  const next = renameValues(before, changes, losses);
   next.recipe = before.recipe.map((step) => {
     if (step.kind !== 'filter') return step;
     const conditions = step.conditions.map((condition) => {
