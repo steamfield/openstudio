@@ -78,7 +78,7 @@ test('a signed-out refresh after a successful backup keeps sections and shows on
   await signedOut.promise;
   await expect
     .poll(() => backups.getByRole('alert').element().textContent)
-    .toBe('Signed out. Sign in again to save.');
+    .toBe('Backup saved. Sign in again to refresh this page.');
   await expect.element(button).toBeEnabled();
   expect(
     studio
@@ -92,11 +92,20 @@ test('a signed-out refresh after a successful backup keeps sections and shows on
       .getByRole('alert')
       .elements()
       .map((alert) => alert.textContent),
-  ).toEqual(['Signed out. Sign in again to save.']);
-  await expect.element(backups.getByText('No backups yet.', { exact: true })).toBeVisible();
+  ).toEqual(['Backup saved. Sign in again to refresh this page.']);
+  await expect
+    .element(backups.getByText('No backups yet.', { exact: true }))
+    .not.toBeInTheDocument();
   await server.signIn(server.accounts.admin.email);
   const status = await (await server.request('/admin/system')).json();
   expect(status.backups.last).toEqual(
     expect.objectContaining({ createdAt: expect.any(Number), name: expect.any(String) }),
   );
+  const { createdAt, bytes } = status.backups.last;
+  const time = new Date(createdAt).toTimeString().slice(0, 5);
+  const size =
+    bytes < 999500 ? `${Math.round(bytes / 1000)} KB` : `${Math.round(bytes / 1000000)} MB`;
+  await expect
+    .element(backups.getByText(`Last backup today at ${time}, ${size}`, { exact: true }))
+    .toBeVisible();
 });

@@ -142,12 +142,12 @@ test('save restores a newly allowed stale default with the page list before writ
     body: {
       error: {
         code: 'invalid_input',
-        message: 'Enter a weekly limit in dollars, such as 25.',
+        message: 'Use at most two decimal places for cents, such as 25.50.',
         requestId: expect.any(String),
         issues: [
           {
             path: 'defaultWeeklyLimitUsd',
-            message: 'Enter a weekly limit in dollars, such as 25.',
+            message: 'Use at most two decimal places for cents, such as 25.50.',
           },
         ],
       },
@@ -236,7 +236,7 @@ test('a policy refusal after models commit reloads server models and retains uns
     .not.toBeInTheDocument();
 });
 
-test('a failed settings reload after a successful save keeps the form and reports the fixed failure', async () => {
+test('a failed settings reload after a successful save keeps the saved policy and reports only the refresh failure', async () => {
   const server = await accountsServer({ provider: true });
   network.use(
     http.put(
@@ -264,7 +264,12 @@ test('a failed settings reload after a successful save keeps the form and report
   await studio.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect
     .poll(() => studio.getByRole('alert').element().textContent)
-    .toBe('OpenStudio could not complete the request. Try again, or reload the page.');
+    .toBe('Changes saved. The page could not reload the settings.');
   await expect.element(studio.getByRole('switch', { name: 'Assistant on' })).toBeChecked();
-  await expect.element(studio.getByText('Unsaved changes', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByText('Unsaved changes', { exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Save changes', exact: true }))
+    .toBeDisabled();
 });
