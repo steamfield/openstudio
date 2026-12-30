@@ -21,7 +21,7 @@ export function watchCharts(
   let outage = false;
   let folderCheck: ReturnType<typeof setInterval> | undefined;
   let missingSince: number | undefined;
-  const folderInterval = 2000;
+  const folderGrace = 2000;
 
   const changed = (name: string) => {
     if (closed) return;
@@ -139,7 +139,7 @@ export function watchCharts(
       if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error;
       const now = Date.now();
       if (missingSince === undefined) missingSince = now;
-      else if (now - missingSince >= folderInterval) {
+      else if (now - missingSince >= folderGrace) {
         close();
         options.onFolderGone();
       }
@@ -156,14 +156,15 @@ export function watchCharts(
     for (const timer of pending.values()) clearTimeout(timer);
     pending.clear();
   }
-  // Unlink notifications can disappear with the watched folder itself.
+  // Unlink notifications can disappear with the watched folder itself. Checking more often than
+  // the grace period keeps a timer that fires a millisecond early from costing a whole period.
   folderCheck = setInterval(() => {
     try {
       checkFolder();
     } catch (error) {
       failed(error);
     }
-  }, folderInterval);
+  }, folderGrace / 2);
   folderCheck.unref();
   arm();
   return { close, reportError: failed };

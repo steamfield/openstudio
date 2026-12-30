@@ -1,5 +1,6 @@
 /** Covers watcher recovery: nameless notifications, backup renames, replaced and missing charts folders, retries and close races. */
 import { afterEach, expect, jest, test } from 'bun:test';
+import { mkdirSync, rmSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -297,3 +298,23 @@ test('a served folder restored before the next confirmation keeps its server ava
     [],
   ]);
 }, 8000);
+
+test('a removed served folder is reported within four seconds when a check runs a millisecond early', () => {
+  const folder = tempFolder('openstudio-folder-removed-');
+  mkdirSync(join(folder, 'charts'));
+  jest.useFakeTimers();
+  const gone: string[] = [];
+  const watcher = watchCharts(folder, () => {}, {
+    onError: () => {},
+    onRearm: () => {},
+    onFolderGone: () => gone.push('gone'),
+  });
+  cleanup.push(() => watcher.close());
+  // Nothing here awaits, so no watcher event arrives and only the timed check can notice.
+  rmSync(folder, { recursive: true });
+  jest.advanceTimersByTime(2000);
+  expect(gone).toEqual([]);
+  jest.setSystemTime(Date.now() - 1);
+  jest.advanceTimersByTime(2000);
+  expect(gone).toEqual(['gone']);
+});
