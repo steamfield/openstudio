@@ -1,10 +1,20 @@
 /** Shared annotation inputs and stable note identities. */
 import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
 import type { ChartRef } from '../chart-ref';
+import { deriveChartType, markOf } from '../chart-type';
+import { chartTypeMetadata } from '../chart-types/metadata';
 import type { StudioProject } from '../project';
 import { chartOf } from '../spec-kind';
 import { type FieldPath, readOneOf, readRef } from './define';
 import { OperationInputError, OperationRefusedError } from './types';
+
+/** Explains where to put text when the mark has no note anchors. */
+export function noteRefusal(chart: ChartSpec): string | undefined {
+  if (markOf(chart) !== 'arc') return;
+  const name = chartTypeMetadata(deriveChartType(chart))?.name.toLowerCase() ?? 'pie';
+  const article = /^[aeiou]/.test(name) ? 'An' : 'A';
+  return `${article} ${name} has no axes for notes. Use Description instead.`;
+}
 
 /** Reads the fill pattern shared by range creation and updates. @throws OperationInputError for unknown patterns. */
 export function readRangePattern(input: unknown, field: FieldPath) {

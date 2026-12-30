@@ -52,28 +52,24 @@ test.each([
         : { id: expect.any(String), type: 'refline', y: 300, label: text };
   expect(notes).toEqual([expected]);
 });
-test('pie Range replaces anchors and Add with the reason and adds nothing', async () => {
+test('a pie offers a description instead of adding an invisible note', async () => {
   const studio = await renderStudio({ hash, project: chartProject('pie', { refine: 0 }) });
-  await openAddWithValues(studio);
-  await studio
-    .getByRole('radiogroup', { name: 'Note type', exact: true })
-    .getByText('Range', { exact: true })
-    .click();
+  const before = await readDocument(studio);
+  await expect
+    .element(studio.getByRole('button', { name: 'Add with values' }))
+    .not.toBeInTheDocument();
   await expect
     .element(
-      studio.getByText(
-        'Range and Line need an axis of numbers or dates, and a pie has none. Text notes still work.',
-        { exact: true },
-      ),
+      studio.getByText('A pie has no axes for notes. Use Description instead.', { exact: true }),
     )
     .toBeVisible();
-  await expect
-    .element(studio.getByRole('textbox', { name: /^Range (start|end) / }))
-    .not.toBeInTheDocument();
-  await expect
-    .element(studio.getByRole('button', { name: 'Add range', exact: true }))
-    .not.toBeInTheDocument();
-  expect(chartOf(await readDocument(studio))?.annotations ?? []).toEqual([]);
+  await studio.getByRole('textbox', { name: 'Description', exact: true }).fill('Budget for 2026');
+  await studio.userEvent.tab();
+  await expect.element(preview(studio).getByText('Budget for 2026', { exact: true })).toBeVisible();
+  expect(await readDocument(studio)).toEqual({
+    ...before,
+    chrome: { ...before.chrome, subtitle: 'Budget for 2026' },
+  });
 });
 test.each(['press', 'Enter'] as const)(
   'selecting a row by %s changes the settings and selection',

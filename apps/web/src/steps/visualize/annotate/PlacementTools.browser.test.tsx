@@ -191,7 +191,7 @@ test('a non-temporal chart uses chart in its Range hint', async () => {
     )
     .toBeVisible();
 });
-test('donuts disable all tools while typed values stay available', async () => {
+test('donuts disable note tools and explain how to add text', async () => {
   const studio = await renderStudio({
     hash: '#/visualize/annotate',
     project: chartProject('donut', { refine: 0 }),
@@ -201,13 +201,13 @@ test('donuts disable all tools while typed values stay available', async () => {
     await expect.element(tools(studio).getByRole('button', { name, exact: true })).toBeDisabled();
   await expect
     .element(
-      studio.getByText('Notes need an axis to anchor to, and a donut has none.', { exact: true }),
+      studio.getByText('A donut has no axes for notes. Use Description instead.', { exact: true }),
     )
     .toBeVisible();
   await expect.element(studio.getByText('No notes yet.', { exact: true })).toBeVisible();
   await expect
     .element(studio.getByRole('button', { name: 'Add with values', exact: true }))
-    .toBeVisible();
+    .not.toBeInTheDocument();
 });
 test('coarse pointers explain how to disarm without Escape', async () => {
   const original = window.matchMedia.bind(window);
