@@ -44,6 +44,7 @@ it('refuses a Data edit that repeats a plotted category after an authored transf
   expect({ ...edited.cause }).toEqual({
     name: 'RepeatedObservationsError',
     count: 1,
+    blankRows: 0,
     groupby: ['Region'],
     field: 'Value',
   });

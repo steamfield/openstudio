@@ -1,3 +1,4 @@
+import { applied } from '@openstudio/core/operations/social-layout.test-support';
 import { newProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { expect, test } from 'vitest';
@@ -189,4 +190,78 @@ test("Filter rows offers a sample's key column before any row is added", async (
   expect(options.elements().map((option) => option.textContent)).toEqual(
     Object.keys(sample.source[0]),
   );
+});
+
+test('Two empty rows can be filled before undoing all six edits', async () => {
+  const studio = await openSample();
+  const before = await downloadProject(studio);
+  for (const row of [1, 2]) {
+    await rowAction(studio, row, 'Insert row below');
+    await expect.element(undo(studio)).toHaveAccessibleDescription('Add a row');
+    await expectCell(studio, 'country', row + 1, '');
+  }
+  for (const [row, country, population] of [
+    [2, 'Canada', '40000000'],
+    [3, 'Mexico', '130000000'],
+  ] as const) {
+    await editCell(studio, 'country', row, country);
+    await editCell(studio, 'population', row, population);
+  }
+  await goToStep(studio, 'Visualize');
+  const chart = preview(studio).getByRole('img');
+  for (const country of ['Canada', 'Mexico'])
+    await expect.element(chart.getByText(country, { exact: true })).toBeVisible();
+  for (let step = 0; step < 6; step++) await undo(studio).click();
+  expect(await downloadProject(studio)).toEqual(before);
+});
+
+test('An unfinished row leaves the original bar labels in the preview', async () => {
+  const studio = await openSample();
+  await goToStep(studio, 'Visualize');
+  const chart = preview(studio).getByRole('img');
+  await expect.element(chart.getByText('India', { exact: true })).toBeVisible();
+  const labels = chart.element().textContent;
+  await goToStep(studio, 'Data');
+  await rowAction(studio, 1, 'Insert row below');
+  await expectCell(studio, 'country', 2, '');
+  await goToStep(studio, 'Visualize');
+  await expect.element(chart.getByText('India', { exact: true })).toBeVisible();
+  expect(chart.element().textContent).toEqual(labels);
+});
+
+test('Correcting a country keeps its text note and highlighted bar together', async () => {
+  const project = applied(sample, [
+    { name: 'colors.setHighlight', input: { values: ['India'] } },
+    {
+      name: 'annotation.add',
+      input: { draft: { kind: 'text', x: '1463000000', y: 'India', text: 'Largest' } },
+    },
+  ]);
+  const studio = await renderStudio({ project });
+  const note = preview(studio).getByText('Largest', { exact: true });
+  await expect.element(note).toBeVisible();
+  const before = await downloadProject(studio);
+  await goToStep(studio, 'Data');
+  await editCell(studio, 'country', 1, 'Bharat');
+  await expect.element(undo(studio)).toHaveAccessibleDescription('Edit country, row 1');
+  await goToStep(studio, 'Visualize');
+  await expect
+    .element(preview(studio).getByRole('img').getByText('Bharat', { exact: true }))
+    .toBeVisible();
+  await expect.element(note).toBeVisible();
+  const edited = await downloadProject(studio);
+  const rename = (rows: object[]) => [{ ...rows[0], country: 'Bharat' }, ...rows.slice(1)];
+  const { encoding, annotations, data } = before.spec;
+  expect(edited).toEqual({
+    ...before,
+    source: rename(before.source),
+    spec: {
+      ...before.spec,
+      data: rename(data),
+      annotations: [{ ...annotations[0], y: 'Bharat' }],
+      encoding: { ...encoding, color: { ...encoding.color, highlight: ['Bharat'] } },
+    },
+  });
+  await undo(studio).click();
+  expect(await downloadProject(studio)).toEqual(before);
 });
