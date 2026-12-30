@@ -1,5 +1,6 @@
 /** Bar spacing gestures and stack choices write named, bounded edits. */
 
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
 import { goToTab } from '../../../test/data-step';
@@ -53,12 +54,32 @@ test('A key step on the slider writes one edit', async () => {
   expect((await readChartDocument(studio)).encoding.y?.scale).toEqual({ paddingInner: 0.21 });
   await expectUndo(studio, 'Set bar spacing to 21%');
 });
+test('Stacked bars show currency after a look at Percent', async () => {
+  const project = authored('stacked-bar', (chart) => {
+    if (chart.encoding.x) chart.encoding.x.axis = { title: 'Revenue', format: '$,.0f' };
+  });
+  const studio = await renderStudio({ project });
+  const before = await readChartDocument(studio);
+  await pressChoice(studio, 'Stack mode', 'Percent');
+  await expectUndo(studio, 'Show bars as share of total');
+  expect((await readChartDocument(studio)).encoding.x?.axis).toEqual({
+    title: 'Revenue',
+    format: '.0%',
+  });
+  await pressChoice(studio, 'Stack mode', 'Stacked');
+  await expectUndo(studio, 'Stack the bars');
+  expect(await readChartDocument(studio)).toEqual(before);
+});
 test('Stack mode on a stacked bar', async () => {
   const studio = await renderStudio();
   await goToTab(studio, 'Chart type');
   await studio
     .getByRole('grid', { name: 'Bars', exact: true })
     .getByRole('row', { name: 'Stacked bar', exact: true })
+    .click();
+  await studio
+    .getByRole('dialog', { name: 'Switch to Stacked bar?' })
+    .getByRole('button', { name: 'Use Stacked bar' })
     .click();
   await goToTab(studio, 'Refine');
   const group = studio.getByRole('radiogroup', { name: 'Stack mode', exact: true });

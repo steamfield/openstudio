@@ -40,7 +40,13 @@ export function suggestChartTypes(
         : [];
     suggestions = candidates
       .filter((id) => question !== 'change' || id === 'column' || xType !== 'text')
-      .filter((id) => chartTypeDef(id)?.fits(profile) === undefined)
+      .filter((id) => {
+        const def = chartTypeDef(id);
+        if (!def || def.fits(profile) !== undefined) return false;
+        if (!def.roles.some((role) => role.id === 'groupBy' && role.min > 0)) return true;
+        const assignment = autoAssign(def, profile, rows, keep);
+        return Boolean(assignment.groupBy?.length) || (assignment.values?.length ?? 0) > 1;
+      })
       .slice(0, 3);
   } else if ((xType === 'date' && profile.numbers >= 1) || yearSeries)
     suggestions = ['line', 'area', 'column'];

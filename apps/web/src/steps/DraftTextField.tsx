@@ -49,7 +49,7 @@ function DraftInput({
   const [draft, setDraft] = useState(value);
   const [focused, setFocused] = useState(false);
   if (saved.project !== project || saved.value !== value) {
-    const keepDraft = focused && draft !== saved.resetValue;
+    const keepDraft = (focused && draft !== saved.resetValue) || (!!error && saved.value === value);
     setSaved({ project, value, resetValue: keepDraft ? saved.resetValue : value });
     if (!keepDraft) setDraft(value);
   }

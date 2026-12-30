@@ -202,7 +202,7 @@ describe('a type refused for having no Group by', () => {
     const table = newChartFromText('State,a,b,secret\nTexas,1,2,3\nOhio,4,5,6');
     const hidden = { ...table, columns: { ...table.columns, secret: { hidden: true } } };
     expect(refusedChoice(hidden, 'grouped-bar')).toEqual({
-      message: 'Grouped bar charts need Group by.',
+      message: 'Grouped bar charts need Group by or several Values. Number columns: a, b.',
       choices: 'Grouped bar charts need Group by or several Values. Number columns: a, b.',
     });
   });

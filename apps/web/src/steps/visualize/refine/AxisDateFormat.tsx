@@ -15,13 +15,13 @@ const OPTIONS = [
 
 /** Edits the date format on one axis. @throws Never. */
 export function AxisDateFormat({ chart, axis }: { chart: ChartSpec; axis: 'x' | 'y' }) {
-  const { applyInDialog, state } = useEditor();
-  const project = state.history.present;
+  const { applyInDialog } = useEditor();
   const [custom, setCustom] = useState(false);
-  const [error, setError] = useState<{ project: typeof project; message: string } | null>(null);
+  const [error, setError] = useState<{ format: string; message: string } | null>(null);
   const channel = chart.encoding[axis];
   const config = axisConfigOf(channel);
   const format = config.format ?? channel?.format ?? '';
+  if (error && error.format !== format) setError(null);
   const selected =
     custom || (format && !AXIS_DATE_FORMATS.some((item) => item.value === format))
       ? '__custom__'
@@ -32,7 +32,7 @@ export function AxisDateFormat({ chart, axis }: { chart: ChartSpec; axis: 'x' | 
       return;
     }
     const outcome = applyInDialog({ name: 'axis.setFormat', input: { axis, format: draft } });
-    setError(outcome.ok ? null : { project, message: outcome.message });
+    setError(outcome.ok ? null : { format, message: outcome.message });
   };
   return (
     <>
@@ -48,11 +48,11 @@ export function AxisDateFormat({ chart, axis }: { chart: ChartSpec; axis: 'x' | 
         />
       </Field>
       {selected === '__custom__' && (
-        <Field label="Date format" error={error?.project === project ? error.message : undefined}>
+        <Field label="Date format" error={error?.message}>
           <DraftTextField
             label="Date format"
             value={format}
-            error={error?.project === project ? error.message : undefined}
+            error={error?.message}
             onCommit={commit}
             isMono
           />

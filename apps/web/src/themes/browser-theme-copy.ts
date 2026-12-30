@@ -2,7 +2,7 @@
 import { parseTheme } from '@openstudio/core/theme/parse';
 import type { ThemeStore } from '@openstudio/library/theme-types';
 import { openThemeStore } from '../store/open-theme-store';
-import { restoreThemeEntries, themeBackupEntries } from './theme-backup';
+import { restoreThemeEntries, type ThemeBackupEntry, themeBackupEntries } from './theme-backup';
 import { planThemeImport } from './theme-library';
 
 /** Counts readable browser themes that are not already unchanged on the server.
@@ -27,13 +27,30 @@ export async function browserThemesToCopy(
 /** Restores browser themes without changing the server's default.
  * @throws Error when the backup or restore cannot complete.
  */
-export async function copyBrowserThemes(from: ThemeStore, to: ThemeStore) {
-  const backup = await themeBackupEntries(from);
-  const result = await restoreThemeEntries(
-    to,
-    backup.entries.filter(({ name }) => name !== 'themes/default.json'),
+export async function copyBrowserThemes(
+  from: ThemeStore,
+  to: ThemeStore,
+  retry?: ThemeBackupEntry[],
+) {
+  const backup = retry?.length ? { entries: retry, failed: [] } : await themeBackupEntries(from);
+  const entries = backup.entries.filter(({ name }) => name !== 'themes/default.json');
+  const result = await restoreThemeEntries(to, entries);
+  const refused = new Set(result.failed.map(({ name }) => name));
+  // Retry the exact files that failed. Replaying a successful collision would create a second copy.
+  const remaining = entries.filter(
+    (entry) => entry.name.endsWith('.theme.json') && refused.has(entry.name),
   );
-  return { ...result, failed: [...backup.failed, ...result.failed] };
+  const names = new Map(
+    remaining.map((entry) => [
+      entry.name,
+      parseTheme(JSON.parse(new TextDecoder().decode(entry.bytes))).name,
+    ]),
+  );
+  const failed = result.failed.map((failure) => {
+    const name = names.get(failure.name);
+    return name ? { name, reason: `${name}. ${failure.reason}` } : failure;
+  });
+  return { ...result, retry: remaining, failed: [...backup.failed, ...failed] };
 }
 
 /** Reads whether this browser has answered the offer for this host. */

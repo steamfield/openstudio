@@ -26,6 +26,7 @@ import { checkProjectExtensions, isPlainObject, isPlainObjectList } from './fiel
 import { migrateV1 } from './migrate-v1';
 import { newProject } from './new-project';
 import { isRecipeStep } from './recipe-step';
+import { checkRefineSettings } from './refine-settings';
 import { LATEST_FORMAT_VERSION } from './saved-text';
 import { checkSocialLayouts, checkSocialReferences } from './social-references';
 import type { StudioProjectV2 } from './types';
@@ -136,6 +137,7 @@ function checkV2Fields(
     throw new ProjectFormatError(`The project's "writtenBy" field must be text.`);
   checkRecipe(recipe, writtenBy);
   checkProjectExtensions(project);
+  if (project.refineSettings !== undefined) checkRefineSettings(project.refineSettings);
   if (project.tableSettings !== undefined) checkTableSettings(project.tableSettings);
   if (project.sequence !== undefined) {
     const checked = validateSequence(project.sequence);

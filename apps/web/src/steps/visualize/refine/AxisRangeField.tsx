@@ -12,23 +12,23 @@ type RangeProps = {
 };
 
 function useRangeDraft({ chart, axis, onInvalid }: RangeProps) {
-  const { state, applyInDialog } = useEditor();
-  const project = state.history.present;
+  const { applyInDialog } = useEditor();
+  const channel = chart.encoding[axis];
+  const domain = authoredDomainOf(channel);
+  const saved = JSON.stringify([channel?.field, domain?.min, domain?.max, channel?.scale?.type]);
   const [draft, setDraft] = useState<{
-    project: typeof project;
+    saved: string;
     min: number | null;
     max: number | null;
     message: string;
     editedEnd: 'min' | 'max';
   } | null>(null);
-  if (draft && draft.project !== project) setDraft(null);
-  const current = draft?.project === project ? draft : null;
+  if (draft && draft.saved !== saved) setDraft(null);
+  const current = draft?.saved === saved ? draft : null;
   useEffect(() => {
     onInvalid(current !== null);
     return () => onInvalid(false);
   }, [current, onInvalid]);
-  const channel = chart.encoding[axis];
-  const domain = authoredDomainOf(channel);
   const min = current ? current.min : (domain?.min ?? null);
   const max = current ? current.max : (domain?.max ?? null);
   const log = channel?.scale?.type === 'log';
@@ -40,7 +40,7 @@ function useRangeDraft({ chart, axis, onInvalid }: RangeProps) {
     current !== null && (nonpositiveMax || (!nonpositiveMin && current.editedEnd === 'max'));
   const commit = (min: number | null, max: number | null, editedEnd: 'min' | 'max') => {
     const outcome = applyInDialog({ name: 'axis.setRange', input: { axis, min, max } });
-    setDraft(outcome.ok ? null : { project, min, max, message: outcome.message, editedEnd });
+    setDraft(outcome.ok ? null : { saved, min, max, message: outcome.message, editedEnd });
   };
   return { min, max, message: current?.message, invalidMin, invalidMax, commit };
 }

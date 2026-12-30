@@ -27,7 +27,7 @@ export function applied(
   name: OperationName,
   input: unknown,
   geography?: GeographyLookup,
-): { project: StudioProject; label: string } {
+) {
   return okResult(run(project, name, input, geography), name);
 }
 

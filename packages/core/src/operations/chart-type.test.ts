@@ -103,6 +103,7 @@ describe('Chart type operations', () => {
       ok: true,
       project: expected,
       label: 'Change chart type to Histogram',
+      notice: 'Removes the tooltip field Region.',
     });
     if (!result.ok) throw new Error(result.message);
     const prepared = prepareProject(result.project, []);
@@ -225,6 +226,7 @@ describe('Chart type operations', () => {
         chromeLayout: 'grow',
       }),
       label: 'Change chart type to Grouped bar',
+      notice: 'Removes line styles for Amazon, Apple and Alphabet. Removes end labels.',
     });
     expect(result.project.chartType).toBe('grouped-bar');
     expect(readAssignment(result.project.spec)).toEqual({
@@ -436,7 +438,7 @@ describe('Choosing between map types', () => {
     expect(restored.project.spec.data).toEqual(fixed.spec.data);
   });
 
-  it('matches places afresh when the map moves to another set on the way', () => {
+  it('restores place matches after a different set on the way', () => {
     const states = apply(cities, 'chartType.choose', {
       type: 'choropleth',
       geography: 'us-states',
@@ -447,6 +449,13 @@ describe('Choosing between map types', () => {
       geography: 'world-countries',
     }).project;
     expect(world.geography).toEqual({ source: { kind: 'bundled', id: 'world-countries' } });
+    const back = apply(parseProject(serializeProject(world)), 'chartType.choose', {
+      type: 'choropleth',
+      geography: 'us-states',
+    });
+    expect(back.label).toBe('Change chart type to Choropleth map');
+    expect(back.project.geography).toEqual(fixed.project.geography);
+    expect(back.project.spec.data).toEqual(fixed.project.spec.data);
   });
 });
 

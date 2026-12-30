@@ -233,13 +233,12 @@ test('entering Annotate clears the year filter', async () => {
   await expect.element(yearSelect(studio)).toHaveTextContent('2024');
 });
 
-function blockChartText() {
+function blockChartText(message = 'The browser could not draw chart text.') {
   const createElementNS = document.createElementNS.bind(document);
   const draw = vi
     .spyOn(document, 'createElementNS')
     .mockImplementation((namespace, name, options) => {
-      if (namespace === 'http://www.w3.org/2000/svg' && name === 'text')
-        throw new Error('The browser could not draw chart text.');
+      if (namespace === 'http://www.w3.org/2000/svg' && name === 'text') throw new Error(message);
       return createElementNS(namespace, name, options);
     });
   onTestFinished(() => {
@@ -248,11 +247,32 @@ function blockChartText() {
   return () => draw.mockRestore();
 }
 
+test('a failed dark redraw offers Undo without showing the browser exception', async () => {
+  const studio = await renderStudio({ hash: '#/visualize/layout' });
+  const paper = preview(studio);
+  await expect.element(paper.getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
+  const restore = blockChartText("Failed to execute 'createElementNS' on 'Document'.");
+  const group = studio.getByRole('radiogroup', { name: 'Dark mode' });
+  await group.getByText('Dark', { exact: true }).click();
+  const error = paper.getByRole('alert');
+  await expect.element(error.getByText('The chart could not be drawn')).toBeVisible();
+  expect((await error.findElement()).textContent).not.toMatch(/createElementNS|Failed to execute/);
+  restore();
+  await error.getByRole('button', { name: 'Undo last change', exact: true }).click();
+  await expect.element(group.getByRole('radio', { name: 'Light', exact: true })).toBeChecked();
+  await expect.element(paper.getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
+  await expect.element(error).not.toBeInTheDocument();
+});
+
 test('fixing a failed first draw keeps the editor open throughout recovery', async () => {
   const restore = blockChartText();
   const studio = await renderStudio();
   const error = preview(studio).getByRole('alert');
-  await expect.element(error.getByText('The browser could not draw chart text.')).toBeVisible();
+  await expect
+    .element(
+      error.getByText('The chart engine stopped after your last change. Your data is unchanged.'),
+    )
+    .toBeVisible();
   restore();
 
   const opening = studio.getByRole('status', { name: 'Opening chart' });
@@ -286,7 +306,11 @@ test('a draw failure offers Undo last change, which restores the previous title 
 
   const error = preview(studio).getByRole('alert');
   await expect.element(error.getByText('The chart could not be drawn')).toBeVisible();
-  await expect.element(error.getByText('The browser could not draw chart text.')).toBeVisible();
+  await expect
+    .element(
+      error.getByText('The chart engine stopped after your last change. Your data is unchanged.'),
+    )
+    .toBeVisible();
   restore();
   await error.getByRole('button', { name: 'Undo last change', exact: true }).click();
   await expect

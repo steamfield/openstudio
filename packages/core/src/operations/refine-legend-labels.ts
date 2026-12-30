@@ -1,5 +1,6 @@
 /** Legend placement, visibility and value-label edits for Refine. */
 import type { LegendPosition } from '@opendata-ai/openchart-core';
+import { markOf } from '../chart-type';
 import { isNumberFormat } from '../number-format';
 import { highlightOf } from '../refine/color-controls';
 import { requireRefineOperation } from '../refine/controls';
@@ -166,6 +167,18 @@ export const refineLegendLabelOperations = [
         for (const key of LABEL_FIELDS) {
           if (fields[key] === '') delete labels[key];
           else if (fields[key] !== undefined) labels[key] = fields[key];
+        }
+        if (markOf(chart) === 'arc') {
+          if (!labels.format && (labels.prefix || labels.suffix))
+            throw new OperationRefusedError(
+              fields.format === ''
+                ? 'Clear the prefix and suffix before switching to Automatic.'
+                : 'Automatic shows shares. Choose a number format before adding a prefix or suffix.',
+            );
+          if (labels.format && (/%|p$/.test(labels.format) || labels.format === 'percent'))
+            throw new OperationRefusedError(
+              'Use Automatic for slice percentages. A number format applies to the amount.',
+            );
         }
         return { ...chart, labels };
       });

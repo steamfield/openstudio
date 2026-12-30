@@ -59,7 +59,7 @@ export const labelsToolSpecs: ToolSpecs = {
   },
   'labels.setFormat': {
     description:
-      'Set at least one of format, prefix and suffix on value labels, using a named or d3 number format and separate text for units; omitted fields stay unchanged and an empty string clears that field. Value labels must be shown (labels_setDataLabels).',
+      'Set at least one of format, prefix and suffix on value labels, using a named or d3 number format and separate text for units; omitted fields stay unchanged and an empty string clears that field. Value labels must be shown (labels_setDataLabels). For pie and donut slices, use Automatic without affixes for shares, or a non-percent number format for amounts with units.',
     input: {
       type: 'object',
       properties: { format: numberFormat, prefix: text, suffix: text },

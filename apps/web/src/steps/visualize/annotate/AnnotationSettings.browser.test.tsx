@@ -3,9 +3,9 @@
 import { chartOf } from '@openstudio/core/spec-kind';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { describe, expect, test } from 'vitest';
-import { annotationRow, openAddWithValues } from '../../../test/annotate-step';
+import { annotationRow } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
-import { expectUndo, pressChoice, readChartDocument } from '../../../test/refine-controls';
+import { expectUndo, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 
 const hash = '#/visualize/annotate';
@@ -92,26 +92,21 @@ describe('refused anchors and chart-specific placement help', () => {
   });
 
   test.each([
-    ['pie', 'a pie'],
-    ['election-donut', 'an election donut'],
+    ['pie', 'A pie'],
+    ['election-donut', 'An election donut'],
   ] as const)('%s names itself in canvas and typed placement help', async (type, name) => {
     const studio = await renderStudio({ hash, project: chartProject(type, { refine: 0 }) });
-    await expect
-      .element(
-        studio.getByText(`Notes need an axis to anchor to, and ${name} has none.`, { exact: true }),
-      )
-      .toBeVisible();
     const tools = studio.getByRole('group', { name: 'Add a note', exact: true });
     for (const tool of ['Text', 'Range', 'Line'])
       await expect.element(tools.getByRole('button', { name: tool, exact: true })).toBeDisabled();
-    await openAddWithValues(studio);
-    await pressChoice(studio, 'Note type', 'Range');
+    await expect
+      .element(studio.getByRole('button', { name: 'Add with values' }))
+      .not.toBeInTheDocument();
     await expect
       .element(
-        studio.getByText(
-          `Range and Line need an axis of numbers or dates, and ${name} has none. Text notes still work.`,
-          { exact: true },
-        ),
+        studio.getByText(`${name} has no axes for notes. Use Description instead.`, {
+          exact: true,
+        }),
       )
       .toBeVisible();
   });

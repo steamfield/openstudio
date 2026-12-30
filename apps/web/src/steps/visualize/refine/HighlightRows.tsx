@@ -182,10 +182,6 @@ export function ColorModeControls({
           change({ name: 'colors.setByValue', input: { scheme: 'blue' } });
           return;
         }
-        if (mode === 'normal' && colorModeOf(chart) === 'value') {
-          change({ name: 'colors.setByValue', input: { scheme: null } });
-          return;
-        }
         onChange(mode === 'highlight' && first !== undefined ? [first] : []);
       }}
     />

@@ -34,7 +34,10 @@ test('a log scale is set and linear clears an empty scale', () => {
 
 test.each([1, 3])('log refuses %i non-positive values', (count) => {
   const project = authored('line', (chart) => {
-    chart.data = chart.data.map((row, index) => ({ ...row, revenue: index < count ? 0 : 10 }));
+    chart.data = chart.data.map((row, index) => ({
+      ...row,
+      revenue: index < count ? -index : index === count ? null : 10,
+    }));
   });
   expect(run(project, 'axis.setScaleType', { axis: 'y', type: 'log' })).toEqual({
     ok: false,
@@ -126,29 +129,26 @@ test.each(['bar', 'column'] as const)('colors %s by value and compiles', (type) 
     chart.mark = { type: 'bar', fill: '#123456' };
     chart.encoding.color = { field: 'company', type: 'nominal', highlight: ['Acme'] };
   });
-  expectRefineEdit(
-    project,
-    { name: 'colors.setByValue', input: { scheme: 'blue' } },
-    (chart) => {
-      chart.mark = { type: 'bar' };
-      chart.encoding.color = { field: 'revenue', type: 'quantitative', scale: { scheme: 'blue' } };
-    },
-    `Color the ${type === 'bar' ? 'bars' : 'columns'} by value with the Blues palette`,
-  );
   const result = run(project, 'colors.setByValue', { scheme: 'blue' });
   if (!result.ok) throw new Error(result.message);
   const chart = chartOf(result.project.spec);
   if (!chart) throw new Error('Expected chart');
+  expect(result.label).toBe(
+    `Color the ${type === 'bar' ? 'bars' : 'columns'} by value with the Blues palette`,
+  );
+  expect(chart.mark).toEqual({ type: 'bar' });
+  expect(chart.encoding.color).toEqual({
+    field: 'revenue',
+    type: 'quantitative',
+    scale: { scheme: 'blue' },
+  });
   expect(colorModeOf(chart)).toBe('value');
   expect(() => compileChart(chart, { width: 680, height: 500 })).not.toThrow();
-  expectRefineEdit(
-    result.project,
-    { name: 'colors.setByValue', input: { scheme: null } },
-    (next) => {
-      delete next.encoding.color;
-    },
-    'Stop coloring by value',
-  );
+  expect(run(result.project, 'colors.setByValue', { scheme: null })).toEqual({
+    ok: true,
+    project,
+    label: 'Stop coloring by value',
+  });
 });
 
 test('value palettes reject diverging schemes', () => {
@@ -243,7 +243,7 @@ test('the engine renders highlighted range colors and mutes the others', () => {
   });
 });
 
-test.each([NaN, Infinity, -Infinity, null])(
+test.each([NaN, Infinity, -Infinity])(
   'log refuses a value that is not finite and above zero: %s',
   (value) => {
     const project = authored('line', (chart) => {
@@ -252,7 +252,7 @@ test.each([NaN, Infinity, -Infinity, null])(
     expect(run(project, 'axis.setScaleType', { axis: 'y', type: 'log' })).toEqual({
       ok: false,
       reason: 'refused',
-      message: 'Log scale needs values above zero. 1 value is zero or below.',
+      message: 'Log scale needs finite numbers. Check the revenue column.',
     });
   },
 );
@@ -360,15 +360,26 @@ test('value coloring removes all mark paint and preserves the other mark setting
     chart.mark = { type: 'bar', fill: '#123456', stroke: '#654321', opacity: 0.5 };
     Object.assign(chart.mark, { color: '#abcdef' });
   });
-  expectRefineEdit(
-    project,
-    { name: 'colors.setByValue', input: { scheme: 'blue' } },
-    (chart) => {
-      chart.mark = { type: 'bar', opacity: 0.5 };
-      chart.encoding.color = { field: 'revenue', type: 'quantitative', scale: { scheme: 'blue' } };
-    },
-    'Color the columns by value with the Blues palette',
-  );
+  const value = run(project, 'colors.setByValue', { scheme: 'blue' });
+  if (!value.ok) throw Error(value.message);
+  expect(value.label).toBe('Color the columns by value with the Blues palette');
+  const chart = chartOf(value.project.spec);
+  expect(chart?.mark).toEqual({ type: 'bar', opacity: 0.5 });
+  expect(chart?.encoding.color).toEqual({
+    field: 'revenue',
+    type: 'quantitative',
+    scale: { scheme: 'blue' },
+  });
+  // OpenChart rejects the obsolete "color" key. Only its supported paint can come back.
+  const back = run(value.project, 'colors.setByValue', { scheme: null });
+  if (!back.ok) throw Error(back.message);
+  expect(back.label).toBe('Stop coloring by value');
+  expect(chartOf(back.project.spec)?.mark).toEqual({
+    type: 'bar',
+    fill: '#123456',
+    stroke: '#654321',
+    opacity: 0.5,
+  });
 });
 
 test('turning value coloring off leaves category colors alone', () => {

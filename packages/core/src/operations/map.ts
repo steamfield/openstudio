@@ -23,6 +23,7 @@ import {
 import { cut, groupedCount, orList } from '../geography/wording';
 import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
+import { keptMatch, rememberMatches } from './chart-type-map';
 import { callInput, defineOperation, readBoolean, readOneOf, readString } from './define';
 import { setColorScaleOperation } from './map-color-scale';
 import {
@@ -116,9 +117,12 @@ function setGeography(
   const source = { kind: 'bundled', id } as const;
   // Symbols placed by coordinates match no places, so the new set needs no match.
   const geography: GeographyRef = matched
-    ? { source, match: { columns: matchColumnsFor(project, map, loaded) } }
+    ? {
+        source,
+        match: keptMatch(project, id) ?? { columns: matchColumnsFor(project, map, loaded) },
+      }
     : { source };
-  return moveToGeography({ ...project, geography }, loaded);
+  return moveToGeography({ ...rememberMatches(project, id), geography }, loaded);
 }
 
 function setMatchColumns(
@@ -224,6 +228,10 @@ function assignedName(project: StudioProject, place: string, written: string): s
 
 function placesLabel(places: string[], ignored: boolean): string {
   const [only] = places;
+  if (places.length === 1 && only === '')
+    return ignored
+      ? 'Leave a row with no place off the map'
+      : 'Put a row with no place back on the map';
   const named = places.length === 1 ? `“${only}”` : `${groupedCount(places.length)} places`;
   return ignored ? `Leave ${named} off the map` : `Put ${named} back on the map`;
 }

@@ -5,7 +5,8 @@ import type { StudioProject } from '../project';
 import { requireRefineOperation } from '../refine/controls';
 import { colorTargetNoun } from '../refine/orientation';
 import { paletteName } from '../refine/palettes';
-import { withSeriesColor } from '../series-style';
+import { withSavedSetting } from '../refine/saved-settings';
+import { categoryField, withSeriesColor } from '../series-style';
 import { chartOf } from '../spec-kind';
 import {
   callInput,
@@ -70,9 +71,33 @@ export const refineColorOperations = [
         : `Color the ${colorTargetNoun(chartOf(project.spec)) === 'column' ? 'columns' : 'bars'} by value with the ${paletteName(scheme)} palette`,
     run: (project, { scheme }) => {
       requireRefineOperation(project, 'colors.setByValue');
-      return reportReplacement(
-        project,
-        chartEdit(project, (chart) => withByValue(chart, scheme)),
+      const chart = chartOf(project.spec)!;
+      const field = categoryField(chart);
+      const { color } = chart.encoding;
+      const active = color && 'field' in color && color.type === 'quantitative';
+      const saved = project.refineSettings?.colors;
+      const next = chartEdit(project, (current) => {
+        const edited = withByValue(current, scheme);
+        if (scheme !== null || !active || !saved || saved.field !== field) return edited;
+        if (saved.paint && typeof edited.mark !== 'string')
+          edited.mark = { ...saved.paint, ...edited.mark };
+        if (saved.color) edited.encoding.color = saved.color;
+        return edited;
+      });
+      if (scheme === null) return saved ? withSavedSetting(next, 'colors', undefined) : next;
+      if (active || !field) return next;
+      const paint = Object.fromEntries(
+        Object.entries(chart.mark).filter(
+          ([name, value]) => ['fill', 'stroke'].includes(name) && typeof value === 'string',
+        ),
+      );
+      const hasPaint = Object.keys(paint).length > 0;
+      return withSavedSetting(
+        next,
+        'colors',
+        color || hasPaint
+          ? { field, ...(color ? { color } : {}), ...(hasPaint ? { paint } : {}) }
+          : undefined,
       );
     },
   }),

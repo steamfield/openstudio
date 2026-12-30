@@ -46,20 +46,21 @@ test('percent stacking replaces an authored currency format', () => {
   const project = authored('stacked-bar', (chart) => {
     if (chart.encoding.x) chart.encoding.x.axis = { format: '$,.0f' };
   });
-  expectRefineEdit(
+  const percent = run(project, 'mark.setStack', { choice: 'percent' });
+  if (!percent.ok) throw Error(percent.message);
+  expect(percent.label).toBe('Show bars as share of total');
+  expect(chartOf(percent.project.spec)?.encoding.x).toMatchObject({
+    stack: 'normalize',
+    axis: { format: '.0%' },
+  });
+  expect(run(percent.project, 'mark.setStack', { choice: 'stacked' })).toEqual({
+    ok: true,
     project,
-    { name: 'mark.setStack', input: { choice: 'percent' } },
-    (chart) => {
-      if (chart.encoding.x) {
-        chart.encoding.x.stack = 'normalize';
-        chart.encoding.x.axis = { format: '.0%' };
-      }
-    },
-    'Show bars as share of total',
-  );
+    label: 'Stack the bars',
+  });
 });
 
-test('leaving Percent removes its format and Undo restores the whole currency document', () => {
+test('leaving Percent restores currency and Undo restores the whole currency document', () => {
   const project = authored('stacked-bar', (chart) => {
     if (chart.encoding.x) chart.encoding.x.axis = { title: 'Revenue', format: '$,.0f' };
   });
@@ -73,7 +74,10 @@ test('leaving Percent removes its format and Undo restores the whole currency do
   for (const choice of ['stacked', 'grouped']) {
     const next = run(percent.project, 'mark.setStack', { choice });
     if (!next.ok) throw new Error(next.message);
-    expect(chartOf(next.project.spec)?.encoding.x?.axis).toEqual({ title: 'Revenue' });
+    expect(chartOf(next.project.spec)?.encoding.x?.axis).toEqual({
+      title: 'Revenue',
+      format: '$,.0f',
+    });
     const stacked = recordOperation(history, next.project, next.label);
     expect(undoHistory(stacked).present).toEqual(percent.project);
     expect(undoHistory(undoHistory(stacked)).present).toEqual(project);

@@ -126,7 +126,9 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
       if (themeBackup.failed.length)
         setFeedback({
           tone: 'warning',
-          title: 'Some themes could not be backed up',
+          title: themeBackup.failed.some((failure) => failure.missingFonts)
+            ? 'Fonts missing from the backup'
+            : 'Some themes could not be backed up',
           body: null,
           reasons: themeBackup.failed,
           prefixNames: false,

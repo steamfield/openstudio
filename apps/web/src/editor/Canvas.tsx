@@ -69,7 +69,7 @@ const NO_DATA_PREVIEW_CLASSES = 'invisible h-0 overflow-hidden';
 function PaperState(): JSX.Element | null {
   const { state, hasData } = useEditor();
   if (!hasData) return <NoDataScreen />;
-  if (state.renderError !== null) return <RenderErrorNotice message={state.renderError} />;
+  if (state.renderError !== null) return <RenderErrorNotice />;
   return null;
 }
 

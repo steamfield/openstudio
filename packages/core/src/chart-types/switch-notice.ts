@@ -1,9 +1,12 @@
 /** Compare authored edits with the actual destination of a chart type change. */
 import type { Annotation, ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
+import { andList } from '../geography/wording';
 import type { StudioProject } from '../project';
 import { exactColors } from '../series-style';
 import { chartOf, mapOf, type SupportedSpec, tableOf } from '../spec-kind';
+import { readAssignment } from './assign';
 import { axisTitles, editableScale } from './carry-over';
+import { markOf } from './shape';
 
 function short(value: string) {
   const text = value.replace(/\s+/g, ' ').trim();
@@ -54,6 +57,50 @@ export function lostIndividualColors(before: ChartSpec | null, after: ChartSpec 
   return `Removes the individual color on ${short(missing[0]) || 'the blank category'}${extra}.`;
 }
 
+function tooltipFields(chart: ChartSpec | null) {
+  const tooltip = chart?.encoding.tooltip;
+  return (Array.isArray(tooltip) ? tooltip : tooltip ? [tooltip] : []).map(
+    (channel) => channel.field,
+  );
+}
+
+function lostDetails(before: ChartSpec, after: ChartSpec | null) {
+  const style = markOf(before) === 'line' ? 'line' : 'series';
+  const lines = Object.keys(before.seriesStyles ?? {}).filter(
+    (name) => !Object.hasOwn(after?.seriesStyles ?? {}, name),
+  );
+  const kept = new Set(tooltipFields(after));
+  const fields = tooltipFields(before).filter((field) => !kept.has(field));
+  const facet = before.encoding.facet?.field;
+  return [
+    lines.length
+      ? `Removes ${lines.length === 1 ? `the ${style} style` : `${style} styles`} for ${andList(lines.map(short))}.`
+      : undefined,
+    before.endpointLabels !== undefined && after?.endpointLabels === undefined
+      ? 'Removes end labels.'
+      : undefined,
+    fields.length
+      ? `Removes ${fields.length === 1 ? 'the tooltip field' : 'tooltip fields'} ${andList(fields.map(short))}.`
+      : undefined,
+    facet && facet !== after?.encoding.facet?.field
+      ? `Removes small multiples by ${short(facet)}.`
+      : undefined,
+  ];
+}
+
+/** Name the settings lost when columns change. */
+export function columnNotice(before: ChartSpec | null, after: ChartSpec | null) {
+  return (
+    [
+      lostNotes(before?.annotations ?? [], after?.annotations ?? []),
+      lostIndividualColors(before, after),
+      ...(before ? lostDetails(before, after) : []),
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
+  );
+}
+
 /** Axis references must still resolve to the same measure after an orientation change. */
 function sortTarget(chart: ChartSpec, channel: EncodingChannel) {
   const sort = channel.sort;
@@ -78,6 +125,7 @@ export function switchNotice(
   project: StudioProject,
   destination: SupportedSpec | null,
   opensMap = false,
+  recipe: StudioProject['recipe'] = [],
 ): string | undefined {
   if (project.spec === destination) return;
   const before = chartOf(project.spec);
@@ -112,8 +160,16 @@ export function switchNotice(
         lostHighlights(before, after),
         lostIndividualColors(before, after),
         lostSort(before, after),
+        ...lostDetails(before, after),
       ]
     : [];
+  const values = readAssignment(project.spec, project.recipe).values;
+  if (values && values.length > 1) {
+    const next = destination ? readAssignment(destination, recipe) : {};
+    const kept = new Set(Object.values(next).flat());
+    const removed = values.filter((value) => !kept.has(value));
+    if (removed.length) notices.push(`Removes ${andList(removed.map(short))} from Values.`);
+  }
   if (!table) {
     const axes = [after?.encoding.x, after?.encoding.y];
     for (const [field, title] of Object.entries(axisTitles(project))) {

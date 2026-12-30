@@ -506,9 +506,14 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                   {
                     id: 'export',
                     label: 'Export theme',
+                    isDisabled: saveBlocked(theme),
                     onAction: () => {
                       void action(async () => {
-                        const file = await exportThemeFile(store, draft.saved ?? theme);
+                        const file = await exportThemeFile(
+                          store,
+                          parseTheme(theme),
+                          draft.pendingFonts,
+                        );
                         downloadBlob(
                           new Blob([new Uint8Array(file.bytes)], { type: 'application/json' }),
                           file.name,

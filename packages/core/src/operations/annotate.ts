@@ -22,6 +22,7 @@ import {
   findNote,
   noteAxes,
   noteLabel,
+  noteRefusal,
   readAnnotationRef,
   readRangePattern,
   requireChart,
@@ -215,6 +216,8 @@ export const annotateOperations = [
           : `Add a line at ${(draft[draft.axis] ?? '').trim()}`,
     run(project, draft, context) {
       const chart = requireChart(project);
+      const refusal = noteRefusal(chart);
+      if (refusal) throw new OperationRefusedError(refusal);
       if (draft.kind === 'text' && !draft.text.trim())
         throw new OperationRefusedError('Enter text for the annotation.');
       if (draft.kind !== 'text' && !noteAxes(chart)[draft.kind === 'range' ? 'range' : 'line'])
@@ -255,6 +258,10 @@ export const annotateOperations = [
     label: ({ target, transaction }, project) => canvasLabel(target, transaction, project),
     run(project, { target, transaction }) {
       const chart = requireChart(project);
+      if (transaction.ops.some(({ path }) => appendsAnnotation(path))) {
+        const refusal = noteRefusal(chart);
+        if (refusal) throw new OperationRefusedError(refusal);
+      }
       return updateSpec(project, applyCanvasEdit(chart, target, transaction));
     },
   }),

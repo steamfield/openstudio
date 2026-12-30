@@ -153,7 +153,7 @@ export function ThemeSection(): JSX.Element {
           isLive={false}
           title={
             chartLocation.kind === 'server'
-              ? words.unavailable
+              ? (loaded.listing.signedOut ?? words.unavailable)
               : 'Themes could not be loaded. Reload the page to try again.'
           }
         />

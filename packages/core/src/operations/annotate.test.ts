@@ -323,16 +323,33 @@ describe('alt text and range notes', () => {
   });
 });
 
-it('refuses a range on a pie without numeric or date axes', () => {
-  expect(
-    run(refineProject('pie'), 'annotation.add', {
-      draft: { kind: 'range', axis: 'x', x: '', y: '', start: '1', end: '2', text: 'Range' },
-    }),
-  ).toEqual({
+it.each([
+  ['annotation.add', { draft: { kind: 'range', axis: 'x', start: '1', end: '2', text: 'Range' } }],
+  ['annotation.add', { draft: { kind: 'text', x: 'A', y: '20', text: 'Peak' } }],
+  [
+    'canvas.edit',
+    {
+      target: 'annotation:placed',
+      transaction: {
+        ops: [
+          {
+            op: 'add',
+            path: '/annotations/-',
+            value: { type: 'text', x: 'A', y: 20, text: 'Peak' },
+          },
+        ],
+      },
+    },
+  ],
+] as const)('refuses undrawable notes on a pie through %s %j', (name, input) => {
+  const project = refineProject('pie');
+  const before = structuredClone(project);
+  expect(run(project, name, input)).toEqual({
     ok: false,
     reason: 'refused',
-    message: 'Range and Line need an axis of numbers or dates. Text notes still work.',
+    message: 'A pie has no axes for notes. Use Description instead.',
   });
+  expect(project).toEqual(before);
 });
 
 test('range ends must increase on numeric and date axes', () => {

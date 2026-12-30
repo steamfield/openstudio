@@ -8,7 +8,7 @@ import {
   WORLD_COUNTRIES,
 } from '../../test/fixtures/map-geographies';
 import { dataTable } from '../../test/generate/tables-custom';
-import { moveToGeography } from '../geography/attach';
+import { importDelimited } from '../document';
 import type { GeographyRef } from '../geography/types';
 import type { StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
@@ -33,7 +33,33 @@ const companyRows: DataRow[] = dataTable([
 ]).rows;
 
 describe('map.setGeography', () => {
-  it('moves to another loaded set, keeps the value column and scale, picks match columns again and drops assign and ignore', () => {
+  it('keeps two hand matches and a place left off after a refresh', () => {
+    const start = choroplethProject({ rows: companyRows, match: { columns: ['Company'] } });
+    const first = applied(start, 'map.assignRegion', { place: 'Acme', featureId: '01' });
+    const both = applied(first.project, 'map.assignRegion', { place: 'Globex', featureId: '06' });
+    const fixed = applied(both.project, 'map.ignorePlace', { places: ['Initech'], ignored: true });
+    const world = applied(fixed.project, 'map.setGeography', { id: 'world-countries' });
+    const back = applied(unattached(world.project), 'map.setGeography', { id: 'us-states' });
+    expect(regionKeys(back.project)).toEqual(['01', '06', null, null]);
+    const imported = importDelimited(
+      'Company,Country,Rate\nGlobex,Germany,15\nInitech,Atlantis,31\nAcme,France,27',
+    );
+    const replaced = applied(unattached(back.project), 'data.replaceData', {
+      imported,
+      mapping: { Company: 'Company', Country: 'Country', Rate: 'Rate' },
+    });
+    expect(replaced.label).toBe('Replace data');
+    expect(replaced.project.geography?.match).toEqual({
+      columns: ['Company'],
+      assign: { Acme: '01', Globex: '06' },
+      ignore: ['Initech'],
+    });
+    const drawing = applied(replaced.project, 'map.setGeography', { id: 'us-states' });
+    expect(regionKeys(drawing.project)).toEqual(['06', null, '01']);
+    expect(drawing.project.spec.data.map((row) => row.Rate)).toEqual([15, 31, 27]);
+  });
+
+  it('keeps the measure and restores matches when the author returns to the same set', () => {
     const before = choroplethProject({
       rows: companyRows,
       match: { columns: ['Company'], assign: { Acme: '01' }, ignore: ['Globex'] },
@@ -47,12 +73,15 @@ describe('map.setGeography', () => {
       source: { kind: 'bundled', id: 'world-countries' },
       match: { columns: ['Country'] },
     };
-    expect(result).toEqual({
-      ok: true,
-      label: 'Change the map to World countries',
-      project: moveToGeography({ ...before, geography }, WORLD_COUNTRIES),
-    });
-    if (!result.ok) return;
+    if (!result.ok) throw Error(result.message);
+    const restored = applied(unattached(result.project), 'map.setGeography', { id: 'us-states' });
+    expect(restored.label).toBe('Change the map to US states');
+    expect(restored.project.geography).toEqual(before.geography);
+    expect(regionKeys(restored.project)).toEqual(['01', null, null, null]);
+    expect(result.label).toBe('Change the map to World countries');
+    expect(result.notice).toBeUndefined();
+    expect(result.project.geography).toEqual(geography);
+    expect(mapOf(result.project.spec)?.geo).toEqual(WORLD_COUNTRIES.geo);
     expect(regionKeys(result.project)).toEqual(['250', '276', null, '392']);
     expect(result.project.spec.data).toEqual([
       { Company: 'Acme', Country: 'France', Rate: 3.1, 'Region id': '250' },

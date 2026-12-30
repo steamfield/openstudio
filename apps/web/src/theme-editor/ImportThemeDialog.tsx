@@ -248,8 +248,9 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
           </p>
           {plan.canReplace && count !== null && (
             <p>
-              Replace changes it for the {count}{' '}
-              {count === 1 ? 'chart that uses' : 'charts that use'} it the next time they apply it.
+              {count === 0
+                ? 'No charts use it.'
+                : `Replace changes it for the ${count} ${count === 1 ? 'chart that uses' : 'charts that use'} it the next time they apply it.`}
             </p>
           )}
           <p>A copy is added beside it.</p>

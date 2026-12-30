@@ -17,7 +17,7 @@ export function refineInputs(chart: ChartSpec, name: OperationName): unknown[] {
     case 'axis.setZeroBaseline': return axes.map((axis) => ({ axis, choice: 'true' }));
     case 'labels.setEndpointLabels': return [{ choice: 'off' }];
     case 'labels.setDataLabels': return [{ choice: 'all' }];
-    case 'labels.setFormat': return 'theta' in chart.encoding ? [{ format: '.0%' }] : [{ format: ',.0f', prefix: '$', suffix: 'bn' }];
+    case 'labels.setFormat': return 'theta' in chart.encoding ? [{ format: ',.2f' }] : [{ format: ',.0f', prefix: '$', suffix: 'bn' }];
     case 'labels.setPlacement': return [{ placement: 'inside' }];
     case 'colors.setSeriesColor': return first === undefined ? [] : [{ ref: `series:${first}`, color: '#d9622b' }];
     case 'colors.setPalette': return [{ scheme: 'blue' }, { scheme: null }];

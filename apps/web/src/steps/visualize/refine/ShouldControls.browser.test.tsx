@@ -18,6 +18,22 @@ import { ContrastNote } from './ContrastNote';
 
 const orange = '#d9622b';
 
+test('log scale with gaps leaves empty values alone and draws the line', async () => {
+  const project = refineProject(
+    'line',
+    'year,company,revenue\n2021-01-01,A,10\n2022-01-01,A,\n2023-01-01,A,1000\n2024-01-01,A,5000',
+  );
+  const studio = await renderStudio({ project });
+  await studio.getByText('Log scale', { exact: true }).click();
+  await expectUndo(studio, 'Use a log scale on the vertical axis');
+  const chart = await readChartDocument(studio);
+  expect(chart.encoding.y?.scale).toEqual({ type: 'log' });
+  expect(chart.data).toEqual(project.spec.data);
+  await expect
+    .element(preview(studio).getByRole('img', { name: /^Line chart showing/ }))
+    .toBeVisible();
+});
+
 test('log scale and tick interval apply named axis operations', async () => {
   const studio = await renderStudio();
   await expect.element(studio.getByText('Log scale', { exact: true })).toBeVisible();
@@ -60,12 +76,18 @@ test('bar highlight colors and sequential value palettes apply', async () => {
   await studio.getByRole('textbox', { name: 'Highlight color', exact: true }).fill(orange);
   await studio.userEvent.keyboard('{Enter}');
   await expectUndo(studio, `Set the highlight color to ${orange}`);
+  const before = await readChartDocument(studio);
   await pressChoice(studio, 'Color by', 'Value');
   await expectUndo(studio, 'Color the bars by value with the Blues palette');
   await expect
     .element(studio.getByRole('button', { name: /Value palette/ }))
     .toHaveTextContent('Blues');
   await expect.element(sectionHead(studio, 'Colors By value, Blues palette')).toBeVisible();
+  await pressChoice(studio, 'Color by', 'Highlight');
+  await expect
+    .element(studio.getByRole('button', { name: /Highlighted bar/ }))
+    .toHaveTextContent('India');
+  expect(await readChartDocument(studio)).toEqual(before);
 });
 test('a color below 3 to 1 reports the exact contrast and a dark color clears it', async () => {
   const studio = await renderStudio();
@@ -132,12 +154,25 @@ test('line shape, point symbols and endpoint affixes each have a named undo', as
   await studio.userEvent.keyboard('{Enter}');
   await expectUndo(studio, 'Set the endpoint label prefix to “$”');
 });
-test('pie values accept a prefix', async () => {
+test('pie values keep the share until a number format is chosen for a suffix', async () => {
   const studio = await renderStudio({ project: refineProject('pie') });
-  await expect.element(studio.getByRole('textbox', { name: 'Prefix', exact: true })).toBeVisible();
-  await studio.getByRole('textbox', { name: 'Prefix', exact: true }).fill('$');
+  const suffix = studio.getByRole('textbox', { name: 'Suffix', exact: true });
+  await suffix.fill(' kg');
   await studio.userEvent.keyboard('{Enter}');
-  await expectUndo(studio, 'Set label prefix to “$”');
+  await expect
+    .element(
+      studio.getByText(
+        'Automatic shows shares. Choose a number format before adding a prefix or suffix.',
+      ),
+    )
+    .toBeVisible();
+  await expect.element(preview(studio).getByText('Acme 22.2%', { exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: /Label format$/ }).click();
+  await studio.getByRole('option', { name: 'Whole numbers', exact: true }).click();
+  await suffix.fill(' kg');
+  await studio.userEvent.keyboard('{Enter}');
+  await expectUndo(studio, 'Set label suffix to “ kg”');
+  await expect.element(preview(studio).getByText('Acme 20 kg', { exact: true })).toBeVisible();
 });
 test('bar value labels can be limited to the highlighted category', async () => {
   const project = authored('bar', (chart) => {
@@ -289,16 +324,18 @@ describe('optional Refine controls: transitions and refusals', () => {
     await expect.element(help('22.2%')).toBeVisible();
     await studio.getByRole('textbox', { name: 'Prefix', exact: true }).fill('$');
     await studio.userEvent.keyboard('{Enter}');
-    await expect.element(help('$22.2%')).toBeVisible();
-    await expect.element(preview(studio).getByText('Acme $22.2%', { exact: true })).toBeVisible();
+    await expect.element(help('22.2%')).toBeVisible();
+    await expect.element(preview(studio).getByText('Acme 22.2%', { exact: true })).toBeVisible();
     await studio.getByRole('button', { name: /Label format$/ }).click();
     const options = studio.getByRole('listbox');
     await expect
       .element(options.getByRole('option', { name: 'Automatic', exact: true }))
-      .toHaveAccessibleDescription('$22.2%');
+      .toHaveAccessibleDescription('22.2%');
     const whole = options.getByRole('option', { name: 'Whole numbers', exact: true });
-    await expect.element(whole).toHaveAccessibleDescription('$20');
+    await expect.element(whole).toHaveAccessibleDescription('20');
     await whole.click();
+    await studio.getByRole('textbox', { name: 'Prefix', exact: true }).fill('$');
+    await studio.userEvent.keyboard('{Enter}');
     await expect.element(help('$20')).toBeVisible();
     await expect.element(preview(studio).getByText('Acme $20', { exact: true })).toBeVisible();
   });

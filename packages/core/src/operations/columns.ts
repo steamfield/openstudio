@@ -6,10 +6,11 @@ import { groupChannel, groupsRows, keyEncoding } from '../chart-types/build-base
 import { carryOver } from '../chart-types/carry-over';
 import { columnsFold } from '../chart-types/columns-fold';
 import { chartTypeDef } from '../chart-types/registry';
-import { lostIndividualColors } from '../chart-types/switch-notice';
+import { columnNotice } from '../chart-types/switch-notice';
 import { restoreTableTotals } from '../chart-types/table';
 import type { BuildContext, ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
 import { withUnitDefaults } from '../chart-types/unit-defaults';
+import { SeveralValuesError, severalValuesChoices } from '../chart-types/value-column';
 import { assertCompositionObservations, CompositionError, encodingRows } from '../composition';
 import { prepareProject, type StudioProject, updateSpec } from '../project';
 import { withColumnsStack } from '../recipe/columns-stack';
@@ -178,12 +179,16 @@ function setColumns(
   if (!def || def.id === 'table') throw new OperationRefusedError('Choose a chart type first.');
   const current = readAssignment(project.spec, project.recipe);
   const inputSpec = columnInputSpec(project);
-  const reason = checkAssignment(def, current, role, columns, profileColumns(inputSpec));
+  const profile = profileColumns(inputSpec);
+  const reason = checkAssignment(def, current, role, columns, profile);
   if (reason) throw new OperationRefusedError(reason);
+  const assignment = { ...current, [role]: columns };
   try {
-    return buildColumnAssignment(project, def, { ...current, [role]: columns }, context);
+    return buildColumnAssignment(project, def, assignment, context);
   } catch (cause) {
     if (!(cause instanceof CompositionError)) throw cause;
+    const choices = severalValuesChoices(project, def, profile, assignment);
+    if (choices) throw new SeveralValuesError(choices, { cause });
     throw new OperationRefusedError(cause.message, { cause });
   }
 }
@@ -237,7 +242,7 @@ export const columnOperations = [
     label: ({ role, columns }, project) => columnLabel(project, role, columns),
     run: (project, { role, columns }, context) => {
       const next = setColumns(project, role, columns, context);
-      const notice = lostIndividualColors(chartOf(project.spec), chartOf(next.spec));
+      const notice = columnNotice(chartOf(project.spec), chartOf(next.spec));
       return notice ? { project: next, notice } : next;
     },
   }),
