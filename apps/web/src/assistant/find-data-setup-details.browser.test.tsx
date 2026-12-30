@@ -248,7 +248,7 @@ it('pasting rows cancels the pending OpenData popup and keeps the rows', async (
   expect(model.bodies).toEqual([]);
 });
 
-it('shows bound SQL and opens the same parameters for preview and proposal steps', async () => {
+it('shows one query for identical preview and proposal parameters', async () => {
   await findDataKeys();
   const sql = 'SELECT State, Rent FROM "hud/fair-market-rents" WHERE State = ?';
   stubFindDataModel([
@@ -284,19 +284,19 @@ it('shows bound SQL and opens the same parameters for preview and proposal steps
     .element(studio.getByRole('button', { name: 'Use this data', exact: true }))
     .toBeEnabled();
   const progress = studio.getByRole('log', { name: 'Find data progress' });
-  for (const step of [
-    progress.getByRole('listitem').nth(0),
-    progress.getByRole('listitem').nth(1),
-  ]) {
-    await step.getByRole('button', { name: 'Show query', exact: true }).click();
-    await expect
-      .element(step.getByRole('region', { name: 'Query', exact: true }))
-      .toHaveTextContent(`SELECT State, Rent FROM "hud/fair-market-rents" WHERE State = 'Texas'`);
-    await expect
-      .element(step.getByRole('link', { name: 'Open in OpenData', exact: true }))
-      .toHaveAttribute(
-        'href',
-        'https://tryopendata.ai/sandbox?dataset=hud%2Ffair-market-rents&sql=SELECT+State%2C+Rent+FROM+%22hud%2Ffair-market-rents%22+WHERE+State+%3D+%27Texas%27',
-      );
-  }
+  await expect.element(progress.getByRole('listitem')).not.toBeInTheDocument();
+  const step = studio.getByRole('region', { name: 'Data plan' });
+  await step.getByRole('button', { name: 'Show query', exact: true }).click();
+  await expect
+    .element(step.getByRole('region', { name: 'Query', exact: true }))
+    .toHaveTextContent(sql);
+  await expect
+    .element(step.getByRole('region', { name: 'Parameters', exact: true }))
+    .toHaveTextContent('["Texas"]');
+  await expect
+    .element(step.getByRole('link', { name: 'Open in OpenData', exact: true }))
+    .toHaveAttribute(
+      'href',
+      'https://tryopendata.ai/sandbox?dataset=hud%2Ffair-market-rents&sql=SELECT+State%2C+Rent+FROM+%22hud%2Ffair-market-rents%22+WHERE+State+%3D+%27Texas%27',
+    );
 });

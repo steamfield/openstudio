@@ -135,10 +135,7 @@ it('corrected OpenData queries reach a data plan whose query opens in OpenData',
     { sql: SQL, params: [], row_limit: 10000, response_format: 'columnar' },
   ]);
   // The proposal's query is the hand-off to the sandbox; parameter binding has its own test.
-  const queryStep = panel
-    .getByRole('log', { name: 'Find data progress' })
-    .getByRole('listitem')
-    .last();
+  const queryStep = panel.getByRole('region', { name: 'Data plan' });
   await queryStep.getByRole('button', { name: 'Show query', exact: true }).click();
   await expect
     .element(queryStep.getByRole('region', { name: 'Query', exact: true }))

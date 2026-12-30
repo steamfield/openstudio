@@ -45,6 +45,7 @@ function PreviewRows({ proposed }: { proposed: ProposedData }) {
   return (
     <DataTable
       aria-label="First 8 rows"
+      compact
       columns={result.columns.map((label, index) => ({
         id: String(index),
         label,
