@@ -1,6 +1,7 @@
 import type { DataRow, FieldMetadata, SequenceSpec, TableSpec } from '@opendata-ai/openchart-core';
 import type { QueryParam } from '../assistant/find-data';
 import type { ChartTypeId } from '../chart-type';
+import type { ColorScaleModel } from '../geography/color-scale';
 import type { GeographyRef } from '../geography/types';
 import type { ColumnFormat } from '../reading/types';
 import type { RecipeStep } from '../recipe/types';
@@ -92,6 +93,12 @@ export interface StudioProjectV2 {
   sourceKey?: string;
   /** A table's authored columns, kept while a summary hides some of them. */
   sourceColumns?: TableSpec['columns'];
+  /** Settings a table cannot draw, kept until the next type choice. Never holds boundaries or rows. */
+  tableSettings?: {
+    axisTitles?: Record<string, string>;
+    geography?: GeographyRef;
+    color?: { field: string; scheme?: string; scale?: ColorScaleModel };
+  };
   /** Field metadata of the source columns. */
   sourceFields?: Record<string, FieldMetadata>;
   /** Ordered steps from the source rows to the prepared rows. */

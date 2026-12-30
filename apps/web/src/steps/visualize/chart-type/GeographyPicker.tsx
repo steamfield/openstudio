@@ -164,19 +164,24 @@ function PickerDialog({
       ),
     [coordinates, input],
   );
+  const saved = project.tableSettings?.geography;
+  const remembered = saved?.source.kind === 'bundled' ? saved.source.id : undefined;
+  const savedMatch = saved?.match?.columns.every((column) => columns.includes(column))
+    ? saved.match
+    : undefined;
   const places = usePlaceChoice({
     rows: input.data,
     sets,
     ranking,
-    current,
-    seed: current === undefined ? undefined : project.geography?.match,
+    current: current ?? remembered,
+    seed: current === undefined ? savedMatch : project.geography?.match,
   });
   const best = fit ? fit.best : ranking?.best;
   // On uploaded boundaries the upload stays selected until the author picks a set to replace it.
   const uploaded =
     project.geography?.source?.kind === 'embedded' && mapOf(project.spec) !== undefined;
   const fallback = uploaded ? undefined : (best ?? (sets ? 'world-countries' : undefined));
-  const selected = picked ?? current ?? fallback;
+  const selected = picked ?? current ?? remembered ?? fallback;
   const chosen = sets?.find(({ id }) => id === selected);
   // Symbols placed by coordinates match no places, so the checks read no match.
   const chosenMatch = chosen && !fit ? places.matchOf(chosen.id) : undefined;
@@ -274,6 +279,9 @@ function PickerDialog({
     >
       {fit && !asking && <CoordinatesIntro coordinates={fit.coordinates} missing={fit.missing} />}
       {countedColumns.length > 0 && <CountedColumns columns={countedColumns} />}
+      {saved?.match && selected !== remembered && (
+        <Notice tone="warning" title="Changing boundaries removes the saved place matches." />
+      )}
       {!sets && !listFailed && <Working label="Matching your places" />}
       {listFailed && (
         <Notice

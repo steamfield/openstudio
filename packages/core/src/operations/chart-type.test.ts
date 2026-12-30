@@ -10,7 +10,14 @@ import { chartTypeDef } from '../chart-types/registry';
 import { CompositionError } from '../composition';
 import { REGION_KEY_FIELD } from '../geography/types';
 import { newChartFromText } from '../new-chart';
-import { newProject, prepareProject, type StudioProject, updateSpec } from '../project';
+import {
+  newProject,
+  parseProject,
+  prepareProject,
+  type StudioProject,
+  serializeProject,
+  updateSpec,
+} from '../project';
 import { mapOf, tableOf } from '../spec-kind';
 import { applyOperation } from './apply';
 import type { OperationName } from './types';
@@ -145,6 +152,7 @@ describe('Chart type operations', () => {
     expect(restored).toEqual({
       ok: true,
       label: 'Change chart type to Line',
+      notice: 'Removes the axis title “Rate”.',
       project: {
         ...start,
         spec: {
@@ -378,6 +386,54 @@ describe('Choosing between map types', () => {
     ]);
     const back = apply(choropleth.project, 'chartType.choose', { type: 'symbolMap' }).project;
     expect(back.geography?.match).toEqual(match);
+  });
+
+  it('warns before dropping an imported scale with more steps than the editor supports', () => {
+    const states = apply(cities, 'chartType.choose', {
+      type: 'choropleth',
+      geography: 'us-states',
+    }).project;
+    const map = mapOf(states.spec);
+    if (!map?.encoding.color) throw new Error('Expected a map measure');
+    const scale = { type: 'quantile', range: Array(10).fill('#888888') } as const;
+    const imported = updateSpec(states, {
+      ...map,
+      encoding: { ...map.encoding, color: { ...map.encoding.color, scale } },
+    });
+    const table = apply(imported, 'chartType.choose', { type: 'table' });
+    expect(table.label).toBe('Change chart type to Table');
+    expect(table.notice).toBe('Removes the custom map scale.');
+    const opened = parseProject(serializeProject(table.project));
+    expect(opened.spec).toEqual(table.project.spec);
+  });
+
+  it('reopens a table with its place fixes only for the original boundaries', () => {
+    const states = apply(cities, 'chartType.choose', {
+      type: 'choropleth',
+      geography: 'us-states',
+    }).project;
+    const fixed = apply(states, 'map.assignRegion', {
+      place: 'Washington DC',
+      featureId: '11',
+    }).project;
+    const table = apply(fixed, 'chartType.choose', { type: 'table' });
+    expect(table.label).toBe('Change chart type to Table');
+    const opened = parseProject(serializeProject(table.project));
+    expect(opened.geography).toBeUndefined();
+    expect(opened.spec.data).toEqual(cities.spec.data);
+    const world = apply(opened, 'chartType.choose', {
+      type: 'choropleth',
+      geography: 'world-countries',
+    });
+    expect(world.label).toBe('Change chart type to Choropleth map');
+    expect(world.project.geography?.match?.assign).toBeUndefined();
+    const restored = apply(opened, 'chartType.choose', {
+      type: 'choropleth',
+      geography: 'us-states',
+    });
+    expect(restored.label).toBe('Change chart type to Choropleth map');
+    expect(restored.project.geography).toEqual(fixed.geography);
+    expect(restored.project.spec.data).toEqual(fixed.spec.data);
   });
 
   it('matches places afresh when the map moves to another set on the way', () => {

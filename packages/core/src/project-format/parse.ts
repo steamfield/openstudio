@@ -11,6 +11,9 @@ import {
 import { deriveChartType } from '../chart-type';
 import { MAX_IMPORT_ROWS } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
+import { checkGeography } from '../geography/reference';
+import { readColorScaleInput } from '../operations/map-input';
+import { OperationInputError } from '../operations/types';
 import { STEP_KINDS } from '../recipe/kinds';
 import { isStepKind } from '../recipe/kinds/types';
 import { checkStepOrder } from '../recipe/order';
@@ -133,6 +136,7 @@ function checkV2Fields(
     throw new ProjectFormatError(`The project's "writtenBy" field must be text.`);
   checkRecipe(recipe, writtenBy);
   checkProjectExtensions(project);
+  if (project.tableSettings !== undefined) checkTableSettings(project.tableSettings);
   if (project.sequence !== undefined) {
     const checked = validateSequence(project.sequence);
     if (!checked.ok) throw new ProjectFormatError(sequenceProblem(checked.diagnostics[0]));
@@ -147,6 +151,33 @@ function checkV2Fields(
     ...(project as Omit<StudioProjectV2, 'format' | 'version'>),
     spec,
   };
+}
+
+/** @throws {ProjectFormatError} When a saved axis title, place match or color scale is invalid. */
+function checkTableSettings(settings: unknown): void {
+  if (!isPlainObject(settings)) throw new ProjectFormatError('Expected table settings.');
+  const { axisTitles, geography, color } = settings;
+  if (
+    axisTitles !== undefined &&
+    (!isPlainObject(axisTitles) ||
+      Object.values(axisTitles).some((title) => typeof title !== 'string'))
+  )
+    throw new ProjectFormatError('Each saved axis title must be text.');
+  if (geography !== undefined) checkGeography(geography);
+  if (color === undefined) return;
+  if (
+    !isPlainObject(color) ||
+    typeof color.field !== 'string' ||
+    (color.scheme !== undefined && typeof color.scheme !== 'string')
+  )
+    throw new ProjectFormatError('Expected a map color column and an optional palette name.');
+  if (color.scale === undefined) return;
+  try {
+    readColorScaleInput(color.scale);
+  } catch (cause) {
+    if (!(cause instanceof OperationInputError)) throw cause;
+    throw new ProjectFormatError(cause.message, { cause });
+  }
 }
 
 function wrapPlainSpec(value: unknown): StudioProjectV2 {

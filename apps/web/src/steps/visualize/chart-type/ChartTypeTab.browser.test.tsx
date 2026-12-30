@@ -18,6 +18,8 @@ import {
 import { expectUndo } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, type Studio } from '../../../test/visualize-step';
+import { choroplethFrom } from '../refine/map/fixtures/color-map-project';
+import { setRow, useButton } from './geography-picker.test-support';
 
 const chartType = '#/visualize/chart-type';
 const groups = [
@@ -94,6 +96,11 @@ for (const [group, name, image] of [
     const before = (await drawing.findElement()).innerHTML;
     const documentBefore = await readDocument(studio);
     await tile(studio, group, name).click();
+    if (name === 'Pie') {
+      const dialog = studio.getByRole('dialog', { name: 'Switch to Pie?' });
+      await expect.element(dialog.getByText('Removes the axis title “Rate”.')).toBeVisible();
+      await dialog.getByRole('button', { name: 'Use Pie' }).click();
+    }
     await expect.element(tile(studio, group, name)).toHaveAttribute('aria-selected', 'true');
     await expect
       .element(tile(studio, 'Lines and areas', 'Line'))
@@ -543,4 +550,104 @@ test('Sum removes the note warning on Undo and restores it on Redo', async () =>
   await studio.getByRole('button', { name: 'Redo', exact: true }).click();
   expect(await downloadProject(studio)).toEqual(after);
   await expect.element(warning).toBeVisible();
+});
+
+test('Line through Table retains the titles of both axes', async () => {
+  const studio = await renderStudio();
+  const x = studio.getByRole('textbox', { name: 'X axis title', exact: true });
+  const y = studio.getByRole('textbox', { name: 'Y axis title', exact: true });
+  await x.fill('Financial year');
+  await y.fill('Revenue in billions');
+  await studio.userEvent.keyboard('{Tab}');
+  await expectUndo(studio, 'Set the vertical axis title to “Revenue in billions”');
+  await goToTab(studio, 'Chart type');
+  await tile(studio, 'Tables and maps', 'Table').click();
+  await expectUndo(studio, 'Change chart type to Table');
+  await tile(studio, 'Lines and areas', 'Line').click();
+  await expectUndo(studio, 'Change chart type to Line');
+  await goToTab(studio, 'Refine');
+  await expect.element(x).toHaveValue('Financial year');
+  await expect.element(y).toHaveValue('Revenue in billions');
+});
+
+test('Choropleth through Table retains its palette, steps and hand matches', async () => {
+  const project = await choroplethFrom(
+    'State,Count,Rate\nTexas,40,4.1\nOhio,15,4.6\nUtah,16,2.9\nIowa,20,3.3\nCalfornia,14,3.8',
+    { name: 'map.setMeasure', input: { field: 'Rate' } },
+    { name: 'map.assignRegion', input: { place: 'Calfornia', featureId: '06' } },
+    { name: 'map.setPalette', input: { scheme: 'green' } },
+    { name: 'map.setColorScale', input: { mode: 'stepped', method: 'equal', classes: 4 } },
+  );
+  const studio = await renderStudio({ hash: chartType, project });
+  const before = await downloadProject(studio);
+  await tile(studio, 'Tables and maps', 'Table').click();
+  await expectUndo(studio, 'Change chart type to Table');
+  await tile(studio, 'Tables and maps', 'Choropleth map').click();
+  await useButton(studio, 'US states').click();
+  await expectUndo(studio, 'Change chart type to Choropleth map');
+  const after = await downloadProject(studio);
+  expect([after.spec.encoding.color, after.geography]).toEqual([
+    before.spec.encoding.color,
+    before.geography,
+  ]);
+  await goToTab(studio, 'Refine');
+  await expect.element(studio.getByRole('textbox', { name: 'Number of steps' })).toHaveValue('4');
+});
+
+test('a switch that cannot keep an axis title waits for confirmation', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(studio, 'Label,Value\nA,10\nB,20\nC,30');
+  await goToTab(studio, 'Chart type');
+  await tile(studio, 'Lines and areas', 'Line').click();
+  await goToTab(studio, 'Refine');
+  await studio
+    .getByRole('textbox', { name: 'Y axis title', exact: true })
+    .fill('Revenue in billions');
+  await studio.userEvent.keyboard('{Tab}');
+  await expectUndo(studio, 'Set the vertical axis title to “Revenue in billions”');
+  await goToTab(studio, 'Chart type');
+  const before = await downloadProject(studio);
+  await tile(studio, 'Parts of a whole', 'Pie').click();
+  const dialog = studio.getByRole('dialog', { name: 'Switch to Pie?' });
+  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(dialog.getByText('Removes the axis title “Revenue in billions”.', { exact: true }))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Keep current' }).click();
+  expect(await downloadProject(studio)).toEqual(before);
+});
+
+test('switching a customized map to a line warns before discarding its settings', async () => {
+  const project = await choroplethFrom('State,Rate\nTexas,4.1\nOhio,4.6\nUtah,2.9', {
+    name: 'map.setPalette',
+    input: { scheme: 'green' },
+  });
+  const studio = await renderStudio({ hash: chartType, project });
+  const before = await downloadProject(studio);
+  await tile(studio, 'Lines and areas', 'Line').click();
+  const dialog = studio.getByRole('dialog', { name: 'Switch to Line?' });
+  await expect.element(dialog).toBeVisible();
+  await expect
+    .element(dialog.getByText('Removes the map colors and place matches.', { exact: true }))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Keep current' }).click();
+  expect(await downloadProject(studio)).toEqual(before);
+});
+
+test('a table counts hand matches for its original boundaries only', async () => {
+  const project = await choroplethFrom('State,Rate\nTexas,4.1\nOhio,4.6\nUtah,2.9\nCalfornia,3.8', {
+    name: 'map.assignRegion',
+    input: { place: 'Calfornia', featureId: '06' },
+  });
+  const studio = await renderStudio({ hash: chartType, project });
+  await tile(studio, 'Tables and maps', 'Table').click();
+  await expectUndo(studio, 'Change chart type to Table');
+  await tile(studio, 'Tables and maps', 'Choropleth map').click();
+  await expect
+    .element(setRow(studio, 'US states'))
+    .toHaveAccessibleName(/^US states\s*4 of 4 match\s/);
+  await setRow(studio, 'World countries').click();
+  await expect
+    .element(studio.getByText('Changing boundaries removes the saved place matches.'))
+    .toBeVisible();
 });
