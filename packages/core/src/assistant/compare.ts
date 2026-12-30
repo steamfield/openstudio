@@ -5,7 +5,10 @@ import { OperationInputError } from '../operations/types';
 import { preparationProblem } from '../preparation';
 import type { StudioProject } from '../project';
 import { cellText } from '../reading/cells';
+import { PLAIN_NUMBER } from '../reading/numbers';
 import type { ColumnFormat } from '../reading/types';
+import { axisConfigOf } from '../refine/readers';
+import { chartOf } from '../spec-kind';
 import { withheldColumns } from './withheld';
 
 /** Wide inputs name two columns. Long inputs name two values of a time column. */
@@ -124,6 +127,11 @@ function signed(value: number, format?: ColumnFormat) {
   return value > 0 ? `+${text}` : text.replace(/^-/, '−');
 }
 
+// Keep small changes distinguishable even below the last displayed decimal.
+function displayedAmount(value: number) {
+  return Number(value.toFixed(3)) || Number(value.toPrecision(3));
+}
+
 function displayedDifference(start: number, end: number) {
   const difference = end - start;
   const left = decimalsIn([start], Infinity);
@@ -133,7 +141,7 @@ function displayedDifference(start: number, end: number) {
   // Significant digits also work for tiny differences beyond toFixed's 100-place limit.
   const exponent = Number(difference.toExponential().split('e')[1]);
   const digits = Math.max(1, exponent + places + 1);
-  return digits > 17 ? difference : Number(difference.toPrecision(digits));
+  return displayedAmount(digits > 17 ? difference : Number(difference.toPrecision(digits)));
 }
 
 const HALF_PERCENT_STEP = 0.005;
@@ -148,20 +156,32 @@ export function displayedPercent(percent: number) {
   return Number(percent.toFixed(2)) || percent;
 }
 
-function differenceUnit(project: StudioProject, field: string, format?: ColumnFormat) {
-  if (format?.type === 'number' && (format.number.prefix || format.number.suffix)) return '';
+function comparisonFormat(project: StudioProject, field: string): ColumnFormat | undefined {
+  const format = project.columns?.[field]?.format;
+  const number = format?.type === 'number' ? format.number : PLAIN_NUMBER;
+  if (number.prefix || number.suffix) return format;
   const unit =
     project.spec.fields?.[field]?.unit ??
     project.sourceFields?.[field]?.unit ??
     project.columns?.[field]?.unit;
-  return typeof unit === 'string' && unit.trim() ? ` ${unit.trim()}` : '';
+  if (typeof unit === 'string' && unit.trim())
+    return { type: 'number', number: { ...number, suffix: ` ${unit.trim()}` } };
+  const encoding = chartOf(project.spec)?.encoding;
+  const channel = [encoding?.x, encoding?.y].find(
+    (item) => item?.field === field && item.type === 'quantitative',
+  );
+  const axis = axisConfigOf(channel);
+  if (!axis.labelPrefix && !axis.labelSuffix) return format;
+  return {
+    type: 'number',
+    number: { ...number, prefix: axis.labelPrefix ?? '', suffix: axis.labelSuffix ?? '' },
+  };
 }
 
 function changes(
   label: string,
   { start = null, end = null }: Partial<Pair>,
   input: CompareInput,
-  unit: string,
   format?: ColumnFormat,
 ): ComparedRow {
   const absolute = start === null || end === null ? null : end - start;
@@ -180,7 +200,7 @@ function changes(
   const absoluteText =
     start === null || end === null
       ? `Missing ${missing}.`
-      : signed(displayedDifference(start, end), format) + unit;
+      : signed(displayedDifference(start, end), format);
   const percentText = percent === null ? `Undefined because ${reason}.` : percentageText(percent);
   return { label, start, end, absolute, percent, absoluteText, percentText };
 }
@@ -197,8 +217,8 @@ function seriesConclusion(
   measure: CompareInput['measure'],
   format?: ColumnFormat,
 ) {
-  const start = cellText(row.start, format);
-  const end = cellText(row.end, format);
+  const start = cellText(displayedAmount(row.start!), format);
+  const end = cellText(displayedAmount(row.end!), format);
   if (row.absolute === 0) return `${row.label} was unchanged at ${start}.`;
   const direction = (row.absolute ?? 0) > 0 ? 'rose' : 'fell';
   const change = measure === 'percent' ? row.percentText : row.absoluteText;
@@ -216,7 +236,10 @@ function rank(rows: ComparedRow[], input: CompareInput, format?: ColumnFormat) {
           : 'There were no complete pairs.',
     };
   if (input.label === undefined)
-    return { leaders: [], conclusion: seriesConclusion(comparable[0], input.measure, format) };
+    return {
+      leaders: [],
+      conclusion: seriesConclusion(comparable[0], input.measure, format),
+    };
   return rankedConclusion(comparable, input);
 }
 
@@ -278,9 +301,8 @@ export function compareValues(
     checkColumns(project, input, withheld);
     const { groups, omitted } = observations(project, input);
     const field = input.shape === 'wide' ? input.end : input.value;
-    const format = project.columns?.[field]?.format;
-    const unit = differenceUnit(project, field, format);
-    const rows = Array.from(groups, ([label, pair]) => changes(label, pair, input, unit, format));
+    const format = comparisonFormat(project, field);
+    const rows = Array.from(groups, ([label, pair]) => changes(label, pair, input, format));
     return { ok: true, comparison: { input, rows, omitted, ...rank(rows, input, format) } };
   } catch (error) {
     if (error instanceof OperationInputError) return { ok: false, message: error.message };
