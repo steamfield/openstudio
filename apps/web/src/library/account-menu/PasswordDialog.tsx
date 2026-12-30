@@ -51,6 +51,8 @@ export function PasswordDialog({
       }
     >
       <form
+        noValidate
+        onChange={() => setRefusal(undefined)}
         className="grid min-w-0 gap-3"
         onSubmit={(event) => {
           event.preventDefault();

@@ -50,3 +50,28 @@ test('A duplicate heading explains the conflict under the rename field and leave
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   expect(await downloadProject(studio)).toEqual(before);
 });
+
+test('typing after a duplicate heading clears the refusal and Enter renames the column', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await columnButton(studio.getByRole('region', { name: 'Data editor' }), 'revenue').click();
+  await studio.getByRole('menuitem', { name: /^Rename/ }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Rename revenue' });
+  const field = dialog.getByRole('textbox', { name: 'Column name' });
+  await field.fill('year');
+  await studio.userEvent.keyboard('{Enter}');
+  const error = dialog.getByRole('alert');
+  await expect
+    .element(error)
+    .toHaveTextContent('Another column is already called “year”. Choose a different heading.');
+  await field.fill('Sales');
+  await expect.element(error).not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .element(columnButton(studio.getByRole('region', { name: 'Data editor' }), 'Sales'))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Rename revenue to Sales');
+  expect((await downloadProject(studio)).spec.encoding.y.field).toBe('Sales');
+});

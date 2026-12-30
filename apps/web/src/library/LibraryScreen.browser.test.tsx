@@ -250,7 +250,8 @@ test('a failed title save keeps the typed title so the author can retry', async 
     );
   await expect.element(name).toHaveValue(newTitle);
   restoreChartWrites();
-  await rename.click();
+  await name.click();
+  await studio.userEvent.keyboard('{Enter}');
   await expect.element(dialog).not.toBeInTheDocument();
   await expect.element(chart(studio, newTitle)).toBeVisible();
   await expect.element(chart(studio, SAMPLE_TITLE)).not.toBeInTheDocument();

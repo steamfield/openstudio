@@ -47,6 +47,7 @@ function RenameForm({ title, onRename, onClose }: RenameDialogProps) {
       }
     >
       <form
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           submit();
