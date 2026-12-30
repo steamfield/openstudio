@@ -107,6 +107,7 @@ function endingReason(ending: Exclude<ReplyEnding, { kind: 'done' }>): string {
     case 'providerError':
       return `the provider returned an error (${ending.error.kind})`;
     case 'hostEnded':
+      if (ending.cause === 'review') return ending.message.replace(/\.$/, '');
       return `${ending.tool} needs the author: ${ending.message}`;
   }
 }
@@ -334,6 +335,8 @@ export function createSessionReply(
         ? { detail: ending.detail || answer || undefined }
         : endingDetail(ending),
     );
+    if (ending.kind === 'hostEnded' && ending.cause === 'review')
+      followHistory(deps.commands.getState());
     rememberText(
       turn,
       ending.kind === 'done' ? answer : '',
@@ -459,6 +462,7 @@ export function createSessionReply(
     let lastProducedProject = beforeProject;
     const { tools, renderChart, targets } = chartReplyTools(host, context);
     const interrupted = (): boolean => {
+      if (reviews.replyId === reply.id) return controller.signal.aborted;
       const current = deps.commands.getState();
       // A finished boundary load swaps in an attached copy of the same document: no interruption.
       if (isAttachedCopy(lastProducedProject, current.history.present))
@@ -483,13 +487,17 @@ export function createSessionReply(
       if (interrupted()) return { ok: false, message: 'Stopped.' };
       // Apply and record in one synchronous step: anything that checks for an interruption
       // while the edit renders must already see this reply's project as its own.
-      const outcome = runReplyEdit(
+      let outcome = runReplyEdit(
         host,
         steps,
         reply,
         call,
         reviews.check(host, reply, turn.author, call),
       );
+      if (reviews.replyId === reply.id) {
+        const approved = await reviews.wait(host, controller.signal);
+        outcome = reviews.apply(host, steps, approved, context);
+      }
       lastProducedProject = deps.commands.getState().history.present;
       scope = rowContext(lastProducedProject);
       historyContext = scope;
@@ -620,35 +628,7 @@ export function createSessionReply(
   }
 
   function resolveProposedEdit(approve: boolean) {
-    const id = reviews.replyId;
-    if (!id) return;
-    const decision = reviews.resolve(host, steps, approve, sentContexts.get(id));
-    if (!decision) return;
-    if (decision.change) {
-      state.transcript = endReply(
-        addReplyChange(state.transcript, id, decision.change),
-        id,
-        'done',
-      );
-    } else {
-      state.transcript = endReply(state.transcript, id, 'hostEnded', decision.message);
-    }
-    if (earlyEnding?.replyId === id) {
-      const { message, client, changes, outcome } = earlyEnding;
-      const note = decision.change ? 'The author approved the color change.' : decision.message;
-      const next = client.assistantMessage(
-        earlyEndingNote(
-          note.replace(/\.$/, ''),
-          decision.change ? [...changes, decision.change] : changes,
-          outcome,
-        ),
-      );
-      history.replace(message, next);
-      earlyEnding = null;
-    }
-    host.completeContinuation(id);
-    host.persistRecord();
-    host.notify();
+    reviews.resolve(approve);
   }
 
   function rowOffer(replyId: string) {
@@ -782,7 +762,7 @@ export function createSessionReply(
     if (comparisons && comparedRows?.deref() !== editorState.history.present.spec.data)
       comparisons = undefined;
     const replyStatus = steps.read(state.transcript, editorState.history);
-    const proposedEdit = state.running ? undefined : reviews.read(editorState, state.connection);
+    const proposedEdit = reviews.read(editorState, state.connection);
     const undoReplyId =
       !state.running && editorState.access !== 'viewer'
         ? [...replyStatus].find(([, status]) => status.action === 'undo')?.[0]

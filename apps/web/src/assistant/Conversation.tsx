@@ -228,7 +228,7 @@ const Entry = memo(function Entry({
         )}
         {status?.text && <p className="type-caption text-muted">{status.text}</p>}
       </div>
-      {entry.status === 'running' && (
+      {entry.status === 'running' && !proposedEdit && (
         <ReplyActivity activity={activity} label={activity?.tool ?? progress ?? 'Thinking'} />
       )}
       {(onAction || onContinue) && (
@@ -290,7 +290,7 @@ export function Conversation({
         role="log"
         aria-label="Conversation"
         aria-live="polite"
-        aria-busy={running}
+        aria-busy={running && !proposedEdit}
         className="assistant-log min-h-0 flex-1 overflow-y-auto"
       >
         <div ref={bottom.contentRef} className="flex flex-col gap-4 p-3">

@@ -110,7 +110,9 @@ it('R restores the color draft and mapped year edits but only a marker for the l
     .element(log.getByText('This will mute the other bars.', { exact: true }))
     .toBeVisible();
   await button('Cancel').click();
-  await expect.element(log.getByText('Canceled. Nothing changed.', { exact: true })).toBeVisible();
+  await expect
+    .element(log.getByText(/Skipped “.+” and the rest of the request. Nothing changed./))
+    .toBeVisible();
   await expect.element(undo).toBeDisabled();
   expect(await savedProject()).toEqual(before);
   expect(bodies).toHaveLength(4);
