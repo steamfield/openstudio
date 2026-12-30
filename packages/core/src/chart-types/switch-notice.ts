@@ -6,6 +6,7 @@ import { exactColors } from '../series-style';
 import { chartOf, mapOf, type SupportedSpec, tableOf } from '../spec-kind';
 import { readAssignment } from './assign';
 import { axisTitles, editableScale } from './carry-over';
+import { markOf } from './shape';
 
 function short(value: string) {
   const text = value.replace(/\s+/g, ' ').trim();
@@ -64,6 +65,7 @@ function tooltipFields(chart: ChartSpec | null) {
 }
 
 function lostDetails(before: ChartSpec, after: ChartSpec | null) {
+  const style = markOf(before) === 'line' ? 'line' : 'series';
   const lines = Object.keys(before.seriesStyles ?? {}).filter(
     (name) => !Object.hasOwn(after?.seriesStyles ?? {}, name),
   );
@@ -72,7 +74,7 @@ function lostDetails(before: ChartSpec, after: ChartSpec | null) {
   const facet = before.encoding.facet?.field;
   return [
     lines.length
-      ? `Removes ${lines.length === 1 ? 'the line style' : 'line styles'} for ${andList(lines.map(short))}.`
+      ? `Removes ${lines.length === 1 ? `the ${style} style` : `${style} styles`} for ${andList(lines.map(short))}.`
       : undefined,
     before.endpointLabels !== undefined && after?.endpointLabels === undefined
       ? 'Removes end labels.'

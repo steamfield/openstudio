@@ -77,6 +77,10 @@ test('Stack mode on a stacked bar', async () => {
     .getByRole('grid', { name: 'Bars', exact: true })
     .getByRole('row', { name: 'Stacked bar', exact: true })
     .click();
+  await studio
+    .getByRole('dialog', { name: 'Switch to Stacked bar?' })
+    .getByRole('button', { name: 'Use Stacked bar' })
+    .click();
   await goToTab(studio, 'Refine');
   const group = studio.getByRole('radiogroup', { name: 'Stack mode', exact: true });
   await expect.element(group.getByRole('radio', { name: 'Stacked', exact: true })).toBeChecked();

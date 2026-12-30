@@ -301,9 +301,13 @@ it('a chart type change names the individual colors it removes', () => {
     const result = applyOk(project, 'chartType.choose', { type });
     return 'notice' in result ? result.notice : undefined;
   };
-  expect(notice(custom, 'column')).toBeUndefined();
-  expect(notice(custom, 'line')).toBe('Removes the individual color on Acme.');
-  expect(notice(both, 'table')).toBe('Removes the individual color on Acme and 1 more.');
+  expect(notice(custom, 'column')).toBe('Removes the series style for Other.');
+  expect(notice(custom, 'line')).toBe(
+    'Removes the individual color on Acme. Removes the series style for Other.',
+  );
+  expect(notice(both, 'table')).toBe(
+    'Removes the individual color on Acme and 1 more. Removes the series style for Other.',
+  );
 });
 it('refuses a category whose missing value draws no bar', () => {
   const table = pastedProject(

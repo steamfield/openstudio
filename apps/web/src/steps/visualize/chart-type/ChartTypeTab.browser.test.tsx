@@ -304,8 +304,13 @@ test('switch keeps notes and colors: Line to Stacked area', async () => {
 });
 
 test('the gallery asks before losing a dashed series and end labels and Undo restores both', async () => {
-  const studio = await renderStudio({ hash: chartType, project: styledChart('line') });
+  const project = styledChart('line');
+  const axis = chartOf(project.spec)?.encoding.y;
+  if (!axis) throw new Error('Missing sales axis');
+  axis.scale = { domainMin: 0, domainMax: 450 };
+  const studio = await renderStudio({ hash: chartType, project });
   const before = await readDocument(studio);
+  await expect.element(preview(studio).getByText('Target', { exact: true })).toBeVisible();
   await tile(studio, 'Columns', 'Grouped column').click();
   const dialog = studio.getByRole('dialog', { name: 'Switch to Grouped column?' });
   await expect
@@ -316,6 +321,8 @@ test('the gallery asks before losing a dashed series and end labels and Undo res
   await dialog.getByRole('button', { name: 'Use Grouped column' }).click();
   await expectUndo(studio, 'Change chart type to Grouped column');
   const after = chartOf(await readDocument(studio));
+  expect(after?.annotations).toEqual(chartOf(before)?.annotations);
+  await expect.element(preview(studio).getByText('Target', { exact: true })).toBeVisible();
   expect(after?.seriesStyles).toBeUndefined();
   expect(after?.endpointLabels).toBeUndefined();
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
