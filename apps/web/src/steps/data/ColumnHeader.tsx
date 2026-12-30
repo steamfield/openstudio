@@ -222,8 +222,12 @@ export function ColumnHeader({
     </HoverCard>
   );
   return (
-    <div className="relative grid gap-1">
-      <div className={type === 'number' ? 'flex justify-end' : 'flex'}>
+    <div className="relative grid min-w-0 grid-cols-1 gap-1">
+      <div
+        className={
+          type === 'number' ? 'flex min-w-0 justify-end *:min-w-0' : 'flex min-w-0 *:min-w-0'
+        }
+      >
         <ColumnMenu
           column={column}
           type={type}
@@ -267,7 +271,11 @@ export function ColumnHeader({
               : 'flex min-h-4 items-center gap-2 px-3'
           }
         >
-          {label !== PLAIN_LABELS[type] && <span className="type-caption text-muted">{label}</span>}
+          {label !== PLAIN_LABELS[type] && (
+            <span className="type-caption truncate text-muted" title={label}>
+              {label}
+            </span>
+          )}
           {hidden && <Badge>Hidden</Badge>}
         </div>
       )}

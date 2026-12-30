@@ -556,3 +556,21 @@ it('a chart deleted during sign-out stays blocked when the member reconnects', a
   await expect.element(field).toBeDisabled();
   expect(sessionStorage.getItem(key('rent'))).toBeNull();
 });
+
+it('keeps Rows off together in the Data composer', async () => {
+  const studio = await panel();
+  await goToStep(studio, 'Data');
+  await button(studio, 'Model: test-model').click();
+  await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('DeepSeek: DeepSeek Fast');
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(button(studio, 'Model: DeepSeek: DeepSeek Fast')).toBeVisible();
+  const edge = studio.getByRole('separator', { name: 'Resize assistant' });
+  await edge.element().focus();
+  await studio.userEvent.keyboard('{Home}');
+  const status = studio.getByText('Rows off', { exact: true });
+  await expect.element(status).toBeVisible();
+  await document.fonts.ready;
+  const range = document.createRange();
+  range.selectNodeContents(status.element());
+  expect(range.getClientRects().length).toBe(1);
+});

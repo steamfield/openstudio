@@ -13,7 +13,7 @@ const labels = {
 /** Shows the effective permission alongside the disclosure button. */
 export function RowStatus({ sharing }: { sharing: RowSharing }) {
   return (
-    <span className="type-caption max-w-24 text-ink-2">
+    <span className="type-caption max-w-24 shrink-0 text-ink-2">
       {labels[sharing.state]}
       {sharing.state === 'off' && sharing.send && ' · Sharing once'}
     </span>

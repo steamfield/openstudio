@@ -16,21 +16,40 @@ export function AnnualContinuity({ chart }: { chart: ChartSpec }) {
   if (checked && !checking) setChecked(null);
   const spacing = lineSpacing(chart);
   if (!spacing || stalePreparation) return null;
+  const monthly = hasMonthlyDates(chart);
   return (
     <div className="grid min-w-0 gap-2 wrap-anywhere">
       <p className="type-body text-ink-2">{spacing}</p>
-      <div>
-        <Button
-          variant="secondary"
-          isSelected={checking}
-          onPress={() => setChecked(checking ? null : source)}
-        >
-          {checking ? 'Hide annual check' : 'Check for missing years'}
-        </Button>
-      </div>
-      <div aria-live="polite">{checking && <AnnualResult chart={chart} />}</div>
+      {!monthly && (
+        <div>
+          <Button
+            variant="secondary"
+            isSelected={checking}
+            onPress={() => setChecked(checking ? null : source)}
+          >
+            {checking ? 'Hide annual check' : 'Check for missing years'}
+          </Button>
+        </div>
+      )}
+      <div aria-live="polite">{!monthly && checking && <AnnualResult chart={chart} />}</div>
     </div>
   );
+}
+
+// A month label, or dates in different months of the same year, rules out annual data.
+function hasMonthlyDates(chart: ChartSpec) {
+  const field = chart.encoding.x?.field;
+  if (!field) return false;
+  const months = new Map<string, string>();
+  for (const row of chart.data) {
+    const date = String(row[field]);
+    const match = /^(\d{4})-(\d{2})(?:-|$)/.exec(date);
+    if (!match) continue;
+    const [, year, month] = match;
+    if (date.length === 7 || (months.has(year) && months.get(year) !== month)) return true;
+    months.set(year, month);
+  }
+  return false;
 }
 
 function AnnualResult({ chart }: { chart: ChartSpec }) {
