@@ -48,6 +48,7 @@ test('an annual check cannot describe stale observations', async () => {
     ).toEqual(
       textResult(
         'Showing previous data. Filter needs Region. Repair the recipe before using these rows.',
+        'Broken step: {"id":"west","kind":"filter"}',
         'Chart: broken',
         'Revision: 1',
         chartLinkLine(context.origin, id),
