@@ -1,14 +1,14 @@
 /** Value label visibility, placement and formatting admitted by the chart type. */
-import {
-  type ChartSpec,
-  computeFieldFormatContext,
-  formatPercent,
-} from '@opendata-ai/openchart-core';
+import { type ChartSpec, formatPercent } from '@opendata-ai/openchart-core';
 import { deriveChartType, markOf } from '@openstudio/core/chart-type';
 import { seriesField } from '@openstudio/core/chart-types/shape';
 import type { OperationName } from '@openstudio/core/operations/types';
 import { highlightOf } from '@openstudio/core/refine/color-controls';
-import { formatExample, labelValues } from '@openstudio/core/refine/label-example';
+import {
+  chartFormatContext,
+  formatExample,
+  labelValues,
+} from '@openstudio/core/refine/label-example';
 import {
   dataLabelsValue,
   endpointLabelsValue,
@@ -40,7 +40,7 @@ function labelExample(chart: ChartSpec): string {
     return `${affixes.prefix ?? ''}${formatPercent(values[0])}${affixes.suffix ?? ''}`;
   const percent = markOf(chart) === 'bar' && stackOf(chart) === 'percent';
   const format = affixes.format || channel?.format || (percent ? '.0%' : undefined);
-  const context = computeFieldFormatContext(values);
+  const context = chartFormatContext(values);
   return formatExample(values[0], format, context, affixes.prefix, affixes.suffix);
 }
 

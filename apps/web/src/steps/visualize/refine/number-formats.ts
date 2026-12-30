@@ -1,7 +1,11 @@
 import { computeFieldFormatContext, formatPercent } from '@opendata-ai/openchart-core';
 import { markOf } from '@openstudio/core/chart-type';
 import { encodingRows } from '@openstudio/core/composition';
-import { formatExample, labelValues } from '@openstudio/core/refine/label-example';
+import {
+  chartFormatContext,
+  formatExample,
+  labelValues,
+} from '@openstudio/core/refine/label-example';
 import { labelAffixesOf } from '@openstudio/core/refine/readers';
 import { chartOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import type { SelectOption } from '../../../ui';
@@ -43,7 +47,7 @@ function examples(options: SelectOption<string>[], { spec, field }: FormatSample
   );
   if (first === undefined) return options;
   const context = {
-    ...computeFieldFormatContext(values, tableOf(spec) ? 'table' : 'chart'),
+    ...(tableOf(spec) ? computeFieldFormatContext(values, 'table') : chartFormatContext(values)),
     locale: spec.theme?.locale,
   };
   const chart = chartOf(spec);

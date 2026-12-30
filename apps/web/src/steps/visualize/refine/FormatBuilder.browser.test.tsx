@@ -1,8 +1,9 @@
 /** Number formats keep precision, affixes and custom drafts in one operation path. */
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { expect, test } from 'vitest';
 import { expectUndo, readChartDocument, typeNumber } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
-import { chooseSample } from '../../../test/visualize-step';
+import { chooseSample, preview } from '../../../test/visualize-step';
 
 test('precision, grouping and affixes update the sample and exact undo labels', async () => {
   const studio = await renderStudio();
@@ -82,4 +83,19 @@ test('an authored SI format starts in custom mode', async () => {
   await expect
     .element(studio.getByRole('textbox', { name: 'Decimals', exact: true }))
     .not.toBeInTheDocument();
+});
+
+test('the automatic example matches the label the chart draws', async () => {
+  const project = authored(
+    'bar',
+    (chart) => {
+      chart.labels = { density: 'all' };
+    },
+    'company,revenue\nAcme,40\nBeta,12.25\nCore,163.5',
+  );
+  const studio = await renderStudio({ project });
+  await expect
+    .element(studio.getByText('In your data, 40 is shown as 40.00.', { exact: true }))
+    .toBeVisible();
+  await expect.element(preview(studio).getByText('40.00', { exact: true })).toBeVisible();
 });
