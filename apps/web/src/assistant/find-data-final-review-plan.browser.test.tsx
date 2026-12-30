@@ -1,5 +1,6 @@
 /** Exercises the find-data plan after a run: Stop, imported rows, same-tab model sign-in, sign-up refusals and no-match replies. */
 
+import { sseResponse } from '@openstudio/assistant/test/sse';
 import { outlineQuery } from '@openstudio/core/opendata/query-outline';
 import { beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
@@ -38,7 +39,29 @@ beforeEach(async () => {
 
 it('stops the data run inside its panel and disables Retry in a viewer', async () => {
   await findDataKeys();
-  stubFindDataModel([proposalAnswers()[0]]);
+  const content = 'The data plan is ready.';
+  const sql = "SELECT State, Rent FROM rents WHERE date >= '2019-01-01' AND date <= '2021-12-31'";
+  const input = { sql, params: [], description: 'Checking rents.' };
+  const delta = {
+    content,
+    tool_calls: [
+      {
+        id: 'preview',
+        type: 'function',
+        function: { name: 'preview_query', arguments: JSON.stringify(input) },
+      },
+    ],
+  };
+  stubFindDataModel([
+    () =>
+      sseResponse(
+        [
+          `data: ${JSON.stringify({ choices: [{ delta, finish_reason: 'tool_calls' }] })}\n\n`,
+          'data: [DONE]\n\n',
+        ],
+        200,
+      ),
+  ]);
   let signal: AbortSignal | undefined;
   stubOpenData({
     '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]),
@@ -51,12 +74,19 @@ it('stops the data run inside its panel and disables Retry in a viewer', async (
   await sendFindData(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.poll(() => signal !== undefined).toBe(true);
+  const reply = panel.getByRole('article', { name: 'Assistant reply' });
+  await expect.element(reply).toHaveTextContent(content);
+  await panel.getByRole('button', { name: 'Show query', exact: true }).click();
+  await expect
+    .element(panel.getByRole('region', { name: 'Query', exact: true }))
+    .toHaveTextContent(sql);
   await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   await panel.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect
     .element(panel.getByRole('alert'))
     .toHaveTextContent('Stopped searching for data.Retry');
   expect(signal?.aborted).toBe(true);
+  await expect.element(reply).not.toBeInTheDocument();
   const retry = panel.getByRole('button', { name: 'Retry', exact: true });
   await expect.element(retry).toBeEnabled();
   await expect
@@ -371,4 +401,17 @@ it('a partial preview labels completeness separately from chart fit', async () =
   );
   await expect.element(screen.getByText('Partial result', { exact: true })).toBeVisible();
   await expect.element(screen.getByText('Fits the current chart.', { exact: true })).toBeVisible();
+});
+
+it('finishes a markup-only data reply without a proposal or another model turn', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([() => modelText('</｜DSML｜invoke>\n</invoke>\n</parameter>')]);
+  network();
+  const studio = await buildFindDataChart();
+  await sendFindData(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect.element(panel.getByRole('button', { name: 'Ask differently' })).toBeEnabled();
+  expect(panel.getByRole('article', { name: 'Assistant reply' }).elements()).toEqual([]);
+  expect(panel.getByRole('region', { name: 'Data plan' }).elements()).toEqual([]);
+  expect(model.bodies).toHaveLength(1);
 });

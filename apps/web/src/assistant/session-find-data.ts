@@ -334,7 +334,7 @@ export function createSessionFindData(host: FindDataHost) {
     const unchanged = () => sameChart(started, project()) && requestedTarget === target();
     updateFindData({
       completed: undefined,
-      ...(pressed ? { running: true, draft: undefined, needs: undefined } : {}),
+      ...(pressed ? { running: true, draft: undefined, reply: undefined, needs: undefined } : {}),
     });
     try {
       const kept = await getOpenDataKey();
@@ -379,7 +379,6 @@ export function createSessionFindData(host: FindDataHost) {
       needs: undefined,
       error: undefined,
       detail: undefined,
-      reply: undefined,
       running: true,
     });
     return findDataRun;
@@ -483,6 +482,7 @@ export function createSessionFindData(host: FindDataHost) {
     if (error !== undefined)
       updateFindData({
         error,
+        ...(ending.kind === 'stopped' ? { reply: undefined } : {}),
         ...(ending.kind === 'failed' ? { detail: endingDetail(ending).detail } : {}),
       });
   }

@@ -16,7 +16,7 @@ import {
   type TurnRequest,
 } from '../model-client';
 import type { ProviderProfile } from '../providers';
-import { completionEvents, type Fields, fields, mergeDelta } from './openai-chat-message';
+import { chatText, completionEvents, type Fields, fields, mergeDelta } from './openai-chat-message';
 import {
   openAIChatAssistantMessage,
   openAIChatRequestBody,
@@ -169,6 +169,7 @@ async function* streamTurn(
       stream: true,
       signal,
     });
+    const text = chatText(profile.id);
     let assistant: Fields = { role: 'assistant', content: null };
     let finish: unknown;
     let usage: Fields = {};
@@ -181,12 +182,23 @@ async function* streamTurn(
       hasOutput ||= Object.entries(delta).some(
         ([name, value]) => name !== 'role' && value != null && value !== '',
       );
+      if (typeof delta.content === 'string' && delta.content) {
+        const hasCalls = [delta.tool_calls, assistant.tool_calls].some(
+          (calls) => Array.isArray(calls) && calls.length > 0,
+        );
+        delta.content = text.push(delta.content, hasCalls);
+      }
       assistant = mergeDelta(assistant, delta);
       if (choice.finish_reason != null) finish = choice.finish_reason;
       if (typeof delta.content === 'string' && delta.content)
         yield { type: 'text', delta: delta.content };
     }
     signal.throwIfAborted();
+    const tail = text.finish();
+    if (tail) {
+      assistant = mergeDelta(assistant, { content: tail });
+      yield { type: 'text', delta: tail };
+    }
     yield* checkedEvents(completionEvents(assistant, finish, usage, profile.id), signal);
   } catch (cause) {
     signal.throwIfAborted();
