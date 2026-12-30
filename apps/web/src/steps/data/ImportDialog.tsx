@@ -232,6 +232,7 @@ export function ImportDialog(): JSX.Element {
     <Dialog
       title="Start with your data"
       wide={showReview}
+      alignTop={showReview}
       isOpen={state.dialog === 'import'}
       onOpenChange={(isOpen) => {
         if (isOpen || isImporting) return;

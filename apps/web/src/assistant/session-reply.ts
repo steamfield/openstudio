@@ -34,6 +34,7 @@ import type { StudioProject } from '@openstudio/core/project';
 import {
   type AssistantReply,
   applyOperationResult,
+  editRefusal,
   loadBoundariesForAssistant,
   reportOperationFailure,
 } from '../editor/commands/run-operation';
@@ -158,7 +159,7 @@ export function createSessionReply(
   let suggestions: AssistantView['suggestions'];
   let comparisons: AssistantView['comparisons'];
   // The table reads the prepared rows, which a recipe can change without touching the source.
-  let comparedRows: WeakRef<StudioProject['spec']['data']> | undefined;
+  let byRows = new WeakMap<StudioProject['spec']['data'], AssistantView['comparisons']>();
   let steps = new ReplySteps();
   const reviews = new ColorReviews();
   let earlyEnding: EarlyEndingRecord | null = null;
@@ -210,8 +211,9 @@ export function createSessionReply(
   }
 
   function showComparison(replyId: string, comparison: Comparison, local: boolean) {
-    comparedRows = new WeakRef(deps.commands.getState().history.present.spec.data);
-    comparisons = new Map(comparisons).set(replyId, comparison);
+    const rows = deps.commands.getState().history.present.spec.data;
+    comparisons = new Map(byRows.get(rows)).set(replyId, comparison);
+    byRows.set(rows, comparisons);
     state.transcript = {
       entries: state.transcript.entries.map((entry) => {
         if (entry.role !== 'assistant' || entry.id !== replyId) return entry;
@@ -493,7 +495,7 @@ export function createSessionReply(
         controller.abort();
       return controller.signal.aborted;
     };
-    const apply: ReplyOptions['apply'] = async (call) => {
+    const apply: ReplyOptions['apply'] = async (call, next) => {
       if (interrupted()) return { ok: false, message: 'Stopped.' };
       if (!allowsSizeEdit(host, call, targets))
         return { ok: false, message: 'Choose a selected size and its exact target definition.' };
@@ -511,7 +513,18 @@ export function createSessionReply(
         steps,
         reply,
         call,
-        reviews.check(host, reply, turn.author, call),
+        reviews.check(
+          host,
+          reply,
+          turn.author,
+          call,
+          next,
+          (edit) =>
+            allowsSizeEdit(host, edit, targets) &&
+            !targetRefusal(edit, context) &&
+            !editRefusal(deps.commands, [edit]) &&
+            !turn.kept.some((previous) => sameJson(previous, edit)),
+        ),
       );
       if (reviews.replyId === reply.id) {
         const approved = await reviews.wait(host, controller.signal);
@@ -758,7 +771,8 @@ export function createSessionReply(
       context,
     });
   }
-  function reset() {
+  function reset(keepComparisons = false) {
+    if (!keepComparisons) byRows = new WeakMap();
     clearHistory();
     earlyEnding = null;
     suggestions = undefined;
@@ -800,8 +814,7 @@ export function createSessionReply(
       !state.running && latestReply?.status === 'limit' && earlyEnding?.replyId === latestReply.id
         ? latestReply.id
         : undefined;
-    if (comparisons && comparedRows?.deref() !== editorState.history.present.spec.data)
-      comparisons = undefined;
+    comparisons = byRows.get(editorState.history.present.spec.data);
     const replyStatus = steps.read(state.transcript, editorState.history);
     const proposedEdit = reviews.read(editorState, state.connection);
     const undoReplyId =

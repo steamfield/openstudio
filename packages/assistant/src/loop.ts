@@ -122,7 +122,10 @@ export interface ReplyOptions {
    * Executes one chart operation against the open project, or the open candidate's copy. A host
    * that must fetch something first (a map's boundaries) returns a promise; the loop waits for it.
    */
-  apply(call: OperationCall): ApplyOutcome | Promise<ApplyOutcome>;
+  apply(
+    call: OperationCall,
+    following?: (index: number, project: StudioProject) => OperationCall | undefined,
+  ): ApplyOutcome | Promise<ApplyOutcome>;
   /** Whether row-level computations and point comparisons are allowed. */
   sendRows: boolean;
   /** The OpenData source this member accepted. Its verified period can support a drafted year. */
@@ -366,7 +369,12 @@ async function runTurnToolCalls(
     // The host may stop the reply from its progress callback; nothing runs after that.
     if (options.signal.aborted) return { status: 'ended', ending: { kind: 'stopped' } };
     state.toolCallsExecuted += 1;
-    const outcome = await executeToolCall(toolCall, options, state, toolCalls.slice(index + 1));
+    const outcome = await executeToolCall(
+      toolCall,
+      options,
+      state,
+      toolCalls.slice(index + 1, index + 1 + REPLY_LIMITS.toolCalls - state.toolCallsExecuted),
+    );
     if ('stopped' in outcome) return { status: 'ended', ending: { kind: 'stopped' } };
     options.onToolSettled?.(toolCall.name, outcome.ok);
     const settled = settleToolCall(toolCall, outcome, state, options);

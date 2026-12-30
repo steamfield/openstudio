@@ -152,6 +152,23 @@ export default function AssistantPanel({
         : editingRequest
           ? remaining.text
           : ordinaryDraft;
+  // An edited OpenData follow-up is still the author's text after its source is replaced.
+  const previousEdit = useRef(drafts.continuation);
+  useLayoutEffect(() => {
+    const edit = previousEdit.current;
+    previousEdit.current = drafts.continuation;
+    const last = view.transcript.entries.at(-1);
+    if (
+      !edit?.text ||
+      drafts.continuation ||
+      drafts.blocked ||
+      last?.role !== 'divider' ||
+      !last.text.startsWith('Data changed:')
+    )
+      return;
+    if (ordinaryDraft) setOffer({ text: edit.text });
+    else setDraft({ text: edit.text });
+  }, [drafts.continuation, drafts.blocked, view.transcript, ordinaryDraft, setDraft]);
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const appliedRequestKey = useRef<string | null>(null);
   const request = editor.state.assistantRequest;

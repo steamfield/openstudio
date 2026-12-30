@@ -14,8 +14,9 @@ import { openStore } from '../store/open-store';
 import { createServedToken } from '../store/served-token';
 import { seeSentPreview } from '../test/assistant';
 import { saveStatus } from '../test/autosave';
+import { paste } from '../test/clipboard';
 import { renameDocument } from '../test/document-menu';
-import { findDataKeys, proposalAnswers } from '../test/find-data';
+import { findDataKeys, proposalAnswers, QUESTION } from '../test/find-data';
 import { network } from '../test/network/browser';
 import { modelText, modelTools, stubFindDataModel } from '../test/network/models';
 import { refuseRequests } from '../test/network/studio-server';
@@ -592,4 +593,25 @@ it('keeps Rows off together in the Data composer', async () => {
   const range = document.createRange();
   range.selectNodeContents(status.element());
   expect(range.getClientRects().length).toBe(1);
+});
+
+it('Replace preserves an edited OpenData question without sending it or binding it to the replacement', async () => {
+  const { studio, model } = await findDataScenario('plan');
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await button(studio, 'Use this data').click();
+  await expect.element(request).toHaveValue(QUESTION);
+  const prior = structuredClone(model.bodies);
+  await request.fill('How did rent change each year?');
+  await paste(document.body, 'State,Rent\nOregon,1400\nOhio,1200');
+  await studio
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Replace data', exact: true })
+    .click();
+  await expect
+    .element(studio.getByText('Data changed: 9 rows to 2 rows.', { exact: true }))
+    .toBeVisible();
+  await expect.element(request).toHaveValue('How did rent change each year?');
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(request).toHaveValue('How did rent change each year?');
+  expect(model.bodies).toEqual(prior);
 });
