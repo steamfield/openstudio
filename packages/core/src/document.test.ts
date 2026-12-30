@@ -22,7 +22,9 @@ describe('workbench document', () => {
       { _rowId: 'row-1', id: '002', name: 'Three', value: null },
     ]);
     expect(result.fields.id).toBe('text');
-    expect(() => importDelimited('x,x\n1,2')).toThrow('unique');
+    expect(() => importDelimited('x,x\n1,2')).toThrow(
+      'Row 1 is the header. Columns 1 and 2 are both called x.',
+    );
     expect(() => importDelimited('x,y\n1,2,3')).toThrow(
       'Row 2 has 3 values and the header has 2 columns.',
     );

@@ -6,6 +6,7 @@
 
 import { type ImportedData, importDelimited } from '@openstudio/core/document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio/core/errors';
+import { HeadingError } from '@openstudio/core/import/headings';
 import { tableFromCells } from '@openstudio/core/import/table';
 import { isJsonDocument } from '@openstudio/core/new-chart';
 import { chartSnapshot } from '@openstudio/core/opendata/chart-result';
@@ -52,7 +53,7 @@ function previewDelimited(text: string): Result<ImportedData> {
   try {
     return { ok: true, value: importDelimited(text) };
   } catch (error) {
-    if (isRefusal(error)) return { ok: false, message: error.message };
+    if (isRefusal(error)) return { ok: false, message: error.message, cause: error };
     console.error('Could not read the pasted data.', error);
     return { ok: false, message: IMPORT_FAILED_MESSAGE };
   }
@@ -76,6 +77,7 @@ export function ImportDialog(): JSX.Element {
   const [text, setText] = useState('');
   const [mode, setMode] = useState<ImportMode>('new');
   const fileRead = useRef(0);
+  const [repair, setRepair] = useState<HeadingError>();
   const [fileError, setFileError] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [isImporting, setImporting] = useState(false);
@@ -85,8 +87,8 @@ export function ImportDialog(): JSX.Element {
   const json = useMemo(() => isJsonDocument(text), [text]);
   const replacing = mode === 'replace' && !json;
   const parsed = useMemo(
-    () => (replacing && text.trim() ? previewDelimited(text) : null),
-    [replacing, text],
+    () => (replacing && !held && text.trim() ? previewDelimited(text) : null),
+    [replacing, held, text],
   );
   const imported = held?.table ?? (parsed?.ok ? parsed.value : undefined);
   const replacement = useReplacement(project, imported);
@@ -96,6 +98,8 @@ export function ImportDialog(): JSX.Element {
     if (reviewed && candidate) setImportError(CHANGED_PROJECT);
     setReviewed(candidate);
   }
+  const headings =
+    parsed && !parsed.ok && parsed.cause instanceof HeadingError ? parsed.cause : repair;
   const error = parsed && !parsed.ok ? parsed.message : (replacement?.error ?? importError);
 
   // Adjusting state during render, so the draft is in place on the dialog's first frame.
@@ -103,6 +107,7 @@ export function ImportDialog(): JSX.Element {
     setAdoptedDraft(state.importDraft);
     if (state.importDraft !== null) {
       setText(state.importDraft);
+      setRepair(undefined);
       setMode('replace');
       setHeld(null);
       setFileError('');
@@ -113,6 +118,7 @@ export function ImportDialog(): JSX.Element {
   function changeText(next: string) {
     fileRead.current += 1;
     setText(next);
+    setRepair(undefined);
     setHeld(null);
     setFileError('');
     setImportError(null);
@@ -148,6 +154,7 @@ export function ImportDialog(): JSX.Element {
     } catch (error) {
       if (request !== fileRead.current) return;
       if (isRefusal(error)) {
+        if (error instanceof HeadingError) setRepair(error);
         setFileError(error.message);
         return;
       }
@@ -169,7 +176,10 @@ export function ImportDialog(): JSX.Element {
       const result = await importing();
       if (!result) return;
       if (result.ok) reset();
-      else setImportError(result.message);
+      else {
+        if (result.cause instanceof HeadingError) setRepair(result.cause);
+        setImportError(result.message);
+      }
     } catch (error) {
       if (isRefusal(error)) {
         setImportError(error.message);
@@ -180,6 +190,16 @@ export function ImportDialog(): JSX.Element {
     } finally {
       setImporting(false);
     }
+  }
+
+  function numberHeadings(issue: HeadingError) {
+    return runImport(async () => {
+      const table = tableFromCells(issue.numbered);
+      if (!replacing) return importTable(table, { mode: 'new', mapping: {} });
+      changeText(text);
+      setHeld({ table, label: 'Table with numbered headings' });
+      return null;
+    });
   }
 
   function submit() {
@@ -260,6 +280,11 @@ export function ImportDialog(): JSX.Element {
             onChange={changeText}
             placeholder={PASTE_PLACEHOLDER}
           />
+          {headings && (
+            <Button isDisabled={isImporting} onPress={() => numberHeadings(headings)}>
+              Use numbered headings
+            </Button>
+          )}
           {held && <HeldSheetCaption held={held} onClear={() => changeText('')} />}
           {json ? (
             <p className="type-body-strong">This JSON opens as a separate chart.</p>

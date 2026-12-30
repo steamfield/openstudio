@@ -53,7 +53,7 @@ OpenStudio can fix the odd cell and apply light shaping, such as filters and sum
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | A message ending "Studio accepts up to 20,000 rows." (or "up to 5 MB and 20,000 rows." for a file) | The table has too many data rows, or the file is too large | Filter to the places and dates needed, or summarize records before importing |
-| "Give every column a unique, nonempty heading." | A heading is missing or repeated | Give every column a distinct name in the first row |
+| "Row 1 is the header. Columns 2 and 4 are both called Sales." | A heading is repeated | Choose **Use numbered headings** or edit the first row. You can also number blank headings. |
 | "Add at least one data row below the headings." | Only headings were included | Include the observations below the heading row |
 | Numbers are read as text | Some filled cells contain words or inconsistent formatting | Clean the values and use one format throughout the column before importing |
 | One line appears where you expected several | The table has a separate value column for each series | Rearrange it into one row per time and series, or use [**Stack columns into series**](/docs/add-data/shape-your-data/#stack-value-columns-into-rows) in the editor |

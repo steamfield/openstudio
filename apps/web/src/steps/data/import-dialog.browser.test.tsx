@@ -124,7 +124,7 @@ test.each([
   [
     'a table with a repeated heading',
     'value,value\n10,20',
-    'Give every column a unique, nonempty heading.',
+    'Row 1 is the header. Columns 1 and 2 are both called value.',
   ],
   [
     'a chart spec whose title is not text',
@@ -207,3 +207,23 @@ test.each(['browser', 'local', 'accounts'])(
     await expect.element(log).toHaveTextContent(history);
   },
 );
+
+test('a replacement with duplicate headings keeps its original paste for review and repair', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: assistantChart() });
+  const dialog = await openImport(studio);
+  await choose(studio, 'Import action', 'Replace data · keep this design', dialog);
+  const paste = dialog.getByRole('textbox', { name: 'Or paste data' });
+  const csv = 'year,company,revenue,revenue\n2025-01-01,Apple,400,410\n2026-01-01,Apple,450,455';
+  await paste.fill(csv);
+  await expect
+    .element(dialog.getByRole('alert'))
+    .toHaveTextContent('Row 1 is the header. Columns 3 and 4 are both called revenue.');
+  await dialog.getByRole('button', { name: 'Use numbered headings' }).click();
+  await expect.element(paste).toHaveValue(csv);
+  await expect
+    .element(dialog.getByText('Ignored incoming columns: revenue 2.', { exact: true }))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Replace data', exact: true }).click();
+  await expectCell(studio, 'revenue', 1, '400');
+  await expectCell(studio, 'revenue', 2, '450');
+});
