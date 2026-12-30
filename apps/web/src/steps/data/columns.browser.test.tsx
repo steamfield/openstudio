@@ -1,6 +1,7 @@
 /** The Data step's column controls: add, rename, hide and show, and delete, as an author uses them. */
 
 import { prepareProject, type StudioProject } from '@openstudio/core/project';
+import { after } from '@openstudio/core/test/fixtures/broken-recipe';
 import { filteredPublication } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { expect, test } from 'vitest';
 import {
@@ -10,6 +11,7 @@ import {
   importData,
   openPublishedData,
   preparedRows,
+  preview,
   type Studio,
   showData,
 } from '../../test/data-step';
@@ -84,7 +86,16 @@ test('Add column adds "Column 4" at the end, then "Column 5" after it', async ()
 });
 
 test('Rename gives the column its new heading in the grid, the chart and the published columns', async () => {
-  const studio = await renderStudio({ hash: '#/data', project: publication() });
+  const project = after(publication(), 'chartType.choose', {
+    type: 'column',
+    assignment: { labels: ['Year'], values: ['Rate'] },
+  });
+  const studio = await renderStudio({ hash: '#/data', project });
+  await goToStep(studio, 'Visualize');
+  const bar = preview(studio).getByLabelText(/^2023: /);
+  const tooltip = preview(studio).getByRole('tooltip');
+  await studio.userEvent.hover(bar);
+  await expect.element(tooltip).toHaveAccessibleName('2023 Rate 0.20');
   await expectPublished(studio, NOTE_SHIPS);
 
   await chooseColumnAction(studio, 'Rate', /^Rename/);
@@ -96,6 +107,9 @@ test('Rename gives the column its new heading in the grid, the chart and the pub
   await expect.element(columnButton(grid(studio), 'Unemployment rate')).toBeVisible();
   await expect.element(columnButton(grid(studio), 'Rate')).not.toBeInTheDocument();
   await expectCell(studio, 'Unemployment rate', 1, '0.2');
+  await goToStep(studio, 'Visualize');
+  await studio.userEvent.hover(bar);
+  await expect.element(tooltip).toHaveAccessibleName('2023 Unemployment rate 0.20');
   await expectPublished(
     studio,
     'What leaves with the chart: the Year, Unemployment rate and Note columns, 2 rows. The Region column stays in this project.',
