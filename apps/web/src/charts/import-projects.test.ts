@@ -8,6 +8,7 @@ import { strToU8, type Zippable, zipSync } from 'fflate';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import { importProjectFiles } from './import-projects';
+import { withUnknownCompression } from './import-projects.test-support';
 import { announceLibraryChange, onLibraryChange } from './library-events';
 
 const MIB = 1024 * 1024;
@@ -34,25 +35,6 @@ function zipWithDeclaredSize(
     else if (sig === CENTRAL_DIR_HEADER_SIG) view.setUint32(offset + 24, declaredSize, true);
   }
   return zip;
-}
-
-/**
- * Marks entry `name` in the zip's central directory with a compression method fflate does not
- * know, so `unzipSync` throws when it reaches that entry, after inflating the ones before it.
- */
-function withUnknownCompression(zip: Uint8Array, name: string): Uint8Array {
-  const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
-  const target = strToU8(name);
-  for (let offset = 0; offset <= zip.length - 46; offset++) {
-    if (view.getUint32(offset, true) !== CENTRAL_DIR_HEADER_SIG) continue;
-    const nameLength = view.getUint16(offset + 28, true);
-    const entryName = zip.subarray(offset + 46, offset + 46 + nameLength);
-    if (entryName.every((byte, index) => byte === target[index]) && nameLength === target.length) {
-      view.setUint16(offset + 10, 99, true);
-      return zip;
-    }
-  }
-  throw new Error(`The test zip has no entry named ${name}.`);
 }
 
 function projectBytes(title: string): Uint8Array {
@@ -259,13 +241,14 @@ describe('importProjectFiles', () => {
     expect((await store.list()).map((meta) => meta.title)).toEqual(['Safe chart']);
   });
 
-  it('reports only the archive when a zip breaks partway through and imports the files after it', async () => {
+  it('restores readable entries around a broken entry and imports the next zip', async () => {
     const store = createMemoryStore();
     const broken = withUnknownCompression(
       zipSync({
         'read-first.studio.json': projectBytes('Read before the break'),
         '../refused.studio.json': projectBytes('Refused before the break'),
         'breaks.studio.json': projectBytes('Unreadable entry'),
+        'last.studio.json': projectBytes('Read after the break'),
       }),
       'breaks.studio.json',
     );
@@ -281,10 +264,47 @@ describe('importProjectFiles', () => {
     );
 
     expect(result.failed).toEqual([
-      { name: 'broken.zip', reason: 'This zip archive could not be read.' },
+      { name: '../refused.studio.json', reason: UNSAFE_PATH },
+      { name: 'breaks.studio.json', reason: 'This file could not be read from the zip archive.' },
     ]);
-    expect(result.created.map((meta) => meta.title)).toEqual(['After the broken zip']);
-    expect((await store.list()).map((meta) => meta.title)).toEqual(['After the broken zip']);
+    expect(result.created.map((meta) => meta.title)).toEqual([
+      'Read before the break',
+      'Read after the break',
+      'After the broken zip',
+    ]);
+    expect((await store.list()).map((meta) => meta.title).sort()).toEqual([
+      'After the broken zip',
+      'Read after the break',
+      'Read before the break',
+    ]);
+  });
+
+  it('keeps charts and themes after a broken deflate stream and names an unreadable zip', async () => {
+    const theme = { name: 'themes/night.theme.json', bytes: strToU8('{}') };
+    const bytes = zipSync({
+      'broken.studio.json': projectBytes('Unreadable'),
+      'intact.studio.json': projectBytes('Intact'),
+      [theme.name]: theme.bytes,
+    });
+    // The first block type (bits 1 and 2) is reserved, even though the directory is intact.
+    const header = new DataView(bytes.buffer, bytes.byteOffset);
+    const start = 30 + header.getUint16(26, true) + header.getUint16(28, true);
+    bytes[start] |= 6;
+    const result = await importProjectFiles(
+      createMemoryStore(),
+      [
+        { name: 'backup.zip', bytes },
+        { name: 'not-a-zip.zip', bytes: strToU8('not a zip') },
+      ],
+      9_000,
+      { kind: 'browser' },
+    );
+    expect(result.created.map(({ title }) => title)).toEqual(['Intact']);
+    expect(result.themeEntries).toEqual([theme]);
+    expect(result.failed).toEqual([
+      { name: 'broken.studio.json', reason: 'This file could not be read from the zip archive.' },
+      { name: 'not-a-zip.zip', reason: 'This zip archive could not be read.' },
+    ]);
   });
 
   it('announces a whole import to other tabs once', async () => {
