@@ -8,7 +8,8 @@
       "/spec/annotations/1/type": "text",
       "/spec/annotations/1/x": "January",
       "/spec/annotations/1/y": 420,
-      "/spec/annotations/1/text": "Opening"
+      "/spec/annotations/1/text": "Opening",
+      "/spec/annotations/1/id": "id-1"
     }
   }
 }

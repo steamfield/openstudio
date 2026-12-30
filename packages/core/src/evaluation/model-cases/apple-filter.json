@@ -36,7 +36,23 @@
           "revenue": 396,
           "company": "Apple"
         }
+      ],
+      "/recipe": [
+        {
+          "id": "id-1",
+          "owner": "data",
+          "kind": "filter",
+          "match": "all",
+          "conditions": [
+            {
+              "column": "company",
+              "op": "equals",
+              "value": "Apple"
+            }
+          ]
+        }
       ]
-    }
+    },
+    "alsoChanges": ["/spec/data"]
   }
 }

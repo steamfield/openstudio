@@ -10,7 +10,23 @@
           "Month": "January",
           "Visits": 420
         }
+      ],
+      "/recipe": [
+        {
+          "id": "id-1",
+          "owner": "data",
+          "kind": "filter",
+          "match": "all",
+          "conditions": [
+            {
+              "column": "Month",
+              "op": "equals",
+              "value": "January"
+            }
+          ]
+        }
       ]
-    }
+    },
+    "alsoChanges": ["/spec/data"]
   }
 }

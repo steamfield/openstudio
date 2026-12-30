@@ -6,7 +6,9 @@
   "expect": {
     "pointers": {
       "/spec/annotations/1/type": "refline",
-      "/spec/annotations/1/y": 970
+      "/spec/annotations/1/y": 970,
+      "/spec/annotations/1/id": "id-1",
+      "/spec/annotations/1/label": ""
     }
   }
 }

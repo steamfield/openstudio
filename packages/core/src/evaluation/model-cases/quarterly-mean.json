@@ -12,7 +12,15 @@
       "/recipe/0/period": {
         "field": "Date",
         "unit": "quarter"
-      }
-    }
+      },
+      "/recipe/0/id": "id-1",
+      "/recipe/0/owner": "data",
+      "/spec/fields/_studioGroup": {
+        "type": "text",
+        "role": "identity"
+      },
+      "/spec/encoding/key/field": "_studioGroup"
+    },
+    "alsoChanges": ["/spec/data", "/spec/fields/_rowId"]
   }
 }

@@ -10,7 +10,10 @@
         "points": 250,
         "x": "Date",
         "y": "Rate"
-      }
-    }
+      },
+      "/recipe/0/id": "id-1",
+      "/recipe/0/owner": "data"
+    },
+    "alsoChanges": ["/spec/data"]
   }
 }
