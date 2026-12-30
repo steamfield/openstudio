@@ -1,6 +1,7 @@
 /** Cross data and shape edits with the settings on finished charts. */
 import { expect, it } from 'vitest';
 import { applyOk, run } from '../../test/fixtures/operation-assertions';
+import { chartProject } from '../../test/generate/charts';
 import {
   channelSales,
   finishedBars,
@@ -9,6 +10,7 @@ import {
 } from '../../test/generate/data-changes';
 import { sequentialIds } from '../../test/generate/ids';
 import { styledChart } from '../../test/generate/styled-charts';
+import { dataTable } from '../../test/generate/tables-custom';
 import { importDelimited } from '../document';
 import { parseProject, type StudioProject, serializeProject } from '../project';
 import { chartOf } from '../spec-kind';
@@ -479,4 +481,49 @@ it('the last remaining Value still uses its axis format after Table', () => {
     .toBe(
       'Removes the highlight on Online. Removes the line style for Online. Removes Retail and Wholesale from Values.',
     );
+});
+
+it('Percent keeps its set-aside units through a rename and a visit to Table', () => {
+  const stacked = chartProject('stacked-column', {
+    table: dataTable(
+      [
+        { Quarter: 'Q1', State: 'Ohio', Sales: 4 },
+        { Quarter: 'Q1', State: 'Iowa', Sales: 6 },
+      ],
+      { roles: { labels: ['Quarter'], values: ['Sales'], groupBy: ['State'] } },
+    ),
+    refine: 0,
+    edits: [
+      { name: 'axis.setAffixes', input: { axis: 'y', prefix: '$', suffix: ' m' } },
+      { name: 'labels.setDataLabels', input: { choice: 'all' } },
+      { name: 'labels.setFormat', input: { format: ',.1f', prefix: '$' } },
+    ],
+  });
+  const percent = edit(
+    stacked,
+    'mark.setStack',
+    { choice: 'percent' },
+    'Show columns as share of total',
+  );
+  const table = edit(
+    percent.project,
+    'chartType.choose',
+    { type: 'table' },
+    'Change chart type to Table',
+  );
+  const renamedValue = edit(
+    table.project,
+    'data.renameColumn',
+    { column: 'Sales', name: 'Revenue' },
+    'Rename Sales to Revenue',
+  );
+  const back = edit(
+    parseProject(serializeProject(renamedValue.project)),
+    'chartType.choose',
+    { type: 'stacked-column' },
+    'Change chart type to Stacked column',
+  );
+  compare(percent.project, back.project, { Sales: 'Revenue' });
+  const amounts = edit(back.project, 'mark.setStack', { choice: 'stacked' }, 'Stack the columns');
+  compare(stacked, amounts.project, { Sales: 'Revenue' });
 });
