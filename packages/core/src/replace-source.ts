@@ -2,6 +2,8 @@
 
 import type { FieldMetadata } from '@opendata-ai/openchart-core';
 import { runTransforms } from '@opendata-ai/openchart-engine';
+import { keepHighlights } from './chart-types/carry-over';
+import { lostHighlights } from './chart-types/switch-notice';
 import { type FieldType, fieldType, type ImportedData } from './document';
 import { ProjectFormatError } from './errors';
 import { RESERVED_HEADINGS } from './import/table';
@@ -18,6 +20,7 @@ import { replaceNotice } from './replace-notice';
 import type { ReplacementInput } from './replacement-review';
 import { rowIdentities } from './row-identities';
 import { chartColumns } from './shipped-data';
+import { chartOf } from './spec-kind';
 import { hasTotalSettings } from './table/total-selection';
 
 type StudioProject = StudioProjectV2;
@@ -397,9 +400,14 @@ export function replacedSource(
   const { extras, renames } = checkedChoices(project, imported, resolved, choices);
   // Only restored fields return to a table's display list. Extras join the source alone.
   let next = replacedProject(project, imported, [...resolved, ...extras], missing, restored);
+  const chart = chartOf(next.spec);
+  if (chart && !brokenSteps(next.source, next.recipe).length)
+    next = { ...next, spec: keepHighlights(chart) };
+  const highlight = lostHighlights(chartOf(project.spec), chartOf(next.spec));
   for (const [from, to] of renames) next = renameColumn(next, from, to);
   const notice = [
     replaceNotice(next, missing),
+    highlight,
     project.sourceReading &&
       'The new data uses the first row as headings and the original row order.',
   ]

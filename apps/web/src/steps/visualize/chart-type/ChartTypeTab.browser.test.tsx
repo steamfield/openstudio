@@ -551,10 +551,9 @@ test('canceling a suggested Donut leaves the original Bar and history intact', a
   const dialog = studio.getByRole('dialog', { name: 'Switch to Donut?' });
   await expect
     .element(
-      dialog.getByText(
-        'Removes the note “2,000 ahead of Valley”. Removes the highlight on Central. Resets the Branch sort.',
-        { exact: true },
-      ),
+      dialog.getByText('Removes the note “2,000 ahead of Valley”. Resets the Branch sort.', {
+        exact: true,
+      }),
     )
     .toBeVisible();
   await dialog.getByRole('button', { name: 'Keep current' }).click();

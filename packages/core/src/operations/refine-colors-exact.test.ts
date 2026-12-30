@@ -305,9 +305,11 @@ it('a chart type change names the individual colors it removes', () => {
   expect(notice(custom, 'line')).toBe(
     'Removes the individual color on Acme. Removes the series style for Other.',
   );
-  expect(notice(both, 'table')).toBe(
-    'Removes the individual color on Acme and 1 more. Removes the series style for Other.',
-  );
+  const table = applyOk(both, 'chartType.choose', { type: 'table' });
+  expect(table.label).toBe('Change chart type to Table');
+  expect(table.notice).toBeUndefined();
+  expect(table.project.tableSettings?.chart?.encoding.color).toEqual({ condition: [acme, beta] });
+  expect(table.project.tableSettings?.chart?.seriesStyles).toEqual({ Other: { opacity: 0.5 } });
 });
 it('refuses a category whose missing value draws no bar', () => {
   const table = pastedProject(

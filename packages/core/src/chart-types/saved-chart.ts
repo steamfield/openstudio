@@ -44,6 +44,7 @@ export function restoreChart(table: StudioProject, built: StudioProject) {
       ? { ...step, id: tableSettings.stack.id }
       : step,
   );
+  const stack = tableSettings?.stack;
   const sameAxes =
     old.encoding.x?.field === chart.encoding.x?.field &&
     old.encoding.y?.field === chart.encoding.y?.field;
@@ -57,9 +58,14 @@ export function restoreChart(table: StudioProject, built: StudioProject) {
       const channel = carried.encoding[key];
       if (!channel) continue;
       const previous = [old.encoding.x, old.encoding.y].find(
-        (axis) => axis?.field === channel.field && axis.type === channel.type,
+        (axis) =>
+          axis &&
+          (axis.field === channel.field ||
+            (axis.field === stack?.value && stack.columns.includes(channel.field))) &&
+          axis.type === channel.type,
       );
-      if (previous?.axis !== undefined) carried.encoding[key] = { ...channel, axis: previous.axis };
+      if (previous?.axis !== undefined)
+        carried.encoding[key] = { ...channel, axis: previous.axis, format: previous.format };
     }
     return { ...project, recipe, spec: carried };
   }

@@ -178,6 +178,8 @@ function carryColors(
 ): Encoding['color'] {
   if (!next || !('field' in next) || next.scale) return next;
   if (!previous || !('field' in previous)) return next;
+  if (previous.field === next.field && previous.highlight)
+    next = { ...next, highlight: previous.highlight };
   const { domain, range } = previous.scale ?? {};
   if (!domain || !range) return next;
   const values = new Set(rows.map((row) => categoryValue(row[next.field])));

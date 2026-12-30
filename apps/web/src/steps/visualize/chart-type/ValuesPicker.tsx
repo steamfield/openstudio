@@ -30,6 +30,7 @@ export function ValuesPicker({
   if (!role) return null;
   const columns = roleColumns(role, profile, assignment);
   const selected = assignment.values ?? [];
+  const missing = selected.filter((field) => !columns.includes(field));
   const comparison = comparisonOf({ spec, profile, assignment });
   const choose = (columns: string[]) => {
     const call = {
@@ -45,9 +46,12 @@ export function ValuesPicker({
     return (
       <MultiSelect
         label={role.label}
-        options={columns.map((field) => ({ id: field, name: field }))}
+        options={[
+          ...columns.map((field) => ({ id: field, name: field })),
+          ...missing.map((field) => ({ id: field, name: `${field} (missing)` })),
+        ]}
         selected={selected}
-        onChange={choose}
+        onChange={(values) => choose(values.filter((value) => columns.includes(value)))}
         description={MULTIPLE}
       />
     );

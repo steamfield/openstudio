@@ -182,12 +182,19 @@ it('insert, delete, sort, filter, summary and replace keep every unrelated setti
 
 it('date reading and a header change carry the design to the new headings', () => {
   const before = finishedLine();
-  const read = edit(
+  const text = edit(
     before,
+    'data.setColumnType',
+    { column: '2018-01-01', type: 'text' },
+    'Read 2018-01-01 as text',
+  );
+  const read = edit(
+    text.project,
     'data.setColumnType',
     { column: '2018-01-01', type: 'date' },
     'Read 2018-01-01 as date',
   );
+  expect(read.project.sourceFields?.['2018-01-01']?.type).toBe('date');
   compare(before, read.project);
   const changed = edit(before, 'data.setHeaderRow', { on: false }, 'Read the first row as data');
   compare(before, changed.project, { '2018-01-01': 'Column 1', '5.5': 'Column 2' });
@@ -309,6 +316,19 @@ it('a block paste follows swaps once, keeps the surviving color on a merge and i
   );
   compare(start, split.project);
   expect(split.notice).toBeUndefined();
+  const paintedSeries = structuredClone(series);
+  const color = chartOf(paintedSeries.spec)!.encoding.color;
+  if (!color || !('field' in color)) throw Error('Expected a series');
+  color.scale = { domain: ['Ohio', 'Iowa'], range: ['#ff8800', '#bd3028'] };
+  const combined = edit(
+    paintedSeries,
+    'data.setCells',
+    cells('State', 'Iowa'),
+    'Edit State, row 1',
+  );
+  const expected = renamed(design(paintedSeries), { Ohio: 'Iowa' }) as ReturnType<typeof design>;
+  expected.encoding.color.scale = { domain: ['Iowa'], range: ['#bd3028'] };
+  expect(design(combined.project)).toEqual(expected);
   const merged = edit(series, 'data.setCells', cells('State', 'Iowa'), 'Edit State, row 1');
   compare(series, merged.project, { Ohio: 'Iowa' });
 });
@@ -394,4 +414,69 @@ it('returning from Table names a missing highlighted line and keeps the other li
     'Retail',
     'Wholesale',
   ]);
+});
+
+it('replacement names the missing highlight and keeps the rest of the design', () => {
+  const imported = importDelimited(
+    'State,Sales,Internal\nMaine,8,C\nIowa,7,D',
+    sequentialIds('new'),
+  );
+  const changed = edit(sorted, 'data.replaceData', { imported, mapping: {} }, 'Replace data');
+  expect(changed.notice).toBe('Removes the highlight on Ohio.');
+  const expected = design(sorted);
+  delete expected.encoding.color;
+  expect(design(changed.project)).toEqual(expected);
+});
+
+it('a category correction follows the filter that singles out that bar', () => {
+  const filtered = edit(
+    sorted,
+    'recipe.setFilter',
+    { match: 'all', conditions: [{ column: 'State', op: 'equals', value: 'Ohio' }] },
+    'Filter rows: State = Ohio',
+  );
+  const changed = edit(
+    filtered.project,
+    'data.setCells',
+    cells('State', 'Eastern'),
+    'Edit State, row 1',
+  );
+  compare(filtered.project, changed.project, { Ohio: 'Eastern' });
+  expect(changed.project.spec.data.map((row) => row.State)).toEqual(['Eastern']);
+  expect(changed.project.recipe).toEqual(renamed(filtered.project.recipe, { Ohio: 'Eastern' }));
+});
+
+it('the last remaining Value still uses its axis format after Table', () => {
+  let current = edit(
+    line,
+    'chartType.choose',
+    { type: 'table' },
+    'Change chart type to Table',
+  ).project;
+  for (const name of ['Retail', 'Wholesale']) {
+    current = edit(
+      current,
+      'tableColumn.hide',
+      { ref: `column:${name}` },
+      `Hide the ${name} column`,
+    ).project;
+    current = edit(
+      current,
+      'data.deleteColumn',
+      { column: name },
+      `Delete the column ${name}`,
+    ).project;
+  }
+  const back = edit(current, 'chartType.choose', { type: 'line' }, 'Change chart type to Line');
+  const chart = chartOf(back.project.spec)!;
+  expect.soft(chart.encoding.y?.field).toBe('Online');
+  expect
+    .soft(chart.encoding.y?.axis)
+    .toEqual({ title: 'Units sold', format: ',.1f', labelPrefix: '$' });
+  expect.soft(chart.encoding.x?.axis).toBe(false);
+  expect
+    .soft(back.notice)
+    .toBe(
+      'Removes the highlight on Online. Removes the line style for Online. Removes Retail and Wholesale from Values.',
+    );
 });

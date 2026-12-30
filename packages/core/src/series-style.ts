@@ -44,6 +44,32 @@ export function seriesColors(chart: ChartSpec): Map<string, string> {
   return colors;
 }
 
+/**
+ * Preserve automatic highlight colors when filtering changes the palette order. Keep the
+ * unused swatches for when the filter clears, without adding filtered names to the domain.
+ * @throws Error when OpenChart cannot run the transforms or resolve the previous swatches.
+ */
+export function keepFilteredColors(before: ChartSpec, after: ChartSpec): ChartSpec {
+  const color = before.encoding.color;
+  if (!color || !('field' in color) || !color.highlight || color.scale?.domain) return after;
+  const domain = seriesNames(after, encodingRows(after));
+  const original = seriesNames(before, encodingRows(before));
+  if (!domain.length || domain.every((name, i) => original[i] === name)) return after;
+  const { highlight: _highlight, ...unmuted } = color;
+  const chart = { ...before };
+  chart.encoding = { ...before.encoding, color: unmuted };
+  const colors = seriesColors(chart);
+  const names = new Set([...domain, ...original]);
+  const range = Array.from(names, (name) => colors.get(name));
+  if (!range.every((value): value is string => value !== undefined)) return after;
+  const next = { ...after };
+  next.encoding = {
+    ...after.encoding,
+    color: { ...color, scale: { ...color.scale, domain, range } },
+  };
+  return next;
+}
+
 /** Freeze the current mapping before changing a swatch; other series do not move. @throws Never. */
 export function changeSeriesColor(
   chart: ChartSpec,

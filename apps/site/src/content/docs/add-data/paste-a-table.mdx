@@ -19,15 +19,15 @@ You'll replace the rows in an existing chart while keeping its title, colors and
 
 Copy the cells you need from your spreadsheet, including the headings. Press **Import data** on the **Data** step and paste into **Or paste data**. Each line becomes a row, and the first row supplies the column headings. Tabs separate cells copied from a spreadsheet. Commas separate cells in CSV text.
 
-After importing, turn off **First row is header** on the **Data** step if your first row contains values instead of headings. The editor gives the columns names such as **Column 1** and **Column 2**. Each replacement starts with **First row is header** on, even if you turned it off for the previous data.
+After importing, turn off **First row is header** on the **Data** step if your first row contains values instead of headings. The editor gives the columns names such as **Column 1** and **Column 2**. If that leaves no numeric column for the chart, choose **Table** in **Chart type**, then turn off **First row is header**. Each replacement starts with **First row is header** on, even if you turned it off for the previous data.
 
 ## Keep the design or start a new chart
 
 In an open chart, **Import action** defaults to **Replace data · keep this design**. The conversation stays with the chart, with a divider before answers about the new rows. Under **Match replacement columns**, choose which new column supplies each existing column. For example, match **Trips** to **Rides** if the heading changed. The chart keeps the name **Trips** by default. You can also rename it to **Rides**.
 
-Review the sample values, the columns the replacement will drop or ignore, and the columns readers will receive. The preview names notes that will fall outside the new chart. If a saved filter excludes every new row, close the dialog, remove that filter in **Data** and paste again. You can keep an extra column in **Data** without adding it to the chart. If a heading changes from **2024** to **2025**, choose whether to keep the old heading or use the new one.
+Review the sample values, the columns the replacement will drop or ignore, and the columns readers will receive. The preview names notes that will fall outside the new chart and highlights whose categories or series are missing. If a saved filter excludes every new row, close the dialog, remove that filter in **Data** and paste again. You can keep an extra column in **Data** without adding it to the chart. If a heading changes from **2024** to **2025**, choose whether to keep the old heading or use the new one.
 
-Press **Replace data** to save the new rows. Check them on **Data**, then go to **Visualize** to check the chart and its title. A title about last year's figures may need rewriting even though the design still fits. **Undo** takes back the replacement in one step, labeled "Replace data".
+Press **Replace data** to save the new rows. If a series column is missing, choose **Review stack**, then **Edit in Columns**. In **Values**, uncheck the missing column to keep the remaining lines. Check them on **Data**, then go to **Visualize** to check the chart and its title. A title about last year's figures may need rewriting even though the design still fits. **Undo** takes back the replacement in one step, labeled "Replace data".
 
 For a separate chart, choose **Start a new chart** and press **Create new chart**. This opens the pasted table as a new chart and leaves your existing chart in your charts.
 

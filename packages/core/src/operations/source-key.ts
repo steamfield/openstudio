@@ -1,14 +1,15 @@
 /** Identify unambiguous category and series corrections across a single grid edit. */
+import type { DataRow } from '@opendata-ai/openchart-core';
 import type { StudioProject } from '../project';
 import { renameValues } from '../rename-values';
 import { chartOf } from '../spec-kind';
 
-function corrections(before: StudioProject, after: StudioProject, field: string) {
+function corrections(before: StudioProject, source: DataRow[], field: string) {
   const replacements = new Map<string, string>();
   const ambiguous = new Set<string>();
   before.source.forEach((row, i) => {
     const old = row[field],
-      value = after.source[i][field];
+      value = source[i][field];
     if (typeof old !== 'string') return;
     if (
       typeof value !== 'string' ||
@@ -26,11 +27,11 @@ function corrections(before: StudioProject, after: StudioProject, field: string)
 /** Compare complete source columns so a partial edit leaves a repeated category alone. */
 export function followEditedKey(
   before: StudioProject,
-  after: StudioProject,
+  source: DataRow[],
   targets: readonly string[],
 ): StudioProject {
   const chart = chartOf(before.spec) ?? before.tableSettings?.chart;
-  if (!chart) return after;
+  if (!chart) return before;
   const { x, y, color, facet } = chart.encoding;
   const changes = new Map<string, Map<string, string>>();
   for (const channel of [x, y, color, facet]) {
@@ -39,11 +40,28 @@ export function followEditedKey(
       !('field' in channel) ||
       channel.type === 'quantitative' ||
       channel.type === 'temporal' ||
+      changes.has(channel.field) ||
       !targets.includes(channel.field)
     )
       continue;
-    const names = corrections(before, after, channel.field);
+    const names = corrections(before, source, channel.field);
     if (names.size) changes.set(channel.field, names);
   }
-  return renameValues(after, changes);
+  if (!changes.size) return before;
+  const next = renameValues(before, changes);
+  next.recipe = before.recipe.map((step) => {
+    if (step.kind !== 'filter') return step;
+    const conditions = step.conditions.map((condition) => {
+      const names = changes.get(condition.column);
+      if (!names) return condition;
+      const replace = (value: string) => names.get(value) ?? value;
+      if (condition.op === 'oneOf')
+        return { ...condition, values: [...new Set(condition.values.map(replace))] };
+      if (condition.op === 'equals' || condition.op === 'notEquals')
+        return { ...condition, value: replace(condition.value) };
+      return condition;
+    });
+    return { ...step, conditions };
+  });
+  return next;
 }
