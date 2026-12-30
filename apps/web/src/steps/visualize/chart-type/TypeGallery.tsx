@@ -90,7 +90,7 @@ function galleryTiles(
             thumbnail: <ChartThumbnail kind={type} colored />,
             disabledReason:
               def.fits(profile) ??
-              (type === 'stacked-bar' && needsGroup
+              (needsGroup && def.roles.some((role) => role.id === 'groupBy' && role.min > 0)
                 ? 'Needs a group or several values'
                 : undefined),
             opensDialog: isMapTile(type),
