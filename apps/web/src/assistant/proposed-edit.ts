@@ -126,14 +126,16 @@ export function colorEffect(
 
 /** Why this review can no longer authorize a write to the open chart. */
 function staleProposal(pending: PendingColor, editor: EditorState, connection: Connection) {
-  if (!sameConnection(pending.connection, connection))
-    return 'The connection changed. Ask for the color change again.';
+  const again = pending.proposal.effect
+    ? 'Ask for the color change again.'
+    : 'Ask for the edit again.';
+  if (!sameConnection(pending.connection, connection)) return `The connection changed. ${again}`;
   const reviewed = pending.project.deref();
   if (
     !reviewed ||
     (reviewed !== editor.history.present && !isAttachedCopy(reviewed, editor.history.present))
   )
-    return 'The chart changed. Ask for the color change again.';
+    return `The chart changed. ${again}`;
 }
 
 /** Runs a call through the editor and records only the step that actually landed. */
@@ -248,7 +250,7 @@ export class ColorReviews {
           following: following.map((edit) => edit.label),
         },
       };
-      return 'The proposed color change was not applied.';
+      return 'The proposed edit was not applied.';
     };
   }
 
@@ -291,14 +293,14 @@ export class ColorReviews {
       targetRefusal(call, context);
     if (problem) return decline(problem);
     if (!host.replyTarget(reply.id))
-      return decline('The connection changed. Ask for the color change again.');
+      return decline('The connection changed. Ask for the edit again.');
     // Undo and Redo close the group. The reviewed chart is open, so the newest step is this reply's.
     if (pending.group && !editor.history.group)
       host.deps.commands.dispatch({ type: 'editGroupReopened', group: pending.group });
     const outcome = runReplyEdit(host, steps, reply, call, (after, label) => {
       const effect = colorEffect(pending.author, call, editor.history.present, after);
       if (label !== pending.proposal.label || effect !== pending.proposal.effect)
-        return 'The color change is different now. Ask for the color change again.';
+        return 'The edit is different now. Ask for it again.';
     });
     if (outcome.ok) this.approved = { replyId: reply.id, edits: pending.following };
     return outcome.ok ? outcome : decline(outcome.message);

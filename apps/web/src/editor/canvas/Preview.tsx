@@ -106,6 +106,9 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
   useImperativeHandle(
     ref,
     () => ({
+      get layout() {
+        return instance.current?.layout ?? null;
+      },
       select(element) {
         if (interaction !== 'read' && instance.current?.kind === 'chart')
           instance.current.select(element, { focus: false });

@@ -307,6 +307,8 @@ export interface AssistantSession {
 export interface SessionDeps {
   /** Current export appearance. Null while theme assets are loading. */
   imageRender?(): ImageRender | null;
+  /** Actual label count and paper width after a tick edit, when the chart is visible. */
+  previewLabelNotice?(axis: 'x' | 'y'): string | undefined;
   organization?: { host: string; transport: OrganizationTransport };
   commands: CommandDeps;
   record: AssistantRecord | null;
