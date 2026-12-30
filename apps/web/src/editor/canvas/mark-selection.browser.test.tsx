@@ -107,8 +107,9 @@ test('a keyboard selection of the title replaces the clicked bar', async () => {
   const studio = await renderStudio({ project: branchesProject() });
   await bar(studio, 'Central: 8.7k').click();
   await expect.element(offeredFor(studio, 'Central')).toBeVisible();
-  // The click left focus on the chart, where Tab selects its next part: the title, on Annotate.
   await studio.userEvent.keyboard('{Tab}');
+  await expect.element(tab(studio, 'Refine')).toHaveAttribute('aria-selected', 'true');
+  await studio.userEvent.keyboard('[Space]');
   await expect.element(tab(studio, 'Annotate')).toHaveAttribute('aria-selected', 'true');
   await goToTab(studio, 'Refine');
   await expect.element(sectionHead(studio, /^Colors/)).toBeVisible();
