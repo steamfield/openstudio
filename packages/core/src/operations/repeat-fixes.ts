@@ -45,7 +45,8 @@ export function availableRepeatFixes(
   error: RepeatedObservationsError,
   retry?: RepeatRetry,
 ): RepeatFix[] {
-  const context = { now: () => 0, newId: () => 'repeat-fix' };
+  let id = 0;
+  const context = { now: () => 0, newId: () => `repeat-fix-${++id}` };
   const fixes = repeatFixes(error, retry);
   if (retry?.name === 'chartType.choose') {
     const columns = sourceColumnNames(project).map((field) => ({
@@ -79,6 +80,19 @@ export function repeatFixes(error: RepeatedObservationsError, retry?: RepeatRetr
   const retried = retry ? [retry] : [];
   const table: TypedOperationCall = { name: 'chartType.choose', input: { type: 'table' } };
   const beforeSummary = retry?.name === 'chartType.choose' ? [table] : [];
+  // Run the filter after the date conversion so it sees the blanks the conversion creates.
+  const dated: TypedOperationCall[] =
+    retry?.name === 'data.setColumnType' &&
+    retry.input.type === 'date' &&
+    error.blankRows > 0 &&
+    error.groupby[0] === retry.input.column
+      ? [
+          {
+            name: 'recipe.setFilter',
+            input: { match: 'all', conditions: [{ column: retry.input.column, op: 'isNotEmpty' }] },
+          },
+        ]
+      : [];
   const summary = { groupby: [...error.groupby], field: error.field };
   return [
     {
@@ -87,6 +101,7 @@ export function repeatFixes(error: RepeatedObservationsError, retry?: RepeatRetr
         ...beforeSummary,
         { name: 'data.setSummary', input: { ...summary, op: 'sum' } },
         ...retried,
+        ...dated,
       ],
       undoLabel: 'Sum repeated categories',
     },
@@ -96,6 +111,7 @@ export function repeatFixes(error: RepeatedObservationsError, retry?: RepeatRetr
         ...beforeSummary,
         { name: 'data.setSummary', input: { ...summary, op: 'mean' } },
         ...retried,
+        ...dated,
       ],
       undoLabel: 'Average repeated categories',
     },

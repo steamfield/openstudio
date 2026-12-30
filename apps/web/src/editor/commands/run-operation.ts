@@ -351,9 +351,11 @@ export function reportOperationFailure(
           message: `${error.blankRows} rows have blank ${call.input.type === 'date' ? 'dates' : 'values'} in ${call.input.column}.`,
         }),
         body:
-          error.blankRows === 1
-            ? `1 row has no value in ${call.input.column}. Show a table to keep every row.`
-            : `Sum and Average combine those ${error.blankRows} rows without a ${call.input.type === 'date' ? 'date' : 'value'}. Show a table to keep them separate.`,
+          call.input.type === 'date'
+            ? `Sum and Average leave ${error.blankRows === 1 ? 'the undated row' : `those ${error.blankRows} rows`} off the chart. Show a table to keep every row.`
+            : error.blankRows === 1
+              ? `1 row has no value in ${call.input.column}. Show a table to keep every row.`
+              : `Sum and Average combine those ${error.blankRows} rows without a value. Show a table to keep them separate.`,
       }),
     ...(clearsAfterEdit(deps, result) && { refusal: inChart ?? true }),
     ...(error && isRepeatRetry(call) && { repeats: { error, retry: call } }),

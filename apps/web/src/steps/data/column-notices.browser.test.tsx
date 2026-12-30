@@ -1,7 +1,7 @@
 /** Notices above the grid for mixed columns and ambiguous dates, computed from the current values. */
 
 import { expect, test } from 'vitest';
-import { downloadProject, importData, type Studio } from '../../test/data-step';
+import { downloadProject, goToStep, importData, preview, type Studio } from '../../test/data-step';
 import { cell, editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 import { sourceValues } from './data.test-support';
@@ -142,7 +142,7 @@ test('an ambiguous date column offers both readings, and choosing one reads the 
   expect(await sourceValues(studio, 'Day')).toEqual(['03/04/2020', '05/06/2021', '07/08/2022']);
 });
 
-test('a mixed date fix lists every lost value before a summary groups the blank dates', async () => {
+test('a mixed date fix lists every lost value and keeps undated totals off the axis', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   const dates = [
     '2024-01-15',
@@ -154,7 +154,9 @@ test('a mixed date fix lists every lost value before a summary groups the blank 
   ];
   await importData(
     studio,
-    ['Day,Visitors', ...dates.map((date, i) => `${date},${i + 1}`)].join('\n'),
+    ['Day,Visitors', ...dates.map((date, i) => `${date},${[120, 250, 300, 180, 95, 260][i]}`)].join(
+      '\n',
+    ),
   );
   const fix = notices(studio).getByRole('button', { name: /^Read as date/ });
   await expect.element(fix).toHaveAccessibleName('Read as date, leave rows 2 and 3 empty');
@@ -163,16 +165,7 @@ test('a mixed date fix lists every lost value before a summary groups the blank 
   await expect
     .element(notice.getByText('2 rows have blank dates in Day.', { exact: true }))
     .toBeVisible();
-  await expect
-    .element(
-      notice.getByText(
-        'Sum and Average combine those 2 rows without a date. Show a table to keep them separate.',
-        {
-          exact: true,
-        },
-      ),
-    )
-    .toBeVisible();
+  const explanation = notice.element().textContent;
   await notice.getByRole('button', { name: 'Sum', exact: true }).click();
   await expect.element(undoButton(studio)).toHaveAccessibleDescription('Sum repeated categories');
   await expectCell(studio, 'Day', 2, '');
@@ -182,12 +175,27 @@ test('a mixed date fix lists every lost value before a summary groups the blank 
   expect(
     spec.data.map((row: { Day: string; Visitors: number }) => [row.Day, row.Visitors]),
   ).toEqual([
-    [dates[0], 1],
-    [null, 5],
-    [dates[3], 4],
-    [dates[4], 5],
-    [dates[5], 6],
+    [dates[0], 120],
+    [dates[3], 180],
+    [dates[4], 95],
+    [dates[5], 260],
   ]);
+  await goToStep(studio, 'Visualize');
+  const drawing = preview(studio).getByRole('img', { name: /^Bar chart showing/ });
+  await expect.element(drawing.getByText('260', { exact: true })).toBeVisible();
+  await expect
+    .poll(() =>
+      drawing
+        .getByText(/^\d+$/)
+        .elements()
+        .map((t) => Number(t.textContent))
+        .sort((a, b) => a - b),
+    )
+    .toEqual([0, 50, 95, 100, 120, 150, 180, 200, 250, 260]);
+  expect(explanation).toContain(
+    'Sum and Average leave those 2 rows off the chart. Show a table to keep every row.',
+  );
+  await goToStep(studio, 'Data');
   await undoButton(studio).click();
   await expectCell(studio, 'Day', 2, dates[1]);
   await expectCell(studio, 'Day', 3, dates[2]);
