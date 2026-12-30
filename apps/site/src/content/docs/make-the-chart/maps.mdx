@@ -126,7 +126,7 @@ With **Region centers**, places that match no region get no symbol, and **Open t
 
 | Setting | What it does |
 | --- | --- |
-| **Tooltip** | What shows when a reader points at a region or symbol. **Default** shows its name and the value column. Columns shown there are included in the data readers can download |
+| **Tooltip** | What shows when a reader points at a region or symbol. **Default** shows the value and a name when the name column is published. Symbols without names are numbered |
 | **Legend** | Shows a choropleth's color key |
 | **Size key**, **Color key** | A symbol map's keys. **Color key** stays off until you color the symbols by a column. Once a map has both, one switch, **Size and color keys**, shows or hides them together |
 | **Let readers zoom** | Lets readers zoom into the published map |
@@ -159,6 +159,8 @@ When a file can't be used, the dialog says why:
 | could not be read as boundaries. | The shapes are in a form the reader doesn't handle; export as GeoJSON again |
 
 ## What a published map includes
+
+On a symbol map placed by coordinates, a column used only for names stays private by default. **Publish** names the column and warns when readers will see numbered symbols. Choose **Include symbol names** to publish the entire column in embeds and hosted charts. **Undo** restores the previous selection.
 
 An embedded map carries its boundaries, the rows the map draws and the columns it shows, so it works without loading anything else. Readers can point at regions for tooltips, and zoom when you've turned that on. **Get the data** under the map downloads the shipped columns as CSV.
 
