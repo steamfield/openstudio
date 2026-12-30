@@ -8,7 +8,8 @@ import { editCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
 const NOT_LOADED = '1 of 8 images in the Logo column did not load. Fix the links in Data.';
-const GEOMETRY_REVIEW = /^Geometry review currently covers/;
+const GEOMETRY_REVIEW =
+  'Check this map or table at each preview size and try navigating it with the keyboard.';
 const BROKEN_LOGO_ROW = countriesTable.data.findIndex((row) => row.logo === BROKEN_LOGO) + 1;
 const VALID_LOGO = String(countriesTable.data[0].logo);
 
@@ -56,6 +57,12 @@ test('Publish does not say no issues were found while it lists an image warning'
 
 test('Publish lists no image check for a table with no Image column', async () => {
   const studio = await openPublish(countries(false));
+  await expect.element(checks(studio).getByText(/Check this map or table/)).toBeVisible();
+  expect(
+    checks(studio)
+      .getByText(/Check this map or table/)
+      .element().textContent,
+  ).not.toContain('Cartesian');
   await expect.element(checks(studio).getByText(GEOMETRY_REVIEW)).toBeVisible();
   await expect.element(checks(studio).getByText(/images in the/)).not.toBeInTheDocument();
 });

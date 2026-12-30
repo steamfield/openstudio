@@ -29,7 +29,7 @@ export function designReview(
         height: Math.round(container.clientHeight),
       },
       message:
-        'Geometry review currently covers Cartesian charts. Check this map or table at each preview size and with keyboard input.',
+        'Check this map or table at each preview size and try navigating it with the keyboard.',
     },
   ];
 }

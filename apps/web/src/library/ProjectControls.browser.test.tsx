@@ -533,3 +533,18 @@ test('Trash disables permanent removal until a pending restore finishes', async 
     ['Fares', null, false],
   ]);
 });
+
+test('a long project name ends in an ellipsis and leaves the count inside the sidebar', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const name = 'A very long project name that a newsroom might really use for a story';
+  await newProject(studio, name);
+  const rail = studio.getByRole('navigation', { name: 'Library' });
+  const link = rail.getByRole('link', { name, exact: true });
+  const label = await link.getByText(name, { exact: true }).findElement();
+  const count = await link.getByText('0', { exact: true }).findElement();
+  expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+  expect(getComputedStyle(label).textOverflow).toBe('ellipsis');
+  expect(count.getBoundingClientRect().right).toBeLessThanOrEqual(
+    rail.element().getBoundingClientRect().right,
+  );
+});

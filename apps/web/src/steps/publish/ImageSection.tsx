@@ -240,6 +240,8 @@ function SingleImage({
       >
         <Segmented
           label="Format"
+          compact
+          fullWidth
           value={options.format}
           options={[
             { value: 'png', label: IMAGE_FORMAT_LABELS.png },

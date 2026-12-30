@@ -301,6 +301,11 @@ test('A scrolling Phone table keeps every column in the proof and the file', asy
 test('WebP downloads a transparent image at the captioned size', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   const files = captureImages();
+  const formats = await studio
+    .getByRole('radiogroup', { name: 'Format', exact: true })
+    .findElement();
+  await document.fonts.ready;
+  expect(formats.scrollWidth).toBe(formats.clientWidth);
   await pressChoice(studio, 'Format', 'WebP');
   await pressChoice(studio, 'Background', 'Transparent');
   await choose(studio, 'Size', 'Social card');

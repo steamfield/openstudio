@@ -72,7 +72,9 @@ export function LegendSection({
         </Field>
       )}
       {hasEndpoints && shown === 'auto' && (
-        <p className="type-caption text-muted">Hidden while endpoint labels name the lines.</p>
+        <p className="type-caption text-muted">
+          Choose Shown to keep the legend alongside line labels.
+        </p>
       )}
     </Section>
   );

@@ -150,7 +150,13 @@ test('table checks explain the review scope and count zero open checks', async (
   await expect.element(checks(studio).getByText('0 open', { exact: true })).toBeVisible();
   const item = checks(studio).getByRole('listitem');
   await expect.element(item).toBeVisible();
-  await expect.element(item.getByText(/^Geometry review currently covers/)).toBeVisible();
+  await expect
+    .element(
+      item.getByText(
+        'Check this map or table at each preview size and try navigating it with the keyboard.',
+      ),
+    )
+    .toBeVisible();
   await expect.element(item.getByText(/^Needs context · default · At \d+ px$/)).toBeVisible();
 });
 
