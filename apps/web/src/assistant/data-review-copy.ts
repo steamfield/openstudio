@@ -4,10 +4,12 @@ import type { DataReview } from './data-review';
 
 /** Reasons that block acceptance before the editor runs the import. */
 export const reviewCopy = {
+  includeColumn: 'Edit the request to include it.',
+  includeColumns: 'Edit the request to include them.',
   viewer: 'This chart is open in another tab. Take over to edit here.',
   chart: 'The chart changed. Check this result again.',
   source: 'The source changed. Start a new data request.',
-  noQuery: 'This chart no longer has an OpenData query to revise.',
+  noQuery: 'Editing the rows removed the saved query. Start a new search.',
   destination: 'The model or workspace settings changed. Check this result again.',
   unavailable: 'Reconnect and check the workspace settings before using this result.',
   changed: 'The import changed. Review it again.',
@@ -31,6 +33,11 @@ export function resultCounts({ result }: ProposedData) {
 /** A short account of compatibility for chat, without the query or its preview. */
 export function reviewSummary(review: DataReview) {
   if (!review.reason) return reviewCopy.ready;
+  if (
+    review.reason.endsWith(reviewCopy.includeColumn) ||
+    review.reason.endsWith(reviewCopy.includeColumns)
+  )
+    return review.reason.slice(0, 300);
   const remedies = review.options.map(({ route }) =>
     route === 'line' ? 'Review as line chart.' : 'Review as table.',
   );
