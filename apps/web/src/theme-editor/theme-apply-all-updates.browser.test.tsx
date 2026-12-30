@@ -47,6 +47,54 @@ function expectUpdated(actual: ChartRecord | undefined, before: ChartRecord, the
   expect(actual.meta.thumbnail).toMatch(/^<svg[\s>]/);
 }
 
+test('Apply to all removes the custom series palette but keeps the target, title and subtitle', async () => {
+  const base = named('Quarterly sales');
+  const encoding = {
+    x: { field: 'quarter', type: 'ordinal' as const },
+    y: { field: 'sales', type: 'quantitative' as const, axis: { title: 'Dollars' } },
+    color: { field: 'team', type: 'nominal' as const, scale: { domain: ['East', 'West'] } },
+  };
+  const spec = {
+    mark: 'line' as const,
+    data: [
+      { quarter: 'Q1', team: 'East', sales: 10 },
+      { quarter: 'Q2', team: 'East', sales: 12 },
+      { quarter: 'Q1', team: 'West', sales: 18 },
+      { quarter: 'Q2', team: 'West', sales: 17 },
+    ],
+    chrome: { title: 'Quarterly sales', subtitle: 'First half of the year' },
+    annotations: [{ id: 'goal', type: 'refline' as const, y: 15, label: 'Target' }],
+    encoding,
+    theme: herald.config,
+    watermark: herald.footer.attribution,
+  };
+  const project = {
+    ...newProject({
+      ...spec,
+      encoding: {
+        ...encoding,
+        color: {
+          ...encoding.color,
+          scale: { domain: ['East', 'West'], range: ['#a0195a', '#276dd3'] },
+        },
+      },
+    }),
+    theme: base.theme,
+  };
+  const studio = await renderStudio({
+    project,
+    themes: { stored: [changed] },
+    hash: '#/themes/herald',
+  });
+  const { store } = await openStore();
+  const dialog = await confirm(studio, 'Herald', 1);
+  await dialog.getByRole('button', { name: 'Apply to charts', exact: true }).click();
+  await result(studio, 'Updated 1 chart.');
+  const saved = await records(store);
+  expect(saved).toHaveLength(1);
+  expect(parseProject(saved[0].body).spec).toEqual({ ...spec, theme: changed.config });
+});
+
 // Makes three charts through the UI, which takes CI's runner past the 15 s default.
 test('saves a theme update to three user-created Herald charts and reopens the new drawing', async () => {
   const studio = await renderStudio({
