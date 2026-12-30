@@ -353,7 +353,7 @@ test('repairs duplicate and blank headings only after showing the affected colum
   );
 });
 
-test('a title above the table identifies the header row without guessing another one', async () => {
+test('a title above the table offers the full header row and counts the skipped row', async () => {
   const studio = await renderStudio({ hash: '#/new' });
   const csv = 'Weekly sales\nPlace,Sales\nEast,4';
   await studio.getByRole('textbox', { name: 'Your data' }).fill(csv);
@@ -361,7 +361,9 @@ test('a title above the table identifies the header row without guessing another
   await expect
     .element(studio.getByRole('alert'))
     .toHaveTextContent(
-      'Could not create the chartRow 1 is the header and has 1 column. Row 2 has 2 values. Remove any title rows above the headings.',
+      'Could not create the chartRow 1 is the header and has 1 column. Row 2 has 2 values.Use row 2 as headings and skip 1 row',
     );
   await expect.element(studio.getByRole('textbox', { name: 'Your data' })).toHaveValue(csv);
+  await studio.getByRole('button', { name: 'Use row 2 as headings and skip 1 row' }).click();
+  await expectTable(studio, ['Place', 'Sales'], ['East', '4']);
 });

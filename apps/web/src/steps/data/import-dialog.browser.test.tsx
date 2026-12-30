@@ -369,3 +369,27 @@ test.each([
     expect(await downloadProject(studio)).toEqual(before);
   },
 );
+
+test('Replace offers to skip two padded title rows and keeps the actual headings and both observations', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: assistantChart() });
+  const dialog = await openImport(studio);
+  await dialog
+    .getByRole('textbox', { name: 'Or paste data' })
+    .fill(
+      'Annual report,,\nIn millions,,\nyear,company,revenue\n2025-01-01,Apple,400\n2026-01-01,Apple,450',
+    );
+  await expect.element(dialog.getByRole('alert')).toBeVisible();
+  const repair = 'Use row 3 as headings and skip 2 rows';
+  expect(
+    dialog
+      .getByRole('button')
+      .elements()
+      .map((b) => b.textContent),
+  ).toContain(repair);
+  await dialog.getByRole('button', { name: repair }).click();
+  await dialog.getByRole('button', { name: 'Replace data', exact: true }).click();
+  await expectCell(studio, 'revenue', 1, '400');
+  await expectCell(studio, 'revenue', 2, '450');
+  await expectCell(studio, 'company', 1, 'Apple');
+  await expectCell(studio, 'company', 2, 'Apple');
+});

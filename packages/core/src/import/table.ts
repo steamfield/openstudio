@@ -10,7 +10,7 @@ import type { ColumnMeta } from '../project-format/types';
 import { columnFormat, readValue } from '../reading/cells';
 import { readColumn } from '../reading/detect';
 import type { ColumnFormat } from '../reading/types';
-import { checkNames } from './headings';
+import { checkNames, HeadingError, headerBelowTitle } from './headings';
 import { checkImportSize, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from './limits';
 import type { Cell, FieldType, ImportedData } from './types';
 
@@ -95,7 +95,7 @@ function checkedHeadings(cells: readonly (readonly Cell[])[]): string[] {
   if (headings.some((heading) => RESERVED_HEADINGS.has(heading)))
     throw new ImportRefusedError('Rename the reserved column heading before importing.');
   if (headings.some((heading) => !heading) || new Set(headings).size !== headings.length)
-    checkNames(headings, cells);
+    checkNames(headings, cells, RESERVED_HEADINGS);
   return headings;
 }
 
@@ -113,10 +113,12 @@ function checkedDataRows(cells: readonly (readonly Cell[])[], columnCount: numbe
   if (rows.length > MAX_IMPORT_ROWS)
     throw new ImportRefusedError('Studio accepts up to 20,000 rows.');
   const ragged = rows.find((row) => row.cells.length !== columnCount);
-  if (ragged && columnCount === 1 && ragged.cells.length > 1)
-    throw new ProjectFormatError(
-      `Row 1 is the header and has 1 column. Row ${ragged.number} has ${ragged.cells.length} values. Remove any title rows above the headings.`,
-    );
+  if (ragged && columnCount === 1 && ragged.cells.length > 1) {
+    const message = `Row 1 is the header and has 1 column. Row ${ragged.number} has ${ragged.cells.length} values.`;
+    const header = headerBelowTitle(cells, RESERVED_HEADINGS);
+    if (header) throw new HeadingError(message, undefined, header);
+    throw new ProjectFormatError(`${message} Remove any title rows above the headings.`);
+  }
   if (ragged)
     throw new ProjectFormatError(
       `Row ${ragged.number} has ${ragged.cells.length} values and the header has ${columnCount} columns.`,
