@@ -4,11 +4,10 @@
  * it gives each set's count, the match the data checks read, and the columns a press sends, which
  * are left out when they are what the map would choose itself.
  */
-import type { PlaceCount } from '@openstudio/core/geography/match';
 import type { BundledGeographyId, GeographyMatch } from '@openstudio/core/geography/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { useCallback, useMemo, useState } from 'react';
-import { matchedPlaces, type PickerSet, type Ranking } from './geography-ranking';
+import { matchedPlaces, type PickerCount, type PickerSet, type Ranking } from './geography-ranking';
 
 /** What {@link usePlaceChoice} reads. */
 export interface PlaceChoiceInput {
@@ -28,7 +27,7 @@ export interface PlaceChoice {
   /** The match the data checks read for set `id`, or undefined when it has no columns. */
   matchOf: (id: BundledGeographyId) => GeographyMatch | undefined;
   /** Matched and counted places per set on the columns the picker reads for it. */
-  counts: Partial<Record<BundledGeographyId, PlaceCount>>;
+  counts: Partial<Record<BundledGeographyId, PickerCount>>;
   /** True when the place fields stand on their own: the author chose columns, or the map draws `id`. */
   fieldsShown: (id: BundledGeographyId) => boolean;
   /** The author choosing `columns` for set `id`. */
@@ -74,9 +73,9 @@ export function usePlaceChoice({
         (sets ?? []).map((set) => {
           const match = matchOf(set.id);
           const own = edited[set.id] !== undefined || seeded(set.id) !== undefined;
-          const none: PlaceCount = { matched: 0, places: 0 };
+          const none: PickerCount = { matched: 0, places: 0 };
           const ranked = ranking?.fits[set.id]?.count ?? none;
-          return [set.id, own ? (match ? matchedPlaces(rows, match, set.index) : none) : ranked];
+          return [set.id, own ? (match ? matchedPlaces(rows, match, set) : none) : ranked];
         }),
       ),
     [sets, matchOf, edited, seeded, ranking, rows],

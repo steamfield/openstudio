@@ -18,6 +18,8 @@ import {
   symbolMapOf,
 } from '../../test/fixtures/symbol-map-tables';
 import { chartProject } from '../../test/generate/charts';
+import { embedDocument } from '../embed-document';
+import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '../export-options';
 import { colorMeasureValues } from './colored-rows';
 import { attachedGeographyOf, coverageSentence, mapDataOf } from './map-data';
 import { withoutBundledGeometry } from './reference';
@@ -376,3 +378,55 @@ describe('map coverage', () => {
     ]);
   });
 });
+
+it.each(['choropleth', 'symbolMap'])(
+  'leaves Puerto Rico out of the %s scale in the editor, image and embed',
+  (type) => {
+    const features = topologyOf(
+      'states',
+      [
+        { id: '39', name: 'Ohio', codes: ['OH'], at: [-82, 40] },
+        { id: '48', name: 'Texas', codes: ['TX'], at: [-99.8, 30.8] },
+        { id: '72', name: 'Puerto Rico', codes: ['PR'], at: [-66.8, 18.2] },
+      ],
+      1,
+    );
+    const set = { ...US_STATES, geo: { ...US_STATES.geo, features } };
+    const table = pastedTable([
+      { State: 'Ohio', Rate: 3.1 },
+      { State: 'Texas', Rate: 4.2 },
+      { State: 'Puerto Rico', Rate: 20.1 },
+    ]);
+    const { project } = applied(
+      run(table, 'chartType.choose', { type, geography: 'us-states' }, { 'us-states': set }),
+    );
+    expect(mapDataOf(project, set).issues).toEqual([
+      {
+        code: 'outside-projection',
+        severity: 'warns',
+        message:
+          "2 of 3 places are drawn. Puerto Rico isn't on this map. Choose World countries to show US territories.",
+        columns: ['State'],
+        fixes: [{ kind: 'change-geography', geography: 'world-countries' }],
+      },
+    ]);
+    for (const spec of [
+      project.spec,
+      imageSpec(project.spec, DEFAULT_IMAGE_OPTIONS),
+      embedDocument(project, { runtime: 'runtime-hash', width: 640 }).spec,
+    ]) {
+      if (!('type' in spec) || spec.type !== 'map') throw new Error('Expected a map.');
+      if (type === 'symbolMap') {
+        expect(spec.points?.data.map((row) => row.Rate)).toEqual([3.1, 4.2]);
+        expect(spec.points?.size?.scale?.domain).toEqual([0, 4.2]);
+      } else {
+        expect(spec.data.map((row) => [row.State, row['Region id']])).toEqual([
+          ['Ohio', '39'],
+          ['Texas', '48'],
+          ['Puerto Rico', null],
+        ]);
+        expect(spec.encoding.color?.scale?.domain).toEqual([3.1, 4.2]);
+      }
+    }
+  },
+);

@@ -154,14 +154,11 @@ function choose(
 function firstSuggestion(project: StudioProject, context: OperationContext): StudioProject {
   const inputSpec = columnInputSpec(project);
   const profile = profileColumns(inputSpec);
-  for (const type of suggestChartTypes(profile, undefined, encodingRows(inputSpec))) {
+  const keep = readAssignment(project.spec, project.recipe);
+  const rows = encodingRows(inputSpec);
+  for (const type of suggestChartTypes(profile, undefined, rows, keep)) {
     const def = chartTypeDef(type)!;
-    const assignment = autoAssign(
-      def,
-      profile,
-      encodingRows(inputSpec),
-      readAssignment(project.spec, project.recipe),
-    );
+    const assignment = autoAssign(def, profile, rows, keep);
     try {
       return choose(
         project,
