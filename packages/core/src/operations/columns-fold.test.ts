@@ -214,7 +214,10 @@ describe('calculated Values', () => {
     ).project;
     expectFold(stacked);
     expect(stacked.chartType).toBe('stacked-column');
-    const single = succeeded(run(stacked, 'chartType.choose', { type: 'bar' })).project;
+    const result = succeeded(run(stacked, 'chartType.choose', { type: 'bar' }));
+    expect(result.label).toBe('Change chart type to Bar');
+    expect(result.notice).toBe('Removes Margin from Values.');
+    const single = result.project;
     expect(chartOf(single.spec)?.transform).toEqual(authored);
     expect(single.recipe).toEqual([]);
     expect(readAssignment(single.spec, single.recipe)).toEqual({

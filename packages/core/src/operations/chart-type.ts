@@ -106,7 +106,7 @@ function build(
   } catch (cause) {
     if (!(cause instanceof CompositionError)) throw cause;
     const choices = severalValuesChoices(project, def, profile, columns);
-    if (choices) throw new SeveralValuesError(cause.message, choices, { cause });
+    if (choices) throw new SeveralValuesError(choices, { cause });
     throw new OperationRefusedError(cause.message, { cause });
   }
 }
@@ -174,7 +174,7 @@ function firstSuggestion(project: StudioProject, context: OperationContext): Stu
 }
 
 function withSwitchNotice(before: StudioProject, project: StudioProject) {
-  const notice = switchNotice(before, project.spec);
+  const notice = switchNotice(before, project.spec, false, project.recipe);
   return notice ? { project, notice } : project;
 }
 

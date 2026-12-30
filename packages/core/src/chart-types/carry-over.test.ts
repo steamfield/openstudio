@@ -289,10 +289,14 @@ describe('switching preserves descriptions and tooltip fields', () => {
     ];
     expect(
       chart(
-        apply(updateSpec(start, spec), {
-          name: 'chartType.choose',
-          input: { type: 'stacked-area' },
-        }),
+        apply(
+          updateSpec(start, spec),
+          {
+            name: 'chartType.choose',
+            input: { type: 'stacked-area' },
+          },
+          'Removes the line style for Other.',
+        ),
       ).encoding.tooltip,
     ).toEqual([
       { field: 'year', type: 'temporal' },
@@ -308,7 +312,11 @@ describe('switching preserves descriptions and tooltip fields', () => {
       { field: 'value', type: 'quantitative', title: 'Amount' },
     ];
     const next = chart(
-      apply(updateSpec(start, spec), { name: 'chartType.choose', input: { type: 'stacked-area' } }),
+      apply(
+        updateSpec(start, spec),
+        { name: 'chartType.choose', input: { type: 'stacked-area' } },
+        'Removes the tooltip field gone.',
+      ),
     );
     expect(next.encoding.tooltip).toEqual([
       { field: 'date', type: 'temporal' },
@@ -340,6 +348,9 @@ describe('document settings follow what the new type offers', () => {
   it('Line to Grouped column keeps layout and drops line styles, and Line again draws without them', () => {
     const columns = choose(newProject(revenueSpec), 'grouped-column');
     expect(columns.label).toBe('Change chart type to Grouped column');
+    expect(columns.notice).toBe(
+      'Removes line styles for Amazon, Apple and Alphabet. Removes end labels.',
+    );
     expect(columns.project.spec).toEqual({
       ...shared,
       mark: 'bar',
@@ -353,6 +364,8 @@ describe('document settings follow what the new type offers', () => {
   it('Line to Stacked area keeps end labels and an authored responsive rule but not line styles', () => {
     const responsive = { preserveEnd: false, labelSummary: false };
     const area = choose(newProject({ ...revenueSpec, responsive }), 'stacked-area');
+    expect(area.label).toBe('Change chart type to Stacked area');
+    expect(area.notice).toBe('Removes line styles for Amazon, Apple and Alphabet.');
     const { chromeLayout, endpointLabels, seriesStyles } = chart(area.project);
     expect({
       chromeLayout,
@@ -385,13 +398,17 @@ describe('document settings follow what the new type offers', () => {
       ...chart(project),
       seriesStyles: { A: { lineStyle: 'dashed' }, B: { lineStyle: 'dotted' } },
     });
-    const next = apply(styled, {
-      name: 'chartType.choose',
-      input: {
-        type: 'line',
-        assignment: { labels: ['date'], values: ['value'], groupBy: ['alternate'] },
+    const next = apply(
+      styled,
+      {
+        name: 'chartType.choose',
+        input: {
+          type: 'line',
+          assignment: { labels: ['date'], values: ['value'], groupBy: ['alternate'] },
+        },
       },
-    });
+      'Removes the line style for B.',
+    );
     expect(chart(next).seriesStyles).toEqual({ A: { lineStyle: 'dashed' } });
   });
 });

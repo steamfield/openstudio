@@ -153,6 +153,8 @@ describe('Columns recipe transitions', () => {
     const chosen = run(faceted.project, 'chartType.choose', { type: 'stacked-column' });
     if (!chosen.ok) throw new Error(chosen.message);
     expect(chosen.project.chartType).toBe('stacked-column');
+    expect(chosen.label).toBe('Change chart type to Stacked column');
+    expect(chosen.notice).toBe('Removes small multiples by Series.');
     expect(chosen.project.recipe).toEqual(faceted.project.recipe);
     expect(chartOf(chosen.project.spec)?.encoding).toEqual({
       key: { field: '_studioStack', type: 'nominal' },
@@ -227,6 +229,7 @@ describe('Columns recipe transitions', () => {
     const chosen = run(severalValues(), 'chartType.applyFirstSuggestion', {});
     if (!chosen.ok) throw new Error(chosen.message);
     expect(chosen.label).toBe('Change chart type to Bar');
+    expect(chosen.notice).toBe('Removes Profit from Values.');
     expect(chosen.project.recipe).toEqual([]);
     expect(chosen.project.spec.data).toEqual(chosen.project.source);
     expect(readAssignment(chosen.project.spec, chosen.project.recipe)).toEqual({
@@ -242,7 +245,8 @@ describe('Columns recipe transitions', () => {
     expect(run(chosen.project, 'columns.set', { role: 'values', columns: ['Sales'] })).toEqual({
       ok: false,
       reason: 'refused',
-      message: 'Stacked column charts need Group by.',
+      message:
+        'Stacked column charts need Group by or several Values. Number columns: Sales, Profit.',
     });
     expect(chosen.project).toEqual(before);
   });
@@ -251,6 +255,7 @@ describe('Columns recipe transitions', () => {
     const chosen = run(severalValues(), 'chartType.choose', { type: 'bar' });
     if (!chosen.ok) throw new Error(chosen.message);
     expect(chosen.label).toBe('Change chart type to Bar');
+    expect(chosen.notice).toBe('Removes Profit from Values.');
     expect(chosen.project.recipe).toEqual([]);
     expect(chosen.project.spec.data).toEqual(chosen.project.source);
     expect(readAssignment(chosen.project.spec, chosen.project.recipe)).toEqual({
