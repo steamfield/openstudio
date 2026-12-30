@@ -3,7 +3,7 @@ import Ajv from 'ajv';
 import { expect, it } from 'vitest';
 import { fixture, withRows } from '../../test/assistant-fixtures';
 import { dataTable } from '../../test/generate/tables-custom';
-import { OperationInputError } from '../operations/types';
+import { OperationInputError, RowsWithheldError } from '../operations/types';
 import { prepareProject, type StudioProject } from '../project';
 import { COMPUTE_TOOL, type ComputeInput, computeRows, parseComputeInput } from './compute';
 import { buildAssistantContext } from './context';
@@ -143,21 +143,32 @@ function monthlyProject(): StudioProject {
 }
 
 it.each([
-  { name: 'a filter', transforms: [{ filter: { field: 'revenue', gt: 1 } }] },
+  {
+    name: 'a filter',
+    error: new RowsWithheldError(ROWS_OFF_AGGREGATE, { canRetryWithAggregate: true }),
+    transforms: [{ filter: { field: 'revenue', gt: 1 } }],
+  },
   {
     name: 'a joinaggregate',
+    error: new RowsWithheldError(
+      'Rows are not sent for this chart, so joinaggregate must follow the first aggregate step.',
+    ),
     transforms: [{ joinaggregate: [{ op: 'sum', field: 'revenue', as: 't' }] }],
   },
   {
     name: 'a window',
+    error: new RowsWithheldError(
+      'Rows are not sent for this chart, so window must follow the first aggregate step.',
+    ),
     transforms: [{ window: [{ op: 'cumsum', field: 'revenue', as: 'c' }], sort: [] }],
   },
 ] satisfies {
   name: string;
+  error: RowsWithheldError;
   transforms: ComputeInput['transforms'];
-}[])('refuses $name with rows off', ({ transforms }) => {
+}[])('refuses $name with rows off', ({ transforms, error }) => {
   expect(() => computeRows(monthlyProject(), { transforms }, { sendRows: false })).toThrowError(
-    new OperationInputError(ROWS_OFF_AGGREGATE),
+    error,
   );
 });
 
@@ -169,7 +180,7 @@ it.each([
     transforms: [{ aggregate: [{ op: 'count', field: 'revenue', as: 'n' }], groupby }],
   };
   expect(() => computeRows(monthlyProject(), input, { sendRows: false })).toThrowError(
-    new OperationInputError(ROWS_OFF_GROUPS),
+    new RowsWithheldError(ROWS_OFF_GROUPS),
   );
   expect(computeRows(monthlyProject(), input, { sendRows: true }).totalRows).toBe(4);
 });

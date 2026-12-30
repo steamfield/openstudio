@@ -44,7 +44,9 @@ Even with **Rows off**, a chart request can include sensitive names and figures.
 | Checks | The Publish checks included when you press **Fix with assistant** |
 | Columns | Names, types, roles, ranges and up to 50 category values per column. Hidden columns omit values |
 | Source | OpenData source name, datasets, retrieval time and known periods |
-| Tools | Available edits and calculations. Totals and averages can go back to the model when each group combines at least two rows |
+| Tools | Available edits and calculations, including totals and averages |
+
+With **Rows off**, the model can still receive totals and averages. Each group must contain at least two rows. Studio blocks a calculation if only one number in a group contributes to a total or average, or if the filters leave out exactly one row from the table. Someone who asks for several overlapping totals may still be able to work out an individual value.
 
 **Compare values** calculates in the browser without calling the model. With rows off, the result stays local. After reopening the chart, use **Compare values** again to recalculate it.
 
