@@ -37,7 +37,7 @@ test('at 67% the SVG keeps preview geometry, a bar selects correctly and its too
     .toEqual([768, 768, Math.round(768 * 0.67)]);
   await preview(studio).getByLabelText('South: 20', { exact: true }).click();
   await expect
-    .element(preview(studio).getByText('Selected Series', { exact: true }))
+    .element(preview(studio).getByText('Selected South: 20', { exact: true }))
     .toBeInTheDocument();
   await expect.element(preview(studio).getByRole('tooltip')).toHaveAccessibleName('South Value 20');
   const bar = preview(studio).getByLabelText('North: 10', { exact: true });

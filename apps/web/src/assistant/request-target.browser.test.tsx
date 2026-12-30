@@ -1,9 +1,11 @@
 /** Exercises the target through the real composer, editor and saved request path. */
 import { newProject } from '@openstudio/core/project';
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it } from 'vitest';
 import { connectEndpoint, recordedReply } from '../test/assistant';
+import { outlinedBars } from '../test/branches';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
 import { type ModelBody, modelText, stubCustomModel } from '../test/network/models';
 import { renderStudio } from '../test/studio';
@@ -272,3 +274,53 @@ it('removing the selected note explains what happened and Undo restores its name
   await expect.element(request).toHaveAccessibleDescription('Selected: the note “Peak”');
   await expect.element(request).toHaveValue('Move this note');
 });
+
+it.each([
+  {
+    series: 'Beta',
+    swatch: 'Beta color',
+    label: '2024-01-01, Beta: 35',
+    hash: '#/visualize/annotate',
+  },
+  {
+    series: 'blank',
+    swatch: 'Blank series color',
+    label: '2024-01-01, : 35',
+    hash: '#/visualize/refine',
+  },
+])(
+  'a stacked segment keeps the $series series selected for color edits and the assistant through Undo',
+  async ({ series, swatch, label, hash }) => {
+    stubCustomModel([]);
+    const project = refineProject(
+      'stacked-column',
+      series === 'blank'
+        ? 'year,company,revenue\n2023-01-01,Acme,20\n2023-01-01,,30\n2024-01-01,Acme,25\n2024-01-01,,35'
+        : undefined,
+    );
+    const studio = await renderStudio({ project, hash, viewport: { width: 1440, height: 900 } });
+    await connectEndpoint(studio);
+    const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+    // The value label occupies the middle of each segment.
+    await preview(studio)
+      .getByLabelText(label, { exact: true })
+      .click({ position: { x: 12, y: 12 } });
+    const color = studio.getByRole('textbox', { name: swatch, exact: true });
+    await expect.element(color).toHaveFocus();
+    const chip = `Selected: the ${series} series`;
+    await expect.element(request).toHaveAccessibleDescription(chip);
+    await expect.poll(() => outlinedBars(studio)).toEqual([[label]]);
+    const original = ((await color.findElement()) as HTMLInputElement).value;
+    await color.fill('#123456');
+    await studio.userEvent.keyboard('{Enter}');
+    await expect.element(color).toHaveValue('#123456');
+    const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+    await expect
+      .element(undo)
+      .toHaveAccessibleDescription(`Set the ${series} series color to #123456`);
+    await undo.click();
+    await expect.element(color).toHaveValue(original);
+    await expect.element(request).toHaveAccessibleDescription(chip);
+    await expect.poll(() => outlinedBars(studio)).toEqual([[label]]);
+  },
+);

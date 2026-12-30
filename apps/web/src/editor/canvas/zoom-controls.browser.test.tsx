@@ -201,9 +201,7 @@ test('Space drag starting on a bar pans without selecting or editing the chart',
   await studio.userEvent.pointer({ keys: '[/MouseLeft]' });
   await studio.userEvent.keyboard('[/Space]');
   await expect.poll(() => [desk.scrollLeft, desk.scrollTop]).toEqual(before.map((n) => n + 40));
-  await expect
-    .element(preview(studio).getByText('Selected Series', { exact: true }))
-    .not.toBeInTheDocument();
+  await expect.element(preview(studio).getByText(/^Selected /)).not.toBeInTheDocument();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   expect(await readDocument(studio)).toEqual(bars().spec);
 });

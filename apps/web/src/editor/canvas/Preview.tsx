@@ -134,6 +134,8 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
       pointerDown.current = event.button === 0;
     };
     const click = (event: MouseEvent) => {
+      // OpenChart redispatches a click from the hit area to its line or labelled bar.
+      if (pointerClick.current && pointerClick.current.eventPhase !== Event.NONE) return;
       pointerClick.current = pointerDown.current && event.detail === 1 ? event : null;
       pointerDown.current = false;
     };
@@ -148,9 +150,6 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
       if (kind !== 'chart' || latest.current.mode === 'read') return;
       if (event.key === 'Tab') {
         if (event.target instanceof SVGSVGElement) navigation = event;
-        // A link or legend has its own native Tab stop. Let the browser leave it
-        // without restarting the parent chart's part navigation.
-        else if (event.target instanceof SVGElement) event.stopPropagation();
       } else if (
         event.target instanceof SVGSVGElement &&
         actualSelection.current &&
@@ -170,6 +169,7 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
       darkMode: current.darkMode,
       reader: true,
       interaction: current.mode,
+      selectBarMarks: true,
       selectionColor: getComputedStyle(host).getPropertyValue('--accent').trim() || undefined,
       selectedElement: kind === 'table' ? current.column : current.selectedElement,
       onEdit(transaction) {

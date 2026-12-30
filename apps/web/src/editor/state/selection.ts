@@ -27,7 +27,8 @@ export function partAfterHistory(part: ChartRef | null, spec: SupportedSpec): Ch
         : chart && exactColors(chart)
           ? categoryField(chart)
           : undefined;
-    return typeof field === 'string' && chart?.data.some((row) => String(row[field]) === part.name)
+    return typeof field === 'string' &&
+      chart?.data.some((row) => String(row[field] ?? '') === part.name)
       ? part
       : null;
   }
