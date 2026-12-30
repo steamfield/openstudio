@@ -1,5 +1,5 @@
 /** Compares visible chart settings and saved positions for an OpenData review. */
-import type { TableSpec } from '@opendata-ai/openchart-core';
+import { getBreakpoint, type TableSpec } from '@opendata-ai/openchart-core';
 import { CHART_PARTS, type ChartPart, noteTexts } from '../changed-parts';
 import { notePart } from '../changed-parts/names';
 import { projectSettings } from '../changed-parts/project-settings';
@@ -7,15 +7,37 @@ import { sameTheme } from '../changed-parts/same-theme';
 import { withoutEmpty } from '../changed-parts/settings';
 import { sameJson } from '../document';
 import type { StudioProject } from '../project';
-import { tableOf } from '../spec-kind';
+import { UNPLACED_NOTE } from '../render-report/chart';
+import { type RenderReport, renderReport } from '../render-report/report';
+import { reportSizes } from '../render-report/sizes';
+import { chartOf, tableOf } from '../spec-kind';
 import { withStartingLayout } from '../table/starting-layout';
 import type { ImportOption } from './import-plan';
 
 type Consequences = Pick<ImportOption, 'keeps' | 'changes' | 'removes'>;
 type Settings = Map<string, unknown>;
 
-function noteName(text?: string) {
-  return text ? `the note “${text}”` : 'the untitled note';
+/** Describes a saved note in a replacement preview. */
+export function noteName(text?: string) {
+  return text ? `note “${text}”` : 'untitled note';
+}
+
+/**
+ * Identifies notes the chart cannot place, independently of whether they are still saved.
+ * @throws Never.
+ */
+export function offChartNotes(project: StudioProject, drawing?: RenderReport) {
+  const chart = chartOf(project.spec);
+  const ids = new Set<string>();
+  if (!chart?.annotations?.length) return ids;
+  const [size] = reportSizes(project);
+  const report = drawing ?? renderReport(project, [size]);
+  const notes = chart.overrides?.[getBreakpoint(size.width)]?.annotations ?? chart.annotations;
+  for (const { index, reason } of report.sizes[0]?.annotations ?? []) {
+    const id = notes[index]?.id;
+    if (id && reason?.endsWith(UNPLACED_NOTE)) ids.add(id);
+  }
+  return ids;
 }
 
 function sizeSettings(project: StudioProject) {
@@ -25,7 +47,7 @@ function sizeSettings(project: StudioProject) {
     for (const offset of noteOffsets ?? []) {
       const note = noteName(notes.get(offset.annotationId));
       settings.set(JSON.stringify([target.id, offset.annotationId]), {
-        name: `the position of ${note} on “${target.name}”`,
+        name: `the position of the ${note} on “${target.name}”`,
         value: offset,
       });
     }
@@ -201,7 +223,11 @@ export function importConsequences(before: StudioProject, after: StudioProject):
   part('the title', 'title');
   part('the subtitle', 'subtitle');
   part('the footer', 'notes');
-  for (const [id, text] of noteTexts(before.spec)) part(noteName(text), notePart(id));
+  const unplaced = offChartNotes(after);
+  for (const [id, text] of noteTexts(before.spec)) {
+    if (unplaced.has(id)) diff.changes.push(`The ${noteName(text)} will be off the chart.`);
+    else part(`the ${noteName(text)}`, notePart(id));
+  }
   part('the value labels', 'labels');
   compareChannels(diff, old, next, 'color');
   part('the highlights', 'highlight');

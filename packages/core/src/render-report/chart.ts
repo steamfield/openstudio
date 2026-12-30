@@ -137,6 +137,9 @@ function annotationBox(annotation: ResolvedAnnotation): SizeReport['annotations'
   return annotation.label?.visible ? (annotation.label.bounds ?? null) : null;
 }
 
+/** A note whose saved anchor has no position in this drawing. */
+export const UNPLACED_NOTE = 'Position is not on the chart axes.';
+
 function annotationReport(chart: ChartSpec, layout: ChartLayout): SizeReport['annotations'] {
   const unplacedIds = new Set(unplacedAnnotationIds(chart, layout));
   const sources = layout.facet
@@ -167,7 +170,7 @@ function annotationReport(chart: ChartSpec, layout: ChartLayout): SizeReport['an
         footnoteIndex !== undefined
           ? `Shown as footnote ${footnoteIndex}.`
           : unplaced
-            ? 'Position is not on the chart axes.'
+            ? UNPLACED_NOTE
             : 'Hidden at this size.';
       return {
         index,

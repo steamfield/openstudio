@@ -398,7 +398,13 @@ export function replacedSource(
   // Only restored fields return to a table's display list. Extras join the source alone.
   let next = replacedProject(project, imported, [...resolved, ...extras], missing, restored);
   for (const [from, to] of renames) next = renameColumn(next, from, to);
-  const notice = replaceNotice(next, missing);
+  const notice = [
+    replaceNotice(next, missing),
+    project.sourceReading &&
+      'The new data uses the first row as headings and the original row order.',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return notice ? { project: next, notice } : { project: next };
 }
 
@@ -449,8 +455,9 @@ function replacedProject(
         columns[key] = { ...meta, tableColumn: { ...meta.tableColumn, total: false } };
     }
   }
+  const { sourceReading: _reading, ...design } = project;
   const replaced: StudioProject = {
-    ...project,
+    ...design,
     source,
     sourceFields,
     sourceKey: key,

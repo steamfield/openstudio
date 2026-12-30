@@ -2,17 +2,18 @@
 import { withheldColumns } from './assistant/withheld';
 import { attachedGeographyOf, coverageSentence, mapDataOf } from './geography/map-data';
 import { regionKeyMatch } from './geography/predicates';
+import { noteName, offChartNotes } from './opendata/import-consequences';
 import { preparationProblem } from './preparation';
 import { inspectPublication } from './publication';
 import { brokenSteps } from './recipe/broken';
 import { KIND_NAMES } from './recipe/labels';
 import { renderReport } from './render-report/report';
 import { reportSizes } from './render-report/sizes';
-import { codePart, reviewFields } from './replacement-fields';
 import { retainedCredit } from './replace-source';
+import { codePart, reviewFields } from './replacement-fields';
 import { inspectPlayback, pointNoteReminder, sequenceWithheld } from './sequence';
 import { sequenceProblem } from './sequence-problem';
-import { mapOf } from './spec-kind';
+import { chartOf, mapOf } from './spec-kind';
 import { totalSelectionNotice } from './table/total-selection';
 
 export { headingChange } from './replacement-fields';
@@ -128,9 +129,9 @@ export function reviewReplacement(
     : new Set<string>();
   const review = reviewFields(before, input, agent, privateNames);
   const { codes, notices, lines } = review;
-  const reminder = pointNoteReminder(before, after);
   const credit = !after.dataOrigin && retainedCredit(before);
   if (credit) notices.push(credit);
+  const reminder = pointNoteReminder(before, after);
   if (reminder) notices.push(reminder);
   const totals = totalSelectionNotice(before, after);
   if (totals) notices.push(totals);
@@ -151,6 +152,18 @@ export function reviewReplacement(
           ? 'The chart cannot show these rows. Check the column matches.'
           : 'The chart can show these rows.',
   ];
+  if (!agent && drawing && !drawing.failure) {
+    const unplaced = offChartNotes(after, drawing);
+    for (const note of chartOf(after.spec)?.annotations ?? []) {
+      const text = note.type === 'text' ? note.text : note.label;
+      const name = noteName(text);
+      status.push(
+        note.id && unplaced.has(note.id)
+          ? `The ${name} will be off the chart.`
+          : `Keeps the ${name}.`,
+      );
+    }
+  }
   const withheld = !!after.sequence && sequenceWithheld(after);
   if (withheld) {
     notices.push(
