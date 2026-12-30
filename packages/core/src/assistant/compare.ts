@@ -154,7 +154,7 @@ function differenceUnit(project: StudioProject, field: string, format?: ColumnFo
     project.spec.fields?.[field]?.unit ??
     project.sourceFields?.[field]?.unit ??
     project.columns?.[field]?.unit;
-  return unit?.trim() ? ` ${unit.trim()}` : '';
+  return typeof unit === 'string' && unit.trim() ? ` ${unit.trim()}` : '';
 }
 
 function changes(
