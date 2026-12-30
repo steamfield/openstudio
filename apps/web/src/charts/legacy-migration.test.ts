@@ -64,7 +64,7 @@ it('keeps a recognized v1 file that cannot upgrade and records the upgrade error
   expect(storage.getItem(LEGACY_DRAFT_KEY)).toBe(body);
 });
 
-it('retains every recovery copy with its suffix and keeps all original keys', async () => {
+it('keeps original recovery keys and gives readable copies a stable chart link', async () => {
   const recoveries = {
     [`${LEGACY_DRAFT_KEY}.recovery.123.a`]: raw,
     [`${LEGACY_DRAFT_KEY}.recovery.456.b`]: draft,
@@ -72,13 +72,18 @@ it('retains every recovery copy with its suffix and keeps all original keys', as
   const store = createMemoryStore();
   const storage = legacyStorage(recoveries);
   const migration = await migrateLegacyDraft(store, storage, now);
-  expect(migration.migrated.sort()).toEqual(['legacy-recovery-123.a', 'legacy-recovery-456.b']);
+  expect(migration.migrated.sort()).toEqual([
+    'legacy-recovery-123.a',
+    'legacy-recovery-6f4898af0f968500bc402df87869781ff534a2dcb4e4e5ae',
+  ]);
   expect(await store.get('legacy-recovery-123.a')).toMatchObject({
     meta: { status: 'damaged' },
     body: raw,
   });
-  expect(await store.get('legacy-recovery-456.b')).toMatchObject({
-    meta: { status: 'damaged' },
+  expect(
+    await store.get('legacy-recovery-6f4898af0f968500bc402df87869781ff534a2dcb4e4e5ae'),
+  ).toMatchObject({
+    meta: { status: 'ok', title: 'Recovered draft' },
     body: draft,
   });
   for (const [key, body] of Object.entries(recoveries)) expect(storage.getItem(key)).toBe(body);

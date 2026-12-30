@@ -12,11 +12,9 @@ import { ZoomControl } from './canvas/ZoomControl';
 import { checkCredits, socialNoteWarning } from './commands/social-render-checks';
 import { useEditor } from './EditorProvider';
 import { useSocial } from './SocialProvider';
-import { selectImageSource } from './state/selectors';
 
 function useFrame() {
-  const { state, previewSpec } = useEditor();
-  const source = selectImageSource(state, previewSpec);
+  const { imageSource: source } = useEditor();
   const { active, layout, social } = useSocial();
   const selected = social.scope === 'size' ? layout : undefined;
   return useMemo(() => {

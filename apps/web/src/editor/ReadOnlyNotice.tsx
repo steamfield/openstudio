@@ -1,7 +1,7 @@
 /** Inline notice shown while another tab owns the open chart. */
 
 import { type JSX, useEffect, useRef, useState } from 'react';
-import { Button, Notice } from '../ui';
+import { Button, Dialog, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
 
 const TAKE_OVER_FAILED =
@@ -10,7 +10,8 @@ const READ_ONLY_TITLE = 'This chart is open in another tab.';
 
 /** Announces that another tab owns this chart and offers Take over as the primary action. */
 export function ReadOnlyNotice(): JSX.Element | null {
-  const { state, dispatch, takeOver } = useEditor();
+  const { state, dispatch, takeOver, needsRecovery, downloadProject } = useEditor();
+  const [confirming, setConfirming] = useState(false);
   const [isTakingOver, setTakingOver] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -24,6 +25,7 @@ export function ReadOnlyNotice(): JSX.Element | null {
 
   const handleTakeOver = (): void => {
     if (isTakingOver) return;
+    setConfirming(false);
     setTakingOver(true);
     void Promise.resolve()
       .then(() => takeOver())
@@ -47,13 +49,43 @@ export function ReadOnlyNotice(): JSX.Element | null {
       <Notice
         title={READ_ONLY_TITLE}
         actions={
-          <Button variant="primary" isDisabled={isTakingOver} onPress={handleTakeOver}>
+          <Button
+            variant="primary"
+            isDisabled={isTakingOver}
+            onPress={() => (needsRecovery() ? setConfirming(true) : handleTakeOver())}
+          >
             Take over
           </Button>
         }
       >
         You are viewing a read-only copy. Take over to edit here.
       </Notice>
+      <Dialog
+        isOpen={confirming}
+        onOpenChange={setConfirming}
+        title="Take over this chart?"
+        actions={
+          <>
+            <Button autoFocus onPress={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button
+              onPress={() => {
+                setConfirming(false);
+                downloadProject();
+              }}
+            >
+              Download project
+            </Button>
+            <Button variant="primary" onPress={handleTakeOver}>
+              Discard edits and take over
+            </Button>
+          </>
+        }
+      >
+        Taking over replaces this tab’s unsaved edits with the latest saved chart. Download the
+        project first to keep a copy.
+      </Dialog>
     </section>
   );
 }

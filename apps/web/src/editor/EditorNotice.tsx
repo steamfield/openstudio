@@ -32,7 +32,9 @@ function DownloadProject(): JSX.Element {
 }
 
 function NoticeActionButton({ action }: { action: EditorNoticeAction }): JSX.Element {
-  const { dispatch } = useEditor();
+  const { dispatch, navigate } = useEditor();
+  if (action === 'goToData')
+    return <Button onPress={() => navigate({ name: 'data' })}>Go to Data</Button>;
   if (action === 'downloadProject') return <DownloadProject />;
   return (
     <Button onPress={() => dispatch({ type: 'dialogOpened', dialog: 'json' })}>View JSON</Button>
@@ -109,7 +111,7 @@ function RepeatNoticeActions({
 
 function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
   const { location } = useChartStore();
-  const { dispatch } = useEditor();
+  const { dispatch, state, retrySave } = useEditor();
   // Every notice from the notice row closed before; the stopped, storage-full and conflict
   // notices are drawn elsewhere and stay until the author acts.
   const onDismiss = () => dispatch({ type: 'noticeDismissed' });
@@ -153,7 +155,14 @@ function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
       isLive={!recovered}
       onDismiss={onDismiss}
       title={recovered ? 'Your changes are saved' : storeWords(location).notSaved}
-      actions={<DownloadProject />}
+      actions={
+        <>
+          {notice.kind === 'retryable' && state.access === 'owner' && (
+            <Button onPress={retrySave}>Try again</Button>
+          )}
+          <DownloadProject />
+        </>
+      }
     >
       {!recovered && notice.message}
     </Notice>

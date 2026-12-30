@@ -52,7 +52,7 @@ Keep backups outside the browser, for example in your usual backed-up documents 
 
 ## Restore or move your charts
 
-At the destination address, open **All charts** and press **Import projects**. Choose a backup zip or individual `.studio.json` or `.json` files. For a split backup, select all parts in one import to keep each project together. If you see **Import copies**, choose it to continue or cancel to leave your library unchanged. Each import adds a new copy of every chart, even if you already imported the same backup. When a project name is already taken, the imported project gets a number after its name. Use **Just imported** to find the new charts. If some files failed, review the errors before discarding your backup.
+At the destination address, open **All charts** and press **Import projects**. Choose a backup zip or individual `.studio.json` or `.json` files. For a split backup, select all parts in one import to keep each project together. If you see **Import copies**, choose it to continue or cancel to leave your library unchanged. Each import adds a new copy of every chart, even if you already imported the same backup. When a project name is already taken, the imported project gets a number after its name. Use **Just imported** to find the new charts. If a file in the zip is unreadable, OpenStudio names it and imports the files it can read. Check the errors before discarding your backup.
 
 | Import limit | Value |
 | --- | --- |
@@ -69,7 +69,7 @@ If a file cannot be imported, the notice lists it with its reason. The other fil
 | "This browser is not keeping charts" | Storage is unavailable; charts last only until you close or reload the tab | Download each project before leaving |
 | "This browser is out of space" | The browser cannot save another change | Download your project, back up your charts, then free browser storage |
 | An empty list after changing browsers or addresses | Browser storage is separate for each profile and address | Use **Back up all** at the old address, then **Import projects** at the new one |
-| "This chart is open in another tab" | Another tab holds the editing lock | Close that tab, or press **Take over** to edit here; wait for **Saved** before closing the editing tab |
+| "This chart is open in another tab" | Another tab holds the editing lock | Press **Take over** to load the latest saved chart. If this tab has unsaved edits, choose **Download project** first to keep a copy |
 | A damaged chart in the list | Its project file cannot be opened by this version | Use **Download raw file** to preserve it before trying a repair or a newer editor |
 
 **Delete chart** offers **Undo** after removing a chart from the list. Deleted charts are cleared for good after 30 days.

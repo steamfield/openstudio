@@ -93,7 +93,7 @@ export function selectPreviewSpec(spec: SupportedSpec, previewYear: string | nul
   if (!selectedYear || selectedYear === years.at(-1)) return spec;
   const subtitle = spec.chrome?.subtitle;
   const subtitleText = typeof subtitle === 'string' ? subtitle : (subtitle?.text ?? '');
-  const text = `${subtitleText} · Preview through ${selectedYear}`;
+  const text = [subtitleText, `Preview through ${selectedYear}`].filter(Boolean).join(' · ');
   return {
     ...spec,
     data: spec.data.filter((row) => yearOf(row[field]) <= selectedYear),
@@ -105,9 +105,14 @@ export function selectPreviewSpec(spec: SupportedSpec, previewYear: string | nul
 }
 
 /** A timed chart exports the base. Ordinary images follow the canvas year. */
-export function selectImageSource(state: EditorState, preview?: SupportedSpec): SupportedSpec {
-  if (state.history.present.sequence) return selectSpec(state);
-  return preview ?? selectPreviewSpec(selectSpec(state), state.previewYear);
+export function selectImageSource(
+  { history, previewYear }: Pick<EditorState, 'history' | 'previewYear'>,
+  preview?: SupportedSpec,
+): SupportedSpec {
+  const { spec, sequence } = history.present;
+  if (sequence) return spec;
+  const shown = preview ?? selectPreviewSpec(spec, previewYear);
+  return shown === spec ? spec : { ...spec, data: shown.data };
 }
 
 /** How many checks failed; checks that could not run do not count. */

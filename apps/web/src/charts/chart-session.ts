@@ -57,7 +57,7 @@ export async function openChart(store: ChartStore, id: string): Promise<OpenedCh
 export type SaveResult =
   | { status: 'saved'; meta: ChartMeta }
   | { status: 'conflict'; current: ChartMeta }
-  | { status: 'full' | 'failed'; message: string }
+  | { status: 'full' | 'failed'; message: string; retryable?: true }
   | { status: 'stopped'; message: string; signedOut?: true };
 
 /** The one revision-aware writer for an open chart. */
@@ -90,16 +90,6 @@ export interface ChartSession {
   revision(): number;
 }
 
-/** The save notice's sentence: a refusal's or store failure's own message, else a fixed one. */
-function saveFailureMessage(error: unknown, location: StoreLocation): string {
-  return error instanceof ProjectFormatError ||
-    error instanceof ImportRefusedError ||
-    error instanceof StoreFolderChangedError ||
-    error instanceof ForbiddenError
-    ? error.message
-    : storeWords(location).saveFailed;
-}
-
 /** Classifies a refused save while retaining the reason a served store stopped. */
 function saveFailure(error: unknown, location: StoreLocation): SaveResult {
   if (error instanceof StaleWriteError) {
@@ -116,15 +106,14 @@ function saveFailure(error: unknown, location: StoreLocation): SaveResult {
       ...(error instanceof SignedOutError ? { signedOut: true } : {}),
     };
   if (
-    !(
-      error instanceof ForbiddenError ||
-      error instanceof StoreFolderChangedError ||
-      error instanceof ProjectFormatError ||
-      error instanceof ImportRefusedError
-    )
+    error instanceof ForbiddenError ||
+    error instanceof StoreFolderChangedError ||
+    error instanceof ProjectFormatError ||
+    error instanceof ImportRefusedError
   )
-    console.error('Could not save the chart.', error);
-  return { status: 'failed', message: saveFailureMessage(error, location) };
+    return { status: 'failed', message: error.message };
+  console.error('Could not save the chart.', error);
+  return { status: 'failed', message: storeWords(location).saveFailed, retryable: true };
 }
 
 /**

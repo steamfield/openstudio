@@ -101,6 +101,7 @@ export async function localServer() {
     async blockWrites() {
       onTestFinished(() => commands.localBlockWrites(tag.token, false));
       await commands.localBlockWrites(tag.token, true);
+      return () => commands.localBlockWrites(tag.token, false);
     },
     readFile: (path: string) => commands.localRead(tag.token, path),
     writeFile: (path: string, text: string) => commands.localWrite(tag.token, path, text),

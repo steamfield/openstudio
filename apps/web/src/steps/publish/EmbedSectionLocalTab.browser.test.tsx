@@ -4,7 +4,9 @@ import { newProject } from '@openstudio/core/project';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { embedAssetURL } from '../../editor/commands/embed-download';
 import { captureProjectDownloadBytes } from '../../test/document-menu';
+import { symbolMarks } from '../../test/map-marks';
 import { renderStudio } from '../../test/studio';
+import { symbolMapFrom } from '../visualize/refine/map/fixtures/symbol-map-project';
 import { chart, embed } from './EmbedSection.test-support';
 
 test('Test locally reports a blocked tab inline without a download or failure notice', async () => {
@@ -202,4 +204,35 @@ test('Test locally offers the chosen CSV from a blob download link', async () =>
   const response = await fetch(link.href);
   expect(response.headers.get('content-type')).toBe('text/csv');
   expect(await response.text()).toBe('Year\n2023\n2025');
+});
+
+test('Test locally shows the city names the author chose to include', async () => {
+  const project = await symbolMapFrom(
+    'City,Lat,Lon,Visits\nAustin,30.27,-97.74,120\nColumbus,39.96,-83,80\nAtlanta,33.75,-84.39,95',
+  );
+  const studio = await renderStudio({ hash: '#/publish', project });
+  await expect
+    .element(
+      studio.getByText('Readers won’t see the symbol names in the City column.', { exact: true }),
+    )
+    .toBeVisible();
+  await studio.getByRole('button', { name: 'Include symbol names' }).click();
+  await studio.getByRole('button', { name: 'Go to Embed' }).click();
+  const open = vi.spyOn(window, 'open');
+  onTestFinished(() => {
+    for (const result of open.mock.results) if (result.type === 'return') result.value?.close();
+    open.mockRestore();
+  });
+  await embed(studio).getByRole('button', { name: 'Test locally' }).click();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification' })
+        .getByText('Your local embed is ready.', { exact: true }),
+    )
+    .toBeVisible();
+  const tab = open.mock.results[0]?.value as Window;
+  await expect
+    .poll(() => symbolMarks(tab.document).map((symbol) => symbol.getAttribute('aria-label')))
+    .toEqual(['Austin', 'Atlanta', 'Columbus']);
 });

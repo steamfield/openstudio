@@ -6,7 +6,7 @@ import { dismissAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { holdAutosave, runPendingAutosave, saveStatus } from '../test/autosave';
-import { storedTitle } from '../test/chart-lock';
+import { holdChartLock, storedTitle } from '../test/chart-lock';
 import {
   captureProjectDownload,
   documentMenu,
@@ -428,4 +428,25 @@ test('a save that fails after library deletion explains what the download preser
     .toBeVisible();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
   await expectRecovery(studio, 'Unsaved title');
+});
+
+test('leaving after lock loss keeps the unsaved project available in the library', async () => {
+  const { studio, id } = await renameWithFailedSave('Stranded title');
+  await holdChartLock(id, true);
+  await expect.element(studio.getByText('This chart is open in another tab.')).toBeVisible();
+  restoreChartWrites();
+  await backToAllCharts(studio);
+  await expect
+    .element(
+      studio.getByText('Your latest edits to Stranded title were not saved.', { exact: true }),
+    )
+    .toBeVisible();
+  expect(canLeave()).toBe(false);
+  const files = captureProjectDownload();
+  await studio.getByRole('button', { name: 'Download project', exact: true }).click();
+  await expect.poll(() => files.length).toBe(1);
+  expect(JSON.parse(await files[0].text).spec.chrome.title).toBe('Stranded title');
+  expect(await storedTitle(id)).toBe(SAMPLE_TITLE);
+  await dismissNotice(studio);
+  expect(canLeave()).toBe(true);
 });
