@@ -57,6 +57,7 @@ describe('assistant-copy', () => {
       endingCopy(
         { kind: 'providerError', error: new ProviderError('contextLength', 'gemini', 'Long') },
         'gemini',
+        true,
       ),
     ).toBe('This request is too large for the model. Turn off rows, or choose a larger model.');
     expect(

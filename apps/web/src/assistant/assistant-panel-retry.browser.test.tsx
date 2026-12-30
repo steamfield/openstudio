@@ -92,6 +92,28 @@ it('a failed reply keeps its change and shows the plain sentence, what was kept,
   expect(historyOf(studio.bodies[2])).toEqual(undoneHistory(studio.bodies[0]));
 });
 
+it('a request too large with rows off offers a new conversation that can send', async () => {
+  const studio = await panel([
+    () => Response.json({ error: { message: 'Too long' } }, { status: 413 }),
+    () => modelText('Ready.'),
+  ]);
+  await studio.request.fill('Describe it');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .element(
+      studio.log.getByText(
+        'This request is too large for the model. Start a new conversation or choose a larger model.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await studio.getByRole('button', { name: 'Assistant options' }).click();
+  await studio.getByRole('menuitem', { name: 'New conversation' }).click();
+  await studio.request.fill('Describe it');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.log).toHaveTextContent('Describe itReady.');
+});
+
 it('Try again sends the same request on top of the kept change', async () => {
   const studio = await failedReply([() => sseResponse([delta('Added nothing.'), STOP_FRAME])]);
   await studio.log.getByRole('button', { name: 'Try again', exact: true }).click();

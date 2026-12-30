@@ -447,7 +447,7 @@ describe('useAssistant and editor autosave persistence', () => {
           text: '',
           changes: [],
           status: 'stopped',
-          error: STOPPED_COPY,
+          error: 'Stopped because another tab took over the chart.',
         },
       ],
     };

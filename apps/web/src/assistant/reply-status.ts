@@ -67,9 +67,24 @@ function changesRemain(before: unknown, after: unknown, now: unknown): boolean {
   return sameJson(before, after) || sameJson(after, now);
 }
 
-function stoppedText(count: number) {
-  if (!count) return 'Stopped. Nothing changed.';
-  return count === 1 ? 'Stopped. 1 change was applied.' : `Stopped. ${count} changes were applied.`;
+export const stopCauses = {
+  viewer: 'Stopped because another tab took over the chart.',
+  edit: 'Stopped because you edited the chart.',
+  images: 'Stopped because image sharing was turned off.',
+};
+
+/** An ordinary Stop and older saved replies have no specific interruption. */
+export function stopCause(message?: string) {
+  return Object.values(stopCauses).find((cause) => cause === message);
+}
+
+function stoppedText(entry: Answer) {
+  const count = entry.changes.length;
+  const stopped = stopCause(entry.error) ?? 'Stopped.';
+  if (!count) return `${stopped} Nothing changed.`;
+  return count === 1
+    ? `${stopped} 1 change was applied.`
+    : `${stopped} ${count} changes were applied.`;
 }
 
 /** Derives the reply's present status from the two neighbors of each recorded step. */
@@ -80,7 +95,7 @@ export function replyStatus(
   reversal?: Reversal,
 ): ReplyStatus {
   const stopped = entry.status === 'stopped';
-  const ending = stopped ? stoppedText(entry.changes.length) : '';
+  const ending = stopped ? stoppedText(entry) : '';
   const prefix = ending ? `${ending} · ` : '';
   if (!steps.length && entry.reversal && entry.changes.length)
     return { kind: entry.reversal, text: prefix + markers[entry.reversal] };

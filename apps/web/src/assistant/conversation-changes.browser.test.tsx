@@ -5,10 +5,12 @@ import { sseResponse } from '@openstudio/assistant/test/sse';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it, vi } from 'vitest';
+import { holdChartLock } from '../test/chart-lock';
+import { openedChartId } from '../test/opened-chart-id';
 import { connected, held } from './conversation.test-support';
 import { forgetKey } from './keys/vault';
 
-const STOPPED = 'Stopped. Nothing changed.';
+const STOPPED = 'Stopped because you edited the chart. Nothing changed.';
 
 afterEach(async () => {
   await forgetKey('custom');
@@ -153,6 +155,18 @@ it('an axis change link opens Refine, marks only its section, reopens it, and Un
   await expect
     .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }))
     .not.toBeInTheDocument();
+});
+
+it('says when another tab takes the chart during a reply', async () => {
+  const studio = await connected([held().response]);
+  await studio.request.fill('Wait');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  await holdChartLock(openedChartId(), true);
+  await expect.element(studio.request).toBeDisabled();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('WaitStopped because another tab took over the chart. Nothing changed.');
 });
 
 it('a manual inspector edit stops a reply without taking focus out of that field', async () => {

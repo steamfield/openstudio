@@ -46,7 +46,7 @@ it('a manual title during the held second round stops streaming and remains a se
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleChecking the chart.Set the title to “Assistant title”Stopped. 1 change was applied. · SupersededEdit requestTry again',
+      'Set a titleChecking the chart.Set the title to “Assistant title”Stopped because you edited the chart. 1 change was applied. · SupersededEdit requestTry again',
     );
   await expect.element(studio.log.getByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });

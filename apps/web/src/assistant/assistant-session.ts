@@ -39,7 +39,7 @@ import type { KeyLine } from './keys/vault';
 import type { MemberUsage, OrganizationTransport } from './organization';
 import type { ProposedEdit } from './proposed-edit';
 import { type Activity, observeReply } from './reply-activity';
-import type { ReplyStatus } from './reply-status';
+import { type ReplyStatus, stopCauses } from './reply-status';
 import type { RequestOperation } from './request-disclosure';
 import type { openingDefault } from './row-default';
 import {
@@ -517,7 +517,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     // Stop the whole reply so an image already rendered cannot be sent after revocation.
     const images = effectiveImages();
     if (imagesGranted && !images) {
-      stop();
+      state.checkInterruption?.();
+      state.activeAbort?.abort(new DOMException(stopCauses.images, 'AbortError'));
       reply.rowsRevoked();
     }
     imagesGranted = images;

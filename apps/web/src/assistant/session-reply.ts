@@ -49,7 +49,7 @@ import { allowsSizeEdit, chartReplyTools } from './chart-render';
 import { replyMode } from './open-data-revision';
 import { ColorReviews, runReplyEdit } from './proposed-edit';
 import { previousRequest, ReplyHistory } from './reply-history';
-import { ReplySteps } from './reply-status';
+import { ReplySteps, stopCause, stopCauses } from './reply-status';
 import { targetProblem, targetRefusal } from './request-target';
 import { type RowGrant, sameRowContext } from './row-grant';
 import type { ReplyHost } from './session-host';
@@ -308,7 +308,8 @@ export function createSessionReply(
 
   async function settleReply(turn: ReplyTurn, result: ReplyResult, answer: string): Promise<void> {
     const { ending } = result;
-    if (ending.kind === 'stopped') suggestions = undefined;
+    const stopped = ending.kind === 'stopped' ? state.activeAbort?.signal.reason : undefined;
+    const reason = stopped instanceof DOMException ? stopCause(stopped.message) : undefined;
     const provider = turn.client.provider;
     if (state.conversation === turn.conversation) {
       // Recheck the saved words on each Send. Clear or a destination change must retire them.
@@ -318,7 +319,8 @@ export function createSessionReply(
     }
     // A finished reply's history carries no note of its own, so no older note follows the editor.
     if (ending.kind === 'done' && state.conversation === turn.conversation) earlyEnding = null;
-    if (ending.kind !== 'done') recordEarlyEnding(turn, endingReason(ending), result.changes);
+    if (ending.kind !== 'done')
+      recordEarlyEnding(turn, reason?.slice(0, -1) ?? endingReason(ending), result.changes);
     if (ending.kind === 'refused' && answer && !comparisons?.has(turn.reply.id)) {
       state.transcript = {
         entries: state.transcript.entries.map((entry) => {
@@ -333,7 +335,7 @@ export function createSessionReply(
       ending.kind,
       ending.kind === 'failed' && ending.code === 'rowsWithheld'
         ? (host.rowRestriction() ?? ROWS_NEEDED)
-        : endingCopy(ending, provider),
+        : (reason ?? endingCopy(ending, provider, turn.sendRows)),
       ending.kind === 'refused'
         ? { detail: ending.detail || answer || undefined }
         : endingDetail(ending),
@@ -470,11 +472,13 @@ export function createSessionReply(
       // A finished boundary load swaps in an attached copy of the same document: no interruption.
       if (isAttachedCopy(lastProducedProject, current.history.present))
         lastProducedProject = current.history.present;
-      if (
-        current.access === 'viewer' ||
-        current.history.present !== lastProducedProject ||
-        (sendRows &&
-          (host.rowRestriction() || !sameRowContext(scope, rowContext(current.history.present))))
+      if (current.access === 'viewer')
+        controller.abort(new DOMException(stopCauses.viewer, 'AbortError'));
+      else if (current.history.present !== lastProducedProject)
+        controller.abort(new DOMException(stopCauses.edit, 'AbortError'));
+      else if (
+        sendRows &&
+        (host.rowRestriction() || !sameRowContext(scope, rowContext(current.history.present)))
       )
         controller.abort();
       return controller.signal.aborted;
