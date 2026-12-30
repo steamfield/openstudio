@@ -248,7 +248,7 @@ test('releasing the other tab lock promotes the viewer and reloads saved changes
   expect(inspector.closest('[inert]')).toBeNull();
 });
 
-test('Take over protects the only copy until download and reloads the newer saved chart', async () => {
+async function unsavedViewer() {
   const studio = await renderStudio();
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected the seeded chart to be open.');
@@ -262,6 +262,11 @@ test('Take over protects the only copy until download and reloads the newer save
   restoreChartWrites();
   await saveTitleInStore(route.id, 'Saved elsewhere');
   const take = studio.getByRole('button', { name: 'Take over', exact: true });
+  return { studio, take, route };
+}
+
+test('Take over protects the only copy until download and reloads the newer saved chart', async () => {
+  const { studio, take, route } = await unsavedViewer();
   await take.click();
   const dialog = studio.getByRole('dialog');
   await expect
@@ -280,5 +285,15 @@ test('Take over protects the only copy until download and reloads the newer save
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
   await take.click();
   await expect.element(documentTrigger(studio)).toHaveTextContent('Saved elsewhere');
+  expect(await storedTitle(route.id)).toBe('Saved elsewhere');
+});
+
+test('discarding the unsaved copy takes over without changing the saved chart', async () => {
+  const { studio, take, route } = await unsavedViewer();
+  await take.click();
+  await studio.getByRole('button', { name: 'Discard edits and take over' }).click();
+  await expect.element(documentTrigger(studio)).toHaveTextContent('Saved elsewhere');
+  await expect.element(take).not.toBeInTheDocument();
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
   expect(await storedTitle(route.id)).toBe('Saved elsewhere');
 });
