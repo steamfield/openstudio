@@ -7,6 +7,7 @@ import type {
   SpecPatch,
 } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
+import { addDivider, settleTranscript } from '@openstudio/core/assistant/transcript';
 import type { DrawnTicks } from '@openstudio/core/axis-ticks';
 import type { ChartRef } from '@openstudio/core/chart-ref';
 import type { RepeatedObservationsError } from '@openstudio/core/composition';
@@ -34,12 +35,12 @@ import type { ChartPerson } from '@openstudio/library/chart-person';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
-
 import type { AgentChange } from '../../charts/library-events';
 import { outsideEditLabel } from '../../charts/store-words';
 import type { FindDataRequest } from '../../opendata/request';
 import { optionalChartRef } from '../../shared/optional-chart-ref';
 import { canvasReducers } from './canvasReducers';
+import { importDivider } from './import-divider';
 import { overlayReducers } from './overlayReducers';
 import { perChartReset } from './per-chart';
 import { markAfterEdit, type SelectedMark } from './selected-mark';
@@ -555,7 +556,19 @@ const documentReducers = {
             message: 'The remaining request was set aside because its data is no longer current.',
           }
         : null),
-    assistant: null,
+    assistant: state.assistant?.transcript.entries.length
+      ? {
+          sendRows: false,
+          transcript: addDivider(
+            settleTranscript(state.assistant.transcript),
+            crypto.randomUUID(),
+            importDivider(
+              state.history.past.at(-1)?.project ?? state.history.present,
+              state.history.present,
+            ),
+          ),
+        }
+      : null,
     findDataRequest: null,
   }),
 } satisfies Partial<ActionReducers>;

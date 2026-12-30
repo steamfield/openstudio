@@ -260,7 +260,7 @@ export function chartGrants(deps: SessionDeps, initial: AssistantRecord) {
       return true;
     },
     replace(next: SharingRecord, beforeImport?: StudioProject) {
-      // A paste or upload clears the transcript. Only Undo to that exact project
+      // A paste or upload suspends sharing. Only Undo to that exact project
       // can bring back its permissions, and only until another sharing decision.
       imported =
         beforeImport && (record.rowScope || record.imageScope)

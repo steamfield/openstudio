@@ -1,9 +1,14 @@
 /** Importing a separate chart on the Data step, including refused writes. */
 
 import { expect, test } from 'vitest';
-import { choose, openImport } from '../../test/data-step';
+import { openStore } from '../../store/open-store';
+import { assistantChart } from '../../test/assistant-projects';
+import { choose, importData, openImport } from '../../test/data-step';
 import { SAMPLE_TITLE } from '../../test/document-menu';
+import { findDataKeys } from '../../test/find-data';
 import { expectCell } from '../../test/grid';
+import { accountsServer } from '../../test/local-server';
+import { stubFindDataModel } from '../../test/network/models';
 import { failChartWrites, holdChartWrites, restoreChartWrites } from '../../test/storage';
 import { renderStudio } from '../../test/studio';
 
@@ -143,3 +148,62 @@ test.each([
     .toBeVisible();
   await expectCell(studio, 'revenue', 1, '280');
 });
+
+test.each(['browser', 'local', 'accounts'])(
+  'replacing rows keeps the earlier answer through Undo, Redo and reopening in %s',
+  async (storage) => {
+    if (storage === 'accounts') await accountsServer({ as: 'member', provider: true });
+    await findDataKeys();
+    stubFindDataModel([]);
+    const studio = await renderStudio({
+      hash: '#/data',
+      project: assistantChart({ title: 'Quarterly sales' }),
+      store: storage === 'local' ? 'local' : undefined,
+      beforeMount: async () => {
+        const { store } = await openStore();
+        const [chart] = await store.list();
+        await store.putAssistant(chart.id, {
+          sendRows: false,
+          transcript: {
+            entries: [
+              { role: 'you', id: 'q', text: 'What was first?' },
+              {
+                role: 'assistant',
+                id: 'a',
+                status: 'done',
+                changes: [],
+                text: 'Amazon came first.',
+              },
+            ],
+          },
+        });
+      },
+    });
+    const press = (name: string) => studio.getByRole('button', { name, exact: true }).click();
+    await press('Assistant');
+    const log = studio.getByRole('log');
+    await expect.element(log.getByText('Amazon came first.', { exact: true })).toBeVisible();
+    await importData(
+      studio,
+      'year,company,revenue\n2025-01-01,Apple,400\n2026-01-01,Apple,450',
+      {},
+    );
+    const history = 'What was first?Amazon came first.Data changed: 4 rows to 2 rows.';
+    await expectCell(studio, 'company', 1, 'Apple');
+    await expect.element(log).toHaveTextContent(history);
+    await press('Undo');
+    await expectCell(studio, 'company', 1, 'Amazon');
+    await expect
+      .element(log)
+      .toHaveTextContent(
+        'What was first?Amazon came first.Data changed: 4 rows to 2 rows. Import undone.',
+      );
+    await press('Redo');
+    await expectCell(studio, 'company', 1, 'Apple');
+    await expect.element(log).toHaveTextContent(history);
+    await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+    await studio.getByRole('link', { name: 'Quarterly sales', exact: true }).click();
+    await press('Assistant');
+    await expect.element(log).toHaveTextContent(history);
+  },
+);
