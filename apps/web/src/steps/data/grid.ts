@@ -6,7 +6,7 @@
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import { type FieldType, fieldType } from '@openstudio/core/document';
 import type { StudioProject } from '@openstudio/core/project';
-import { cellText, columnFormat, readCell } from '@openstudio/core/reading/cells';
+import { cellText, columnFormat, editFormat, readCell } from '@openstudio/core/reading/cells';
 import type { ColumnFormat } from '@openstudio/core/reading/types';
 import { sourceColumnKeys } from '../../editor/state/source-data';
 import type { NavigationKey } from './grid/selection';
@@ -149,6 +149,10 @@ export function editedCell(
   column: EditedColumn,
 ): { changed: false } | { changed: true; value: number | string | null } {
   if (text === cellText(value, column.format)) return { changed: false };
-  const next = readCell(text, columnFormat(column.type, column.format), column.name);
+  const next = readCell(
+    text,
+    editFormat(text, columnFormat(column.type, column.format)),
+    column.name,
+  );
   return Object.is(next, value) ? { changed: false } : { changed: true, value: next };
 }

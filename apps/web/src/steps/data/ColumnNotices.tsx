@@ -23,6 +23,7 @@ interface MixedNotice {
   format: Exclude<ColumnFormat, { type: 'text' }>;
   matched: number;
   total: number;
+  emptied: string;
   /** The first row that did not read: its 0-based index, identity value and text as written. */
   unread: { index: number; id: string | undefined; text: string };
 }
@@ -57,6 +58,7 @@ function noticeFor(
     format: nearMiss.format,
     matched: nearMiss.matched,
     total: reading.total,
+    emptied: emptyRows(values, nearMiss.format),
     unread: { index, id, text: values[index].trim() },
   };
 }
@@ -73,6 +75,16 @@ function columnNotices(project: StudioProject): ColumnNotice[] {
     const values = source.map((row) => cellText(row[column], undefined));
     return noticeFor(project, column, values) ?? [];
   });
+}
+
+// The detector's sample stops at 20 and excludes placeholders such as n/a.
+function emptyRows(texts: readonly string[], format: ColumnFormat) {
+  const rows = texts.flatMap((text, index) =>
+    text !== '' && readValue(text, format) == null ? [String(index + 1)] : [],
+  );
+  if (rows.length === 1) return `row ${rows[0]}`;
+  if (rows.length > 3) return `${rows.length} rows`;
+  return `rows ${new Intl.ListFormat('en').format(rows)}`;
 }
 
 /** The four sentences of a mixed-column notice, each its own text. */
@@ -106,7 +118,7 @@ function MixedColumnNotice({ notice }: { notice: MixedNotice }): JSX.Element {
           <ReadColumnAnyway
             column={column}
             format={format}
-          >{`Read as ${format.type}, leave row ${row} empty`}</ReadColumnAnyway>
+          >{`Read as ${format.type}, leave ${notice.emptied} empty`}</ReadColumnAnyway>
         </>
       }
     >
@@ -252,7 +264,7 @@ export function ColumnReadingRefusal({
             column={column}
             format={format}
             onRead={onRead}
-          >{`Read as ${noun} anyway`}</ReadColumnAnyway>
+          >{`Read as ${format.type}, leave ${emptyRows(texts, format)} empty`}</ReadColumnAnyway>
           {first && (
             <RevealCellButton column={column} index={first.index} onReveal={onDismiss}>
               Show the first one

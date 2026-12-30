@@ -30,6 +30,20 @@ describe('data.setCells for one cell', () => {
     );
   });
 
+  it.each([
+    ['1,250', 1250],
+    ['$1,250.5', 1250.5],
+    ['12.5%', 12.5],
+  ] as const)('reads %s like a pasted number', (text, value) => {
+    const source = [{ ...original.source[0], value }, original.source[1]];
+    expectEdit(
+      original,
+      { name: 'data.setCells', input: { start: { row: 0, column: 'value' }, cells: [[text]] } },
+      prepareProject({ ...original, source }, original.recipe),
+      'Edit value, row 1',
+    );
+  });
+
   it('refuses text that does not read in the column, with the cell sentence', () => {
     expect(
       run(original, 'data.setCells', {

@@ -1,7 +1,7 @@
 /** Notices above the grid for mixed columns and ambiguous dates, computed from the current values. */
 
 import { expect, test } from 'vitest';
-import { importData, type Studio } from '../../test/data-step';
+import { downloadProject, importData, type Studio } from '../../test/data-step';
 import { cell, editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 import { sourceValues } from './data.test-support';
@@ -140,4 +140,77 @@ test('an ambiguous date column offers both readings, and choosing one reads the 
   await undoButton(studio).click();
   await expect.element(region.getByRole('button', { name: DAY_FIRST, exact: true })).toBeVisible();
   expect(await sourceValues(studio, 'Day')).toEqual(['03/04/2020', '05/06/2021', '07/08/2022']);
+});
+
+test('a mixed date fix lists every lost value before a summary groups the blank dates', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const dates = [
+    '2024-01-15',
+    '02/03/2024',
+    '15 Mar 2024',
+    '2024-04-01',
+    '2024-05-01',
+    '2024-06-01',
+  ];
+  await importData(
+    studio,
+    ['Day,Visitors', ...dates.map((date, i) => `${date},${i + 1}`)].join('\n'),
+  );
+  const fix = notices(studio).getByRole('button', { name: /^Read as date/ });
+  await expect.element(fix).toHaveAccessibleName('Read as date, leave rows 2 and 3 empty');
+  await fix.click();
+  const notice = studio.getByRole('region', { name: 'Notification' });
+  await expect
+    .element(notice.getByText('2 rows have blank dates in Day.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      notice.getByText(
+        'Sum and Average combine those 2 rows without a date. Show a table to keep them separate.',
+        {
+          exact: true,
+        },
+      ),
+    )
+    .toBeVisible();
+  await notice.getByRole('button', { name: 'Sum', exact: true }).click();
+  await expect.element(undoButton(studio)).toHaveAccessibleDescription('Sum repeated categories');
+  await expectCell(studio, 'Day', 2, '');
+  await expectCell(studio, 'Day', 3, '');
+  expect(await sourceValues(studio, 'Day')).toEqual([dates[0], null, null, ...dates.slice(3)]);
+  const { spec } = await downloadProject(studio);
+  expect(
+    spec.data.map((row: { Day: string; Visitors: number }) => [row.Day, row.Visitors]),
+  ).toEqual([
+    [dates[0], 1],
+    [null, 5],
+    [dates[3], 4],
+    [dates[4], 5],
+    [dates[5], 6],
+  ]);
+  await undoButton(studio).click();
+  await expectCell(studio, 'Day', 2, dates[1]);
+  await expectCell(studio, 'Day', 3, dates[2]);
+  expect(await sourceValues(studio, 'Day')).toEqual(dates);
+});
+
+test('the number fix counts every value it will empty including placeholders beyond the sample', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const values = [...Array(25).fill('3.5'), ...Array(21).fill('oops'), 'n/a'];
+  await importData(
+    studio,
+    ['Place,Rate,Count', ...values.map((value, i) => `P${i},${value},1`)].join('\n'),
+  );
+  const fix = notices(studio).getByRole('button', { name: /^Read as number/ });
+  await expect.element(fix).toHaveAccessibleName('Read as number, leave 22 rows empty');
+  await fix.click();
+  await expect
+    .element(undoButton(studio))
+    .toHaveAccessibleDescription('Read Rate as number and leave 22 values empty');
+  expect(await sourceValues(studio, 'Rate')).toEqual([
+    ...Array(25).fill(3.5),
+    ...Array(22).fill(null),
+  ]);
+  await undoButton(studio).click();
+  expect(await sourceValues(studio, 'Rate')).toEqual(values);
 });

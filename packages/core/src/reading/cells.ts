@@ -5,7 +5,7 @@
 
 import { CellReadError } from '../errors';
 import { dateText, readDate } from './dates';
-import { numberText, PLAIN_NUMBER, readNumber } from './numbers';
+import { detectNumberFormat, numberText, PLAIN_NUMBER, readNumber } from './numbers';
 import type { ColumnFormat } from './types';
 
 /** Values that mean "no value" in number and date columns, so they count as empty. */
@@ -46,6 +46,16 @@ export function readValue(text: string, format: ColumnFormat): number | string |
   const value =
     format.type === 'number' ? readNumber(trimmed, format.number) : readDate(trimmed, format.date);
   return value ?? undefined;
+}
+
+/**
+ * A cell edit keeps the column's reading when it fits. Otherwise a number may use
+ * the same separators and units as a pasted value, without reformatting its peers.
+ */
+export function editFormat(text: string, format: ColumnFormat = { type: 'text' }): ColumnFormat {
+  if (format.type !== 'number' || readValue(text, format) !== undefined) return format;
+  const detected = detectNumberFormat([text.trim()]);
+  return detected ? { type: 'number', number: detected.format } : format;
 }
 
 /**
