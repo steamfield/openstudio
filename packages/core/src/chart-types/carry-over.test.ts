@@ -23,8 +23,10 @@ import { carryOver } from './carry-over';
 let nextId = 0;
 
 /** The shared apply with note-1, note-2 and on as new ids, returning the project. */
-function apply(project: StudioProject, call: OperationCall): StudioProject {
-  return applyOk(project, call.name, call.input, { newId: () => `note-${++nextId}` }).project;
+function apply(project: StudioProject, call: OperationCall, notice?: string): StudioProject {
+  const edit = applyOk(project, call.name, call.input, { newId: () => `note-${++nextId}` });
+  expect(edit.notice).toBe(notice);
+  return edit.project;
 }
 
 function note(
@@ -102,24 +104,28 @@ describe('safe switching', () => {
     project = updateSpec(project, { ...chart(project), a11y: { description: 'Sales over time' } });
     const previous = chart(project);
     const next = chart(
-      apply(project, {
-        name: 'chartType.choose',
-        input: { type: 'pie', assignment: { labels: ['company'], values: ['value'] } },
-      }),
+      apply(
+        project,
+        {
+          name: 'chartType.choose',
+          input: { type: 'pie', assignment: { labels: ['company'], values: ['value'] } },
+        },
+        'Removes the note “First”.',
+      ),
     );
     expect(next.annotations ?? []).toEqual([]);
     expect(next.chrome).toEqual(previous.chrome);
     expect(next.a11y).toEqual(previous.a11y);
   });
 
-  it('drops temporal notes outside the new range and keeps notes inside', () => {
+  it('keeps temporal notes inside and outside the new data range', () => {
     let project = note(line(), 'text', '2019-01-01', '100', 'Inside');
     project = note(project, 'text', '2018-01-01', '100', 'Outside');
-    const [inside] = chart(project).annotations ?? [];
+    const notes = chart(project).annotations;
     const next = chart(
       apply(project, { name: 'chartType.choose', input: { type: 'stacked-area' } }),
     );
-    expect(next.annotations).toEqual([inside]);
+    expect(next.annotations).toEqual(notes);
   });
 
   it('series colors set on Line carry to Stacked area', () => {
@@ -191,27 +197,51 @@ describe('categorical anchors', () => {
     });
     const [present] = chart(project).annotations ?? [];
     const next = chart(
-      apply(project, {
-        name: 'chartType.choose',
-        input: { type: 'bar', assignment: { labels: ['area'], values: ['value'] } },
-      }),
+      apply(
+        project,
+        {
+          name: 'chartType.choose',
+          input: { type: 'bar', assignment: { labels: ['area'], values: ['value'] } },
+        },
+        'Removes the note “Missing”.',
+      ),
     );
     expect(next.annotations).toEqual([present]);
   });
 });
 
+it('keeps a target above every observation through Group by and a type change', () => {
+  const start = note(line(), 'refline', '', '400', 'Target');
+  const ranged = applyOk(start, 'axis.setRange', { axis: 'y', min: 0, max: 450 });
+  expect(ranged.label).toBe('Set the vertical axis range to 0 to 450');
+  const grouped = applyOk(ranged.project, 'columns.set', {
+    role: 'groupBy',
+    columns: ['alternate'],
+  });
+  const columns = applyOk(grouped.project, 'chartType.choose', { type: 'stacked-column' });
+  for (const [edit, label] of [
+    [grouped, 'Group by alternate'],
+    [columns, 'Change chart type to Stacked column'],
+  ] as const) {
+    expect(edit.label).toBe(label);
+    expect(edit.notice).toBeUndefined();
+    expect(chart(edit.project).annotations).toEqual(chart(start).annotations);
+    expect(chart(edit.project).encoding.y?.scale).toMatchObject({ domainMin: 0, domainMax: 450 });
+  }
+});
+
 describe('anchor and scale near misses', () => {
-  it('drops an out-of-range quantitative anchor while keeping an in-range one', () => {
+  it('keeps a quantitative anchor above every value alongside an in-range one', () => {
     let project = note(line(), 'refline', '', '100', 'Inside');
     project = note(project, 'refline', '', '400', 'Outside');
-    const [inside] = chart(project).annotations ?? [];
+    const notes = chart(project).annotations;
     const next = chart(
       apply(project, { name: 'chartType.choose', input: { type: 'stacked-area' } }),
     );
-    expect(next.annotations).toEqual([inside]);
+    expect(next.annotations).toEqual(notes);
   });
 
-  it('drops a range when its second endpoint is outside the new axis', () => {
+  it('keeps a range when the second endpoint exceeds the data maximum', () => {
     const project = line();
     const original = chart(project);
     const inside = { id: 'inside-range', type: 'range' as const, y1: 100, y2: 200 };
@@ -220,7 +250,7 @@ describe('anchor and scale near misses', () => {
       serializeProject(updateSpec(project, { ...original, annotations: [inside, outside] })),
     );
     const next = chart(apply(saved, { name: 'chartType.choose', input: { type: 'stacked-area' } }));
-    expect(next.annotations).toEqual([inside]);
+    expect(next.annotations).toEqual([inside, outside]);
   });
 
   it('leaves an existing destination color scale intact', () => {
@@ -380,7 +410,7 @@ it('fits anchors and color pairs to transformed rows without changing either inp
   };
   const before = structuredClone({ previous, next });
   const carried = chartOf(carryOver(previous, next));
-  expect(carried?.annotations).toEqual([previous.annotations?.[0]]);
+  expect(carried?.annotations).toEqual([previous.annotations?.[0], previous.annotations?.[2]]);
   expect(carried?.encoding.color).toEqual({
     field: 'series',
     type: 'nominal',
@@ -406,7 +436,7 @@ it('keeps only anchors on an axis the destination has', () => {
   ]);
 });
 
-it('uses numeric strings in the observed extent without treating missing values as zero', () => {
+it('keeps numeric anchors including zero and rejects string anchors on number axes', () => {
   const next: ChartSpec = {
     ...previous,
     data: [
@@ -424,6 +454,7 @@ it('uses numeric strings in the observed extent without treating missing values 
   ];
   expect(chartOf(carryOver({ ...previous, annotations: notes }, next))?.annotations).toEqual([
     notes[0],
+    notes[1],
   ]);
 });
 

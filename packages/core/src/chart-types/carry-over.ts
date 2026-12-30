@@ -121,35 +121,23 @@ function annotationFits(note: Annotation, chart: ChartSpec, rows: readonly DataR
   );
 }
 
-/** Checks membership for categories and the observed extent for continuous axes. */
+/** Only categories need an observed value. A target can lie beyond every observation. */
 function anchorFits(
   value: string | number,
   channel: EncodingChannel | undefined,
   rows: readonly DataRow[],
 ): boolean {
   if (!channel) return false;
-  const values = rows.map((row) => row[channel.field]);
   if (channel.type === 'nominal' || channel.type === 'ordinal')
-    return values.some((candidate) => categoryValue(candidate) === String(value));
-  if (channel.type === 'quantitative' && typeof value !== 'number') return false;
-  const position = axisNumber(value, channel.type);
-  if (!Number.isFinite(position)) return false;
-  const numbers = values
-    .map((candidate) => axisNumber(candidate, channel.type))
-    .filter(Number.isFinite);
+    return rows.some(
+      (row) => row[channel.field] != null && categoryValue(row[channel.field]) === String(value),
+    );
+  if (channel.type === 'temporal') return Number.isFinite(new Date(value).getTime());
   return (
-    numbers.some((candidate) => candidate <= position) &&
-    numbers.some((candidate) => candidate >= position)
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    (channel.scale?.type !== 'log' || value > 0)
   );
-}
-
-/** Reads date timestamps or numeric values without coercing missing values to zero. */
-function axisNumber(value: unknown, type: EncodingChannel['type']): number {
-  if (type === 'temporal' && (typeof value === 'string' || typeof value === 'number'))
-    return new Date(value).getTime();
-  if (type === 'quantitative' && typeof value === 'string' && value.trim() !== '')
-    return Number(value);
-  return typeof value === 'number' ? value : Number.NaN;
 }
 
 /** A non-stringifiable cell cannot match a scalar annotation or scale key. */

@@ -75,6 +75,7 @@ describe('Columns recipe transitions', () => {
     const chosen = run(missing.project, 'columns.set', { role: 'labels', columns: ['area'] });
     if (!chosen.ok) throw new Error(chosen.message);
     expect(chosen.label).toBe('Use area as labels');
+    expect(chosen.notice).toBe('Removes the note “Missing”.');
     expect(readAssignment(chosen.project.spec)).toEqual({ labels: ['area'], values: ['sales'] });
     expect(chartOf(chosen.project.spec)?.a11y).toEqual({ description: 'Regional sales' });
     expect(chartOf(chosen.project.spec)?.annotations).toEqual([notes?.[0]]);

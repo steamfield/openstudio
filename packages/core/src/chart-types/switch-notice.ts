@@ -54,6 +54,18 @@ export function lostIndividualColors(before: ChartSpec | null, after: ChartSpec 
   return `Removes the individual color on ${short(missing[0]) || 'the blank category'}${extra}.`;
 }
 
+/** Name the annotations and individual colors lost when columns change. */
+export function columnNotice(before: ChartSpec | null, after: ChartSpec | null) {
+  return (
+    [
+      lostNotes(before?.annotations ?? [], after?.annotations ?? []),
+      lostIndividualColors(before, after),
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
+  );
+}
+
 /** Axis references must still resolve to the same measure after an orientation change. */
 function sortTarget(chart: ChartSpec, channel: EncodingChannel) {
   const sort = channel.sort;

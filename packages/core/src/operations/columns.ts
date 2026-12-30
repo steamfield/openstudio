@@ -6,7 +6,7 @@ import { groupChannel, groupsRows, keyEncoding } from '../chart-types/build-base
 import { carryOver } from '../chart-types/carry-over';
 import { columnsFold } from '../chart-types/columns-fold';
 import { chartTypeDef } from '../chart-types/registry';
-import { lostIndividualColors } from '../chart-types/switch-notice';
+import { columnNotice } from '../chart-types/switch-notice';
 import { restoreTableTotals } from '../chart-types/table';
 import type { BuildContext, ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
 import { withUnitDefaults } from '../chart-types/unit-defaults';
@@ -237,7 +237,7 @@ export const columnOperations = [
     label: ({ role, columns }, project) => columnLabel(project, role, columns),
     run: (project, { role, columns }, context) => {
       const next = setColumns(project, role, columns, context);
-      const notice = lostIndividualColors(chartOf(project.spec), chartOf(next.spec));
+      const notice = columnNotice(chartOf(project.spec), chartOf(next.spec));
       return notice ? { project: next, notice } : next;
     },
   }),

@@ -290,6 +290,29 @@ test('switch keeps notes and colors: Line to Stacked area', async () => {
   await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
 });
 
+test('Columns names the note on a lost category and Undo restores the drawing', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(studio, 'Label,Area,Value\nA,North,10\nB,South,20\nC,East,30');
+  await goToTab(studio, 'Chart type');
+  await tile(studio, 'Lines and areas', 'Line').click();
+  await choose(studio, 'Labels', 'Label');
+  await addSwitchNote(studio, 'B', '20');
+  const before = await readDocument(studio);
+  await choose(studio, 'Labels', 'Area');
+  await expectUndo(studio, 'Use Area as labels');
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification', exact: true })
+        .getByText('Removes the note “Keep this note”.', { exact: true }),
+    )
+    .toBeVisible();
+  expect(chartOf(await readDocument(studio))?.annotations).toEqual([]);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await readDocument(studio)).toEqual(before);
+  await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
+});
+
 test('a lossy gallery choice asks before removing a note and Undo restores it', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, 'Label,Value\nA,10\nB,20\nC,30');
