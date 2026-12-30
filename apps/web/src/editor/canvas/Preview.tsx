@@ -204,7 +204,10 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
           }
         : {}),
       onPlacementToolChange: (tool) => latest.current.onPlacementToolChange?.(tool),
-      onError: (message) => setError(message ?? ''),
+      onError: (message) => {
+        if (message) console.error('The preview could not be drawn.', message);
+        setError(message ? 'The chart could not be drawn' : '');
+      },
       onDrawn({ layout }) {
         const current = latest.current;
         current.onReady?.();

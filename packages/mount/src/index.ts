@@ -251,7 +251,9 @@ export function mountVisualization(
       attempt(() => {
         if (mode === darkMode) return;
         darkMode = mode;
-        run((renderer) => renderer.setDarkMode(mode));
+        // Undo can change only the mode after a failed draw destroyed the renderer.
+        if (!renderer) mount();
+        else run((renderer) => renderer.setDarkMode(mode));
       });
     },
     setInteraction(mode) {
