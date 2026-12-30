@@ -51,7 +51,12 @@ function withScaleType(channel: EncodingChannel, chart: ChartSpec, type: 'linear
   if (type === 'log') {
     const count = encodingRows(chart).filter((row) => {
       const value = row[channel.field];
-      return typeof value !== 'number' || !Number.isFinite(value) || value <= 0;
+      if (value == null || (typeof value === 'string' && !value.trim())) return false;
+      if (typeof value !== 'number' || !Number.isFinite(value))
+        throw new OperationRefusedError(
+          `Log scale needs finite numbers. Check the ${channel.field} column.`,
+        );
+      return value <= 0;
     }).length;
     if (count)
       throw new OperationRefusedError(

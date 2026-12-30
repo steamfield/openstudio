@@ -18,6 +18,22 @@ import { ContrastNote } from './ContrastNote';
 
 const orange = '#d9622b';
 
+test('log scale with gaps leaves empty values alone and draws the line', async () => {
+  const project = refineProject(
+    'line',
+    'year,company,revenue\n2021-01-01,A,10\n2022-01-01,A,\n2023-01-01,A,1000\n2024-01-01,A,5000',
+  );
+  const studio = await renderStudio({ project });
+  await studio.getByText('Log scale', { exact: true }).click();
+  await expectUndo(studio, 'Use a log scale on the vertical axis');
+  const chart = await readChartDocument(studio);
+  expect(chart.encoding.y?.scale).toEqual({ type: 'log' });
+  expect(chart.data).toEqual(project.spec.data);
+  await expect
+    .element(preview(studio).getByRole('img', { name: /^Line chart showing/ }))
+    .toBeVisible();
+});
+
 test('log scale and tick interval apply named axis operations', async () => {
   const studio = await renderStudio();
   await expect.element(studio.getByText('Log scale', { exact: true })).toBeVisible();

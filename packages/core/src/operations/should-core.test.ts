@@ -34,7 +34,10 @@ test('a log scale is set and linear clears an empty scale', () => {
 
 test.each([1, 3])('log refuses %i non-positive values', (count) => {
   const project = authored('line', (chart) => {
-    chart.data = chart.data.map((row, index) => ({ ...row, revenue: index < count ? 0 : 10 }));
+    chart.data = chart.data.map((row, index) => ({
+      ...row,
+      revenue: index < count ? -index : index === count ? null : 10,
+    }));
   });
   expect(run(project, 'axis.setScaleType', { axis: 'y', type: 'log' })).toEqual({
     ok: false,
@@ -243,7 +246,7 @@ test('the engine renders highlighted range colors and mutes the others', () => {
   });
 });
 
-test.each([NaN, Infinity, -Infinity, null])(
+test.each([NaN, Infinity, -Infinity])(
   'log refuses a value that is not finite and above zero: %s',
   (value) => {
     const project = authored('line', (chart) => {
@@ -252,7 +255,7 @@ test.each([NaN, Infinity, -Infinity, null])(
     expect(run(project, 'axis.setScaleType', { axis: 'y', type: 'log' })).toEqual({
       ok: false,
       reason: 'refused',
-      message: 'Log scale needs values above zero. 1 value is zero or below.',
+      message: 'Log scale needs finite numbers. Check the revenue column.',
     });
   },
 );
