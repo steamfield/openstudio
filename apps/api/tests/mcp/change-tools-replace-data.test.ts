@@ -14,6 +14,7 @@ import { KEYED_ROWS_MESSAGE } from '../../src/mcp/rows-csv';
 import { mcpClient } from '../helpers/mcp-client';
 import { textOf } from '../helpers/mcp-results';
 import { clean, normalize } from './change-tools.test-support';
+import { ratesReport } from './receipt.test-support';
 
 test.each(['modern', 'legacy'] as const)(
   '%s replaces data using same-named columns',
@@ -46,8 +47,7 @@ test.each(['modern', 'legacy'] as const)(
         await writeResult(context, {
           id: 'chart-1',
           revision: 2,
-          labels: [expected.label],
-          notes: expected.notice ? [expected.notice] : [],
+          labels: ['Replace data'],
           project: expected.project,
         }),
       );
@@ -88,7 +88,7 @@ test('replace_data honors an explicit column mapping', async () => {
       await writeResult(context, {
         id: 'chart-1',
         revision: 2,
-        labels: [expected.label],
+        labels: ['Replace data'],
         notes: [
           'Values from region will appear under place.',
           'Values from amount will appear under value.',
@@ -229,7 +229,7 @@ test('replace_data reports dropped unused columns in its complete result', async
       await writeResult(context, {
         id: 'chart-1',
         revision: 2,
-        labels: [expected.label],
+        labels: ['Replace data'],
         notes: [
           'Ignored incoming columns: 2025. Use keepExtra to retain them in Data.',
           'Removed columns: Note.',
@@ -282,8 +282,7 @@ test('rows replacement uses CSV escaping and retains the complete operation resu
       await writeResult(context, {
         id: 'chart-1',
         revision: 2,
-        labels: [expected.label],
-        notes: expected.notice ? [expected.notice] : [],
+        labels: ['Replace data'],
         project: expected.project,
       }),
     );
@@ -713,7 +712,7 @@ test('a race that adds a filter stops the automatic retry before its source disa
   expect(await underlying.get(id)).toEqual(competing);
 });
 
-test('a hidden column omitted by the replacement stays out of preview and write notices', async () => {
+test('a hidden column omitted by the replacement is named without values in preview and receipt', async () => {
   const { client, context, store } = await mcpClient({ era: 'modern' });
   onTestFinished(() => client.close());
   const id = 'rates';
@@ -728,6 +727,7 @@ test('a hidden column omitted by the replacement stays out of preview and write 
   });
   const lines = [
     'Matched columns: Year, Rate, Region.',
+    'Note was not in the new data and was removed.',
     'Preparation current. Base chart draws.',
     'Publish CSV: Year, Rate.',
     'Embed: Year, Rate.',
@@ -755,14 +755,19 @@ test('a hidden column omitted by the replacement stays out of preview and write 
   if (!applied.ok) throw new Error(applied.message);
   expect(applied.notice).toBe('Note was not in the new data and was removed.');
   const written = await client.callTool({ name: 'replace_data', arguments: args });
+  expect(applied.label).toBe('Replace data');
   expect(clean(written)).toEqual(
-    await writeResult(context, {
-      id,
-      revision: 2,
-      labels: ['Replace data'],
-      project: applied.project,
-    }),
+    textResult(
+      'Replace data',
+      'Note was not in the new data and was removed.',
+      'Chart: rates',
+      'Revision: 2',
+      'Editor: http://127.0.0.1/#/chart/rates',
+      'File: /tmp/example/charts/rates.studio.json',
+      ratesReport,
+    ),
   );
+  expect(JSON.stringify([preview, written])).not.toMatch(/Estimate|Private|Final/);
 });
 
 test.each(['modern', 'legacy'] as const)(

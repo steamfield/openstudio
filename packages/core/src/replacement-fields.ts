@@ -134,11 +134,13 @@ function aliasNotices(before: StudioProject, fields: FieldDecision[], agent: boo
   return notices;
 }
 
-function removedNotices(fields: FieldDecision[]) {
+function removedNotices(before: StudioProject, fields: FieldDecision[]) {
   const removed = fields.filter((f) => !f.from);
   const names = removed.filter((f) => !f.hidden).map((f) => f.target);
   const notices = names.length ? [`Removed columns: ${names.join(', ')}.`] : [];
   for (const { target, hidden, published, offered, place } of removed) {
+    if (hidden && before.columns?.[target]?.hidden)
+      notices.push(`${target} was not in the new data and was removed.`);
     if (published)
       notices.push(
         hidden
@@ -214,6 +216,6 @@ export function reviewFields(
     );
   const kept = keepExtra.filter((name) => !privateNames.has(name));
   if (kept.length) notices.push(`Kept in Data only: ${kept.join(', ')}.`);
-  notices.push(...removedNotices(fields));
+  notices.push(...removedNotices(before, fields));
   return { lines, notices: [...new Set(notices)], codes: fieldCodes(fields) };
 }
