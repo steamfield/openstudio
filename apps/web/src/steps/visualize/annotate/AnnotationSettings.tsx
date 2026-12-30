@@ -130,7 +130,7 @@ function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; i
           })}
         />
       </Field>
-      <Field label="Anchored at" error={message('anchors')}>
+      <Field label="Anchored at" layout="stack" error={message('anchors')}>
         {noteAnchors(chart, note).map(({ key, label, value }, index) => (
           <AnchorField
             key={key}
@@ -164,7 +164,6 @@ function AnchorField({
         label={anchor.label}
         value={anchor.value}
         error={error}
-        width="short"
         isMono
         onCommit={onCommit}
       />

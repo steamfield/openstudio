@@ -127,25 +127,21 @@ export function ChartIntake({ projectId, first = false }: ChartIntakeProps) {
         <Notice
           tone="danger"
           title="Could not create the chart"
-          actions={
-            headings && (
-              <Button
-                isDisabled={pending}
-                onPress={() =>
-                  void start(
-                    async () =>
-                      tableProject(
-                        tableFromCells(headings.numbered),
-                        (await defaultTheme(themes)) ?? undefined,
-                      ),
-                    { firstSuggestion: true },
-                  )
-                }
-              >
-                Use numbered headings
-              </Button>
-            )
-          }
+          actions={headings?.repairs.map(({ label, cells }) => (
+            <Button
+              key={label}
+              isDisabled={pending}
+              onPress={() =>
+                void start(
+                  async () =>
+                    tableProject(tableFromCells(cells), (await defaultTheme(themes)) ?? undefined),
+                  { firstSuggestion: true },
+                )
+              }
+            >
+              {label}
+            </Button>
+          ))}
         >
           {failure}
         </Notice>

@@ -1,6 +1,8 @@
 /** The editor's inline notices and the actions that recover from failed saves. */
 
 import type { StudioProject } from '@openstudio/core/project';
+import { brokenSteps } from '@openstudio/core/recipe/broken';
+import { replaceNotice } from '@openstudio/core/replace-notice';
 import { type HTMLAttributes, type JSX, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
 import { storeWords } from '../charts/store-words';
@@ -217,6 +219,19 @@ function ExportNoticeTimer({
   );
 }
 
+/** Keep a second notice if it names any loss the standing banner does not cover. */
+function repeatsStackProblem(project: StudioProject, message: string): boolean {
+  const broken = brokenSteps(project.source, project.recipe);
+  const [problem] = broken;
+  return (
+    broken.length === 1 &&
+    problem.step.kind === 'stack' &&
+    problem.step.owner === 'columns' &&
+    problem.missing.length === 1 &&
+    message === replaceNotice(project, [])
+  );
+}
+
 /** Announces new notices through a mounted status region or the visible alert. */
 export function EditorNotice(): JSX.Element {
   const { state, dispatch, stalePreparation } = useEditor();
@@ -231,6 +246,9 @@ export function EditorNotice(): JSX.Element {
   const showsStorageFull = state.saveFailureKind === 'full';
   const showsConflict = state.saveStatus === 'conflict' || notice?.source === 'conflict';
   const otherNotice =
+    (recipeProblem &&
+      notice?.source === 'edit' &&
+      repeatsStackProblem(state.history.present, notice.message)) ||
     notice?.socialLoss ||
     notice?.source === 'conflict' ||
     (showsStorageFull && notice?.source === 'save')

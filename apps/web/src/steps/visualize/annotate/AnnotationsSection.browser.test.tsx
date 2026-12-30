@@ -34,6 +34,11 @@ test.each([
   for (const anchor of anchors) {
     await studio.userEvent.tab();
     await studio.userEvent.keyboard(anchor);
+    if (anchor.includes('-')) {
+      const field = document.activeElement as HTMLInputElement;
+      expect(field.value).toBe(anchor);
+      expect(field.scrollWidth).toBeLessThanOrEqual(field.clientWidth);
+    }
   }
   await studio.userEvent.tab();
   await studio.userEvent.keyboard(text);
@@ -96,6 +101,9 @@ test('editing Anchored at moves the full note and bad input keeps its anchor', a
   const studio = await renderStudio({ hash, project });
   await annotationRow(studio, 'Peak').click();
   const anchor = studio.getByRole('textbox', { name: 'Anchor revenue', exact: true });
+  const date = studio.getByRole('textbox', { name: 'Anchor year', exact: true });
+  await expect.element(date).toHaveValue('2022-01-01');
+  expect(date.element().scrollWidth).toBeLessThanOrEqual(date.element().clientWidth);
   await anchor.fill('350');
   await studio.userEvent.tab();
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });

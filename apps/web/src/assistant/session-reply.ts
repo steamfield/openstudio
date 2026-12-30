@@ -31,9 +31,12 @@ import { isAttachedCopy } from '@openstudio/core/geography/reference';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
+import { isPlainObject } from '@openstudio/core/project-format/fields';
+import { flushSync } from 'react-dom';
 import {
   type AssistantReply,
   applyOperationResult,
+  editRefusal,
   loadBoundariesForAssistant,
   reportOperationFailure,
 } from '../editor/commands/run-operation';
@@ -158,7 +161,7 @@ export function createSessionReply(
   let suggestions: AssistantView['suggestions'];
   let comparisons: AssistantView['comparisons'];
   // The table reads the prepared rows, which a recipe can change without touching the source.
-  let comparedRows: WeakRef<StudioProject['spec']['data']> | undefined;
+  let byRows = new WeakMap<StudioProject['spec']['data'], AssistantView['comparisons']>();
   let steps = new ReplySteps();
   const reviews = new ColorReviews();
   let earlyEnding: EarlyEndingRecord | null = null;
@@ -210,8 +213,9 @@ export function createSessionReply(
   }
 
   function showComparison(replyId: string, comparison: Comparison, local: boolean) {
-    comparedRows = new WeakRef(deps.commands.getState().history.present.spec.data);
-    comparisons = new Map(comparisons).set(replyId, comparison);
+    const rows = deps.commands.getState().history.present.spec.data;
+    comparisons = new Map(byRows.get(rows)).set(replyId, comparison);
+    byRows.set(rows, comparisons);
     state.transcript = {
       entries: state.transcript.entries.map((entry) => {
         if (entry.role !== 'assistant' || entry.id !== replyId) return entry;
@@ -493,34 +497,50 @@ export function createSessionReply(
         controller.abort();
       return controller.signal.aborted;
     };
-    const apply: ReplyOptions['apply'] = async (call) => {
+    function commit(run: () => ReturnType<typeof runReplyEdit>, ticks: boolean) {
+      // Record our project before the render checks for an external edit.
+      const record = () => {
+        const result = run();
+        lastProducedProject = deps.commands.getState().history.present;
+        scope = rowContext(lastProducedProject);
+        historyContext = scope;
+        return result;
+      };
+      // Tick results need the new layout before the next request goes to the model.
+      return ticks ? flushSync(record) : record();
+    }
+    const kept = (call: OperationCall) => turn.kept.some((previous) => sameJson(previous, call));
+    const canPreview = (call: OperationCall) =>
+      allowsSizeEdit(host, call, targets) &&
+      !targetRefusal(call, context) &&
+      !editRefusal(deps.commands, [call]) &&
+      !kept(call);
+    const apply: ReplyOptions['apply'] = async (call, next) => {
       if (interrupted()) return { ok: false, message: 'Stopped.' };
       if (!allowsSizeEdit(host, call, targets))
         return { ok: false, message: 'Choose a selected size and its exact target definition.' };
       const refusal = targetRefusal(call, context);
       if (refusal) return { ok: false, message: refusal };
-      if (turn.kept.some((previous) => sameJson(previous, call)))
+      if (kept(call))
         return { ok: true, label: 'Already applied before this retry.', alreadyApplied: true };
       const unloaded = await loadBoundariesForAssistant(deps.commands, call);
       if (unloaded) return unloaded;
       if (interrupted()) return { ok: false, message: 'Stopped.' };
-      // Apply and record in one synchronous step: anything that checks for an interruption
-      // while the edit renders must already see this reply's project as its own.
-      let outcome = runReplyEdit(
-        host,
-        steps,
-        reply,
-        call,
-        reviews.check(host, reply, turn.author, call),
-      );
+      const ticks = call.name === 'axis.setTickCount' || call.name === 'axis.setTickStep';
+      const review = reviews.check(host, reply, turn.author, call, next, canPreview);
+      let outcome = commit(() => runReplyEdit(host, steps, reply, call, review), ticks);
       if (reviews.replyId === reply.id) {
         const approved = await reviews.wait(host, controller.signal);
-        outcome = reviews.apply(host, steps, approved, context);
+        outcome = commit(() => reviews.apply(host, steps, approved, context), ticks);
       }
-      if (outcome.ok) turn.applied.push(call);
-      lastProducedProject = deps.commands.getState().history.present;
-      scope = rowContext(lastProducedProject);
-      historyContext = scope;
+      if (!outcome.ok) return outcome;
+      turn.applied.push(call);
+      if (ticks && isPlainObject(call.input)) {
+        const { axis } = call.input;
+        const summary = (axis === 'x' || axis === 'y') && deps.previewLabelNotice?.(axis);
+        if (summary)
+          return { ...outcome, notice: [outcome.notice, summary].filter(Boolean).join(' ') };
+      }
       return outcome;
     };
     return { tools, renderChart, apply, interrupted };
@@ -758,7 +778,8 @@ export function createSessionReply(
       context,
     });
   }
-  function reset() {
+  function reset(keepComparisons = false) {
+    if (!keepComparisons) byRows = new WeakMap();
     clearHistory();
     earlyEnding = null;
     suggestions = undefined;
@@ -800,8 +821,7 @@ export function createSessionReply(
       !state.running && latestReply?.status === 'limit' && earlyEnding?.replyId === latestReply.id
         ? latestReply.id
         : undefined;
-    if (comparisons && comparedRows?.deref() !== editorState.history.present.spec.data)
-      comparisons = undefined;
+    comparisons = byRows.get(editorState.history.present.spec.data);
     const replyStatus = steps.read(state.transcript, editorState.history);
     const proposedEdit = reviews.read(editorState, state.connection);
     const undoReplyId =

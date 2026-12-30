@@ -152,6 +152,24 @@ export default function AssistantPanel({
         : editingRequest
           ? remaining.text
           : ordinaryDraft;
+  // An edited OpenData follow-up is still the author's text after its source is replaced.
+  const lastEntry = view.transcript.entries.at(-1);
+  const previousEdit = useRef({ edit: drafts.continuation, lastEntry });
+  useLayoutEffect(() => {
+    const { edit, lastEntry: previous } = previousEdit.current;
+    previousEdit.current = { edit: drafts.continuation, lastEntry };
+    if (
+      !edit?.text ||
+      previous?.id === lastEntry?.id ||
+      drafts.continuation ||
+      drafts.blocked ||
+      lastEntry?.role !== 'divider' ||
+      !lastEntry.text.startsWith('Data changed:')
+    )
+      return;
+    if (ordinaryDraft) setOffer({ text: edit.text });
+    else setDraft({ text: edit.text });
+  }, [drafts.continuation, drafts.blocked, lastEntry, ordinaryDraft, setDraft]);
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const appliedRequestKey = useRef<string | null>(null);
   const request = editor.state.assistantRequest;
@@ -761,6 +779,7 @@ export default function AssistantPanel({
           requestKey={isOpen ? requestFocusKey : undefined}
           value={draft}
           selected={target.label}
+          missingNote={target.missingNote}
           onRemoveSelected={target.remove}
           onChange={changeText}
           onDiscard={discardDraft}

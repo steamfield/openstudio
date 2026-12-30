@@ -134,6 +134,7 @@ const Entry = memo(function Entry({
   afterReversal,
   recovery,
   comparison,
+  replaced,
   fresh,
   progress,
   activity,
@@ -154,6 +155,7 @@ const Entry = memo(function Entry({
   afterReversal: boolean;
   recovery?: ReactNode;
   comparison?: Comparison;
+  replaced: boolean;
   /** Added during this session, so it fades in; entries restored with the chart appear at once. */
   fresh: boolean;
   progress?: string;
@@ -208,7 +210,11 @@ const Entry = memo(function Entry({
           !entry.comparison &&
           !comparison && <p className="type-caption text-muted">No chart changes in this reply.</p>}
         {(comparison || entry.comparison) && (
-          <ComparisonResult comparison={comparison} local={entry.comparison === 'local'} />
+          <ComparisonResult
+            replaced={replaced}
+            comparison={comparison}
+            local={entry.comparison === 'local'}
+          />
         )}
         {entry.changes.length > 0 && (
           <ReplyChanges
@@ -276,6 +282,9 @@ export function Conversation({
   // Entries present on the first render were restored with the chart and don't animate.
   const [restored] = useState(() => new Set(entries.map((entry) => entry.id)));
   const running = entries.some((entry) => entry.role === 'assistant' && entry.status === 'running');
+  const lastImport = entries.findLastIndex(
+    (entry) => entry.role === 'divider' && entry.text.startsWith('Data changed:'),
+  );
   const latest = entries.findLast((entry) => entry.role === 'assistant');
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -315,6 +324,7 @@ export function Conversation({
                 entry={entry}
                 afterReversal={earlier === 'undone' || earlier === 'superseded'}
                 recovery={settledLatest ? recovery : undefined}
+                replaced={index < lastImport}
                 comparison={comparisons?.get(entry.id)}
                 fresh={!restored.has(entry.id)}
                 activity={

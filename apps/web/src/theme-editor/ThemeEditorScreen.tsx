@@ -44,6 +44,7 @@ import {
   Checkbox,
   Dialog,
   Field,
+  Icon,
   Loading,
   Menu,
   Notice,
@@ -496,7 +497,8 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
             label={theme.name}
             trigger={
               <Button variant="ghost" aria-label={`${theme.name}, theme menu`}>
-                {theme.name}
+                <span className="min-w-0 max-w-80 truncate">{theme.name}</span>
+                <Icon name="caret-down" />
               </Button>
             }
             sections={[
@@ -672,7 +674,11 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                 { value: 'dark', label: 'Dark' },
               ]}
             />
-            <span className="type-caption ml-auto text-muted">Drawn with your unsaved changes</span>
+            {draft.dirty && (
+              <span className="type-caption ml-auto text-muted">
+                Drawn with your unsaved changes
+              </span>
+            )}
           </div>
           <div className="p-6">
             {opening.visible ? (

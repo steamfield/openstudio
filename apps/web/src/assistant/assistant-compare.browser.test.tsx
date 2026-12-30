@@ -1,4 +1,5 @@
 /** Checks the host answer, local-only transcript and provider history in the editor. */
+
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { newProject } from '@openstudio/core/project';
 import { tableSpec } from '@openstudio/core/test/generate/tables-custom';
@@ -10,6 +11,8 @@ import {
   WARM_ASSISTANT_TIMEOUT,
   warmAssistantPanel,
 } from '../test/assistant';
+import { paste } from '../test/clipboard';
+import { goToStep } from '../test/data-step';
 import { accountsServer } from '../test/local-server';
 import { modelText, modelTools, stubCustomModel } from '../test/network/models';
 import { enableAssistant } from '../test/organization-assistant';
@@ -492,5 +495,42 @@ it('Compare values shows years at the precision of the less precise observation'
       log.getByText('Brazil had the largest absolute gain at +8.644 years.', { exact: true }),
     )
     .toBeVisible();
+  expect(bodies).toEqual([]);
+});
+
+it('Replace keeps an unsent question and Undo restores the comparison on its original rows', async () => {
+  const { bodies } = stubCustomModel([]);
+  const studio = await renderStudio({ project: chart });
+  await connectEndpoint(studio);
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  await button('Compare values').click();
+  await button('Calculate').click();
+  const log = studio.getByRole('log');
+  const table = log.getByRole('table');
+  await expect.element(table).toBeVisible();
+  const prior =
+    'Region from 2023 to 2024.RegionAbsolutePercentageNorth+20+25%South−10−10%East+20+50%West+12Undefined because 2023 is zero.';
+  await expect.element(table).toHaveTextContent(prior);
+  const question = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await question.fill('How did the regions compare?');
+  await goToStep(studio, 'Data');
+  await paste(document.body, 'Region,2023,2024\nNorth,25,35\nSouth,20,30');
+  await studio
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Replace data', exact: true })
+    .click();
+  await expect.element(log.getByText(/Data changed/)).toBeVisible();
+  await expect.element(question).toHaveValue('How did the regions compare?');
+  await expect.element(table).not.toBeInTheDocument();
+  const replaced = log.element().textContent;
+  await button('Undo').click();
+  await expect.element(table).toHaveTextContent(prior);
+  expect(replaced).toContain(
+    'The data changed. Use Compare values to recalculate with the current chart.',
+  );
+  await expect.element(question).toHaveValue('How did the regions compare?');
+  await button('Redo').click();
+  await expect.element(table).not.toBeInTheDocument();
+  await expect.element(question).toHaveValue('How did the regions compare?');
   expect(bodies).toEqual([]);
 });

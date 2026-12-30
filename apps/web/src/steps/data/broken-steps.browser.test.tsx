@@ -477,6 +477,26 @@ test('a broken Columns stack links to its Values control and stays managed there
       studio.getByRole('listbox', { name: 'Values' }).getByRole('option', { name: 'Microsoft' }),
     )
     .toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
+  const banner = studio.getByRole('region', { name: 'Notification' });
+  const repair = studio.getByRole('tabpanel').getByRole('button', {
+    name: 'Use Microsoft and Alphabet without Apple',
+    exact: true,
+  });
+  expect([banner.element().textContent, repair.query()?.textContent]).toEqual([
+    'Showing previous dataStack needs Apple. Repair the recipe before using these rows.Review stack',
+    'Use Microsoft and Alphabet without Apple',
+  ]);
+  await repair.click();
+  await expect.element(banner).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Show Microsoft and Alphabet as values');
+  const picture = studio.getByRole('region', { name: 'Chart preview' }).getByRole('img');
+  await expect.element(picture.getByText('2021', { exact: true })).toBeVisible();
+  await expect.element(picture.getByText('2019', { exact: true })).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(banner.getByText('Showing previous data', { exact: true })).toBeVisible();
 });
 
 test('a broken stack preview explains the missing column without a step ID', async () => {

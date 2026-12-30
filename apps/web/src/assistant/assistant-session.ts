@@ -307,6 +307,8 @@ export interface AssistantSession {
 export interface SessionDeps {
   /** Current export appearance. Null while theme assets are loading. */
   imageRender?(): ImageRender | null;
+  /** Actual label count and paper width after a tick edit, when the chart is visible. */
+  previewLabelNotice?(axis: 'x' | 'y'): string | undefined;
   organization?: { host: string; transport: OrganizationTransport };
   commands: CommandDeps;
   record: AssistantRecord | null;
@@ -589,9 +591,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.connectAbort = null;
   }
 
-  function resetConversation(): void {
+  function resetConversation(keepComparisons = false): void {
     state.conversation += 1;
-    reply.reset();
+    reply.reset(keepComparisons);
     state.usage = undefined;
     state.activity = undefined;
   }
@@ -618,7 +620,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.recordVersion += 1;
     state.activeReplyId = null;
     state.running = false;
-    resetConversation();
+    resetConversation(!!beforeImport);
     candidatesController.reset();
     finding.endReview(true);
     const replacement = readInitialRecord(record);
@@ -891,7 +893,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const previous = state.continuation;
     // A reply that reinterprets a column retires the receipt without interrupting itself.
     if (next?.status === 'withdrawn' && (!state.activeReplyId || state.checkInterruption?.())) {
-      resetConversation();
+      resetConversation(true);
     }
     setReceipt(next);
     if (previous !== state.continuation && deps.commands.getState().access !== 'viewer')
@@ -957,7 +959,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     finding.reset();
     state.openingRequest = null;
     state.findingEpoch += 1;
-    resetConversation();
+    resetConversation(true);
     const id = crypto.randomUUID();
     const text = importDivider(before, current);
     reply.recordImport(id, text, before, current);

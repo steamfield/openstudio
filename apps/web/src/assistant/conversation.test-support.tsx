@@ -2,7 +2,7 @@
 
 import type { StudioProject } from '@openstudio/core/project';
 import { expect } from 'vitest';
-import { MODEL_BASE, stubCustomModel } from '../test/network/models';
+import { MODEL_BASE, type ModelAnswer, stubCustomModel } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 
 export const encoder = new TextEncoder();
@@ -34,7 +34,7 @@ export function held() {
 }
 
 export async function connected(
-  responses: (() => Response)[],
+  responses: ModelAnswer[],
   project?: StudioProject,
   charts?: StudioProject[],
 ) {

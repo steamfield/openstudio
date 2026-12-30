@@ -6,7 +6,7 @@
 
 import { type ImportedData, importDelimited } from '@openstudio/core/document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio/core/errors';
-import { HeadingError } from '@openstudio/core/import/headings';
+import { HeadingError, type HeadingRepair } from '@openstudio/core/import/headings';
 import { tableFromCells } from '@openstudio/core/import/table';
 import { isJsonDocument } from '@openstudio/core/new-chart';
 import { chartSnapshot } from '@openstudio/core/opendata/chart-result';
@@ -193,12 +193,12 @@ export function ImportDialog(): JSX.Element {
     }
   }
 
-  function numberHeadings(issue: HeadingError) {
+  function repairHeadings(issue: HeadingRepair) {
     return runImport(async () => {
-      const table = tableFromCells(issue.numbered);
+      const table = tableFromCells(issue.cells);
       if (!replacing) return importTable(table, { mode: 'new', mapping: {} });
       changeText(text);
-      setHeld({ table, label: 'Table with numbered headings' });
+      setHeld({ table, label: issue.label });
       return null;
     });
   }
@@ -232,6 +232,7 @@ export function ImportDialog(): JSX.Element {
     <Dialog
       title="Start with your data"
       wide={showReview}
+      alignTop={showReview}
       isOpen={state.dialog === 'import'}
       onOpenChange={(isOpen) => {
         if (isOpen || isImporting) return;
@@ -284,11 +285,15 @@ export function ImportDialog(): JSX.Element {
             onChange={changeText}
             placeholder={PASTE_PLACEHOLDER}
           />
-          {headings && (
-            <Button isDisabled={isImporting} onPress={() => numberHeadings(headings)}>
-              Use numbered headings
+          {headings?.repairs.map((issue) => (
+            <Button
+              key={issue.label}
+              isDisabled={isImporting}
+              onPress={() => repairHeadings(issue)}
+            >
+              {issue.label}
             </Button>
-          )}
+          ))}
           {held && <HeldSheetCaption held={held} onClear={() => changeText('')} />}
           {json ? (
             <p className="type-body-strong">This JSON opens as a separate chart.</p>

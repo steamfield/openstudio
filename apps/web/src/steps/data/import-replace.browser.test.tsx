@@ -301,3 +301,22 @@ test('Replacement preview distinguishes visible notes from those left off the ch
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   expect(await downloadProject(studio)).toEqual(before);
 });
+
+test('matching replacement columns keeps the next picker under the pointer', async () => {
+  const { studio, columns, submit } = await review(
+    'Place,Last 2023,Now 2024\nMaryland,90,110\nUtah,80,95',
+  );
+  const positions = () =>
+    ['State', '2023', '2024'].map(
+      (field) => select(columns, field).element().getBoundingClientRect().top,
+    );
+  await expect.element(columns).toBeVisible();
+  const start = positions();
+  await choose(studio, 'State', 'Place', columns);
+  const second = positions();
+  await choose(studio, '2023', 'Last 2023', columns);
+  const third = positions();
+  await choose(studio, '2024', 'Now 2024', columns);
+  expect([second, third, positions()]).toEqual([start, start, start]);
+  await expect.element(submit).toBeEnabled();
+});

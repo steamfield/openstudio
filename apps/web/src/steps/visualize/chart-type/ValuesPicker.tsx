@@ -4,7 +4,10 @@ import { deriveChartType } from '@openstudio/core/chart-type';
 import { chartTypeDef } from '@openstudio/core/chart-types/registry';
 import { encodingRows } from '@openstudio/core/composition';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
-import { Field, MultiSelect, Select } from '../../../ui';
+import { brokenSteps } from '@openstudio/core/recipe/broken';
+import { namesText } from '@openstudio/core/replace-notice';
+import { useEditor } from '../../../editor/EditorProvider';
+import { Button, Field, MultiSelect, Select } from '../../../ui';
 import { fieldOptions } from '../../field-options';
 import type { ColumnsSectionProps } from './ColumnsSection';
 import { CompareValues, comparisonOf } from './CompareValues';
@@ -25,6 +28,8 @@ export function ValuesPicker({
   commit,
   propose,
 }: ColumnsSectionProps) {
+  const { state, stalePreparation } = useEditor();
+  const { source, recipe } = state.history.present;
   const type = deriveChartType(spec);
   const role = chartTypeDef(type)?.roles.find((role) => role.id === 'values');
   if (!role) return null;
@@ -41,16 +46,30 @@ export function ValuesPicker({
       input: { type, assignment: { ...assignment, values: columns } },
     });
   };
-  if (role.stacks && !assignment.groupBy?.length)
+  if (role.stacks && !assignment.groupBy?.length) {
+    const broken = stalePreparation
+      ? brokenSteps(source, recipe).find(
+          ({ step }) => step.kind === 'stack' && step.owner === 'columns',
+        )
+      : undefined;
+    const remaining = selected.filter((field) => columns.includes(field));
     return (
-      <MultiSelect
-        label={role.label}
-        options={columns.map((field) => ({ id: field, name: field }))}
-        selected={selected}
-        onChange={choose}
-        description={MULTIPLE}
-      />
+      <>
+        {broken?.missing.length && remaining.length > 0 ? (
+          <Button wrap onPress={() => choose(remaining)}>
+            Use {namesText(remaining)} without {namesText(broken.missing)}
+          </Button>
+        ) : null}
+        <MultiSelect
+          label={role.label}
+          options={columns.map((field) => ({ id: field, name: field }))}
+          selected={selected}
+          onChange={choose}
+          description={MULTIPLE}
+        />
+      </>
     );
+  }
   return (
     <>
       <Field label={role.label} help={SINGLE}>

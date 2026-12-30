@@ -6,14 +6,16 @@ import type { Comparison } from '@openstudio/core/assistant/compare';
 export interface ComparisonResultProps {
   comparison?: Comparison;
   local: boolean;
+  replaced: boolean;
 }
 
 /** Shows both measures so an undefined percentage still has its absolute change. */
-export function ComparisonResult({ comparison, local }: ComparisonResultProps) {
+export function ComparisonResult({ comparison, local, replaced }: ComparisonResultProps) {
   if (!comparison)
     return (
       <p className="type-body">
-        Calculated locally. Use Compare values to recalculate with the current chart.
+        {replaced ? 'The data changed.' : 'Calculated locally.'} Use Compare values to recalculate
+        with the current chart.
       </p>
     );
   const { rows, conclusion, input, omitted } = comparison;

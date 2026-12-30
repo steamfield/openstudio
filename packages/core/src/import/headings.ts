@@ -2,14 +2,47 @@
 import { ImportRefusedError } from '../errors';
 import type { Cell } from './types';
 
-/** An import the author can retry with numbered headings, keeping every cell below them. */
+/** A repair the author can review before importing the remaining rows. */
+export interface HeadingRepair {
+  label: string;
+  cells: readonly (readonly Cell[])[];
+}
+
+/** A header problem with one or more explicit ways to retry the import. */
 export class HeadingError extends ImportRefusedError {
+  readonly repairs: HeadingRepair[] = [];
+
   constructor(
     message: string,
-    readonly numbered: readonly (readonly Cell[])[],
+    readonly numbered?: HeadingRepair['cells'],
+    header?: HeadingRepair,
   ) {
     super(message);
+    if (header) this.repairs.push(header);
+    if (numbered) this.repairs.push({ label: 'Use numbered headings', cells: numbered });
   }
+}
+
+/** Only skip title lines when the first complete row names every column in the data below. */
+export function headerBelowTitle(
+  cells: HeadingRepair['cells'],
+  reserved: ReadonlySet<string>,
+): HeadingRepair | undefined {
+  const filled = (cell: Cell) => String(cell ?? '').trim() !== '';
+  const index = cells.findIndex((row) => row.filter(filled).length > 1);
+  if (index < 1) return;
+  const names = cells[index].map((cell) => String(cell ?? '').trim());
+  if (
+    names.some((name) => !name || reserved.has(name) || !/[\p{L}]/u.test(name)) ||
+    new Set(names).size !== names.length
+  )
+    return;
+  const data = cells.slice(index + 1).filter((row) => row.some(filled));
+  if (!data.length || data.some((row) => row.length !== names.length)) return;
+  return {
+    label: `Use row ${index + 1} as headings and skip ${index} ${index === 1 ? 'row' : 'rows'}`,
+    cells: cells.slice(index),
+  };
 }
 
 /** The first occurrence keeps its name. Reserve even later headings before numbering copies. */
@@ -35,7 +68,11 @@ function numbered(headings: string[]) {
  * Names each duplicate group and blank position before the author chooses a repair.
  * @throws {HeadingError} When a heading is missing or repeated.
  */
-export function checkNames(headings: string[], cells: readonly (readonly Cell[])[]) {
+export function checkNames(
+  headings: string[],
+  cells: readonly (readonly Cell[])[],
+  reserved: ReadonlySet<string>,
+) {
   const positions = new Map<string, string[]>();
   for (const [index, heading] of headings.entries()) {
     const group = positions.get(heading) ?? [];
@@ -58,8 +95,9 @@ export function checkNames(headings: string[], cells: readonly (readonly Cell[])
       );
   }
   if (problems.length)
-    throw new HeadingError(`Row 1 is the header. ${problems.join(' ')}`, [
-      numbered(headings),
-      ...cells.slice(1),
-    ]);
+    throw new HeadingError(
+      `Row 1 is the header. ${problems.join(' ')}`,
+      [numbered(headings), ...cells.slice(1)],
+      headerBelowTitle(cells, reserved),
+    );
 }

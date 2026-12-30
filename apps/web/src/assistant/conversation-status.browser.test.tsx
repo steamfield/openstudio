@@ -7,7 +7,7 @@ import { afterEach, expect, it } from 'vitest';
 import { App } from '../app/App';
 import { closePanel } from '../test/assistant';
 import { assistantChart } from '../test/assistant-projects';
-import { modelText, modelTools, stubCustomModel } from '../test/network/models';
+import { type ModelBody, modelText, modelTools, stubCustomModel } from '../test/network/models';
 import { savedProject } from '../test/opened-chart-id';
 import { preview } from '../test/visualize-step';
 import {
@@ -235,10 +235,14 @@ it('a prose answer after Undo cannot stand as an edit receipt', async () => {
 });
 
 it('a tick request reports the labels in the current date axis preview', async () => {
+  const results: unknown[] = [];
   const studio = await connected(
     [
       () => modelTools([{ name: 'axis_setTickCount', input: { axis: 'x', count: 8 } }]),
-      () => modelText('All eight labels show.'),
+      (body: ModelBody) => {
+        results.push(...body.messages.filter((m) => m.role === 'tool').map((m) => m.content));
+        return modelText('All eight labels show.');
+      },
     ],
     monthly,
   );
@@ -261,6 +265,11 @@ it('a tick request reports the labels in the current date axis preview', async (
       ['2024', 'Aug 2024'],
       'Show about 8 ticks on the horizontal axis2 labels show in this preview.',
     ]);
+  await expect.element(studio.log.getByText('All eight labels show.')).toBeVisible();
+  expect(preview(studio).element().clientWidth).toBe(320);
+  expect(results).toEqual([
+    'Show about 8 ticks on the horizontal axis\n2 labels show in the 320 px preview.',
+  ]);
   await widths.getByText('Desktop', { exact: true }).click();
   await expect
     .poll(result)

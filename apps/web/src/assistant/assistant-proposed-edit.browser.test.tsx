@@ -478,6 +478,8 @@ it('Apply resumes queued edits and the next round in the same undo step', async 
   await expect.poll(() => session.view().proposedEdit?.label).toBe('Highlight South');
   expect(bodies).toHaveLength(1);
   session.resolveProposedEdit(true);
+  await expect.poll(() => session.view().proposedEdit?.label).toBe('Set the source to “Survey”');
+  session.resolveProposedEdit(true);
   await expect.poll(() => session.view().running).toBe(false);
   expect(session.view().transcript.entries.at(-1)).toEqual({
     role: 'assistant',
@@ -508,7 +510,14 @@ it('a color review continues to the requested source, then one Undo restores bot
   );
   const before = await savedProject();
   await send(studio, 'Make South stand out and add the source Survey.');
-  await studio.log.getByRole('button', { name: 'Apply' }).click();
+  const apply = studio.log.getByRole('button', { name: 'Apply' });
+  await apply.click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      'Make South stand out and add the source Survey.Highlight SouthSet the source to “Survey”ApplyCancel',
+    );
+  await apply.click();
   await expect
     .element(studio.log)
     .toHaveTextContent(
@@ -560,4 +569,83 @@ it('Cancel names the skipped highlight and leaves only the earlier title applied
     .toEqual(applyOk(before, 'text.set', { key: 'title', text: 'Regional sales' }).project);
   await studio.log.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(savedProject).toEqual(before);
+});
+
+it('reviews the whole batch before applying a teal highlight, labels, an axis title and a note', async () => {
+  const project = chartProject('line', {
+    refine: 0,
+    table: dataTable(
+      [
+        { Year: '2019-01-01', Bus: 300, Rail: 200, Bike: 50 },
+        { Year: '2020-01-01', Bus: 250, Rail: 180, Bike: 80 },
+        { Year: '2021-01-01', Bus: 270, Rail: 210, Bike: 120 },
+      ],
+      { roles: { labels: ['Year'], values: ['Bus', 'Rail', 'Bike'] } },
+    ),
+  });
+  const studio = await connected(
+    [
+      () =>
+        modelTools([
+          { name: 'colors_setHighlight', input: { values: ['Bike'], color: '#0d9488' } },
+          { name: 'labels_setEndpointLabels', input: { choice: 'on' } },
+          { name: 'axis_setTitle', input: { axis: 'y', title: 'Trips (millions)' } },
+          {
+            name: 'annotation_add',
+            input: { draft: { kind: 'text', x: '2020-01-01', y: '250', text: 'Pandemic' } },
+          },
+        ]),
+      () => modelText('Done.'),
+    ],
+    project,
+  );
+  const before = await savedProject();
+  const words =
+    'Highlight Bike in teal and mute the others, label the lines at their ends, title the vertical axis Trips (millions), and add a note at 2020 saying Pandemic';
+  await send(studio, words);
+  const labels =
+    'Highlight Bike in #0d9488Show endpoint labelsSet the vertical axis title to “Trips (millions)”Add the note “Pandemic”';
+  expect(studio.log.element().textContent).toBe(
+    `${words + labels}This will mute the other series.ApplyCancel`,
+  );
+  expect(await savedProject()).toEqual(before);
+  await studio.log.getByRole('button', { name: 'Apply' }).click();
+  await expect.element(studio.log).toHaveTextContent(`${words}Done.${labels}AppliedUndo`);
+  await expect.element(preview(studio).getByText('Pandemic')).toBeVisible();
+  await expect.element(preview(studio).getByText('Trips (millions)')).toBeVisible();
+  await studio.log.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(savedProject).toEqual(before);
+});
+
+it('a long approval lists every edit through the final credit and Cancel leaves them all out', async () => {
+  const notes = Array.from(
+    { length: 25 },
+    (_, index) => `Regional note ${String.fromCharCode(65 + index)}`,
+  );
+  const studio = await connected(
+    [
+      () =>
+        modelTools([
+          highlight('South'),
+          ...notes.map((text) => ({ name: 'text_set', input: { key: 'title', text } })),
+          { name: 'text_set', input: { key: 'source', text: 'Survey' } },
+        ]),
+    ],
+    sales,
+  );
+  const before = await savedProject();
+  await send(studio, request);
+  expect(studio.log.element().textContent).toBe(
+    request +
+      'Highlight South' +
+      notes.map((text) => `Set the title to “${text}”`).join('') +
+      'Set the source to “Survey”This will mute the other bars.ApplyCancel',
+  );
+  await studio.log.getByRole('button', { name: 'Cancel' }).click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      `${request}Skipped “Highlight South” and the rest of the request. Nothing changed.`,
+    );
+  expect(await savedProject()).toEqual(before);
 });

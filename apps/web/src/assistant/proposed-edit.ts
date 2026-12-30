@@ -1,8 +1,9 @@
 /** Checks the actual color change before commit and scopes consent to the reviewed chart. */
-import type { ApplyOutcome } from '@openstudio/assistant/loop';
+import type { ApplyOutcome, ReplyOptions } from '@openstudio/assistant/loop';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { otherMarksChange } from '@openstudio/core/exact-color';
 import { isAttachedCopy } from '@openstudio/core/geography/reference';
+import { applyOperation } from '@openstudio/core/operations/apply';
 import { normalizedHex } from '@openstudio/core/operations/refine-color-input';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
@@ -14,7 +15,9 @@ import { parseColor } from 'react-aria-components';
 import {
   type AssistantReply,
   applyAssistantCall,
+  applyWithBoundaries,
   editRefusal,
+  OPERATION_CONTEXT,
 } from '../editor/commands/run-operation';
 import type { EditorState } from '../editor/state/state';
 import type { Connection, SendContext } from './assistant-session';
@@ -27,13 +30,16 @@ import type { ReplyHost } from './session-host';
 export interface ProposedEdit {
   replyId: string;
   label: string;
-  effect: string;
+  effect?: string;
+  following: readonly string[];
   stale?: string;
 }
 
 /** A single pending tool call. Only the descriptive fields go into the conversation. */
 interface PendingColor {
   proposal: ProposedEdit;
+  following: ReviewedCall[];
+  author: string;
   call: OperationCall;
   reply: AssistantReply;
   /** The edit group of the reply's earlier step, which an approved change joins. */
@@ -120,14 +126,16 @@ export function colorEffect(
 
 /** Why this review can no longer authorize a write to the open chart. */
 function staleProposal(pending: PendingColor, editor: EditorState, connection: Connection) {
-  if (!sameConnection(pending.connection, connection))
-    return 'The connection changed. Ask for the color change again.';
+  const again = pending.proposal.effect
+    ? 'Ask for the color change again.'
+    : 'Ask for the edit again.';
+  if (!sameConnection(pending.connection, connection)) return `The connection changed. ${again}`;
   const reviewed = pending.project.deref();
   if (
     !reviewed ||
     (reviewed !== editor.history.present && !isAttachedCopy(reviewed, editor.history.present))
   )
-    return 'The chart changed. Ask for the color change again.';
+    return `The chart changed. ${again}`;
 }
 
 /** Runs a call through the editor and records only the step that actually landed. */
@@ -151,9 +159,36 @@ export function runReplyEdit(
   return outcome;
 }
 
-/** Pauses the current tool call so subsequent calls stay in this reply and edit group. */
+interface ReviewedCall {
+  call: OperationCall;
+  label: string;
+}
+
+/** Each additional color risk gets its own decision, as does a later model round. */
+function followingEdits(
+  project: StudioProject,
+  next: Parameters<ReplyOptions['apply']>[1],
+  allowed: (call: OperationCall) => boolean,
+  author: string,
+) {
+  const edits: ReviewedCall[] = [];
+  while (next) {
+    const call = next(edits.length, project);
+    if (!call || !allowed(call)) break;
+    const result = applyWithBoundaries(project, () =>
+      applyOperation(project, call, OPERATION_CONTEXT),
+    );
+    if (!result.ok || colorEffect(author, call, project, result.project)) break;
+    edits.push({ call, label: result.label });
+    project = result.project;
+  }
+  return edits;
+}
+
+/** Pauses a reply for consent and checks each subsequent operation against the preview. */
 export class ColorReviews {
   private pending?: PendingColor;
+  private approved?: { replyId: string; edits: ReviewedCall[] };
 
   get replyId() {
     return this.pending?.reply.id;
@@ -169,17 +204,35 @@ export class ColorReviews {
   }
 
   clear() {
+    this.approved = undefined;
     const pending = this.pending;
     this.pending = undefined;
     pending?.decision.resolve(false);
   }
 
-  check(host: ReplyHost, reply: AssistantReply, author: string, call: OperationCall) {
+  check(
+    host: ReplyHost,
+    reply: AssistantReply,
+    author: string,
+    call: OperationCall,
+    next: Parameters<ReplyOptions['apply']>[1],
+    allowed: (call: OperationCall) => boolean,
+  ) {
     const editor = host.deps.commands.getState();
     const before = editor.history.present;
     return (after: StudioProject, label: string) => {
       const effect = colorEffect(author, call, before, after);
-      if (!effect) return;
+      if (this.approved?.replyId === reply.id) {
+        const reviewed = this.approved.edits.shift();
+        if (
+          !effect &&
+          reviewed?.call.name === call.name &&
+          reviewed.call.input === call.input &&
+          reviewed.label === label
+        )
+          return;
+      } else if (!effect) return;
+      const following = followingEdits(after, next, allowed, author);
       const group = reply.recorded ? editor.history.group : undefined;
       this.pending = {
         group,
@@ -188,9 +241,16 @@ export class ColorReviews {
         call,
         project: new WeakRef(before),
         connection: host.state.connection,
-        proposal: { replyId: reply.id, label, effect },
+        author,
+        following,
+        proposal: {
+          replyId: reply.id,
+          label,
+          effect,
+          following: following.map((edit) => edit.label),
+        },
       };
-      return 'The proposed color change was not applied.';
+      return 'The proposed edit was not applied.';
     };
   }
 
@@ -233,15 +293,16 @@ export class ColorReviews {
       targetRefusal(call, context);
     if (problem) return decline(problem);
     if (!host.replyTarget(reply.id))
-      return decline('The connection changed. Ask for the color change again.');
+      return decline('The connection changed. Ask for the edit again.');
     // Undo and Redo close the group. The reviewed chart is open, so the newest step is this reply's.
     if (pending.group && !editor.history.group)
       host.deps.commands.dispatch({ type: 'editGroupReopened', group: pending.group });
     const outcome = runReplyEdit(host, steps, reply, call, (after, label) => {
-      const effect = colorEffect('', call, editor.history.present, after);
+      const effect = colorEffect(pending.author, call, editor.history.present, after);
       if (label !== pending.proposal.label || effect !== pending.proposal.effect)
-        return 'The color change is different now. Ask for the color change again.';
+        return 'The edit is different now. Ask for it again.';
     });
+    if (outcome.ok) this.approved = { replyId: reply.id, edits: pending.following };
     return outcome.ok ? outcome : decline(outcome.message);
   }
 }
