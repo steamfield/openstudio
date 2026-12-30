@@ -123,7 +123,7 @@ test('saves a theme update to three user-created Herald charts and reopens the n
     await expect.poll(() => location.hash).not.toBe(before);
     await expect
       .element(documentTrigger(studio))
-      .toHaveAccessibleName(`${original}, document menu`);
+      .toHaveAccessibleName(`${original} copy, document menu`);
     await renameDocument(studio, title);
   }
   await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
