@@ -15,7 +15,10 @@ test('reports the first and last numeric ticks in drawn order', () => {
     value,
   }));
   x.ticks = [new Date('2020-01-01'), new Date('2021-01-01')].map((value) => ({ ...tick, value }));
-  expect(drawnTicksOf(layout)).toEqual({ y: { first: 0, last: 600, count: 4 } });
+  expect(drawnTicksOf(layout)).toEqual({
+    labels: { x: 2, y: 6 },
+    y: { first: 0, last: 600, count: 4 },
+  });
   y.ticks = [{ ...tick, value: 200 }];
-  expect(drawnTicksOf(layout)).toEqual({});
+  expect(drawnTicksOf(layout)).toEqual({ labels: { x: 2, y: 1 } });
 });

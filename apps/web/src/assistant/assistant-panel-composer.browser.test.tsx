@@ -186,7 +186,7 @@ it('only the reply whose step is current offers Undo, and undoing it hands Undo 
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'FirstUpdated the title.Set the title to “Assistant title”AppliedUndoSecondUpdated again.Set the title to “Second title”UndoneRedoNo editsNo changes.',
+      'FirstUpdated the title.Set the title to “Assistant title”AppliedUndoSecondUpdated again.Set the title to “Second title”UndoneRedoNo editsNo changes.No chart changes in this reply.',
     );
 });
 
@@ -423,8 +423,9 @@ it('Stop keeps recovery in view under a long reply at minimum panel width', asyn
   const live = held();
   const studio = await panel([live.response]);
   const separator = studio.getByRole('separator', { name: 'Resize assistant' });
-  await separator.click();
+  await separator.element().focus();
   await studio.userEvent.keyboard('{Home}');
+  await expect.element(separator).toHaveAttribute('aria-valuenow', '280');
   await studio.request.fill('Explain every company');
   await studio.userEvent.keyboard('{Enter}');
   live.push(delta('A long explanation. '.repeat(300)));

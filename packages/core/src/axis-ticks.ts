@@ -9,17 +9,22 @@ export interface DrawnAxisTicks {
 }
 
 /** Numeric tick extents for axes with at least two finite values. @throws Never. */
-export type DrawnTicks = Partial<Record<'x' | 'y', DrawnAxisTicks>>;
+export type DrawnTicks = Partial<Record<'x' | 'y', DrawnAxisTicks>> & {
+  /** Labels the renderer kept, including dates and categories. */
+  labels?: Partial<Record<'x' | 'y', number>>;
+};
 
 /** Reads numeric tick extents without including dates or categorical ticks. @throws Never. */
 export function drawnTicksOf(layout: ChartLayout): DrawnTicks {
   const drawn: DrawnTicks = {};
   for (const axis of ['x', 'y'] as const) {
-    const values =
-      layout.axes[axis]?.ticks
-        .map(({ value }) => value)
-        .filter((value): value is number => typeof value === 'number' && Number.isFinite(value)) ??
-      [];
+    const ticks = layout.axes[axis]?.ticks;
+    if (!ticks) continue;
+    drawn.labels ??= {};
+    drawn.labels[axis] = ticks.filter((tick) => tick.label).length;
+    const values = ticks
+      .map(({ value }) => value)
+      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
     if (values.length >= 2)
       drawn[axis] = { first: values[0], last: values[values.length - 1], count: values.length };
   }

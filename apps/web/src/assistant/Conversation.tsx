@@ -131,6 +131,7 @@ function SelectedPart({ context }: { context: string }) {
 // Pure transcript updates preserve settled entries, so only the live entry rerenders per delta.
 const Entry = memo(function Entry({
   entry,
+  afterReversal,
   recovery,
   comparison,
   fresh,
@@ -150,6 +151,7 @@ const Entry = memo(function Entry({
   staleChange,
 }: {
   entry: TranscriptEntry;
+  afterReversal: boolean;
   recovery?: ReactNode;
   comparison?: Comparison;
   /** Added during this session, so it fades in; entries restored with the chart appear at once. */
@@ -200,6 +202,11 @@ const Entry = memo(function Entry({
         className="flex flex-col gap-2"
       >
         {!comparison && <ReplyText text={answerText(entry)} />}
+        {afterReversal &&
+          entry.status === 'done' &&
+          !entry.changes.length &&
+          !entry.comparison &&
+          !comparison && <p className="type-caption text-muted">No chart changes in this reply.</p>}
         {(comparison || entry.comparison) && (
           <ComparisonResult comparison={comparison} local={entry.comparison === 'local'} />
         )}
@@ -294,7 +301,10 @@ export function Conversation({
         className="assistant-log min-h-0 flex-1 overflow-y-auto"
       >
         <div ref={bottom.contentRef} className="flex flex-col gap-4 p-3">
-          {entries.map((entry) => {
+          {entries.map((entry, index) => {
+            const previous = entries[index - 2];
+            const earlier =
+              previous?.role === 'assistant' ? status?.get(previous.id)?.kind : undefined;
             const settledLatest = !running && entry === latest && entry.role === 'assistant';
             const current = status?.get(entry.id);
             const undoable = !running && entry.id === undoReplyId;
@@ -303,6 +313,7 @@ export function Conversation({
               <Entry
                 key={entry.id}
                 entry={entry}
+                afterReversal={earlier === 'undone' || earlier === 'superseded'}
                 recovery={settledLatest ? recovery : undefined}
                 comparison={comparisons?.get(entry.id)}
                 fresh={!restored.has(entry.id)}

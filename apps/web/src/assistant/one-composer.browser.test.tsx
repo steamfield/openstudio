@@ -380,8 +380,10 @@ it('the header provider menu shows the key and cost, changes provider, cancels a
   await connectEndpoint(studio);
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
-  await studio.getByRole('separator', { name: 'Resize assistant' }).click();
+  const edge = studio.getByRole('separator', { name: 'Resize assistant' });
+  await edge.element().focus();
   await studio.userEvent.keyboard('{Home}');
+  await expect.element(edge).toHaveAttribute('aria-valuenow', '280');
   await request.fill('Show cost');
   await panel.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
