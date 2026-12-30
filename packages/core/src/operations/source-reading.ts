@@ -223,19 +223,16 @@ function preparedAgain(
     return notice ? { project: { ...prepared, spec }, notice } : prepared;
   }
   const def = chartTypeDef(previous.chartType);
+  const swapping = readingOf(previous).transposed !== readingOf(project).transposed;
   if (!def || mapOf(previous.spec)) {
-    const action =
-      readingOf(previous).transposed !== readingOf(project).transposed
-        ? 'swapping rows and columns'
-        : 'changing the header row';
+    const action = swapping ? 'swapping rows and columns' : 'changing the header row';
     throw new OperationRefusedError(
       `${lost} is in the chart. Take it out in Visualize before ${action}.`,
     );
   }
   const profile = profileColumns(table.spec);
   if (
-    readingOf(previous).headerRow &&
-    !readingOf(project).headerRow &&
+    (swapping || (readingOf(previous).headerRow && !readingOf(project).headerRow)) &&
     !profile.numbers &&
     def.roles.some(
       (role) =>
@@ -243,7 +240,9 @@ function preparedAgain(
     )
   )
     throw new OperationRefusedError(
-      'Reading the headings as data leaves no numeric Values. Choose Table in Chart type, then turn off First row is header.',
+      swapping
+        ? 'Swapping rows and columns leaves no numeric Values. Choose Table in Chart type, then swap rows and columns.'
+        : 'Reading the headings as data leaves no numeric Values. Choose Table in Chart type, then turn off First row is header.',
     );
   const spec = def.build(
     table.spec,

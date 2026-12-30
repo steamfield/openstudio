@@ -97,7 +97,7 @@ function DraftContent({
         layout="stack"
         help={
           draft.kind === 'refline'
-            ? `Draw a ${draft.axis === 'x' ? 'vertical' : 'horizontal'} line at this ${chart.encoding[draft.axis]?.field ?? draft.axis} value.`
+            ? `Draw a ${draft.axis === 'x' ? 'vertical' : 'horizontal'} line at this point on the ${chart.encoding[draft.axis]?.field ?? draft.axis} axis.`
             : undefined
         }
       >

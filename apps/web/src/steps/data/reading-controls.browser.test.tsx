@@ -19,6 +19,7 @@ import {
   swapRowsAndColumns,
 } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
+import { chooseTable } from './choose-table.test-support';
 
 const NOTICE = "The chart's fields were chosen again for the new headings.";
 
@@ -204,4 +205,36 @@ test('A header change keeps table layout and formats by column position', async 
     .toHaveAccessibleDescription('Read the first row as data');
   await undoButton(studio).click();
   expect(await downloadProject(studio)).toEqual(before);
+});
+
+test('a swap mixing dates and amounts explains how to keep every value in Table', async () => {
+  const project = after(
+    pasted('Region,Sales,Opened\nNorth,45,2019-03-01\nSouth,51,2017-06-15\nEast,82,2021-01-20'),
+    'chartType.choose',
+    { type: 'bar', assignment: { labels: ['Region'], values: ['Sales'] } },
+  );
+  const studio = await renderStudio({ hash: '#/data', project });
+  const before = await downloadProject(studio);
+  await swapRowsAndColumns(studio);
+  await expect
+    .element(notification(studio).getByRole('status'))
+    .toHaveTextContent(
+      'Swapping rows and columns leaves no numeric Values.Choose Table in Chart type, then swap rows and columns.',
+    );
+  expect(await downloadProject(studio)).toEqual(before);
+  await chooseTable(studio);
+  await swapRowsAndColumns(studio);
+  await expect.element(undoButton(studio)).toHaveAccessibleDescription('Swap rows and columns');
+  const swapped = await downloadProject(studio);
+  expect(
+    swapped.source.map(({ Region, North, South, East }: Record<string, unknown>) => [
+      Region,
+      North,
+      South,
+      East,
+    ]),
+  ).toEqual([
+    ['Sales', '45', '51', '82'],
+    ['Opened', '2019-03-01', '2017-06-15', '2021-01-20'],
+  ]);
 });
