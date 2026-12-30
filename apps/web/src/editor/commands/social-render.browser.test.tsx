@@ -10,7 +10,11 @@ import { UNATTACHED_EXPORT_REFUSAL } from '@openstudio/core/embed-document';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { withoutBundledGeometry } from '@openstudio/core/geography/reference';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
-import { type SocialLayout, socialBreakpoint } from '@openstudio/core/social-layout';
+import {
+  resolveSocialSpec,
+  type SocialLayout,
+  socialBreakpoint,
+} from '@openstudio/core/social-layout';
 import {
   customSocialTarget,
   SOCIAL_TARGETS,
@@ -21,7 +25,7 @@ import { chartProject } from '@openstudio/core/test/generate/charts';
 import { bundledFaceUrl } from '@openstudio/mount/test/fonts';
 import { expect, test } from 'vitest';
 import type { ImageRender } from './image-export';
-import { renderSocialPng } from './social-render';
+import { renderSocialImages, renderSocialPng } from './social-render';
 
 const starter = referencePatterns.find(({ id }) => id === 'line')?.spec as ChartSpec;
 const worldMap = referencePatterns.find(({ id }) => id === 'map')?.spec as SupportedSpec;
@@ -105,6 +109,41 @@ const legendAt = (spec: ChartSpec): ChartSpec => ({
   legend: { position: 'bottom' },
 });
 
+// Read the engine's actual SVG text. Wrapped lines can split a word across spans.
+async function drawnText(source: SupportedSpec, frame: SocialTarget, layout?: SocialLayout) {
+  const spec = layout ? resolveSocialSpec(source, layout) : source;
+  const { svg } = await renderSocialImages(
+    spec,
+    frame,
+    LIGHT,
+    new AbortController().signal,
+    { png: false, svg: true },
+    layout,
+  );
+  if (!svg) throw new Error('Missing social SVG.');
+  const drawing = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  return Array.from(drawing.getElementsByTagName('text'));
+}
+
+function expectLine(texts: Element[], line: string) {
+  const glyphs = (value: string) => value.replace(/\s+/gu, '');
+  expect(texts.map((text) => glyphs(text.textContent ?? ''))).toContain(glyphs(line));
+}
+
+function position(texts: Element[], label: string) {
+  const text = texts.find((node) => node.textContent === label);
+  if (!(text instanceof SVGTextElement)) throw new Error(`Missing ${label}`);
+  const root = text.ownerSVGElement;
+  if (!root) throw new Error('No drawing for note.');
+  document.body.append(root);
+  try {
+    const { x, y } = text.getBBox();
+    return { x, y };
+  } finally {
+    root.remove();
+  }
+}
+
 const BUILT_IN_PIXELS = [
   ['Instagram portrait', 1080, 1350],
   ['Instagram square', 1080, 1080],
@@ -117,6 +156,11 @@ const BUILT_IN_PIXELS = [
 test('the starter chart renders every built-in size at its exact pixels with all its credits', async () => {
   const sizes = [];
   for (const frame of SOCIAL_TARGETS) {
+    const drawn = await drawnText(starter, frame);
+    expectLine(drawn, 'Amazon pulls away from its peers');
+    expectLine(drawn, 'Annual revenue, 2019–2024 · $ billions');
+    expectLine(drawn, 'Source: Company annual reports (SEC 10-K filings)');
+    expectLine(drawn, 'Rounded example data; fiscal-year reporting periods differ.');
     const image = await decoded(await render(starter, frame));
     sizes.push([frame.name, image.width, image.height]);
   }
@@ -127,6 +171,10 @@ test('a world map renders every built-in size at its exact pixels with all its c
   const sizes = [];
   const notices: string[] = [];
   for (const frame of SOCIAL_TARGETS) {
+    const drawn = await drawnText(worldMap, frame);
+    expectLine(drawn, 'Economic output, per person');
+    expectLine(drawn, 'GDP per capita · current US dollars · 2023');
+    expectLine(drawn, 'Source: World Bank, GDP per capita (current US$)');
     const image = await decoded(
       await render(worldMap, frame, { smallText: (message) => notices.push(message) }),
     );
@@ -221,6 +269,10 @@ test('a capped credit that wraps within its line limit renders', async () => {
     theme: { ...starter.theme, chrome: { footer: { prefix: 'Note: ' } } },
     chrome: { ...starter.chrome, footer: { text, style: { maxLines: 2 } } },
   };
+  expectLine(
+    await drawnText(spec, target('instagram-portrait')),
+    'Note: Fiscal years differ between companies, so totals are approximate and rounded.',
+  );
   const image = await decoded(await render(spec, target('instagram-portrait')));
   expect([image.width, image.height]).toEqual([1080, 1350]);
 });
@@ -254,8 +306,50 @@ test('a moved note and a placed legend that the frame shows render', async () =>
     noteOffsets: [{ annotationId: 'peak', dx: -40, dy: -20 }],
     legendPosition: 'bottom',
   };
-  const image = await decoded(await render(legendAt(withNote('2024-01-01')), frame, { layout }));
+  const source = legendAt(withNote('2024-01-01'));
+  // OpenChart clamps the last year's note inside the frame. Compare with the same offset
+  // authored directly, then measure both axes on a second note clear of the edges.
+  const authored = await drawnText(
+    {
+      ...source,
+      annotations: [
+        {
+          type: 'text',
+          id: 'peak',
+          x: '2024-01-01',
+          y: 638,
+          text: 'Amazon peaks',
+          offset: { dx: -40, dy: -20 },
+        },
+      ],
+    },
+    frame,
+  );
+  const moved = await drawnText(source, frame, layout);
+  const names = ['Amazon', 'Apple', 'Alphabet', 'Microsoft', 'Meta'];
+  expect(
+    moved
+      .map((text) => text.textContent)
+      .filter((text) => names.includes(text ?? ''))
+      .sort(),
+  ).toEqual([...names].sort());
+  expect(position(moved, 'Amazon peaks')).toEqual(position(authored, 'Amazon peaks'));
+  const image = await decoded(await render(resolveSocialSpec(source, layout), frame, { layout }));
   expect([image.width, image.height]).toEqual([1080, 1350]);
+});
+
+test('the exported note moves by both saved offsets away from the frame edges', async () => {
+  const frame = target('instagram-portrait');
+  const source: ChartSpec = {
+    ...starter,
+    annotations: [{ id: 'peak', type: 'text', x: '2022-01-01', y: 300, text: 'Midpoint' }],
+  };
+  const at = (dx: number, dy: number) =>
+    drawnText(source, frame, { target: frame, noteOffsets: [{ annotationId: 'peak', dx, dy }] });
+  const before = position(await at(0, 0), 'Midpoint');
+  const after = position(await at(-40, -20), 'Midpoint');
+  expect(after.x - before.x).toBeCloseTo(-40);
+  expect(after.y - before.y).toBeCloseTo(-20);
 });
 
 test('a moved note that wraps to fit the frame is not refused as cut off', async () => {
@@ -276,7 +370,11 @@ test('a moved note that wraps to fit the frame is not refused as cut off', async
       },
     ],
   };
-  const image = await decoded(await render(spec, frame, { layout }));
+  expectLine(
+    await drawnText(spec, frame, layout),
+    'Amazon peaks well above all of its peers this year, with a very long note',
+  );
+  const image = await decoded(await render(resolveSocialSpec(spec, layout), frame, { layout }));
   expect([image.width, image.height]).toEqual([1080, 1350]);
 });
 
@@ -312,7 +410,8 @@ test('a moved note the frame keeps among demoted neighbours renders', async () =
     target: frame,
     noteOffsets: [{ annotationId: 'note-0', dx: 0, dy: 0 }],
   };
-  const image = await decoded(await render(crowded, frame, { layout }));
+  expectLine(await drawnText(crowded, frame, layout), 'A long note number 0 that crowds');
+  const image = await decoded(await render(resolveSocialSpec(crowded, layout), frame, { layout }));
   expect([image.width, image.height]).toEqual([1080, 1350]);
 });
 
