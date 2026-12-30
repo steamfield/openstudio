@@ -171,7 +171,9 @@ export const refineLegendLabelOperations = [
         if (markOf(chart) === 'arc') {
           if (!labels.format && (labels.prefix || labels.suffix))
             throw new OperationRefusedError(
-              'Automatic shows shares. Choose a number format before adding a prefix or suffix.',
+              fields.format === ''
+                ? 'Clear the prefix and suffix before switching to Automatic.'
+                : 'Automatic shows shares. Choose a number format before adding a prefix or suffix.',
             );
           if (labels.format && (/%|p$/.test(labels.format) || labels.format === 'percent'))
             throw new OperationRefusedError(

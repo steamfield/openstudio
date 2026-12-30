@@ -148,6 +148,14 @@ test('a donut label prefix draws before every slice value and is one undo step',
   await expectUndo(studio, 'Set label prefix to “$”');
   for (const text of ['Core $40', 'Beta $30', 'Acme $20'])
     await expect.element(preview(studio).getByText(text, { exact: true })).toBeVisible();
+  await select(studio, /Label format$/, 'Automatic');
+  await expect
+    .element(studio.getByText('Clear the prefix and suffix before switching to Automatic.'))
+    .toBeVisible();
+  await labels.getByRole('textbox', { name: 'Prefix', exact: true }).fill('');
+  await studio.userEvent.keyboard('{Enter}');
+  await select(studio, /Label format$/, 'Automatic');
+  await expect.element(preview(studio).getByText('Core 44.4%', { exact: true })).toBeVisible();
 });
 test('a donut label offers the share or a formatted amount', async () => {
   const studio = await renderStudio({ project: refineProject('donut') });
