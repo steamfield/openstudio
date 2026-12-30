@@ -64,7 +64,7 @@ export type DataView = 'source' | 'prepared';
 export type SaveStatus = 'idle' | 'pending' | 'saved' | 'failed' | 'conflict';
 
 /** The kind of failure reported by a chart write. */
-export type SaveFailureKind = 'full' | 'failed';
+export type SaveFailureKind = 'full' | 'failed' | 'retryable';
 
 /** Whether this tab owns the chart's edit lock or views it read-only. */
 export type ChartAccess = 'owner' | 'viewer';

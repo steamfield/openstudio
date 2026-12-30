@@ -84,7 +84,7 @@ test('a failed save keeps the edited canvas and shows a next step without server
   if (!studio.local) throw new Error('Expected a local server.');
   const path = `charts/${openedChartId()}.studio.json`;
   const before = await studio.local.readFile(path);
-  await studio.local.blockWrites();
+  const restore = await studio.local.blockWrites();
   const log = vi.spyOn(console, 'error');
   onTestFinished(() => log.mockRestore());
   await renameDocument(studio, 'Kept after failure');
@@ -94,7 +94,7 @@ test('a failed save keeps the edited canvas and shows a next step without server
     .element(notice.getByRole('alert'))
     .toMatchTextContent(
       wholeText(
-        "Your changes are not saved to the chart's fileOpenStudio could not write the chart's file. Try again, or download the project.Download project",
+        "Your changes are not saved to the chart's fileOpenStudio could not write the chart's file. Try again, or download the project.Try againDownload project",
       ),
     );
   expect(
@@ -102,7 +102,7 @@ test('a failed save keeps the edited canvas and shows a next step without server
       .getByRole('button')
       .elements()
       .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-  ).toEqual(['Dismiss notification', 'Download project']);
+  ).toEqual(['Dismiss notification', 'Try again', 'Download project']);
   await expect.element(notice.getByRole('status')).not.toBeInTheDocument();
   await expect
     .element(studio.getByRole('img', { name: /Kept after failure/ }).first())
@@ -129,6 +129,13 @@ test('a failed save keeps the edited canvas and shows a next step without server
       }),
     ],
   ]);
+  await restore();
+  await notice.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+  expect(parseProject(await studio.local.readFile(path)).spec.chrome?.title).toBe(
+    'Kept after failure',
+  );
+  await expect.element(notice).not.toBeInTheDocument();
 });
 
 // Only the server boundary is replaced: the app still uses openStore, its real shared
@@ -372,3 +379,22 @@ test.each(['failed', 'stopped'] as const)(
     expect(await studio.local.readFile(`charts/${openedChartId()}.studio.json`)).toBe(before);
   },
 );
+
+test('a later autosave clears the file write failure', async () => {
+  const studio = await renderStudio({ store: 'local', project: titledChart('Before failure') });
+  if (!studio.local) throw new Error('Expected a local server.');
+  const restore = await studio.local.blockWrites();
+  await renameDocument(studio, 'Not written');
+  const failure = studio.getByText("Your changes are not saved to the chart's file", {
+    exact: true,
+  });
+  await expect.element(failure).toBeVisible();
+  await restore();
+  await renameDocument(studio, 'Written now');
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+  await expect.element(failure).not.toBeInTheDocument();
+  expect(
+    parseProject(await studio.local.readFile(`charts/${openedChartId()}.studio.json`)).spec.chrome
+      ?.title,
+  ).toBe('Written now');
+});

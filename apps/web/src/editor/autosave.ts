@@ -56,7 +56,7 @@ function reportSave(
   else
     dispatch({
       type: 'saveFailed',
-      kind: saved.status,
+      kind: saved.retryable ? 'retryable' : saved.status,
       message: saved.message,
     });
 }

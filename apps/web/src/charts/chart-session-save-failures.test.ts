@@ -30,6 +30,7 @@ it('shows a fixed sentence, not the raw message, when a save fails for an unexpe
   );
   expect(await session.save(titledChart('My edit'))).toEqual({
     status: 'failed',
+    retryable: true,
     message: 'This browser could not save the chart. Try again, or download the project.',
   });
   expect(log).toHaveBeenCalledTimes(1);
@@ -72,6 +73,7 @@ it.each([
       { kind: 'folder', path: '/charts' },
     );
     expect(await session.save(titledChart('Unsaved'))).toEqual({
+      ...(failure === 'failed' && { retryable: true }),
       status: failure === 'full' ? 'full' : 'failed',
       message,
     });
@@ -149,6 +151,7 @@ it.each([
     );
     expect(await session.save(titledChart('First unsaved edit'))).toEqual({
       status,
+      ...(failure === 'unavailable' && { retryable: true }),
       message:
         failure === 'stopped'
           ? 'Store request failed.'
