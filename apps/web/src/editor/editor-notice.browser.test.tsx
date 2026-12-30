@@ -260,11 +260,16 @@ test('an export notice persists across steps within 3 seconds and dismissal empt
   const message = /^Your PNG export is ready\.$/;
   holdClock();
   const announcement = await liveRegion.findElement();
+  const formats = await studio
+    .getByRole('radiogroup', { name: 'Format', exact: true })
+    .findElement();
+  const before = formats.getBoundingClientRect().top;
   await studio
     .getByRole('group', { name: 'Image export', exact: true })
     .getByRole('button', { name: 'Export image', exact: true })
     .click();
   await expect.element(liveRegion).toMatchTextContent(message);
+  expect(formats.getBoundingClientRect().top).toBe(before);
 
   const steps = studio.getByRole('navigation', { name: 'Steps' });
   for (const name of [/^Data$/, /^Visualize$/, /^Publish(, \d+ checks?)?$/]) {
