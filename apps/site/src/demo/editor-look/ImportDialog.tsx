@@ -205,7 +205,7 @@ export function ImportDialog(props: ImportDialogProps) {
           disabled={!props.text.trim()}
           onClick={props.onSubmit}
         >
-          {props.mode === 'replace' ? 'Replace data' : 'Preview your data'}
+          {props.mode === 'replace' ? 'Replace data' : 'Create new chart'}
         </button>
       </div>
     </section>

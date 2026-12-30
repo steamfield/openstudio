@@ -108,7 +108,7 @@ test('the editor import Start a new chart opens Chart type with a line', async (
   const dialog = await openImport(studio);
   await dialog.getByRole('textbox', { name: 'Or paste data' }).fill(rows);
   await choose(studio, 'Import action', 'Start a new chart', dialog);
-  await dialog.getByRole('button', { name: 'Preview your data' }).click();
+  await dialog.getByRole('button', { name: 'Create new chart' }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   await studio
     .getByRole('navigation', { name: 'Steps' })

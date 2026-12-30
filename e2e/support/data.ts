@@ -8,7 +8,7 @@ import { goToStep } from './shell';
 
 /** How an import treats the current document, and which new column replaces each old field. */
 interface ImportOptions {
-  /** 'new' starts a new document; 'replace' keeps the design. The dialog's default when omitted. */
+  /** 'new' starts a new document; 'replace' keeps the design. The helper starts a new chart when omitted. */
   mode?: 'new' | 'replace';
   /** Old field name to the replacement column chosen in "Match replacement columns". */
   mapping?: Record<string, string>;
@@ -75,8 +75,8 @@ export async function startImport(
   await goToStep(page, 'Data');
   await page.getByRole('button', { name: 'Import data', exact: true }).click();
   const dialog = importDialog(page);
+  await choose(dialog, 'Import action', IMPORT_MODE_LABELS[options.mode ?? 'new']);
   await dialog.getByRole('textbox', { name: 'Or paste data', exact: true }).fill(text);
-  if (options.mode) await choose(dialog, 'Import action', IMPORT_MODE_LABELS[options.mode]);
   for (const [field, column] of Object.entries(options.mapping ?? {}))
     await choose(dialog, field, column);
   return dialog;
@@ -84,7 +84,7 @@ export async function startImport(
 
 /** Commits the import with the selected action. */
 export async function submitImport(page: Page, mode?: ImportOptions['mode']): Promise<void> {
-  const name = mode === 'replace' ? 'Replace data' : 'Preview your data';
+  const name = mode === 'replace' ? 'Replace data' : 'Create new chart';
   await importDialog(page).getByRole('button', { name, exact: true }).click();
 }
 

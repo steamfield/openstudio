@@ -75,7 +75,8 @@ export function ImportDialog(): JSX.Element {
   const { review, dialog } = useSnapshotReview();
   const { chooseSheet, sheetPicker } = useSheetChoice();
   const [text, setText] = useState('');
-  const [mode, setMode] = useState<ImportMode>('new');
+  const [mode, setMode] = useState<ImportMode>('replace');
+  const [discard, setDiscard] = useState(false);
   const fileRead = useRef(0);
   const [repair, setRepair] = useState<HeadingError>();
   const [fileError, setFileError] = useState('');
@@ -165,7 +166,7 @@ export function ImportDialog(): JSX.Element {
 
   function reset() {
     changeText('');
-    setMode('new');
+    setMode('replace');
   }
 
   /** Runs an import command, clearing the dialog on success and showing why on failure. */
@@ -220,7 +221,8 @@ export function ImportDialog(): JSX.Element {
 
   function close() {
     if (isImporting) return;
-    if (mode === 'replace') reset();
+    setDiscard(false);
+    if (replacing || !text.trim()) reset();
     else fileRead.current += 1;
     dispatch({ type: 'dialogClosed' });
   }
@@ -232,7 +234,9 @@ export function ImportDialog(): JSX.Element {
       wide={showReview}
       isOpen={state.dialog === 'import'}
       onOpenChange={(isOpen) => {
-        if (!isOpen) close();
+        if (isOpen || isImporting) return;
+        if (replacing && text.trim()) setDiscard(true);
+        else close();
       }}
       actions={
         <>
@@ -246,7 +250,7 @@ export function ImportDialog(): JSX.Element {
             isDisabled={isImporting || (replacing ? !replacement?.ready : !text.trim())}
             onPress={submit}
           >
-            {replacing ? 'Replace data' : 'Preview your data'}
+            {replacing ? 'Replace data' : 'Create new chart'}
           </Button>
         </>
       }
@@ -306,6 +310,21 @@ export function ImportDialog(): JSX.Element {
           </div>
         )}
       </div>
+      <Dialog
+        title="Discard pasted data?"
+        isOpen={discard}
+        onOpenChange={setDiscard}
+        actions={
+          <>
+            <Button onPress={close}>Discard data</Button>
+            <Button variant="primary" onPress={() => setDiscard(false)}>
+              Keep editing
+            </Button>
+          </>
+        }
+      >
+        Closing this window will clear the pasted table.
+      </Dialog>
       {sheetPicker}
       {dialog}
     </Dialog>

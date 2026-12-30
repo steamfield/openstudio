@@ -12,7 +12,7 @@ export const START_UI: PasteTableUi = {
   step: 'data',
   open: false,
   pasted: '',
-  mode: 'new',
+  mode: 'replace',
   mapping: {},
 };
 export function uiFromCheckpoint(ui: DemoCheckpoint['ui'] = {}): PasteTableUi {
