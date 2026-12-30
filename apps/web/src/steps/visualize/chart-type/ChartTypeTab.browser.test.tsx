@@ -551,10 +551,9 @@ test('canceling a suggested Donut leaves the original Bar and history intact', a
   const dialog = studio.getByRole('dialog', { name: 'Switch to Donut?' });
   await expect
     .element(
-      dialog.getByText(
-        'Removes the note “2,000 ahead of Valley”. Removes the highlight on Central. Resets the Branch sort.',
-        { exact: true },
-      ),
+      dialog.getByText('Removes the note “2,000 ahead of Valley”. Resets the Branch sort.', {
+        exact: true,
+      }),
     )
     .toBeVisible();
   await dialog.getByRole('button', { name: 'Keep current' }).click();
@@ -631,7 +630,6 @@ test('Line through Table retains the titles of both axes', async () => {
   await expectUndo(studio, 'Set the vertical axis title to “Revenue in billions”');
   await goToTab(studio, 'Chart type');
   await tile(studio, 'Tables and maps', 'Table').click();
-  await acceptLineStyleLoss(studio, 'Table');
   await expectUndo(studio, 'Change chart type to Table');
   await tile(studio, 'Lines and areas', 'Line').click();
   await expectUndo(studio, 'Change chart type to Line');

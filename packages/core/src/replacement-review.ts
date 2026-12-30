@@ -1,5 +1,7 @@
 /** A dry run and a save inspect the same operation result. No candidate is put in history here. */
+
 import { withheldColumns } from './assistant/withheld';
+import { lostHighlights } from './chart-types/switch-notice';
 import { attachedGeographyOf, coverageSentence, mapDataOf } from './geography/map-data';
 import { regionKeyMatch } from './geography/predicates';
 import { noteName, offChartNotes } from './opendata/import-consequences';
@@ -129,6 +131,8 @@ export function reviewReplacement(
     : new Set<string>();
   const review = reviewFields(before, input, agent, privateNames);
   const { codes, notices, lines } = review;
+  const highlight = !agent && lostHighlights(chartOf(before.spec), chartOf(after.spec), true);
+  if (highlight) notices.push(highlight);
   const credit = !after.dataOrigin && retainedCredit(before);
   if (credit) notices.push(credit);
   const reminder = pointNoteReminder(before, after);

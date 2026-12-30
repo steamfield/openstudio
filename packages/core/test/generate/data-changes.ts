@@ -175,3 +175,39 @@ export function finishedSequence() {
     ],
   });
 }
+
+/** Three measures pasted side by side, with a custom line and a hidden time axis.
+ * @throws Error if a chart edit fails.
+ */
+export function channelSales() {
+  return chartProject('line', {
+    ...text,
+    table: dataTable(
+      [
+        { Month: '2024-01-01', Online: 12, Retail: 18, Wholesale: 7 },
+        { Month: '2024-02-01', Online: 22, Retail: 16, Wholesale: 9 },
+        { Month: '2024-03-01', Online: 30, Retail: 15, Wholesale: 11 },
+      ],
+      { roles: { labels: ['Month'], values: ['Online', 'Retail', 'Wholesale'] } },
+    ),
+    edits: [
+      accessible,
+      height,
+      { name: 'axis.setTitle', input: { axis: 'y', title: 'Units sold' } },
+      { name: 'axis.setFormat', input: { axis: 'y', format: ',.1f' } },
+      { name: 'axis.setAffixes', input: { axis: 'y', prefix: '$', suffix: '' } },
+      { name: 'axis.setShown', input: { axis: 'x', shown: false } },
+      { name: 'labels.setEndpointLabels', input: { choice: 'on' } },
+      {
+        name: 'lines.setSeriesStyle',
+        input: { ref: 'series:Online', lineStyle: 'dashed', strokeWidth: 3 },
+      },
+      { name: 'colors.setHighlight', input: { values: ['Online'], color: '#ff8800' } },
+      {
+        name: 'annotation.add',
+        input: { draft: { kind: 'refline', axis: 'y', y: '20', text: 'Goal' } },
+      },
+      { name: 'layout.setMotion', input: { choice: 'off' } },
+    ],
+  });
+}

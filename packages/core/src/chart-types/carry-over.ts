@@ -40,7 +40,7 @@ export function carryOver(previous: SupportedSpec, next: SupportedSpec): Support
   if (!chart) return { ...next, a11y };
   const rows = encodingRows(next);
   const before = chartOf(previous);
-  const rotation = before && barRotation(before, chart, rows);
+  const rotation = before && barRotation(before, chart);
   const notes = rotation ? rotation.annotations : before?.annotations;
   const carried = {
     ...chart,
@@ -63,7 +63,28 @@ export function carryOver(previous: SupportedSpec, next: SupportedSpec): Support
     carried.encoding.color = carryColors(before?.encoding.color, chart.encoding.color, rows);
   if (before && !carried.encoding.color)
     carried.encoding.color = carryIndividualColors(before, carried, rows);
-  return carryDocumentSettings(before, carried, rows);
+  return keepHighlights(carryDocumentSettings(before, carried, rows), rows);
+}
+
+/** Discard only highlights whose marks are gone. A grouping field must still split the series.
+ * @throws Error when the chart's transforms cannot run.
+ */
+export function keepHighlights(chart: ChartSpec, rows?: readonly DataRow[]): ChartSpec {
+  const color = chart.encoding.color;
+  if (!color || !('field' in color) || !color.highlight) return chart;
+  const names = new Set((rows ?? encodingRows(chart)).map((row) => String(row[color.field] ?? '')));
+  const values = typeof color.highlight === 'string' ? [color.highlight] : color.highlight;
+  const kept = values.filter((name) => names.has(name));
+  if (kept.length === values.length) return chart;
+  const encoding = { ...chart.encoding };
+  if (kept.length) encoding.color = { ...color, highlight: kept };
+  else if (seriesField(chart) || markOf(chart) === 'arc') {
+    const { highlight: _highlight, ...rest } = color;
+    encoding.color = rest;
+  } else delete encoding.color;
+  const next = { ...chart };
+  next.encoding = encoding;
+  return next;
 }
 
 /**
@@ -157,6 +178,8 @@ function carryColors(
 ): Encoding['color'] {
   if (!next || !('field' in next) || next.scale) return next;
   if (!previous || !('field' in previous)) return next;
+  if (previous.field === next.field && previous.highlight)
+    next = { ...next, highlight: previous.highlight };
   const { domain, range } = previous.scale ?? {};
   if (!domain || !range) return next;
   const values = new Set(rows.map((row) => categoryValue(row[next.field])));
@@ -222,8 +245,16 @@ export function carryTableSettings(before: StudioProject, built: StudioProject):
       };
       return { ...built, tableSettings: { geography: before.geography, color } };
     }
-    const titles = axisTitles(before);
-    return Object.keys(titles).length ? { ...built, tableSettings: { axisTitles: titles } } : built;
+    const chart = chartOf(before.spec);
+    if (chart) {
+      const { data: _rows, fields: _fields, ...design } = chart;
+      const stack = before.recipe.find((step) => step.kind === 'stack' && step.owner === 'columns');
+      return {
+        ...built,
+        tableSettings: { chart: design, ...(stack?.kind === 'stack' && { stack }) },
+      };
+    }
+    return built;
   }
   if (!before.tableSettings) return built;
   const { tableSettings: _saved, ...project } = built;

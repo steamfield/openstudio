@@ -14,6 +14,8 @@ Correct a value or heading in **Data** without importing the whole table again. 
 
 Double-click a cell, or select it and press Enter. Type the replacement value. Press Enter to keep it or Escape to cancel it. Leaving the text field also keeps a valid edit. Wait for **Saved** before refreshing the page.
 
+When you correct a category or series name, its colors, highlight and notes follow the new name. If other rows still use the old name, the settings stay with it. Renaming a heading in **Values** also renames the series it draws.
+
 Number cells accept the same formats as pasted data. In a plain number column, `1,250` becomes `1250`, `$1,250.5` becomes `1250.5` and `12%` becomes `12`. The other cells keep their format.
 
 If an agent replaces the row or changes the column while you type, OpenStudio may close the cell and show your unsaved text in a warning. Copy the value, find the right row in the updated data and enter it again. If you switch charts, the library shows the warning with the chart’s name. Copy the text before dismissing the warning, reloading or closing the tab.
@@ -32,7 +34,7 @@ An inserted row starts empty. Its Undo label is `Add a row`. Deleting row 2 prod
 
 ## Swap rows and columns or add a column
 
-For a table entered sideways, press **Swap rows and columns** on **Data**. Each row becomes a column. When you swap rows and columns or change the header, the editor keeps the settings that still fit and lists losses such as a note that no longer has a place on the chart. **Undo** restores the previous data and design.
+For a table entered sideways, press **Swap rows and columns** on **Data**. Each row becomes a column. If a highlighted category would disappear, you can cancel the swap before it changes the chart. When you swap rows and columns or change the header, the editor keeps the settings that still fit and lists losses such as a note that no longer has a place on the chart. **Undo** restores the previous data and design.
 
 Press **Add column** to append an empty column. With three existing columns, the new heading is **Column 4** and Undo says `Add the column “Column 4”`. Rename it through its column menu, then enter its values.
 

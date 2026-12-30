@@ -258,10 +258,7 @@ export function setCells(
     context.newId,
   );
   checkEditedKeys(addressed, source, targets, start.row, values);
-  const prepared = preparedWithSource(addressed, source);
-  return addressed.sourceKey && targets.includes(addressed.sourceKey)
-    ? followEditedKey(addressed, prepared)
-    : prepared;
+  return preparedWithSource(followEditedKey(addressed, source, targets), source);
 }
 
 /** Every operation in this module, registered by `registry.ts`. */

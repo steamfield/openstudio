@@ -6,6 +6,7 @@ import { exactColors } from '../series-style';
 import { chartOf, mapOf, type SupportedSpec, tableOf } from '../spec-kind';
 import { readAssignment } from './assign';
 import { axisTitles, editableScale } from './carry-over';
+import { savedChart } from './saved-chart';
 import { markOf } from './shape';
 
 function short(value: string) {
@@ -34,11 +35,12 @@ function highlights(chart: ChartSpec | null) {
   };
 }
 
-function lostHighlights(before: ChartSpec, after: ChartSpec | null) {
+/** Name highlights that no longer apply to the remaining categories or series. */
+export function lostHighlights(before: ChartSpec | null, after: ChartSpec | null, renamed = false) {
   const old = highlights(before);
   if (!old) return;
   const next = highlights(after);
-  const kept = new Set(old.field === next?.field ? next.names : []);
+  const kept = new Set(next && (renamed || old.field === next.field) ? next.names : []);
   const missing = old.names.filter((name) => !kept.has(name));
   if (!missing.length) return;
   const extra = missing.length > 1 ? ` and ${missing.length - 1} more` : '';
@@ -93,6 +95,7 @@ export function columnNotice(before: ChartSpec | null, after: ChartSpec | null) 
   return (
     [
       lostNotes(before?.annotations ?? [], after?.annotations ?? []),
+      lostHighlights(before, after),
       lostIndividualColors(before, after),
       ...(before ? lostDetails(before, after) : []),
     ]
@@ -120,7 +123,7 @@ function lostSort(before: ChartSpec, after: ChartSpec | null) {
   if (lost) return `Resets the ${short(lost.field)} sort.`;
 }
 
-/** A table keeps the titles and bundled geography. A map picker has no destination set yet. */
+/** A table keeps the chart design or bundled geography. A map picker has no destination set yet. */
 export function switchNotice(
   project: StudioProject,
   destination: SupportedSpec | null,
@@ -128,6 +131,8 @@ export function switchNotice(
   recipe: StudioProject['recipe'] = [],
 ): string | undefined {
   if (project.spec === destination) return;
+  if (destination && tableOf(destination) && chartOf(project.spec)) return;
+  project = savedChart(project) ?? project;
   const before = chartOf(project.spec);
   const after = destination && chartOf(destination);
   const table = destination && tableOf(destination);
@@ -175,7 +180,12 @@ export function switchNotice(
     for (const [field, title] of Object.entries(axisTitles(project))) {
       if (
         !axes.some(
-          (channel) => channel?.field === field && channel.axis && channel.axis.title === title,
+          (channel) =>
+            channel &&
+            (channel.field === field ||
+              (field === saved?.stack?.value && saved.stack.columns.includes(channel.field))) &&
+            channel.axis &&
+            channel.axis.title === title,
         )
       )
         notices.push(`Removes the axis title “${short(title)}”.`);

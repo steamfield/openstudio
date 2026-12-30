@@ -137,7 +137,10 @@ describe('settings a control or table has put away', () => {
     const field = chartOf(line.spec)?.encoding.y?.field ?? '';
     const table = applyOk(line, 'chartType.choose', { type: 'table' }).project;
     const renamed = applyOk(table, 'data.renameColumn', { column: field, name: 'Turnover' });
-    expect(renamed.project.tableSettings?.axisTitles).toEqual({ Turnover: 'Sales' });
+    expect(renamed.project.tableSettings?.chart?.encoding.y).toMatchObject({
+      field: 'Turnover',
+      axis: { title: 'Sales' },
+    });
     const back = applyOk(renamed.project, 'chartType.choose', { type: 'line' }).project;
     expect(chartOf(back.spec)?.encoding.y).toEqual(
       expect.objectContaining({

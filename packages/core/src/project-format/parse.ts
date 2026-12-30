@@ -158,7 +158,36 @@ function checkV2Fields(
 /** @throws {ProjectFormatError} When a saved axis title, place match or color scale is invalid. */
 function checkTableSettings(settings: unknown): void {
   if (!isPlainObject(settings)) throw new ProjectFormatError('Expected table settings.');
-  const { axisTitles, geography, color } = settings;
+  const { axisTitles, geography, color, chart, stack } = settings;
+  if (chart !== undefined) {
+    if (
+      !isPlainObject(chart) ||
+      'data' in chart ||
+      'fields' in chart ||
+      'type' in chart ||
+      'geo' in chart ||
+      !('mark' in chart)
+    )
+      throw new ProjectFormatError('Expected a saved chart design without rows.');
+    // A saved design can outlive one of its columns. Validate the channels against their
+    // own names here, then check them against the actual rows when returning to the chart.
+    const channels = isPlainObject(chart.encoding) ? Object.values(chart.encoding).flat() : [];
+    const row = Object.fromEntries(
+      channels.flatMap((channel) =>
+        isPlainObject(channel) && typeof channel.field === 'string' ? [[channel.field, null]] : [],
+      ),
+    );
+    readAnnotationLists(checkedSpec(validateSpec({ ...chart, data: [row] })));
+  }
+  if (
+    stack !== undefined &&
+    (!chart ||
+      !isPlainObject(stack) ||
+      !isRecipeStep(stack) ||
+      stack.kind !== 'stack' ||
+      stack.owner !== 'columns')
+  )
+    throw new ProjectFormatError('Expected a saved Values assignment.');
   if (
     axisTitles !== undefined &&
     (!isPlainObject(axisTitles) ||

@@ -9,7 +9,9 @@
 
 import type { FieldMetadata } from '@opendata-ai/openchart-core';
 import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
+import { keepHighlights } from '../chart-types/carry-over';
 import { chartTypeDef } from '../chart-types/registry';
+import { lostHighlights } from '../chart-types/switch-notice';
 import { withUnitDefaults } from '../chart-types/unit-defaults';
 import { encodingRows } from '../composition';
 import { keyedOnRegions, regionKeyMatch } from '../geography/predicates';
@@ -23,7 +25,7 @@ import { isPercentFormat } from '../reading/numbers';
 import { brokenSteps } from '../recipe/broken';
 import { stepLabel } from '../recipe/labels';
 import { chartColumns } from '../shipped-data';
-import { mapOf, tableOf } from '../spec-kind';
+import { chartOf, mapOf, tableOf } from '../spec-kind';
 import { hasTotalSettings } from '../table/total-selection';
 import { callInput, defineOperation, readBoolean, readObject } from './define';
 import { readingDesign } from './source-design';
@@ -213,7 +215,12 @@ function preparedAgain(
           sourceColumns: columns.map((column) => ({ ...column, total: false })),
         };
     }
-    return prepareProject(project, project.recipe);
+    const prepared = prepareProject(project, project.recipe);
+    const chart = chartOf(prepared.spec);
+    if (!chart) return prepared;
+    const spec = keepHighlights(chart);
+    const notice = lostHighlights(chart, spec);
+    return notice ? { project: { ...prepared, spec }, notice } : prepared;
   }
   const def = chartTypeDef(previous.chartType);
   if (!def || mapOf(previous.spec)) {
@@ -225,11 +232,24 @@ function preparedAgain(
       `${lost} is in the chart. Take it out in Visualize before ${action}.`,
     );
   }
+  const profile = profileColumns(table.spec);
+  if (
+    readingOf(previous).headerRow &&
+    !readingOf(project).headerRow &&
+    !profile.numbers &&
+    def.roles.some(
+      (role) =>
+        role.id === 'values' && role.accepts.length === 1 && role.accepts.includes('number'),
+    )
+  )
+    throw new OperationRefusedError(
+      'Reading the headings as data leaves no numeric Values. Choose Table in Chart type, then turn off First row is header.',
+    );
   const spec = def.build(
     table.spec,
     autoAssign(
       def,
-      profileColumns(table.spec),
+      profile,
       encodingRows(table.spec),
       readAssignment(previous.spec, previous.recipe),
     ),

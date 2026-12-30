@@ -42,13 +42,13 @@ async function saved() {
   return record ? parseProject(record.body) : undefined;
 }
 
-test('switching to a table names the notes and size adjustments it removes, and Keep current changes nothing', async () => {
+test('switching to a table names only the size adjustments it removes, and Keep current changes nothing', async () => {
   const { studio, table } = await opened();
   await table.click();
 
   const dialog = studio.getByRole('dialog', { name: 'Switch to Table?', exact: true });
   await expect.element(dialog).toBeVisible();
-  await expect.element(dialog.getByText(/^Removes the note “.+” and 1 more\.$/)).toBeVisible();
+  await expect.element(dialog.getByText(/^Removes the note/)).not.toBeInTheDocument();
   const items = dialog.getByRole('list', { name: 'Adjustments removed' }).getByRole('listitem');
   expect(items.elements().map((item) => item.textContent)).toEqual([
     'Instagram portrait: 2 note positions',

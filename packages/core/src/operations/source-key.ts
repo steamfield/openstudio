@@ -1,48 +1,67 @@
-/** Keep notes and highlights on the same rows through edits to a visible chart key. */
+/** Identify unambiguous category and series corrections across a single grid edit. */
+import type { DataRow } from '@opendata-ai/openchart-core';
 import type { StudioProject } from '../project';
+import { renameValues } from '../rename-values';
 import { chartOf } from '../spec-kind';
 
-/**
- * Resolve a pasted swap in one pass so a replacement never renames a second anchor.
- * @throws Never.
- */
-export function followEditedKey(before: StudioProject, after: StudioProject): StudioProject {
-  const key = before.sourceKey;
-  const chart = chartOf(after.spec);
-  if (!key || !chart || before.sourceFields?.[key]?.role === 'identity') return after;
-  const renamed = new Map<string, string>();
-  before.source.forEach((row, index) => {
-    const previous = row[key],
-      next = after.source[index][key];
-    if (typeof previous === 'string' && previous && typeof next === 'string' && previous !== next)
-      renamed.set(previous, next);
+function corrections(before: StudioProject, source: DataRow[], field: string) {
+  const replacements = new Map<string, string>();
+  const ambiguous = new Set<string>();
+  before.source.forEach((row, i) => {
+    const old = row[field],
+      value = source[i][field];
+    if (typeof old !== 'string') return;
+    if (
+      typeof value !== 'string' ||
+      !value ||
+      old === value ||
+      (replacements.has(old) && replacements.get(old) !== value)
+    )
+      ambiguous.add(old);
+    else replacements.set(old, value);
   });
-  if (!renamed.size) return after;
-  const spec = { ...chart, annotations: structuredClone(chart.annotations) };
-  spec.encoding = { ...chart.encoding, color: structuredClone(chart.encoding.color) };
-  for (const axis of ['x', 'y'] as const) {
-    const channel = spec.encoding[axis];
-    if (channel?.field !== key || (channel.type !== 'nominal' && channel.type !== 'ordinal'))
+  for (const name of ambiguous) replacements.delete(name);
+  return replacements;
+}
+
+/** Compare complete source columns so a partial edit leaves a repeated category alone. */
+export function followEditedKey(
+  before: StudioProject,
+  source: DataRow[],
+  targets: readonly string[],
+): StudioProject {
+  const chart = chartOf(before.spec) ?? before.tableSettings?.chart;
+  if (!chart) return before;
+  const { x, y, color, facet } = chart.encoding;
+  const changes = new Map<string, Map<string, string>>();
+  for (const channel of [x, y, color, facet]) {
+    if (
+      !channel ||
+      !('field' in channel) ||
+      channel.type === 'quantitative' ||
+      channel.type === 'temporal' ||
+      changes.has(channel.field) ||
+      !targets.includes(channel.field)
+    )
       continue;
-    for (const note of spec.annotations ?? []) {
-      if (note.type === 'range') {
-        const start = axis === 'x' ? 'x1' : 'y1',
-          end = axis === 'x' ? 'x2' : 'y2';
-        for (const name of [start, end] as const) {
-          const value = note[name];
-          if (typeof value === 'string') note[name] = renamed.get(value) ?? value;
-        }
-      } else {
-        const value = note[axis];
-        if (typeof value === 'string') note[axis] = renamed.get(value) ?? value;
-      }
-    }
+    const names = corrections(before, source, channel.field);
+    if (names.size) changes.set(channel.field, names);
   }
-  const color = spec.encoding.color;
-  if (color && 'field' in color && color.field === key && color.highlight) {
-    const rename = (name: string) => renamed.get(name) ?? name;
-    color.highlight =
-      typeof color.highlight === 'string' ? rename(color.highlight) : color.highlight.map(rename);
-  }
-  return { ...after, spec };
+  if (!changes.size) return before;
+  const next = renameValues(before, changes);
+  next.recipe = before.recipe.map((step) => {
+    if (step.kind !== 'filter') return step;
+    const conditions = step.conditions.map((condition) => {
+      const names = changes.get(condition.column);
+      if (!names) return condition;
+      const replace = (value: string) => names.get(value) ?? value;
+      if (condition.op === 'oneOf')
+        return { ...condition, values: [...new Set(condition.values.map(replace))] };
+      if (condition.op === 'equals' || condition.op === 'notEquals')
+        return { ...condition, value: replace(condition.value) };
+      return condition;
+    });
+    return { ...step, conditions };
+  });
+  return next;
 }
