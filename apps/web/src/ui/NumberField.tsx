@@ -27,6 +27,8 @@ export interface NumberFieldProps {
   step?: number;
   /** A unit shown after the digits, such as "%" or "px". Never part of the value. */
   unit?: string;
+  /** Edits a fraction as a percentage, including the percent sign in the input. */
+  percent?: boolean;
   /** Whether the field must hold a number. When true, clearing it reverts. */
   isRequired?: boolean;
   /** Disables the field. */
@@ -45,6 +47,7 @@ export function NumberField({
   value,
   onChange,
   unit,
+  percent,
   isRequired,
   placeholder,
   isInvalid,
@@ -64,7 +67,11 @@ export function NumberField({
         if (!Number.isNaN(next)) onChange(next);
         else if (!isRequired) onChange(null);
       }}
-      formatOptions={{ useGrouping: false, maximumFractionDigits: 20 }}
+      formatOptions={{
+        style: percent ? 'percent' : 'decimal',
+        useGrouping: false,
+        maximumFractionDigits: 20,
+      }}
       isInvalid={isInvalid ?? field?.isInvalid}
       isRequired={isRequired}
       isWheelDisabled

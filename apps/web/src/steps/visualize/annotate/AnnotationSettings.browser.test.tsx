@@ -5,8 +5,10 @@ import { chartProject } from '@openstudio/core/test/generate/charts';
 import { describe, expect, test } from 'vitest';
 import { annotationRow } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
+import { emulateReducedMotion } from '../../../test/reduced-motion';
 import { expectUndo, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
+import { preview } from '../../../test/visualize-step';
 
 const hash = '#/visualize/annotate';
 
@@ -68,6 +70,88 @@ test('phone choices explain their effects and Hide undoes as one step', async ()
   await expect
     .element(studio.getByText('The note stays on the chart at every width.', { exact: true }))
     .toBeVisible();
+});
+
+test.each([
+  { typed: 'and entered', keys: '{Enter}', drawnAt: '400' },
+  { typed: 'without Enter', keys: '', drawnAt: '300' },
+])(
+  'dragging an anchor after its position was typed $typed keeps the dragged position',
+  async ({ keys, drawnAt }) => {
+    await emulateReducedMotion();
+    const studio = await renderStudio({ hash, project: annotatedProject() });
+    await annotationRow(studio, 'Peak').click();
+    const anchor = studio.getByRole('textbox', { name: 'Anchor revenue', exact: true });
+    await anchor.fill('400');
+    if (keys) {
+      await studio.userEvent.keyboard(keys);
+      await expectUndo(studio, 'Move the note “Peak”');
+    }
+    await expect.element(anchor).toHaveFocus();
+    const chart = preview(studio);
+    const area = chart.element().getBoundingClientRect();
+    const label = async (text: string) => {
+      const box = (
+        await chart.getByText(text, { exact: true }).first().findElement()
+      ).getBoundingClientRect();
+      // A value's label sits just above its gridline.
+      return { x: box.left + box.width / 2 - area.left, y: box.bottom + 3 - area.top };
+    };
+    const [{ x }, from, to] = [await label('2022'), await label(drawnAt), await label('200')];
+    await studio.userEvent.dragAndDrop(chart, chart, {
+      sourcePosition: { x, y: from.y },
+      targetPosition: { x, y: to.y },
+    });
+    const dragged = async () => {
+      const note = (await readChartDocument(studio)).annotations?.[0];
+      return note?.type === 'text' ? note.y : undefined;
+    };
+    const y = await dragged();
+    expect(y).toBeGreaterThan(150);
+    expect(y).toBeLessThan(250);
+    await expect
+      .poll(() => Number((anchor.element() as HTMLInputElement).value))
+      .toBeCloseTo(Number(y), 1);
+    await studio.getByRole('tab', { name: 'Refine' }).click();
+    expect(await dragged()).toBe(y);
+  },
+);
+
+test('picking another note in the list saves the position being typed', async () => {
+  const studio = await renderStudio({ hash, project: annotatedProject() });
+  await annotationRow(studio, 'Peak').click();
+  const anchor = studio.getByRole('textbox', { name: 'Anchor revenue', exact: true });
+  await anchor.fill('400');
+  await annotationRow(studio, 'Later').click();
+  await expect.element(anchor).toHaveValue('450');
+  await expectUndo(studio, 'Move the note “Peak”');
+  await annotationRow(studio, 'Peak').click();
+  await expect.element(anchor).toHaveValue('400');
+  expect((await readChartDocument(studio)).annotations).toEqual([
+    { id: 'peak', type: 'text', x: '2022-01-01', y: 400, text: 'Peak' },
+    { id: 'later', type: 'text', x: '2023-01-01', y: 450, text: 'Later' },
+  ]);
+});
+
+test('Undo after a refused position clears the refusal, and Redo does not bring it back', async () => {
+  const studio = await renderStudio({ hash, project: annotatedProject() });
+  await annotationRow(studio, 'Peak').click();
+  const anchor = studio.getByRole('textbox', { name: 'Anchor revenue', exact: true });
+  await anchor.fill('400');
+  await studio.userEvent.keyboard('{Enter}');
+  await expectUndo(studio, 'Move the note “Peak”');
+  await anchor.fill('lots');
+  await studio.userEvent.keyboard('{Enter}');
+  const refusal = studio.getByText('Use a numeric anchor on a numeric axis.', { exact: true });
+  await expect.element(refusal).toBeVisible();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(anchor).toHaveValue('300');
+  await expect.element(refusal).not.toBeInTheDocument();
+  await expect.element(anchor).toBeValid();
+  await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect.element(anchor).toHaveValue('400');
+  await expect.element(refusal).not.toBeInTheDocument();
+  await expect.element(anchor).toBeValid();
 });
 
 /** Refused anchors and chart-specific placement help. */

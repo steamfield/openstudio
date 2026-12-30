@@ -123,6 +123,7 @@ test('the Publish link and checks agree after resizing the edited chart from Des
 
   await step(studio, 'Data').click();
   await editCell(studio, 'revenue', 1, '');
+  await expect.element(publish).toHaveAccessibleName('Publish, 1 check');
   await publish.click();
 
   const paper = await studio

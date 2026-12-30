@@ -156,15 +156,23 @@ export const otherGeography: Check = (context) => {
   if (!geography || !placedByRegions) return undefined;
   const compared = columnsToCompare(context, geography.index);
   if (compared.length === 0) return undefined;
-  const chosen = matchedRows(input.rows, compared, geography.index);
+  const match = matchRegions(input.rows, { ...input.match, columns: compared }, geography.index);
+  const chosen = match.keys.filter((key) => key !== null).length;
   const better = (input.others ?? [])
     .map((other) => otherFit(context, other))
     .filter(({ matched }) => matched > chosen && matched >= chosen * 2)
     .sort((a, b) => b.matched - a.matched)[0];
   if (!better) return undefined;
-  const counts = `${groupedCount(better.matched)} of ${counted(input.rows.length, 'row')} ${matchVerb(better.matched)} ${better.other.name} and ${groupedCount(chosen)} ${matchVerb(chosen)} ${geography.name}`;
+  // The suggestion threshold uses rows. Show distinct places, as the picker and Match do.
+  const comparedPlaces = placeCount(match.report);
+  const { matched, places } = placeCount(
+    matchRegions(input.rows, { columns: better.columns }, better.other.index).report,
+  );
+  const unit = places === input.rows.length && comparedPlaces.places === places ? 'row' : 'place';
+  const counts = `${groupedCount(matched)} of ${counted(places, unit)} ${matchVerb(matched)} ${better.other.name} and ${groupedCount(comparedPlaces.matched)} ${matchVerb(comparedPlaces.matched)} ${geography.name}`;
   return {
     code: 'other-geography',
+    comparedPlaces,
     severity: 'warns',
     message: `${better.columns.join(', ')} looks like ${better.other.name}, not ${geography.name}: ${counts}.`,
     columns: better.columns,

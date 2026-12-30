@@ -1,7 +1,8 @@
 /** Routes a selected chart element to its inspector. */
 import type { ElementRef } from '@opendata-ai/openchart-core';
 import { type ChartRef, refFromElement } from '@openstudio/core/chart-ref';
-import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { onlyLineField } from '@openstudio/core/chart-types/shape';
+import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
 
 /** A stable selected part and its optional inspector destination. @throws Never. */
@@ -14,6 +15,11 @@ export interface PartRoute {
 /** The inspector edits only the base list. An override may reuse any of its ids. */
 export function inspectorPart(element: ElementRef, spec: SupportedSpec): ChartRef | null {
   if (element.type === 'annotation' && element.path?.startsWith('/overrides/')) return null;
+  if (element.type === 'series' && element.series === null) {
+    const chart = chartOf(spec);
+    const name = chart && onlyLineField(chart);
+    if (name) return { kind: 'series', name };
+  }
   return refFromElement(element, spec);
 }
 
@@ -47,7 +53,13 @@ export function routeSelection(
       field = note?.type === 'text' ? 'Text' : 'Label';
     }
     if (part.kind === 'axis') field = `${part.axis.toUpperCase()} axis title`;
-    if (part.kind === 'series') field = part.name ? `${part.name} color` : 'Blank series color';
+    if (part.kind === 'series')
+      field =
+        element.type === 'series' && element.series === null
+          ? 'Chart color'
+          : part.name
+            ? `${part.name} color`
+            : 'Blank series color';
     if (part.kind === 'legend') field = 'Legend position';
   }
   return { part, ...(route.tab === tab ? {} : { tab }), ...(field ? { field } : {}) };

@@ -7,7 +7,7 @@ import {
 } from '@openstudio/core/geography/map-data';
 import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '@openstudio/core/history';
 import { preparationProblem } from '@openstudio/core/preparation';
-import { mapOf } from '@openstudio/core/spec-kind';
+import { chartOf, mapOf } from '@openstudio/core/spec-kind';
 import { starterTitleWarning } from '@openstudio/core/starter-title';
 import {
   createContext,
@@ -200,7 +200,19 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
     const geography = attachedGeographyOf(project);
     return geography ? mapDataOf(project, geography) : 'pending';
   }, [project, stalePreparation]);
+  // Data holds the canvas at its last drawing. Count the same missing fields as
+  // OpenChart's data.missing check without compiling a hidden chart on each edit.
+  const missingFields = useMemo(() => {
+    const chart = chartOf(spec);
+    if (route.name !== 'data' || diagnostics.length || !chart || stalePreparation) return 0;
+    return [chart.encoding.x, chart.encoding.y].filter(
+      (channel) =>
+        channel &&
+        chart.data.some((row) => row[channel.field] == null || row[channel.field] === ''),
+    ).length;
+  }, [spec, route.name, diagnostics, stalePreparation]);
   const failedChecks =
+    missingFields +
     selectFailedChecks(diagnostics) +
     (!stalePreparation && starterTitleWarning(spec) ? 1 : 0) +
     (mapChecks && mapChecks !== 'pending' ? mapChecks.issues.length : 0);

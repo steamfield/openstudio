@@ -168,7 +168,7 @@ test('a dimmed tile takes focus, announces its reason, and does not apply', asyn
   await expect.element(studio.getByRole('tabpanel').getByRole('alert')).not.toBeInTheDocument();
 });
 
-test('a refused Grouped bar stays focused and explains the missing group on its tile', async () => {
+test('series tiles explain the missing group and Compare supplies both values', async () => {
   const studio = await renderStudio();
   await importData(studio, 'State,2023,2024\nMaryland,98461,101652\nUtah,91750,93421');
   await goToTab(studio, 'Chart type');
@@ -176,11 +176,14 @@ test('a refused Grouped bar stays focused and explains the missing group on its 
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toHaveAccessibleDescription('Change chart type to Bar');
   const grouped = tile(studio, 'Bars', 'Grouped bar');
+  for (const name of ['Grouped bar', 'Split bars', 'Stacked column', 'Grouped column']) {
+    const row = tile(studio, name.endsWith('column') ? 'Columns' : 'Bars', name);
+    await expect.element(row).toHaveAttribute('aria-disabled', 'true');
+    await expect.element(row).toHaveAccessibleDescription('Needs a group or several values');
+  }
   (await grouped.findElement()).focus();
   await studio.userEvent.keyboard('{Enter}');
-  const message = 'Grouped bar charts need Group by or several Values. Number columns: 2023, 2024.';
-  await expect.element(grouped.getByRole('alert')).toHaveTextContent(message);
-  await expect.element(grouped).toHaveAccessibleDescription(message);
+  await expect.element(grouped.getByRole('alert')).not.toBeInTheDocument();
   await expect.element(grouped).toHaveFocus();
   await expect.element(tile(studio, 'Bars', 'Bar')).toHaveAttribute('aria-selected', 'true');
   expect(await readDocument(studio)).toEqual(before);
@@ -576,13 +579,12 @@ test('a map tile warns before the geography picker and leaves the original chart
   expect(await readDocument(studio)).toEqual(before);
 });
 
-test('changing the question clears the refusal and omits a Grouped bar with no automatic group', async () => {
+test('changing the question omits a Grouped bar with no automatic group', async () => {
   const studio = await renderStudio();
   await importData(studio, 'State,2023,2024\nMaryland,98461,101652\nUtah,91750,93421');
   await goToTab(studio, 'Chart type');
   const grouped = tile(studio, 'Bars', 'Grouped bar');
-  await grouped.click();
-  await expect.element(grouped.getByRole('alert')).toBeVisible();
+  await expect.element(grouped).toHaveAttribute('aria-disabled', 'true');
   await choose(studio, 'What do you want to show?', 'Comparison');
   await expect
     .element(tile(studio, 'Suggested for your data', 'Grouped bar'))

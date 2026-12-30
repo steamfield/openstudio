@@ -90,6 +90,7 @@ describe('mapDataChecks', () => {
         },
         {
           code: 'other-geography',
+          comparedPlaces: { matched: 1, places: 6 },
           severity: 'warns',
           message:
             'State looks like US states, not World countries: 6 of 6 rows match US states and 1 matches World countries.',

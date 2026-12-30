@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
+import { anchorInput, axisText, shareAxis } from '../axis-units';
 
 type AnchorKey = 'x' | 'y' | 'x1' | 'x2' | 'y1' | 'y2';
 type Changes = Partial<Record<AnchorKey | 'text' | 'label', string>> & {
@@ -17,22 +18,24 @@ type Changes = Partial<Record<AnchorKey | 'text' | 'label', string>> & {
 type Anchor = { key: AnchorKey; label: string; value: string };
 
 /** Show hundredths, or hundredths of a tick when the scale is finer. */
-function displayedAnchor(value: string | number, ticks?: DrawnAxisTicks): string {
+function displayedAnchor(value: string | number, share: boolean, ticks?: DrawnAxisTicks): string {
   if (typeof value === 'string') return anchorText(value);
   const step = ticks && Math.abs(ticks.last - ticks.first) / (ticks.count - 1);
   const places = step && step < 1 ? 2 - Math.floor(Math.log10(Number(step.toPrecision(8)))) : 2;
   const rounded = Number(value.toFixed(Math.min(places, 100)));
-  return String(rounded || Number(value.toPrecision(3)));
+  return axisText(rounded || Number(value.toPrecision(3)), share);
 }
 
 function noteAnchors(chart: ChartSpec, note: Annotation, ticks: DrawnTicks): Anchor[] {
   const field = (axis: 'x' | 'y') => chart.encoding[axis]?.field ?? axis;
-  const anchor = (key: AnchorKey, label: string, value: string | number | undefined) => ({
-    key,
-    label,
-    value:
-      value === undefined ? '' : displayedAnchor(value, ticks[key.startsWith('x') ? 'x' : 'y']),
-  });
+  const anchor = (key: AnchorKey, label: string, value: string | number | undefined): Anchor => {
+    const axis = key.startsWith('x') ? 'x' : 'y';
+    return {
+      key,
+      label,
+      value: value === undefined ? '' : displayedAnchor(value, shareAxis(chart, axis), ticks[axis]),
+    };
+  };
   if (note.type === 'text')
     return [
       anchor('x', `Anchor ${field('x')}`, note.x),
@@ -53,15 +56,20 @@ function noteAnchors(chart: ChartSpec, note: Annotation, ticks: DrawnTicks): Anc
       ];
 }
 
-function useNoteEdit(id: string) {
+function useNoteEdit(note: Annotation, id: string) {
   const { applyInDialog } = useEditor();
-  const [error, setError] = useState<{ field: string; message: string } | null>(null);
+  const [error, setError] = useState<{ field: string; message: string; saved: string } | null>(
+    null,
+  );
+  // A refusal is about the note as it was. Undo or a drag changes the note, so it no longer applies.
+  const saved = JSON.stringify(note);
+  if (error && error.saved !== saved) setError(null);
   const commit = (field: string, changes: Changes) => {
     const outcome = applyInDialog({
       name: 'annotation.update',
       input: { ref: formatRef({ kind: 'annotation', id }), changes },
     });
-    setError(outcome.ok ? null : { field, message: outcome.message });
+    setError(outcome.ok ? null : { field, message: outcome.message, saved });
   };
   const message = (field: string) => (error?.field === field ? error.message : undefined);
   return { commit, message };
@@ -124,7 +132,7 @@ function NoteStyleFields({ note, commit, message }: { note: Annotation } & NoteE
 
 function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; id: string }) {
   const { state } = useEditor();
-  const edit = useNoteEdit(id);
+  const edit = useNoteEdit(note, id);
   const { commit, message } = edit;
   const text = note.type === 'text';
   return (
@@ -149,7 +157,11 @@ function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; i
             anchor={{ key, label, value }}
             showTo={note.type === 'range' && index === 1}
             error={message('anchors')}
-            onCommit={(value) => commit('anchors', { [key]: value })}
+            onCommit={(value) =>
+              commit('anchors', {
+                [key]: anchorInput(chart, key.startsWith('x') ? 'x' : 'y', value),
+              })
+            }
           />
         ))}
       </Field>

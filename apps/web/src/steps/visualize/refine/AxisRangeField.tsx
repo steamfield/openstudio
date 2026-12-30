@@ -4,6 +4,7 @@ import { authoredDomainOf, axisConfigOf } from '@openstudio/core/refine/readers'
 import { useEffect, useState } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Notice, NumberField } from '../../../ui';
+import { axisText, shareAxis } from '../axis-units';
 
 type RangeProps = {
   chart: ChartSpec;
@@ -52,6 +53,7 @@ export function AxisRangeField(props: RangeProps) {
   const ticks = state.drawnTicks[props.axis];
   const channel = props.chart.encoding[props.axis];
   const config = axisConfigOf(channel);
+  const share = shareAxis(props.chart, props.axis);
   const range = authoredDomainOf(channel) ? 'last' : 'automatic';
   return (
     <>
@@ -59,7 +61,8 @@ export function AxisRangeField(props: RangeProps) {
         <NumberField
           label="Range minimum"
           value={min}
-          placeholder={ticks && String(ticks.first)}
+          percent={share}
+          placeholder={ticks && axisText(ticks.first, share)}
           unit={config.labelSuffix}
           isInvalid={invalidMin}
           onChange={(value) => commit(value, max, 'min')}
@@ -68,7 +71,8 @@ export function AxisRangeField(props: RangeProps) {
         <NumberField
           label="Range maximum"
           value={max}
-          placeholder={ticks && String(ticks.last)}
+          percent={share}
+          placeholder={ticks && axisText(ticks.last, share)}
           unit={config.labelSuffix}
           isInvalid={invalidMax}
           onChange={(value) => commit(min, value, 'max')}

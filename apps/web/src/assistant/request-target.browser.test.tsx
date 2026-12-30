@@ -1,13 +1,16 @@
 /** Exercises the target through the real composer, editor and saved request path. */
 import { newProject } from '@openstudio/core/project';
-import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
+import { refineProject, singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it } from 'vitest';
 import { connectEndpoint, recordedReply } from '../test/assistant';
 import { outlinedBars } from '../test/branches';
+import { clickOnlyLine } from '../test/canvas-step';
+import { goToTab } from '../test/data-step';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
 import { type ModelBody, modelText, stubCustomModel } from '../test/network/models';
+import { emulateReducedMotion } from '../test/reduced-motion';
 import { renderStudio } from '../test/studio';
 import { preview, readDocument } from '../test/visualize-step';
 import {
@@ -250,6 +253,67 @@ it('the sent request names the selected series as the composer does', async () =
   await expect
     .element(studio.getByRole('article', { name: 'Your request' }))
     .toHaveTextContent('Selected: the Amazon seriesWhich line?');
+});
+
+it('a request about the only line on a chart reaches the model, also after an edit', async () => {
+  const { bodies } = stubCustomModel([() => modelText('Read it.'), () => modelText('Again.')]);
+  await emulateReducedMotion();
+  const studio = await renderStudio({
+    project: singleLineProject(),
+    viewport: { width: 1440, height: 900 },
+  });
+  await connectEndpoint(studio);
+  await clickOnlyLine(studio);
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toHaveAccessibleDescription('Selected: the revenue series');
+  await request.fill('Which line?');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.getByText('Read it.', { exact: true })).toBeVisible();
+  const color = studio.getByRole('textbox', { name: 'Chart color', exact: true });
+  await color.fill('#123456');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(color).toHaveValue('#123456');
+  await expect.element(request).toHaveAccessibleDescription('Selected: the revenue series');
+  await request.fill('And now?');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.getByText('Again.', { exact: true })).toBeVisible();
+  expect(sentSelections(bodies[0])).toEqual(['Selected: "series:revenue"']);
+  expect(bodies).toHaveLength(2);
+});
+
+it('a request about a selected line reaches the model after the line becomes an area', async () => {
+  const { bodies } = stubCustomModel([() => modelText('Read it.')]);
+  await emulateReducedMotion();
+  const studio = await renderStudio({
+    project: singleLineProject(),
+    viewport: { width: 1440, height: 900 },
+  });
+  await connectEndpoint(studio);
+  await clickOnlyLine(studio);
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toHaveAccessibleDescription('Selected: the revenue series');
+  await goToTab(studio, 'Chart type');
+  await studio
+    .getByRole('grid', { name: 'Lines and areas', exact: true })
+    .getByRole('row', { name: 'Area', exact: true })
+    .click();
+  await studio.getByRole('button', { name: 'Use Area', exact: true }).click();
+  const area = preview(studio).getByLabelText(/^Area with 2 data points$/i);
+  await expect.element(area).toBeInTheDocument();
+  const bounds = (await area.findElement()).getBoundingClientRect();
+  const canvas = preview(studio).element().getBoundingClientRect();
+  // Low in the middle is inside the fill, well under its edge line.
+  await preview(studio).click({
+    position: {
+      x: bounds.left + bounds.width / 2 - canvas.left,
+      y: bounds.bottom - bounds.height / 4 - canvas.top,
+    },
+  });
+  await expect.element(request).toHaveAccessibleDescription('Selected: the revenue series');
+  await request.fill('Which area?');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.getByText('Read it.', { exact: true })).toBeVisible();
+  expect(sentSelections(bodies[0])).toEqual(['Selected: "series:revenue"']);
 });
 
 it('removing the selected note explains what happened and Undo restores its name', async () => {

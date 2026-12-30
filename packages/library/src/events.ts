@@ -69,7 +69,8 @@ function isReplyChange(value: unknown): value is ReplyChange {
     typeof value.label === 'string' &&
     typeof value.operation === 'string' &&
     /^[^.\s]+\.[^.\s]+$/.test(value.operation) &&
-    (value.ref === undefined || typeof value.ref === 'string')
+    (value.ref === undefined || typeof value.ref === 'string') &&
+    (value.notice === undefined || typeof value.notice === 'string')
   );
 }
 

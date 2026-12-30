@@ -164,7 +164,7 @@ export function rankSets(
 /**
  * The checks the picker shows for `chosen`, and the reason the primary button is off when one
  * blocks. `no-place-column` is left out beside `other-geography`, which names the better set and
- * then blocks only when `chosen` matches no row.
+ * asks for a column if the partial match falls below the automatic threshold.
  */
 export function pickerChecks(
   issues: readonly MapDataIssue[],
@@ -186,8 +186,8 @@ export function pickerChecks(
   if (codes.has('coordinates-text'))
     return { shown, blocked: 'Fix the coordinates in Data first.' };
   if (codes.has('coordinates-swapped')) return { shown, blocked: 'Swap the coordinates first.' };
-  if (codes.has('other-geography'))
-    return { shown, blocked: matched ? undefined : `No place matches ${chosen.name}.` };
+  if (codes.has('other-geography') && !matched)
+    return { shown, blocked: `No place matches ${chosen.name}.` };
   if (codes.has('no-place-column')) return { shown, blocked: 'Choose the place column first.' };
   return { shown, blocked: undefined };
 }

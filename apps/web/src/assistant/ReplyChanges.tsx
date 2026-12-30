@@ -42,6 +42,9 @@ export function ReplyChanges({
             >
               {change.label}
             </Button>
+            {change.notice && (
+              <p className="type-caption wrap-anywhere text-muted">{change.notice}</p>
+            )}
             {change.ref &&
               (change.operation === 'axis.setTickCount' ||
                 change.operation === 'axis.setTickStep') && <DrawnLabels reference={change.ref} />}

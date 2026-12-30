@@ -90,6 +90,7 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
   const actualSelection = useRef<ElementRef | null>(selectedElement ?? null);
   const pointerDown = useRef(false);
   const pointerClick = useRef<MouseEvent | null>(null);
+  const synchronizing = useRef(false);
   const kind = 'type' in spec ? spec.type : 'chart';
   const mode = kind === 'table' ? (selectColumns ? 'select' : 'read') : interaction;
   const column = useTableColumnSelect(selectColumns && kind === 'table', selectedColumn);
@@ -98,6 +99,7 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
     actualSelection,
     interaction,
     selectedElement,
+    synchronizing,
   );
   const latest = useRef({ ...props, mode, column, synchronizeSelection });
   latest.current = { ...props, mode, column, synchronizeSelection };
@@ -188,7 +190,11 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
         if (kind === 'table' && element.type === 'column')
           latest.current.onColumnSelect?.({ field: element.key, index: element.index }, pointer);
         else if (!navigation || navigation.eventPhase === Event.NONE)
-          latest.current.onSelect?.(element, pointer);
+          latest.current.onSelect?.(
+            element,
+            pointer,
+            ...(synchronizing.current ? ([true] as const) : []),
+          );
       },
       onDeselect(element) {
         actualSelection.current = null;

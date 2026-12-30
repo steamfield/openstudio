@@ -1,6 +1,6 @@
 /** Configures Node and Chromium editor tests with the real server commands and proxy. */
 import { playwright } from '@vitest/browser-playwright';
-import type { UserConfig } from 'vite';
+import type { Plugin, UserConfig } from 'vite';
 import { defineConfig, defineProject, mergeConfig } from 'vitest/config';
 import type { BrowserCommand } from 'vitest/node';
 import { browserCacheDir, browserMemoryCommands } from '../../scripts/vitest-browser-memory';
@@ -33,6 +33,20 @@ function reactBuild(environment: NodeJS.ProcessEnv): UserConfig {
   };
 }
 
+/**
+ * Keeps idle connections to the test server open. Test sign-in posts through Playwright's pooled
+ * connections from this same process. Node closes an idle one after about 5 s, so a stall on a
+ * busy host let the close land on a sign-in already being sent, which failed with "read
+ * ECONNRESET".
+ */
+const keepIdleConnections: Plugin = {
+  name: 'keep-idle-connections',
+  configureServer(server) {
+    if (server.httpServer && 'keepAliveTimeout' in server.httpServer)
+      server.httpServer.keepAliveTimeout = 0;
+  },
+};
+
 /** Editor test projects with isolated per-request server routing in Chromium. */
 export const projects = [
   defineProject({
@@ -46,6 +60,7 @@ export const projects = [
   }),
   defineProject(
     mergeConfig(mergeConfig(vite, reactBuild(process.env)), {
+      plugins: [keepIdleConnections],
       // React Aria's Virtualizer renders every row when NODE_ENV is "test" unless VIRT_ON is
       // set, and reads `process`, which the browser lacks. The Data grid's tests need the
       // virtualized grid the app ships.

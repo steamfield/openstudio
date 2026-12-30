@@ -8,6 +8,7 @@ import {
 import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
+import { addTypedNote, annotationRow } from '../../../test/annotate-step';
 import { downloadProject, goToTab, preview } from '../../../test/data-step';
 import {
   expectUndo,
@@ -190,4 +191,59 @@ test('Percent asks before removing a saved note position and Undo restores both'
   expect(after.spec.annotations ?? []).toEqual([]);
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   expect(await downloadProject(studio)).toEqual(before);
+});
+
+test('Percent note positions use the units on the axis and save fractions', async () => {
+  const studio = await renderStudio({ project: refineProject('stacked-column') });
+  await pressChoice(studio, 'Stack mode', 'Percent');
+  await goToTab(studio, 'Annotate');
+  await addTypedNote(studio, { kind: 'Text', anchors: ['2023-01-01', '60'], text: 'Target' });
+  await expectUndo(studio, 'Add the note “Target”');
+  const note = { id: expect.any(String), type: 'text', x: '2023-01-01', text: 'Target', y: 0.6 };
+  expect((await readChartDocument(studio)).annotations).toEqual([note]);
+  await expect.element(preview(studio).getByText('Target', { exact: true })).toBeVisible();
+  await annotationRow(studio, 'Target').click();
+  const field = studio
+    .getByRole('group', { name: 'Selected note' })
+    .getByRole('textbox', { name: 'Anchor revenue', exact: true });
+  await expect.element(field).toHaveValue('60%');
+  await field.fill('50 %');
+  await studio.userEvent.tab();
+  await expectUndo(studio, 'Move the note “Target”');
+  await expect.element(field).toHaveValue('50%');
+  expect((await readChartDocument(studio)).annotations).toEqual([{ ...note, y: 0.5 }]);
+  await field.fill('0.6');
+  await studio.userEvent.tab();
+  await expect.element(field).toHaveValue('0.6%');
+  expect((await readChartDocument(studio)).annotations).toEqual([{ ...note, y: 0.006 }]);
+});
+
+test('Percent range shows percentages and stores each end as a fraction', async () => {
+  const studio = await renderStudio({ project: refineProject('stacked-column') });
+  await pressChoice(studio, 'Stack mode', 'Percent');
+  await expect.element(preview(studio).getByText('100%', { exact: true })).toBeVisible();
+  await typeNumber(studio, 'Range maximum', '80');
+  expect((await readChartDocument(studio)).encoding.y?.scale).toEqual({ domainMax: 0.8 });
+  await expectUndo(studio, 'End the vertical axis at 0.8');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Range minimum' }))
+    .toHaveAttribute('placeholder', '0%');
+  await typeNumber(studio, 'Range minimum', '10 %');
+  await expect.element(sectionHead(studio, 'Vertical axis 10% to 80%')).toBeVisible();
+  expect((await readChartDocument(studio)).encoding.y?.scale).toEqual({
+    domainMin: 0.1,
+    domainMax: 0.8,
+  });
+  await expectUndo(studio, 'Set the vertical axis range to 0.1 to 0.8');
+});
+
+test('Percent tick interval takes the percentage the axis shows', async () => {
+  const studio = await renderStudio({ project: refineProject('stacked-column') });
+  await pressChoice(studio, 'Stack mode', 'Percent');
+  await expect.element(preview(studio).getByText('100%', { exact: true })).toBeVisible();
+  await typeNumber(studio, 'Tick interval', '25');
+  await expect.element(studio.getByRole('textbox', { name: 'Tick interval' })).toHaveValue('25%');
+  for (const label of ['0%', '25%', '50%', '75%', '100%'])
+    await expect.element(preview(studio).getByText(label, { exact: true })).toBeVisible();
+  expect((await readChartDocument(studio)).encoding.y?.axis).toMatchObject({ tickStep: 0.25 });
 });

@@ -1,7 +1,10 @@
+import { singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { describe, expect, test } from 'vitest';
 import { annotationRow } from '../../../test/annotate-step';
+import { clickOnlyLine } from '../../../test/canvas-step';
 import { goToTab } from '../../../test/data-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
+import { emulateReducedMotion } from '../../../test/reduced-motion';
 import { renderStudio } from '../../../test/studio';
 import {
   chooseSample,
@@ -179,4 +182,23 @@ describe('canvas selection opens and marks only its inspector section', () => {
         ?.getAttribute('aria-current'),
     ).toBe('true');
   });
+});
+
+test('a single line opens Chart color when its stroke is clicked', async () => {
+  // The line draws in from the left, and its middle isn't there to click until it has.
+  await emulateReducedMotion();
+  const studio = await renderStudio({ project: singleLineProject() });
+  const colors = sectionHead(studio, 'Colors One color');
+  if ((await colors.findElement()).getAttribute('aria-expanded') === 'true') await colors.click();
+  await clickOnlyLine(studio);
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Chart color', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      studio
+        .getByRole('heading', { name: /^Colors/ })
+        .getByRole('button', { name: 'Clear the selection' }),
+    )
+    .toBeVisible();
 });

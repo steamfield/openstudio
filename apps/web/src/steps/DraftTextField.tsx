@@ -48,20 +48,40 @@ function DraftInput({
   const [saved, setSaved] = useState({ project, value, resetValue: value });
   const [draft, setDraft] = useState(value);
   const [focused, setFocused] = useState(false);
+  // Dragging a note's anchor leaves this field focused. The press came after the typing, so the
+  // value it sets replaces the draft; a change the author didn't make doesn't.
+  const [pressedElsewhere, setPressedElsewhere] = useState(false);
+  useEffect(() => {
+    if (!focused) return;
+    const field = document.activeElement;
+    const press = (event: PointerEvent) => setPressedElsewhere(event.target !== field);
+    document.addEventListener('pointerdown', press, true);
+    return () => document.removeEventListener('pointerdown', press, true);
+  }, [focused]);
   if (saved.project !== project || saved.value !== value) {
-    const keepDraft = (focused && draft !== saved.resetValue) || (!!error && saved.value === value);
+    const replaced = pressedElsewhere && saved.value !== value;
+    const keepDraft =
+      !replaced &&
+      ((focused && draft !== saved.resetValue) || (!!error && (focused || saved.value === value)));
     setSaved({ project, value, resetValue: keepDraft ? saved.resetValue : value });
     if (!keepDraft) setDraft(value);
   }
   const commit = () => {
-    if (draft !== value || error || commitUnchanged) onCommit(draft);
+    if (draft === value && !error && !commitUnchanged) return;
+    // A submitted draft is no longer unsaved text, so a later edit on the chart may replace it.
+    setSaved({ ...saved, resetValue: draft });
+    onCommit(draft);
   };
   const input = {
     ...props,
     value: draft,
-    onChange: setDraft,
+    onChange: (text: string) => {
+      setPressedElsewhere(false);
+      setDraft(text);
+    },
     onBlur: () => {
       setFocused(false);
+      setPressedElsewhere(false);
       commit();
     },
   };

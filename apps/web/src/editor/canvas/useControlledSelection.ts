@@ -19,6 +19,7 @@ export function useControlledSelection(
   actual: RefObject<ElementRef | null>,
   interaction: PreviewProps['interaction'],
   selectedElement: PreviewProps['selectedElement'],
+  synchronizing: RefObject<boolean>,
 ) {
   const lastControlledSelection = useRef<string | null>(null);
   const synchronize = useCallback(() => {
@@ -28,11 +29,17 @@ export function useControlledSelection(
     const previous = lastControlledSelection.current;
     lastControlledSelection.current = null;
     if (selectedElement) {
-      if (selected !== selectionKey(selectedElement))
-        renderer.select(selectedElement, { focus: false });
+      if (selected !== selectionKey(selectedElement)) {
+        synchronizing.current = true;
+        try {
+          renderer.select(selectedElement, { focus: false });
+        } finally {
+          synchronizing.current = false;
+        }
+      }
       lastControlledSelection.current = selectionKey(actual.current) ?? null;
     } else if (selected === previous) renderer.select(null);
-  }, [instance, actual, interaction, selectedElement]);
+  }, [instance, actual, interaction, selectedElement, synchronizing]);
   useEffect(synchronize);
   return synchronize;
 }

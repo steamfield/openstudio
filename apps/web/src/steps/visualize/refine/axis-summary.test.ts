@@ -54,3 +54,22 @@ test('summarizes a hidden quantitative scale', () => {
   if (!chart) throw new Error('Expected chart');
   expect(axisSummary(chart, 'y', ticks, false)).toBe('0 to 700');
 });
+
+test('a percent format scales fractions while a suffix and whole percentages keep amounts', () => {
+  const ranges = ['.1%', '.2p', 'percent', '.0f'].map((format) => {
+    const chart = chartOf(
+      authored('line', (chart) => {
+        if (chart.encoding.y)
+          chart.encoding.y.axis = { format, ...(format === '.0f' ? { labelSuffix: '%' } : {}) };
+      }).spec,
+    );
+    if (!chart) throw new Error('Expected chart');
+    return axisSummary(chart, 'y', { first: 0, last: 1, count: 6 }, false);
+  });
+  expect(ranges).toEqual([
+    '0% to 100%, automatic',
+    '0% to 100%, automatic',
+    '0 to 1, automatic',
+    '0 to 1, automatic',
+  ]);
+});

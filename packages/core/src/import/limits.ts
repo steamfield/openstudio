@@ -46,5 +46,5 @@ export function limitMessage(what: 'file' | 'sheet', bytes: number | null, rows:
   if (what === 'sheet')
     return `This sheet has ${COUNT.format(rows)} rows. Studio accepts up to 20,000 rows.`;
   const size = bytes === null ? '' : ` is ${megabytes(bytes)} and`;
-  return `This file${size} has about ${aboutRows(rows)} rows. Studio accepts up to 5 MB and 20,000 rows.`;
+  return `This file${size} has about ${aboutRows(rows)} ${rows === 1 ? 'row' : 'rows'}. Studio accepts up to 5 MB and 20,000 rows.`;
 }

@@ -39,7 +39,9 @@ export function useCanvasParts(
   const { state, dispatch, route, navigate } = useEditor();
   return {
     selectedElement: state.selectedPart ? elementFromRef(state.selectedPart, spec) : null,
-    onSelect(element, pointer) {
+    onSelect(element, pointer, redrawn) {
+      // The editor already holds this selection, so drawing it again opens no inspector.
+      if (redrawn) return;
       const part = inspectorPart(element, spec);
       const selected = routeSelection(
         element,

@@ -190,7 +190,7 @@ it('date reading and a header change carry the design to the new headings', () =
     { column: '2018-01-01', type: 'text' },
     'Read 2018-01-01 as text',
   );
-  expect(text.notice).toBe('The horizontal axis will still show 2018-01-01 as dates.');
+  expect(text.notice).toBe('The horizontal axis still shows 2018-01-01 as dates.');
   const read = edit(
     text.project,
     'data.setColumnType',
