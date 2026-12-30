@@ -107,18 +107,39 @@ function repeatGroup(
 ): string | undefined {
   if (labels === undefined) return undefined;
   const labelValues = rows.map((row) => String(row[labels]));
-  if (new Set(labelValues).size === rows.length) return undefined;
+  const repeated = new Set(labelValues).size !== rows.length;
   const group = profile.columns.find(
     (column) => column.type === 'text' && !assigned.has(column.field),
   );
   if (!group) return undefined;
+  if (!repeated) {
+    if (
+      profile.texts !== 1 ||
+      !profile.columns.some((c) => c.field === labels && c.type === 'date')
+    )
+      return;
+    const groups = new Set(rows.map((row) => String(row[group.field] ?? '').trim()));
+    return !groups.has('') && groups.size > 1 && groups.size < rows.length
+      ? group.field
+      : undefined;
+  }
   const pairs = rows.map((row) => JSON.stringify([String(row[labels]), String(row[group.field])]));
   return new Set(pairs).size === rows.length ? group.field : undefined;
 }
 
+/** A date beside a distinct category per row does not make those categories a trend. */
+export function comparisonCategory(profile: ColumnProfile, rows: readonly DataRow[]) {
+  if (profile.texts !== 1 || profile.dates !== 1 || profile.numbers !== 1 || rows.length < 2)
+    return;
+  const field = profile.columns.find((column) => column.type === 'text')?.field;
+  if (!field) return;
+  const categories = new Set(rows.map((row) => String(row[field] ?? '').trim()));
+  return !categories.has('') && categories.size === rows.length ? field : undefined;
+}
+
 /**
  * Keeps compatible assignments, fills required roles in preference order, and uses
- * optional Group by only when it makes repeated Labels unique.
+ * optional Group by to separate observations from different series.
  * @throws Never.
  */
 export function autoAssign(
@@ -128,6 +149,10 @@ export function autoAssign(
   keep: ColumnAssignment = {},
 ): ColumnAssignment {
   const assignment = keptAssignment(def, profile, keep);
+  if (def.id === 'bar') {
+    const category = comparisonCategory(profile, rows);
+    if (category) assignment.labels = [category];
+  }
   const assigned = new Set(Object.values(assignment).flat());
   for (const role of def.roles) {
     if (role.id === 'groupBy' && (assignment.values?.length ?? 0) > 1) continue;

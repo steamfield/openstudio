@@ -721,3 +721,69 @@ test('a table counts hand matches for its original boundaries only', async () =>
     .element(studio.getByText('Changing boundaries removes the saved place matches.'))
     .toBeVisible();
 });
+
+test('a single observation per region suggests and draws regional bars even with opening dates', async () => {
+  const studio = await renderStudio();
+  await importData(studio, 'Region,Sales,Opened\nNorth,80,2024-01-01\nSouth,100,2024-02-01');
+  await goToTab(studio, 'Chart type');
+  await expect
+    .poll(() =>
+      suggestions(studio)
+        .getByRole('row')
+        .elements()
+        .map((row) => row.textContent),
+    )
+    .toEqual(['BarIn use', 'Column', 'Donut']);
+  await tile(studio, 'Bars', 'Bar').click();
+  await expect
+    .poll(() =>
+      preview(studio)
+        .getByLabelText(/^(North|South):/)
+        .elements()
+        .map((bar) => bar.getAttribute('aria-label'))
+        .sort(),
+    )
+    .toEqual(['North: 80', 'South: 100']);
+});
+
+test('distinct dates in each region still draw a separate line per region', async () => {
+  const studio = await renderStudio();
+  await importData(
+    studio,
+    'Region,Sales,Day\nNorth,80,2024-01-01\nSouth,100,2024-02-01\nNorth,90,2024-03-01\nSouth,85,2024-04-01',
+  );
+  await goToTab(studio, 'Chart type');
+  await expect
+    .poll(() =>
+      preview(studio)
+        .getByLabelText(/line with \d+ data points$/i)
+        .elements()
+        .map((line) => line.getAttribute('aria-label'))
+        .sort(),
+    )
+    .toEqual(['North: line with 2 data points', 'South: line with 2 data points']);
+});
+
+test('Stacked bar explains the missing group before the press and offers both columns', async () => {
+  const studio = await renderStudio();
+  await importData(studio, 'State,2023,2024\nMaryland,60,40\nUtah,75,25');
+  await goToTab(studio, 'Chart type');
+  const stack = tile(studio, 'Bars', 'Stacked bar');
+  await expect.element(stack).toHaveAttribute('aria-disabled', 'true');
+  await expect.element(stack).toHaveAccessibleDescription('Needs a group or several values');
+  await studio
+    .getByRole('button', { name: 'Stack 2023 and 2024 in Stacked bar', exact: true })
+    .click();
+  await expectUndo(studio, 'Change chart type to Stacked bar');
+  await expect.element(stack).toHaveAttribute('aria-disabled', 'false');
+  await expect.element(stack).toHaveAttribute('aria-selected', 'true');
+  await expect
+    .poll(() =>
+      preview(studio)
+        .getByLabelText(/^(Maryland|Utah),/)
+        .elements()
+        .map((bar) => bar.getAttribute('aria-label'))
+        .sort(),
+    )
+    .toEqual(['Maryland, 2023: 60', 'Maryland, 2024: 40', 'Utah, 2023: 75', 'Utah, 2024: 25']);
+});

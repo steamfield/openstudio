@@ -63,7 +63,7 @@ export function ChartTypeTab(): JSX.Element {
         inputSpec={inputSpec}
         question={commands.state.question ?? undefined}
       />
-      <Gallery {...props} />
+      <Gallery {...props} assignment={assignment} />
       {change.dialog}
       <GeographyPicker
         isOpen={dialog === 'picker'}
