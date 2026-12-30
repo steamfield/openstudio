@@ -31,6 +31,10 @@ test.each([
     .getByRole('radio', { name: kind, exact: true });
   (await radio.findElement()).focus();
   await studio.userEvent.keyboard(' ');
+  if (kind === 'Line')
+    await expect
+      .element(studio.getByRole('tabpanel'))
+      .toMatchTextContent(/Draw a horizontal line at this revenue value\./);
   for (const anchor of anchors) {
     await studio.userEvent.tab();
     await studio.userEvent.keyboard(anchor);

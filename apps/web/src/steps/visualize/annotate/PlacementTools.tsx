@@ -32,7 +32,8 @@ function placementHint(tool: AnnotationPlacementTool | null, chart: ChartSpec, c
     const across = placementWords(chart) === 'years' ? 'years on the chart' : 'chart';
     return `Drag across the ${across} to place the range. ${off}`;
   }
-  const target = tool.type === 'text' ? 'note' : 'line';
+  const target =
+    tool.type === 'text' ? 'note' : tool.axis === 'x' ? 'vertical line' : 'horizontal line';
   return `${coarse ? 'Tap' : 'Click'} the chart where the ${target} goes. ${off}`;
 }
 

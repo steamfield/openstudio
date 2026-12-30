@@ -92,7 +92,14 @@ function DraftContent({
   const { draft, setText } = authoring;
   return (
     <>
-      <Field label="Anchored at">
+      <Field
+        label="Anchored at"
+        help={
+          draft.kind === 'refline'
+            ? `Draw a ${draft.axis === 'x' ? 'vertical' : 'horizontal'} line at this ${chart.encoding[draft.axis]?.field ?? draft.axis} value.`
+            : undefined
+        }
+      >
         <DraftAnchors chart={chart} {...authoring} />
       </Field>
       <Field label={draft.kind === 'text' ? 'Text' : 'Label'} layout="stack">
