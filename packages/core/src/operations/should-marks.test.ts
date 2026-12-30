@@ -144,16 +144,35 @@ test('endpoint affixes normalize true and refuse false', () => {
   ).toEqual({ ok: false, reason: 'refused', message: 'Show endpoint labels first.' });
 });
 
-test('pie labels accept prefix affixes', () => {
-  expectRefineEdit(
-    refineProject('pie'),
-    { name: 'labels.setFormat', input: { prefix: '$' } },
-    (chart) => {
-      chart.labels = { color: '#333333', prefix: '$' };
-    },
-    'Set label prefix to “$”',
-  );
-});
+test.each([{ prefix: '$' }, { suffix: ' kg' }])(
+  'pie labels require an amount format before %j',
+  (input) => {
+    const start = refineProject('pie');
+    expect(run(start, 'labels.setFormat', input)).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'Automatic shows shares. Choose a number format before adding a prefix or suffix.',
+    });
+    expectRefineEdit(
+      start,
+      { name: 'labels.setFormat', input: { ...input, format: ',.0f' } },
+      (chart) => {
+        chart.labels = { color: '#333333', ...input, format: ',.0f' };
+      },
+      `Set label format to “,.0f” and ${'prefix' in input ? 'prefix to “$”' : 'suffix to “ kg”'}`,
+    );
+  },
+);
+test.each(['.1%', '.1f%', 'percent', '.2p'])(
+  'pie labels refuse raw percentages in %s',
+  (format) => {
+    expect(run(refineProject('pie'), 'labels.setFormat', { format })).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'Use Automatic for slice percentages. A number format applies to the amount.',
+    });
+  },
+);
 
 test.each([
   ['lines.setInterpolation', { curve: 'linear' }, 'Line interpolation'],

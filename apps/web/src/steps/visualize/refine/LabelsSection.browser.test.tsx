@@ -134,18 +134,30 @@ test('a donut label prefix draws before every slice value and is one undo step',
   const labels = studio.getByRole('group', { name: /^Labels\b/ });
   await labels.getByRole('textbox', { name: 'Prefix', exact: true }).fill('$');
   await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .element(
+      labels.getByText(
+        'Automatic shows shares. Choose a number format before adding a prefix or suffix.',
+      ),
+    )
+    .toBeVisible();
+  await expect.element(preview(studio).getByText('Core 44.4%', { exact: true })).toBeVisible();
+  await select(studio, /Label format$/, 'Whole numbers');
+  await labels.getByRole('textbox', { name: 'Prefix', exact: true }).fill('$');
+  await studio.userEvent.keyboard('{Enter}');
   await expectUndo(studio, 'Set label prefix to “$”');
-  for (const text of ['Core $44.4%', 'Beta $33.3%', 'Acme $22.2%'])
+  for (const text of ['Core $40', 'Beta $30', 'Acme $20'])
     await expect.element(preview(studio).getByText(text, { exact: true })).toBeVisible();
 });
-test('a donut label format is saved on the labels and is one undo step', async () => {
+test('a donut label offers the share or a formatted amount', async () => {
   const studio = await renderStudio({ project: refineProject('donut') });
-  const before = await readChartDocument(studio);
-  if (typeof before.labels !== 'object' || !before.labels)
-    throw new Error('Expected authored labels.');
-  await select(studio, /Label format$/, 'Percent (fraction times 100)');
-  expect((await readChartDocument(studio)).labels).toEqual({ ...before.labels, format: '.1%' });
-  await expectUndo(studio, 'Set label format to “.1%”');
+  await studio.getByRole('button', { name: /Label format$/ }).click();
+  const list = studio.getByRole('listbox');
+  await expect.element(list).toBeVisible();
+  await expect.element(list.getByRole('option', { name: /^Percent/ })).toHaveLength(0);
+  await list.getByRole('option', { name: 'Two decimals', exact: true }).click();
+  await expect.element(preview(studio).getByText('Core 40.00', { exact: true })).toBeVisible();
+  await expectUndo(studio, 'Set label format to “,.2f”');
 });
 test('Lines keep Endpoint labels', async () => {
   const studio = await renderStudio();
@@ -235,13 +247,18 @@ describe('label examples, keyboard commits and ungrouped area guidance', () => {
   test('A donut summary uses its value channel and clears with Automatic', async () => {
     const studio = await renderStudio({ project: refineProject('donut') });
     const before = await readChartDocument(studio);
-    await select(studio, /Label format$/, 'Percent (fraction times 100)');
-    await expect.element(sectionHead(studio, 'Labels Values, 2000.0%')).toBeVisible();
-    await expect.element(preview(studio).getByText('Acme 2000.0%', { exact: true })).toBeVisible();
+    await studio.getByRole('button', { name: /Label format$/ }).click();
+    await expect
+      .element(studio.getByRole('listbox').getByRole('option', { name: /^Percent/ }))
+      .toHaveLength(0);
+    await studio.getByRole('option', { name: 'Two decimals', exact: true }).click();
+    await expect.element(sectionHead(studio, 'Labels Values, 20.00')).toBeVisible();
+    await expect.element(preview(studio).getByText('Acme 20.00', { exact: true })).toBeVisible();
     await select(studio, /Label format$/, 'Automatic');
     expect((await readChartDocument(studio)).labels).toEqual(before.labels);
     await expect.element(sectionHead(studio, 'Labels Values')).toBeVisible();
     await expectUndo(studio, 'Clear the label format');
+    await expect.element(preview(studio).getByText('Acme 22.2%', { exact: true })).toBeVisible();
   });
 
   test('Enter commits an affix once and Undo restores its field and example', async () => {

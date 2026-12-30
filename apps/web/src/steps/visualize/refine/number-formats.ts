@@ -1,4 +1,5 @@
 import { computeFieldFormatContext, formatPercent } from '@opendata-ai/openchart-core';
+import { markOf } from '@openstudio/core/chart-type';
 import { encodingRows } from '@openstudio/core/composition';
 import { formatExample, labelValues } from '@openstudio/core/refine/label-example';
 import { labelAffixesOf } from '@openstudio/core/refine/readers';
@@ -47,13 +48,14 @@ function examples(options: SelectOption<string>[], { spec, field }: FormatSample
   };
   const chart = chartOf(spec);
   const { prefix = '', suffix = '' } = chart ? labelAffixesOf(chart) : {};
+  if (chart && markOf(chart) === 'arc') {
+    options = options.filter(({ value }) => value !== '.1%' && value !== '.1f%');
+  }
   return options.map((option) => {
     const format = toFormat(option.value);
     const meta =
       chart && !format
-        ? prefix +
-          formatPercent(labelValues({ ...chart, labels: {} })[0], { locale: context.locale }) +
-          suffix
+        ? formatPercent(labelValues({ ...chart, labels: {} })[0], { locale: context.locale })
         : formatExample(first, format, context, prefix, suffix);
     return { ...option, meta };
   });
