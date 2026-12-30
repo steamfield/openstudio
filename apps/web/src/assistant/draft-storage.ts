@@ -163,11 +163,16 @@ export function restore(scope: PendingScope, reviewId?: string): Drafts | undefi
   }
 }
 
-/** Returns false if only the in-memory copy could be kept. */
-export function write(draft: Drafts) {
+/** Returns false if a requested tab storage write fell back to memory. */
+export function write(draft: Drafts, memoryOnly = false) {
   const { chartId, ordinary, suggestion, sizeReview, review, continuation } = draft;
   if (!ordinary && !suggestion && sizeReview === undefined && !review && !continuation) {
     remove(chartId);
+    return true;
+  }
+  if (memoryOnly) {
+    if (!memory.has(chartId)) remove(chartId);
+    memory.set(chartId, draft);
     return true;
   }
   const raw = storedDraft(draft);

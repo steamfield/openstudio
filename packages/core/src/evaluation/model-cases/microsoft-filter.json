@@ -36,7 +36,23 @@
           "revenue": 262,
           "company": "Microsoft"
         }
+      ],
+      "/recipe": [
+        {
+          "id": "id-1",
+          "owner": "data",
+          "kind": "filter",
+          "match": "all",
+          "conditions": [
+            {
+              "column": "company",
+              "op": "equals",
+              "value": "Microsoft"
+            }
+          ]
+        }
       ]
-    }
+    },
+    "alsoChanges": ["/spec/data"]
   }
 }

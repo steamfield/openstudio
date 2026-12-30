@@ -13,7 +13,13 @@
           "value": 100
         },
         "as": "Rate ratio"
+      },
+      "/recipe/0/id": "id-1",
+      "/recipe/0/owner": "data",
+      "/spec/fields/Rate ratio": {
+        "type": "number"
       }
-    }
+    },
+    "alsoChanges": ["/spec/data"]
   }
 }

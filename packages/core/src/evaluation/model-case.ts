@@ -8,7 +8,9 @@ const JSON_POINTER = /^(?:\/(?:[^~/]|~[01])*)*$/;
 const TAGS = ['type', 'settings', 'annotation', 'reshape', 'text', 'compute', 'cannot'] as const;
 type Tag = (typeof TAGS)[number];
 type Expectation =
-  { pointers: Record<string, unknown> } | { project: string } | { unchanged: true };
+  | { pointers: Record<string, unknown>; alsoChanges?: string[] }
+  | { project: string }
+  | { unchanged: true };
 
 /** An author request, its starting fixture, and the expected project outcome. */
 export interface ModelEvaluationCase {
@@ -41,7 +43,14 @@ function parseExpectation(value: unknown, name: string): Expectation {
       if (!JSON_POINTER.test(pointer))
         throw new Error(`${name}: expect.pointers has invalid JSON pointer "${pointer}".`);
     }
-    return { pointers: value.pointers };
+    const { alsoChanges } = value;
+    if (alsoChanges === undefined) return { pointers: value.pointers };
+    if (
+      !Array.isArray(alsoChanges) ||
+      !alsoChanges.every((path) => nonempty(path) && JSON_POINTER.test(path))
+    )
+      throw new Error(`${name}: expect.alsoChanges must list JSON pointers.`);
+    return { pointers: value.pointers, alsoChanges };
   }
   if (keys[0] === 'project' && nonempty(value.project)) return { project: value.project };
   if (keys[0] === 'unchanged' && value.unchanged === true) return { unchanged: true };
@@ -89,7 +98,15 @@ export function checkModelCase(
   load: (file: string) => string,
   caseName: string,
 ): EvaluationResult {
-  if ('pointers' in expectation) return checkPointers(after, expectation.pointers, caseName);
+  if ('pointers' in expectation) {
+    const checked = checkPointers(after, expectation.pointers, caseName);
+    if (!checked.pass) return checked;
+    const paths = new Set([
+      ...Object.keys(expectation.pointers),
+      ...(expectation.alsoChanges ?? []),
+    ]);
+    return firstDifference(jsonValue(before), jsonValue(after), '', paths) ?? checked;
+  }
   if ('unchanged' in expectation)
     return firstDifference(jsonValue(before), jsonValue(after), '') ?? { pass: true };
   try {

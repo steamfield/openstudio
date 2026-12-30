@@ -13,6 +13,7 @@ import type { AssistantSession, AssistantView } from './assistant-session';
 import { ConnectionModelPicker } from './ConnectionModelPicker';
 import { DataPlanCard } from './DataPlanCard';
 import { DescribeData } from './DescribeData';
+import { reviewCopy } from './data-review-copy';
 import { FindDataSteps } from './FindDataSteps';
 import { ImportOptions } from './ImportOptions';
 import { OpenDataKeyForm, OpenDataWait } from './keys/OpenDataKeyForm';
@@ -340,7 +341,18 @@ export function FindDataPanel({
             tone="danger"
             title={data.error}
             actions={
-              !data.needs && data.review?.status !== 'stale' ? (
+              data.error === reviewCopy.noQuery ? (
+                <Button
+                  isDisabled={view.readOnly}
+                  href={formatAppRoute({
+                    name: 'new',
+                    view: 'find',
+                    q: data.draft?.trim() || data.request.question,
+                  })}
+                >
+                  Start a new search
+                </Button>
+              ) : !data.needs && data.review?.status !== 'stale' ? (
                 <Button isDisabled={view.readOnly || data.running} onPress={session.retryFindData}>
                   Retry
                 </Button>

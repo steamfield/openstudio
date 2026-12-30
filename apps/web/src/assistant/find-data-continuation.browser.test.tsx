@@ -270,6 +270,7 @@ it('U warns about the stale headline and keeps the note through Undo, Redo and r
   expect(reopened.view().receipt).toBeUndefined();
   expectTranscript(reopened, [
     ...entries,
+    { role: 'divider', text: 'Earlier messages weren’t sent.' },
     { role: 'you', text: instruction },
     {
       role: 'assistant',

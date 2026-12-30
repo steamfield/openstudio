@@ -68,7 +68,7 @@ export interface HostTool {
 
 /** Outcome returned by the caller's operation runner for one chart edit tool call. */
 export type ApplyOutcome =
-  | { ok: true; label: string; notice?: string; ref?: string }
+  | { ok: true; label: string; notice?: string; ref?: string; alreadyApplied?: true }
   | Extract<HostToolOutcome, { ok: false }>;
 
 /** Incremental event emitted to the UI or runner while a reply is in progress. */

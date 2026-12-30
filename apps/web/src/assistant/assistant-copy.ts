@@ -61,7 +61,7 @@ function hostFromUrl(baseUrl?: string): string | undefined {
   }
 }
 
-function providerErrorCopy(error: ProviderError, label: string): string {
+function providerErrorCopy(error: ProviderError, label: string, rows = false): string {
   switch (error.kind) {
     case 'organization':
       return error.message;
@@ -75,7 +75,9 @@ function providerErrorCopy(error: ProviderError, label: string): string {
     case 'network':
       return `${label} is not answering right now. Try again in a minute, or choose another model.`;
     case 'contextLength':
-      return CONTEXT_LENGTH_COPY;
+      return rows
+        ? CONTEXT_LENGTH_COPY
+        : 'This request is too large for the model. Start a new conversation or choose a larger model.';
     case 'badRequest':
       return `${label} declined the request. Try again, or choose another model.`;
   }
@@ -98,7 +100,11 @@ function limitCopy(which: 'toolCalls' | 'turns' | 'maxTokens'): string {
  * Returns the sentence shown for a reply ending, or undefined when the reply finished normally.
  * @throws Never.
  */
-export function endingCopy(ending: ReplyEnding, provider: ProviderId): string | undefined {
+export function endingCopy(
+  ending: ReplyEnding,
+  provider: ProviderId,
+  rows = false,
+): string | undefined {
   const label = PROVIDERS[provider].label;
   switch (ending.kind) {
     case 'done':
@@ -112,7 +118,7 @@ export function endingCopy(ending: ReplyEnding, provider: ProviderId): string | 
     case 'limit':
       return limitCopy(ending.which);
     case 'providerError':
-      return providerErrorCopy(ending.error, label);
+      return providerErrorCopy(ending.error, label, rows);
     case 'hostEnded':
       return ending.message;
   }

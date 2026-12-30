@@ -16,7 +16,6 @@ import {
   expectTranscript,
   liveEditorDeps,
   registerSessionCleanup,
-  STOPPED_COPY,
 } from './assistant-session.test-support';
 import { createOrganizationTransport } from './organization';
 
@@ -186,6 +185,12 @@ it('stops the current reply on revocation even if the author immediately allows 
   await expect.poll(() => session.view().running).toBe(false);
   expectTranscript(session, [
     { role: 'you', text: 'Look at the chart' },
-    { role: 'assistant', text: '', changes: [], status: 'stopped', error: STOPPED_COPY },
+    {
+      role: 'assistant',
+      text: '',
+      changes: [],
+      status: 'stopped',
+      error: 'Stopped because image sharing was turned off.',
+    },
   ]);
 });

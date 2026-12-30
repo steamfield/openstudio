@@ -491,7 +491,7 @@ it('a revision missing a mapped column explains the refusal and keeps the origin
   expect(await session.useProposal()).toBe(false);
   expect(session.view().findData?.review).toEqual({
     status: 'refused',
-    reason: 'Map the replacement fields: Rent.',
+    reason: 'The new rows have no Rent column. Edit the request to include it.',
     options: [],
     scope: [
       { kind: 'groups', text: '9 states now, 1 in this result.' },

@@ -17,6 +17,7 @@ import {
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
 import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
 import {
+  addDivider,
   addReplyChange,
   addRequest,
   appendReplyText,
@@ -25,8 +26,10 @@ import {
   startReply,
   type TranscriptEntry,
 } from '@openstudio/core/assistant/transcript';
+import { sameJson } from '@openstudio/core/document';
 import { isAttachedCopy } from '@openstudio/core/geography/reference';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import {
   type AssistantReply,
@@ -49,7 +52,7 @@ import { allowsSizeEdit, chartReplyTools } from './chart-render';
 import { replyMode } from './open-data-revision';
 import { ColorReviews, runReplyEdit } from './proposed-edit';
 import { previousRequest, ReplyHistory } from './reply-history';
-import { ReplySteps } from './reply-status';
+import { ReplySteps, stopCause, stopCauses } from './reply-status';
 import { targetProblem, targetRefusal } from './request-target';
 import { type RowGrant, sameRowContext } from './row-grant';
 import type { ReplyHost } from './session-host';
@@ -79,6 +82,8 @@ function suggestionOperation(field: SuggestInput['field'], option: string): Type
 /** The immutable context of one reply, including the exact request sent to the model. */
 interface ReplyTurn {
   reply: AssistantReply;
+  kept: OperationCall[];
+  applied: OperationCall[];
   client: ModelClient;
   request: string;
   historyText: string;
@@ -135,6 +140,7 @@ interface EarlyEndingRecord {
   reason: string;
   changes: readonly ReplyChange[];
   outcome: EarlyChangesOutcome;
+  applied: OperationCall[];
 }
 type EarlyChangesOutcome = 'kept' | 'undone';
 /** The edit group a reply records its changes into. */
@@ -268,6 +274,7 @@ export function createSessionReply(
       reason,
       changes,
       outcome: 'kept',
+      applied: [...turn.kept, ...turn.applied],
     };
     history.native = [...history.native, turn.client.userMessage(turn.historyText), message];
   }
@@ -308,7 +315,8 @@ export function createSessionReply(
 
   async function settleReply(turn: ReplyTurn, result: ReplyResult, answer: string): Promise<void> {
     const { ending } = result;
-    if (ending.kind === 'stopped') suggestions = undefined;
+    const stopped = ending.kind === 'stopped' ? state.activeAbort?.signal.reason : undefined;
+    const reason = stopped instanceof DOMException ? stopCause(stopped.message) : undefined;
     const provider = turn.client.provider;
     if (state.conversation === turn.conversation) {
       // Recheck the saved words on each Send. Clear or a destination change must retire them.
@@ -318,7 +326,8 @@ export function createSessionReply(
     }
     // A finished reply's history carries no note of its own, so no older note follows the editor.
     if (ending.kind === 'done' && state.conversation === turn.conversation) earlyEnding = null;
-    if (ending.kind !== 'done') recordEarlyEnding(turn, endingReason(ending), result.changes);
+    if (ending.kind !== 'done')
+      recordEarlyEnding(turn, reason?.slice(0, -1) ?? endingReason(ending), result.changes);
     if (ending.kind === 'refused' && answer && !comparisons?.has(turn.reply.id)) {
       state.transcript = {
         entries: state.transcript.entries.map((entry) => {
@@ -333,7 +342,7 @@ export function createSessionReply(
       ending.kind,
       ending.kind === 'failed' && ending.code === 'rowsWithheld'
         ? (host.rowRestriction() ?? ROWS_NEEDED)
-        : endingCopy(ending, provider),
+        : (reason ?? endingCopy(ending, provider, turn.sendRows)),
       ending.kind === 'refused'
         ? { detail: ending.detail || answer || undefined }
         : endingDetail(ending),
@@ -409,6 +418,7 @@ export function createSessionReply(
     context?: SendContext,
     shareOnce = false,
     unfinished?: string,
+    kept: OperationCall[] = [],
   ): void {
     const trimmed = request.trim();
     if (!trimmed) return;
@@ -438,6 +448,8 @@ export function createSessionReply(
     runChartReply(
       {
         reply: { id: crypto.randomUUID(), recorded: false },
+        kept,
+        applied: [],
         client,
         model,
         request: userMessageText,
@@ -470,11 +482,13 @@ export function createSessionReply(
       // A finished boundary load swaps in an attached copy of the same document: no interruption.
       if (isAttachedCopy(lastProducedProject, current.history.present))
         lastProducedProject = current.history.present;
-      if (
-        current.access === 'viewer' ||
-        current.history.present !== lastProducedProject ||
-        (sendRows &&
-          (host.rowRestriction() || !sameRowContext(scope, rowContext(current.history.present))))
+      if (current.access === 'viewer')
+        controller.abort(new DOMException(stopCauses.viewer, 'AbortError'));
+      else if (current.history.present !== lastProducedProject)
+        controller.abort(new DOMException(stopCauses.edit, 'AbortError'));
+      else if (
+        sendRows &&
+        (host.rowRestriction() || !sameRowContext(scope, rowContext(current.history.present)))
       )
         controller.abort();
       return controller.signal.aborted;
@@ -485,6 +499,8 @@ export function createSessionReply(
         return { ok: false, message: 'Choose a selected size and its exact target definition.' };
       const refusal = targetRefusal(call, context);
       if (refusal) return { ok: false, message: refusal };
+      if (turn.kept.some((previous) => sameJson(previous, call)))
+        return { ok: true, label: 'Already applied before this retry.', alreadyApplied: true };
       const unloaded = await loadBoundariesForAssistant(deps.commands, call);
       if (unloaded) return unloaded;
       if (interrupted()) return { ok: false, message: 'Stopped.' };
@@ -501,6 +517,7 @@ export function createSessionReply(
         const approved = await reviews.wait(host, controller.signal);
         outcome = reviews.apply(host, steps, approved, context);
       }
+      if (outcome.ok) turn.applied.push(call);
       lastProducedProject = deps.commands.getState().history.present;
       scope = rowContext(lastProducedProject);
       historyContext = scope;
@@ -524,6 +541,19 @@ export function createSessionReply(
     state.running = true;
     progress = 'Thinking';
     suggestions = undefined;
+    if (
+      !history.native.length &&
+      state.transcript.entries.some(
+        (entry) =>
+          entry.role === 'divider' ||
+          (entry.role === 'assistant' && !entry.id.startsWith('comparison:')),
+      )
+    )
+      state.transcript = addDivider(
+        state.transcript,
+        crypto.randomUUID(),
+        'Earlier messages weren’t sent.',
+      );
     state.transcript = startReply(
       addRequest(state.transcript, crypto.randomUUID(), turn.author, context?.selected),
       replyId,
@@ -657,7 +687,15 @@ export function createSessionReply(
       !(earlyEnding?.replyId === replyId && earlyEnding.outcome === 'undone')
         ? entry.changes.map((change) => change.label).join('; ')
         : undefined;
-    start(request.text, context, options.shareRows, unfinished);
+    const status = steps.read(state.transcript, deps.commands.getState().history).get(replyId);
+    const kept =
+      !options.undo &&
+      earlyEnding?.replyId === replyId &&
+      earlyEnding.outcome === 'kept' &&
+      status?.kind !== 'superseded'
+        ? earlyEnding.applied
+        : [];
+    start(request.text, context, options.shareRows, unfinished, kept);
   }
 
   function keepRowsOff(replyId: string): void {

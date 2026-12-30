@@ -345,7 +345,29 @@ it('renders duplicate text suggestions as separate usable rows without React key
   expect(errors.mock.calls).toEqual([]);
 });
 
-it('Stop drops suggestions and restores the unfinished request and retry after reopening', async () => {
+it('Stop keeps finished title choices usable in one undo step', async () => {
+  const live = held();
+  const studio = await panel([replay(suggestions.exchanges[0]), live.response]);
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  await studio.request.fill('Suggest a title');
+  await button('Send').click();
+  await expect.element(studio.getByText('Revenue by company', { exact: true })).toBeVisible();
+  await button('Stop').click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('Suggest a titleStopped. Nothing changed.Edit requestTry again');
+  await button('Use this').nth(0).click();
+  await expect.element(button('Revenue by company, document menu')).toBeVisible();
+  const undo = studio
+    .getByRole('main', { name: 'Canvas' })
+    .getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Set the title to “Revenue by company”');
+  await undo.click();
+  await expect.element(button('Amazon pulls away from its peers, document menu')).toBeVisible();
+  await expect.element(undo).toBeDisabled();
+});
+
+it('Stop restores the unfinished request and retry after reopening', async () => {
   const live = held();
   const studio = await panel(
     [replay(suggestions.exchanges[0]), live.response, ...suggestions.exchanges.map(replay)],
@@ -363,7 +385,7 @@ it('Stop drops suggestions and restores the unfinished request and retry after r
   await expect
     .element(studio.log)
     .toHaveTextContent(`${prompt}Here are${STOPPED}Edit requestTry again`);
-  expect(button('Use this').elements()).toEqual([]);
+  await expect.element(button('Use this').nth(1)).toBeEnabled();
   await expect.element(button('Try again')).toBeVisible();
   await expect.element(button('Edit request')).toBeVisible();
   const id = openedChartId();
@@ -389,7 +411,9 @@ it('Stop drops suggestions and restores the unfinished request and retry after r
   await button('Try again').click();
   await expect
     .element(studio.log)
-    .toHaveTextContent(`${prompt}Here are${STOPPED}${prompt}Here are two options.`);
+    .toHaveTextContent(
+      `${prompt}Here are${STOPPED}Earlier messages weren’t sent.${prompt}Here are two options.`,
+    );
 });
 
 it('an ordinary chart ideas request cannot apply a list as descriptions', async () => {

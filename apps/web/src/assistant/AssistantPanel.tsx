@@ -69,7 +69,7 @@ export default function AssistantPanel({
   const { view, session } = useAssistant(isOpen);
   useRevealChanges(view.transcript.entries, isOpen && inspectorShown);
   const editor = useEditor();
-  const { pendingOwner } = useChartStore();
+  const { pendingOwner, memberId } = useChartStore();
   const { signedOut, routeStep, social } = editor.state;
   useLayoutEffect(() => {
     void signedOut;
@@ -129,6 +129,7 @@ export default function AssistantPanel({
     view.findData,
     editor.state.findDataRequest ?? editor.pendingSearch?.request,
     view.receipt?.request.source,
+    Boolean(memberId),
   );
   const [offer, setOffer] = useState<AssistantDraft>();
   const [stopFocus, setStopFocus] = useState(false);
@@ -143,13 +144,15 @@ export default function AssistantPanel({
   const remaining = useRemainingRequest(view.receipt, drafts);
   const continuation = active || sizeReview ? undefined : remaining.active;
   const editingRequest = continuation || (!active && !sizeReview && remaining.changeData);
-  const draft = active
-    ? (active.draft ?? '')
-    : sizeReview
-      ? reviewDraft
-      : editingRequest
-        ? remaining.text
-        : ordinaryDraft;
+  const draft = drafts.blocked
+    ? ''
+    : active
+      ? (active.draft ?? '')
+      : sizeReview
+        ? reviewDraft
+        : editingRequest
+          ? remaining.text
+          : ordinaryDraft;
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const appliedRequestKey = useRef<string | null>(null);
   const request = editor.state.assistantRequest;
@@ -167,7 +170,8 @@ export default function AssistantPanel({
     appliedRequestKey.current = key;
     if (!request || drafts.blocked) {
       setOffer(undefined);
-      setDraft((current) => (current.checks ? { ...current, checks: undefined } : current));
+      if (!drafts.blocked)
+        setDraft((current) => (current.checks ? { ...current, checks: undefined } : current));
       return;
     }
     if (request.reviewSizes) {

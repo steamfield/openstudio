@@ -10,6 +10,7 @@ import { datasetPageUrl } from '@openstudio/core/opendata/query-origin';
 import { UNEXPECTED_FAILURE_MESSAGE } from '@openstudio/core/operations/apply';
 import type { StudioProject } from '@openstudio/core/project';
 import { replacementTargets } from '@openstudio/core/replace-source';
+import { chartColumns } from '@openstudio/core/shipped-data';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { ensureGeography } from '../charts/geography';
 import { OPERATION_CONTEXT } from '../editor/commands/run-operation';
@@ -18,6 +19,7 @@ import type { ProposedData } from '../opendata/tools';
 import type { SendContext } from './assistant-session';
 import { cohortProblem, scopeNotes } from './cohort';
 import { type DataReview, reviewedPlan } from './data-review';
+import { reviewCopy } from './data-review-copy';
 
 /** A view or a join can have a different first table from the dataset credited by the plan. */
 function revisionDataset(project: StudioProject) {
@@ -135,6 +137,20 @@ export function reviewProposal(
       trend,
     });
     const review = reviewedPlan(plan, previewImport, project, accepted);
+    if (revision && review.status === 'refused') {
+      const { paired } = replacementTargets(project, proposal.imported, {});
+      const charted = new Set(chartColumns(project.spec));
+      const missing = paired
+        .filter(
+          ([field, from]) => charted.has(field) && !Object.hasOwn(proposal.imported.fields, from),
+        )
+        .map(([field]) => field);
+      if (missing.length)
+        review.reason =
+          missing.length === 1
+            ? `The new rows have no ${missing[0]} column. ${reviewCopy.includeColumn}`
+            : `The new rows are missing ${missing.join(', ')}. ${reviewCopy.includeColumns}`;
+    }
     return scope.length ? { ...review, scope } : review;
   } catch (cause) {
     console.error('Could not review the import.', {

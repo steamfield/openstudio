@@ -39,7 +39,7 @@ import type { KeyLine } from './keys/vault';
 import type { MemberUsage, OrganizationTransport } from './organization';
 import type { ProposedEdit } from './proposed-edit';
 import { type Activity, observeReply } from './reply-activity';
-import type { ReplyStatus } from './reply-status';
+import { type ReplyStatus, stopCauses } from './reply-status';
 import type { RequestOperation } from './request-disclosure';
 import type { openingDefault } from './row-default';
 import {
@@ -287,7 +287,7 @@ export interface AssistantSession {
   suggestCharts(request: string): void;
   /**
    * Replays a finished candidate's calls on the present project with `runOperations` as one undo
-   * step labelled `Assistant: <title>`, then clears the candidates. Returns false on a refusal,
+   * step labelled `Assistant: <title>`, then hides the candidates until Undo. Returns false on a refusal,
    * whose message goes in `candidates.body`, or when there is nothing to pick.
    * Picking during a suggestion run cancels it and leaves the session idle immediately.
    */
@@ -517,7 +517,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     // Stop the whole reply so an image already rendered cannot be sent after revocation.
     const images = effectiveImages();
     if (imagesGranted && !images) {
-      stop();
+      state.checkInterruption?.();
+      state.activeAbort?.abort(new DOMException(stopCauses.images, 'AbortError'));
       reply.rowsRevoked();
     }
     imagesGranted = images;
@@ -874,7 +875,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   function completeContinuation(replyId: string) {
     if (state.requestMode?.kind !== 'continuation' || state.requestMode.replyId !== replyId) return;
     const answer = state.transcript.entries.find((entry) => entry.id === replyId);
-    if (completedEdit(answer)) setReceipt(undefined);
+    if (state.continuation && completedEdit(answer, state.continuation.brief))
+      setReceipt(undefined);
   }
 
   function setReceipt(next?: Receipt) {
@@ -1020,9 +1022,16 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     resolveProposedEdit: reply.resolveProposedEdit,
     retry,
     failedRequest() {
-      const answer = state.transcript.entries.at(-1);
-      if (
-        answer?.role !== 'assistant' ||
+      const last = state.transcript.entries.at(-1);
+      const answer =
+        last?.role === 'divider'
+          ? state.transcript.entries.findLast((entry) => entry.role === 'assistant')
+          : last;
+      if (answer?.role !== 'assistant') return;
+      if (answer.status === 'limit') {
+        if (view().continueReplyId) return;
+      } else if (
+        answer !== last ||
         !['failed', 'providerError', 'refused', 'stopped'].includes(answer.status)
       )
         return;

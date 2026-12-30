@@ -36,12 +36,14 @@ function finishCallback(): void {
   const pending: unknown = saved ? JSON.parse(saved) : null;
   const destination = savedReturnTo(pending);
   returnTo = destination ?? './';
-  if (!code?.trim() || !state?.trim()) {
+  if (!state?.trim()) {
     showFailure(
       'OpenRouter did not return a code and state. Return to OpenStudio to start sign-in again.',
     );
     return;
   }
+  const result =
+    parameters.has('error') || !code?.trim() ? { state, error: 'not_connected' } : { state, code };
   if (saved) {
     if (
       !pending ||
@@ -60,12 +62,12 @@ function finishCallback(): void {
       );
       return;
     }
-    sessionStorage.setItem(OPENROUTER_CALLBACK_KEY, JSON.stringify({ code, state }));
+    sessionStorage.setItem(OPENROUTER_CALLBACK_KEY, JSON.stringify(result));
     location.replace(destination);
     return;
   }
   const channel = new BroadcastChannel(`${OPENROUTER_CHANNEL_PREFIX}${state}`);
-  channel.postMessage({ code, state });
+  channel.postMessage(result);
   channel.close();
   status.textContent = 'OpenRouter sign-in returned. You can close this window.';
 }

@@ -80,7 +80,7 @@ describe('assistant candidates', () => {
     ]);
   });
 
-  it('applies a picked candidate as one undo step, then has nothing left to pick', async () => {
+  it('applies a picked candidate as one undo step, then offers the choices again only after Undo', async () => {
     stubProvider([TURN_1, TURN_2, TURN_3]);
     const initial = assistantChart();
     const harness = editorHarness(initial);
@@ -97,6 +97,9 @@ describe('assistant candidates', () => {
     expect(harness.state().history).toBe(afterPick);
     harness.dispatch({ type: 'undone' });
     expect(harness.state().history.present).toBe(initial);
+    expect(session.view().candidates?.items).toEqual(expectedItems(initial));
+    expect(session.pickCandidate(0)).toBe(true);
+    expect(harness.state().history.present).toEqual(expectedItems(initial)[0].project);
   });
 
   it('shows the refusal and changes nothing when the present chart refuses a candidate', async () => {

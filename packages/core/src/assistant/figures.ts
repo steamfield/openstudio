@@ -179,8 +179,11 @@ function formattedMatch(value: number, claimed: number, display: DisplayFormat):
 }
 
 function supports(figure: string, column: FigureColumn): boolean {
-  const claimed = Math.abs(numericValue(figure));
+  const signed = numericValue(figure);
+  const claimed = Math.abs(signed);
   return column.values.some((value) => {
+    // An unsigned magnitude can describe a fall. An explicit sign is part of the claim.
+    if ((signed < 0 && value >= 0) || (figure.startsWith('+') && value < 0)) return false;
     if (
       column.formats.length
         ? column.formats.some((format) => formattedMatch(value, claimed, format))

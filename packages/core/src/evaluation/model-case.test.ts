@@ -232,6 +232,26 @@ for (const item of cases) {
   });
 }
 
+it('rejects a correct title with a removed note', () => {
+  const before = parseProject(load('visits.studio.json'));
+  const after = applySequence(before, [title('Library traffic')]);
+  const stripped = { ...after, spec: { ...after.spec, annotations: [] } };
+  expect(
+    checkModelCase(
+      stripped,
+      before,
+      { pointers: { '/spec/chrome/title': 'Library traffic' } },
+      load,
+      'Visits title',
+    ),
+  ).toEqual({
+    pass: false,
+    pointer: '/spec/annotations/0',
+    expected: { id: 'annotation-1', type: 'refline', y: 500, label: 'Monthly target' },
+    actual: undefined,
+  });
+});
+
 const valid = {
   name: 'Invalid example',
   project: 'visits.studio.json',
@@ -240,6 +260,10 @@ const valid = {
   expect: { unchanged: true },
 };
 it.each([
+  [
+    { expect: { pointers: { '/chartType': 'table' }, alsoChanges: ['spec'] } },
+    'expect.alsoChanges',
+  ],
   [{ expect: { unchanged: true, project: 'visits.studio.json' } }, 'expect'],
   [{ tags: ['unknown'] }, 'tags'],
   [{ request: ' ' }, 'request'],

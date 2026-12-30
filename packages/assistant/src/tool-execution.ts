@@ -280,6 +280,7 @@ async function runOperationTool(
   }
   const outcome = await options.apply(call);
   if (!outcome.ok) return outcome;
+  if (outcome.alreadyApplied) return { ok: true, content: outcome.label };
   const change: ReplyChange = {
     operation: call.name,
     label: outcome.label,

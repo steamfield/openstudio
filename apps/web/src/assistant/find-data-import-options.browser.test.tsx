@@ -89,10 +89,24 @@ function revision(columns = ['State', 'Rent', 'Year']) {
     () => modelTools([{ name: 'propose_data', input: proposal }]),
     () => modelText(),
     () => modelText('No changes.'),
+    () => modelTools([{ name: 'propose_data', input: proposedData().proposal }]),
+    () => modelText(),
   ]);
   const network = stubOpenData({
-    '/v1/query': () =>
-      Response.json({
+    '/v1/query': ({ body }) => {
+      if ((body as { sql: string }).sql !== proposal.sql)
+        return Response.json({
+          columns: ['State', 'Rent'],
+          types: ['VARCHAR', 'INTEGER'],
+          rows: [
+            ['Illinois', 1300],
+            ['Iowa', 1000],
+          ],
+          row_count: 2,
+          truncated: false,
+          warnings: [],
+        });
+      return Response.json({
         columns,
         types: columns.map((name) => (name === 'State' ? 'VARCHAR' : 'INTEGER')),
         rows: rows.map((row) =>
@@ -101,7 +115,8 @@ function revision(columns = ['State', 'Rent', 'Year']) {
         row_count: rows.length,
         truncated: false,
         warnings: [],
-      }),
+      });
+    },
   });
   return () => structuredClone([model.bodies, network.requests]);
 }
@@ -152,7 +167,11 @@ it('a refused import disables Use, offers Edit request and gives chat the remedy
   const { studio, request, button, sent } = await reviewPanel(['State', 'Year']);
   const before = sent();
   await expect
-    .element(studio.getByText('Map the replacement fields: Rent.', { exact: true }))
+    .element(
+      studio.getByText('The new rows have no Rent column. Edit the request to include it.', {
+        exact: true,
+      }),
+    )
     .toBeVisible();
   await expect.element(button('Use this data')).toBeDisabled();
   await expect.element(button('Retry')).not.toBeInTheDocument();
@@ -166,9 +185,16 @@ it('a refused import disables Use, offers Edit request and gives chat the remedy
   await expect.element(studio.getByText('No changes.', { exact: true })).toBeVisible();
   const messages = sent()[0].at(-1);
   expect(JSON.stringify(messages)).toContain(
-    'Map the replacement fields: Rent. Edit the data request.',
+    'The new rows have no Rent column. Edit the request to include it.',
   );
   expect(JSON.stringify(messages)).not.toContain('2023');
+  await button('Review result').click();
+  await button('Edit request').click();
+  await request.fill('Show the latest Rent for each state');
+  await button('Send').click();
+  await button('Use this data').click();
+  await expect.element(button('Undo')).toHaveAccessibleDescription('Use OpenData data');
+  await expect.element(studio.getByRole('region', { name: 'Next step' })).toBeVisible();
 });
 
 it('line review names the note and size, and Cancel never approves the removal', async () => {

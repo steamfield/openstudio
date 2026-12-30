@@ -375,6 +375,8 @@ it.each([
   });
   const field = screen.getByRole('textbox', { name: 'Draft' });
   await field.fill('Keep this');
+  await screen.rerender(<DraftField owner={owner} signedOut />);
+  await expect.element(screen.getByRole('textbox', { name: 'Signed out' })).toHaveValue('');
   await token.refreshToken('initial').catch(() => null);
   await screen.rerender(<DraftField owner={owner} />);
   if (text) await field.fill(text);
@@ -433,24 +435,28 @@ it('editing a failed Publish request keeps its checks until Discard draft', asyn
   expect(lastUserContent(studio.bodies[1])).not.toContain('Checks:');
 });
 
-it('clears an expired draft and lets the same member send after signing back in', async () => {
+it('hides an expired draft and lets the same member send after signing back in', async () => {
   const { server, studio } = await setup();
   await open(studio);
   const field = studio.getByRole('textbox', { name: 'Request', exact: true });
   await field.fill('Private draft');
+  const draftKey = key(scope().chartId);
+  window.dispatchEvent(new Event('pagehide'));
+  expect(sessionStorage.getItem(draftKey)).toBeNull();
   await server.signOut(server.accounts.member.email);
   await renameDocument(studio, 'Waiting to save');
   await expect.element(saveStatus(studio)).toHaveTextContent('Not saved');
   await expect.element(field).toHaveValue('');
   await expect.element(field).toBeDisabled();
+  expect(sessionStorage.getItem(draftKey)).toBeNull();
   await server.signIn(server.accounts.member.email);
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
   await expect.element(field).toBeEnabled();
-  await expect.element(field).toHaveValue('');
+  await expect.element(field).toHaveValue('Private draft');
+  expect(sessionStorage.getItem(draftKey)).toBeNull();
   await server.provider.queue(CHAT, { frames: textFrames('Ready.', 1, 1) });
-  await field.fill('Describe the chart');
   await button(studio, 'Send').click();
-  await expect.element(studio.getByRole('log')).toHaveTextContent('Describe the chartReady.');
+  await expect.element(studio.getByRole('log')).toHaveTextContent('Private draftReady.');
 });
 
 it('a session that cannot be checked for a moment keeps the draft and its Publish checks', async () => {

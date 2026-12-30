@@ -136,7 +136,20 @@ it('keeps deterministic ids across calls and supplies the current project to the
     },
   };
   const changed = await runModelCase(
-    { ...evaluation, expect: { pointers: { '/spec/annotations/1/id': 'id-1' } } },
+    {
+      ...evaluation,
+      expect: {
+        pointers: {
+          '/spec/annotations/1': {
+            id: 'id-1',
+            type: 'text',
+            x: 'January',
+            y: 420,
+            text: 'Opening',
+          },
+        },
+      },
+    },
     { client, model: 'eval-model' },
     'named',
     load,
@@ -198,7 +211,7 @@ it('reports a validated map whose missing geography object fails the real compil
   const before = parseProject(load(evaluation.project));
   expect(
     await runModelCase(
-      { ...evaluation, expect: { pointers: { '/spec/type': 'map' } } },
+      { ...evaluation, expect: { pointers: { '/chartType': 'map', '/spec': spec } } },
       { client, model: 'eval-model' },
       'patch',
       load,
@@ -375,7 +388,22 @@ it('compiles a table using the table compiler', async () => {
     [endTurn],
   ]);
   const changed = await runModelCase(
-    { ...keepChartEvaluation, expect: { pointers: { '/spec/type': 'table' } } },
+    {
+      ...keepChartEvaluation,
+      expect: {
+        pointers: { '/spec/type': 'table', '/chartType': 'table' },
+        alsoChanges: [
+          '/spec/annotations',
+          '/spec/mark',
+          '/spec/encoding',
+          '/spec/mobileLayout',
+          '/spec/pagination',
+          '/spec/search',
+          '/spec/columns',
+          '/sourceColumns',
+        ],
+      },
+    },
     { client, model: 'eval-model' },
     'named',
     () => fixture,

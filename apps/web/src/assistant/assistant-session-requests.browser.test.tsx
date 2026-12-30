@@ -33,7 +33,6 @@ import {
   liveEditorDeps,
   registerSessionCleanup,
   replayExchange,
-  STOPPED_COPY,
   sentBody,
   stubProviderFetch,
   TEST_KEY,
@@ -162,7 +161,13 @@ describe('createAssistantSession', () => {
     await expect.poll(() => session.view().running).toBe(false);
     expectTranscript(session, [
       { role: 'you', text: 'Long edit while lock drops' },
-      { role: 'assistant', text: '', changes: [], status: 'stopped', error: STOPPED_COPY },
+      {
+        role: 'assistant',
+        text: '',
+        changes: [],
+        status: 'stopped',
+        error: 'Stopped because another tab took over the chart.',
+      },
     ]);
   });
 

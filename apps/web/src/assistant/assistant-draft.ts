@@ -61,13 +61,14 @@ function useDraftStorage(
   owner: SessionOwner | null,
   draft: Drafts,
   { blocked, invalidated }: ReturnType<typeof useInvalidation>,
+  memoryOnly: boolean,
 ) {
   const [warning, setWarning] = useState(false);
   const save = useEffectEvent((current = draft) => {
     // A sign-out redirect can fire before React commits the cleared field.
     if (blocked || invalidated.current) return;
     if (owner?.access() === 'changed') return forgetAssistantDrafts();
-    setWarning(!write(current));
+    setWarning(!write(current, memoryOnly));
   });
   useLayoutEffect(() => {
     const flush = () => save();
@@ -84,9 +85,13 @@ function useDraftStorage(
   }, [draft.chartId]);
   useLayoutEffect(() => {
     if (blocked) return;
+    if (memoryOnly) {
+      save(draft);
+      return;
+    }
     const timer = setTimeout(() => save(draft), SAVE_DELAY);
     return () => clearTimeout(timer);
-  }, [draft, blocked]);
+  }, [draft, blocked, memoryOnly]);
   return !blocked && warning;
 }
 
@@ -99,16 +104,13 @@ function useInvalidation(chartId: string, signedOut: boolean, changed: boolean) 
       invalidated.current = true;
       setRemoved(true);
     };
-    // Expiry clears this field through signedOut. Only sign-out, replacement or deletion
-    // should also prevent this mounted editor from saving again after reconnect.
-    if (signedOut) forgetAssistantDrafts();
     mounted.add(clear);
     if (changed) forgetAssistantDrafts();
     return () => {
       mounted.delete(clear);
     };
-  }, [chartId, signedOut, changed]);
-  return { blocked: signedOut || changed || removed, invalidated };
+  }, [chartId, changed]);
+  return { blocked: signedOut || changed || removed, discard: changed || removed, invalidated };
 }
 
 function searchId(request?: FindDataRequest | null) {
@@ -123,10 +125,11 @@ export function useAssistantDraft(
   search: FindDataView | undefined,
   pending: FindDataRequest | null | undefined,
   source?: string,
+  memoryOnly = false,
 ) {
   const access = owner?.access();
   const invalidation = useInvalidation(chartId, signedOut, access === 'changed');
-  const { blocked } = invalidation;
+  const { blocked, discard } = invalidation;
   const scope = useMemo(
     () => ({ chartId, owner: owner?.owner ?? '', library: owner?.library ?? '' }),
     [chartId, owner],
@@ -153,14 +156,14 @@ export function useAssistantDraft(
   useLayoutEffect(() => {
     if (!opening || search?.running || search?.draft !== undefined) setSavedReview(undefined);
     if (!edit) setContinuation(undefined);
-    if (blocked) {
+    if (discard) {
       setOrdinary({ text: '' });
       setBrief({ text: undefined, persist: false });
       setSizeReview(undefined);
       setContinuation(undefined);
       setSavedReview(undefined);
     }
-  }, [blocked, opening, search?.running, search?.draft, edit]);
+  }, [discard, opening, search?.running, search?.draft, edit]);
   const draft = useMemo(
     () => ({
       ...scope,
@@ -175,19 +178,19 @@ export function useAssistantDraft(
     }),
     [scope, ordinary, suggestion, sizeReview, review, edit],
   );
-  const warning = useDraftStorage(owner, draft, invalidation);
+  const warning = useDraftStorage(owner, draft, invalidation, memoryOnly);
   return {
-    ordinary,
+    ordinary: blocked ? { text: '' } : ordinary,
     setOrdinary,
-    suggestion: brief.text,
+    suggestion: blocked ? undefined : brief.text,
     setSuggestion(text?: string, persist = true) {
       setBrief({ text, persist });
     },
-    sizeReview,
+    sizeReview: blocked ? undefined : sizeReview,
     setSizeReview,
-    continuation: edit,
+    continuation: blocked ? undefined : edit,
     setContinuation,
-    review: review?.text,
+    review: blocked ? undefined : review?.text,
     warning,
     blocked,
     /** The session could not be checked. Keep the draft, but accept no input until it can be. */

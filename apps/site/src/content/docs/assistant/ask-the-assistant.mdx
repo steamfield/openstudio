@@ -37,17 +37,19 @@ Use a key with a spend limit to limit what requests can cost. Choose a model tha
 
 Type “Sort the bars by revenue” in **Request** and press **Send**. To change one table heading, select the column, check the name beside your request and ask “Rename this column to Survey year.” Remove the selection if you want to ask about the whole table.
 
-If a highlight would mute other bars without your say or replace colors based on values, Studio pauses for review. **Apply** makes the change and continues your request. **Cancel** skips that change and the rest of the request. You can close the panel and reopen it to finish reviewing the change.
+If a highlight would mute other bars without your say or replace colors based on values, Studio pauses for review. **Apply** makes the change and continues your request. **Cancel** skips that change and the rest of the request. Selecting another part leaves a named highlight on its original target. Editing the chart cancels the review. You can close the panel and reopen it to finish reviewing the change.
 
 Axis label counts depend on the preview width. Check the count under the change when you switch widths.
 
 Press a change under the reply to open its control. **Undo** takes back the reply's edits together. The answer stays in the conversation. Its status changes from **Applied** to **Undone**, then **Redone** if you restore the edits. **Superseded** means a later edit changed a setting from this reply. The reply offers Undo or Redo only when its changes are next in the chart's history.
 
-This tab keeps your unsent text for each chart, even when you return to the library. The draft stays out of the project file. Reopening the chart sends nothing. **Discard draft** clears the text. Signing out clears drafts, including any held in memory when the browser can't store them.
+This tab keeps your unsent text for each chart, even when you return to the library. The draft stays out of the project file. Reopening the chart sends nothing. **Discard draft** clears the text. In a workspace with accounts, drafts stay in memory. If your session expires, sign back in as the same member in this tab to recover the draft. Signing out or reloading clears it.
+
+After you switch models or providers, reopen a chart, or import or replace data, the log says “Earlier messages weren’t sent.” beside the first fresh request. Repeat any details the model still needs.
 
 ## Compare suggested charts
 
-On **Data**, press **Explore chart ideas** for suggestions based on the columns. You can also press **Ask the assistant to suggest charts**, then **Send**. To use your own words, type a brief and press **Suggest from this request**. Pick a suggestion to apply it. **Edit request** brings your brief back.
+On **Data**, press **Explore chart ideas** for suggestions based on the columns. You can also press **Ask the assistant to suggest charts**, then **Send**. To use your own words, type a brief and press **Suggest from this request**. Pick a suggestion to apply it. **Undo** brings back the choices. **Edit request** brings your brief back.
 
 ## Review a data request
 
@@ -57,7 +59,7 @@ Check the source, retrieval time, measure and period. **Year: 2024** can come fr
 
 **Back to chat** keeps the result until you discard it or leave the chart. **Review result** reopens it without another query. Reloading loses the preview.
 
-Check **Still to do**, especially if your title mentions the old dates. **Use this data** imports the rows in one undo step. After import, edit the remaining request and press **Send** to make chart changes separately. If another draft is open, **Use saved request** brings back your earlier instructions. Choose **Change data** to request different rows.
+Check **Still to do**, especially if your title mentions the old dates. **Use this data** imports the rows in one undo step. After import, edit the remaining request and press **Send** to make chart changes separately. If another draft is open, **Use saved request** brings back your earlier instructions. Choose **Change data** to request different rows. Editing the rows removes the saved query. Use **Start a new search** to look for data with the words you entered.
 
 ## Compare values
 
@@ -65,14 +67,15 @@ Open **Compare values**, choose the label and the start and end values, then cho
 
 ## If a reply stops
 
-Press **Stop** or press **Escape** in **Request**. **Stopped** tells you how many changes the assistant made. For **Partially applied**, check the changes before trying again. **Details** gives the reason for a failure. **Edit request** lets you reword a stopped or failed request within its original limits.
+Press **Stop** or press **Escape** in **Request**. **Stopped** tells you how many changes the assistant made. You can still use finished text options. A reply also stops if you edit the chart, another tab takes over or you turn off image sharing. For **Partially applied**, check the changes before trying again. **Try again** skips exact repeats of changes you kept. **Details** gives the reason for a failure. **Edit request** lets you reword a stopped or failed request within its original limits.
 
-If the editor can't read workspace settings, the reply fails. Press **Try again** when settings are available. Use **Continue** when offered after a reply reaches a limit. A reply can make up to 600 tool calls over 200 rounds, with up to 65,536 tokens per round. Your provider can stop it sooner.
+If the editor can't read workspace settings, the reply fails. Press **Try again** when settings are available. Use **Continue** when offered after a reply reaches a limit. If you reconnect, reopen the chart or change models and **Continue** is gone, choose **Edit request** to recover your words. A reply can make up to 600 tool calls over 200 rounds, with up to 65,536 tokens per round. Your provider can stop it sooner.
 
 | What you see | Why | What to do |
 | --- | --- | --- |
 | “The model declined this request. Rephrase it, or make the change by hand.” | The model refused the request | Ask for a more specific change, or use the editor's controls |
 | “This request is too large for the model. Turn off rows, or choose a larger model.” | The request exceeds the model's limit | Open **What is sent** and turn off **Send rows for this chart**, or choose another model |
+| “This request is too large for the model. Start a new conversation or choose a larger model.” | Rows are already off | Open **Assistant options** and choose **New conversation**, or choose a larger model |
 | “OpenRouter declined the request: out of credit. Add credit or choose another model.” | The provider has no credit available for this request | Add credit with the provider or choose another model |
 | “OpenRouter no longer accepts this key. Sign in again or paste a new key.” | The key expired or was revoked | Reconnect with **Sign in with OpenRouter** or **Paste a key** |
 

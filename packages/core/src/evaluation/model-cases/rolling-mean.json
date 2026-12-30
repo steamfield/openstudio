@@ -21,7 +21,13 @@
           }
         ],
         "frame": [-11, 0]
+      },
+      "/recipe/0/id": "id-1",
+      "/recipe/0/owner": "data",
+      "/spec/fields/Rolling mean": {
+        "type": "number"
       }
-    }
+    },
+    "alsoChanges": ["/spec/data"]
   }
 }

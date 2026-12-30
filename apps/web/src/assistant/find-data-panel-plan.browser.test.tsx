@@ -491,12 +491,25 @@ it('explains why a source cell edit prevents revising the OpenData query', async
   const { studio, button, request, model, network, before } = await staleReview('cell');
   await expect
     .element(
-      studio.getByText('This chart no longer has an OpenData query to revise.', { exact: true }),
+      studio.getByText('Editing the rows removed the saved query. Start a new search.', {
+        exact: true,
+      }),
     )
     .toBeVisible();
   await expect.element(request).toHaveValue(followUp);
   await expect.element(button('Retry')).not.toBeInTheDocument();
   expect([model.bodies, network.requests]).toEqual(before);
+  await studio.getByRole('link', { name: 'Start a new search' }).click();
+  await studio
+    .getByRole('dialog', { name: 'Leave this chart?' })
+    .getByRole('button', { name: 'Leave', exact: true })
+    .click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Search public data' }))
+    .toHaveValue(followUp);
+  await expect
+    .element(studio.getByRole('button', { name: 'Use this dataset', exact: true }))
+    .toBeEnabled();
 });
 
 it('asks before replacing a stale review and sends the restored query with the new request', async () => {
