@@ -315,9 +315,9 @@
     "@modelcontextprotocol/server": "2.4.0",
     "@mswjs/interceptors": "0.45.15",
     "@noble/hashes": "2.5.0",
-    "@opendata-ai/openchart-core": "10.0.2",
-    "@opendata-ai/openchart-engine": "10.0.2",
-    "@opendata-ai/openchart-vanilla": "10.0.2",
+    "@opendata-ai/openchart-core": "10.1.0",
+    "@opendata-ai/openchart-engine": "10.1.0",
+    "@opendata-ai/openchart-vanilla": "10.1.0",
     "@opentelemetry/api": "1.10.0",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
@@ -759,11 +759,11 @@
 
     "@open-draft/until": ["@open-draft/until@3.0.1", "", {}, "sha512-s7/9ELP4aP9YZtW7RJaa0Xf3RISaRH9+EFN18FtykJYRHGNrl8f9ymvoNXzjhrjmftFvkQudtuDU9RYhk0xs3A=="],
 
-    "@opendata-ai/openchart-core": ["@opendata-ai/openchart-core@10.0.2", "", { "dependencies": { "d3-color": "^3.1.0", "d3-format": "^3.1.0", "d3-time-format": "^4.1.0" } }, "sha512-tALQkH6Eq7N+1Z+hD8AmcfY/K0yQmGived9ZpKScBBAPMq9PdZIPoD4GScPCunMqYbN7C7e+/YYZfaZtKcNaag=="],
+    "@opendata-ai/openchart-core": ["@opendata-ai/openchart-core@10.1.0", "", { "dependencies": { "d3-color": "^3.1.0", "d3-format": "^3.1.0", "d3-time-format": "^4.1.0" } }, "sha512-VCakNMy2EMJvAt+psJYFPpj2hUHXCJKpbge81UsjJWhFA9Xfll1DXM5E3W9F1yeAGKwEc5tMxMBONQq0S0Sx0A=="],
 
-    "@opendata-ai/openchart-engine": ["@opendata-ai/openchart-engine@10.0.2", "", { "dependencies": { "@opendata-ai/openchart-core": "10.0.2", "@types/d3-scale": "^4.0.8", "@types/d3-shape": "^3.1.6", "@types/topojson-specification": "^1.0.5", "d3-array": "^3.2.0", "d3-format": "^3.1.2", "d3-geo": "^3.1.0", "d3-interpolate": "^3.0.0", "d3-sankey": "^0.12.3", "d3-scale": "^4.0.0", "d3-shape": "^3.2.0", "d3-time": "^3.1.0", "d3-time-format": "^4.1.0", "topojson-client": "^3.1.0", "topojson-server": "^3.0.1" } }, "sha512-D5YkEqjaXF2EZUBhEYDAaI1XbHzMQ59x39lL7IlXkuan2ehoH2Hlad7lnqe53vWH0KuZWlR2IE9JT80ciqOfRg=="],
+    "@opendata-ai/openchart-engine": ["@opendata-ai/openchart-engine@10.1.0", "", { "dependencies": { "@opendata-ai/openchart-core": "10.1.0", "@types/d3-scale": "^4.0.8", "@types/d3-shape": "^3.1.6", "@types/topojson-specification": "^1.0.5", "d3-array": "^3.2.0", "d3-format": "^3.1.2", "d3-geo": "^3.1.0", "d3-interpolate": "^3.0.0", "d3-sankey": "^0.12.3", "d3-scale": "^4.0.0", "d3-shape": "^3.2.0", "d3-time": "^3.1.0", "d3-time-format": "^4.1.0", "topojson-client": "^3.1.0", "topojson-server": "^3.0.1" } }, "sha512-eIWcgaVOapecIgWq8I4SZlmfp2+QlfR5Pw1vevf9hXZUdbX5iAeyNEwfIl5Ra8GuzAp/ih3aj4BGcaAlXGPEgg=="],
 
-    "@opendata-ai/openchart-vanilla": ["@opendata-ai/openchart-vanilla@10.0.2", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@opendata-ai/openchart-core": "10.0.2", "@opendata-ai/openchart-engine": "10.0.2", "d3-force": "^3.0.0", "d3-force-3d": "^3.0.6", "d3-interpolate": "^3.0.0", "d3-quadtree": "^3.0.1" }, "peerDependencies": { "3d-force-graph": ">=1.80.0", "@cf-wasm/resvg": "^0.4.0", "bidi-js": "^1.1.0", "buffer": "^6.0.3", "fontkit": "^3.0.0", "gifenc": ">=1.0.0", "three": ">=0.179 <1", "three-spritetext": ">=1.9.0", "unicode-properties": "^2.0.2" }, "optionalPeers": ["3d-force-graph", "@cf-wasm/resvg", "bidi-js", "buffer", "fontkit", "gifenc", "three", "three-spritetext", "unicode-properties"] }, "sha512-QHfNqn1OpAlN1f8BVuxPBelK4Ph0VMkeqp3Dph50jTeZVClk8KhB0IhtkTnm1PU9Ms54dI+NI7Ft57E59Y89OQ=="],
+    "@opendata-ai/openchart-vanilla": ["@opendata-ai/openchart-vanilla@10.1.0", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@opendata-ai/openchart-core": "10.1.0", "@opendata-ai/openchart-engine": "10.1.0", "d3-force": "^3.0.0", "d3-force-3d": "^3.0.6", "d3-interpolate": "^3.0.0", "d3-quadtree": "^3.0.1" }, "peerDependencies": { "3d-force-graph": ">=1.80.0", "@cf-wasm/resvg": "^0.4.0", "bidi-js": "^1.1.0", "buffer": "^6.0.3", "fontkit": "^3.0.0", "gifenc": ">=1.0.0", "three": ">=0.179 <1", "three-spritetext": ">=1.9.0", "unicode-properties": "^2.0.2" }, "optionalPeers": ["3d-force-graph", "@cf-wasm/resvg", "bidi-js", "buffer", "fontkit", "gifenc", "three", "three-spritetext", "unicode-properties"] }, "sha512-FDqmyFKQvoOwzJYL52bZDIB527CDI0g6qXKuv59V1In5to8edg0pagnCsNFJTTbar8XQSskiBVoY/qG/GlGDVw=="],
 
     "@opendata-ai/openstudio": ["@opendata-ai/openstudio@workspace:apps/api"],
 
