@@ -508,7 +508,9 @@ it('Replace keeps an unsent question and Undo restores the comparison on its ori
   const log = studio.getByRole('log');
   const table = log.getByRole('table');
   await expect.element(table).toBeVisible();
-  const prior = table.element().textContent;
+  const prior =
+    'Region from 2023 to 2024.RegionAbsolutePercentageNorth+20+25%South−10−10%East+20+50%West+12Undefined because 2023 is zero.';
+  await expect.element(table).toHaveTextContent(prior);
   const question = studio.getByRole('textbox', { name: 'Request', exact: true });
   await question.fill('How did the regions compare?');
   await goToStep(studio, 'Data');
@@ -520,11 +522,12 @@ it('Replace keeps an unsent question and Undo restores the comparison on its ori
   await expect.element(log.getByText(/Data changed/)).toBeVisible();
   await expect.element(question).toHaveValue('How did the regions compare?');
   await expect.element(table).not.toBeInTheDocument();
-  expect(log.element().textContent).toContain(
+  const replaced = log.element().textContent;
+  await button('Undo').click();
+  await expect.element(table).toHaveTextContent(prior);
+  expect(replaced).toContain(
     'The data changed. Use Compare values to recalculate with the current chart.',
   );
-  await button('Undo').click();
-  await expect.element(table).toHaveTextContent(prior!);
   await expect.element(question).toHaveValue('How did the regions compare?');
   await button('Redo').click();
   await expect.element(table).not.toBeInTheDocument();

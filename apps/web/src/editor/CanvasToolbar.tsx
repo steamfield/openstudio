@@ -103,7 +103,7 @@ function HeightControls({
 }
 
 /** Optional sequence and replay controls. */
-function PlaybackControls(): JSX.Element {
+function PlaybackControls(): JSX.Element | null {
   const { dispatch, state, hasData, isChart } = useEditor();
   if (state.social.enabled) return null;
   return (
