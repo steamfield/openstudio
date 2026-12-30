@@ -4,6 +4,7 @@ import { axisConfigOf } from '@openstudio/core/refine/readers';
 import { useState } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, NumberField } from '../../../ui';
+import { shareAxis } from '../axis-units';
 import type { AxisSectionProps } from './AxisSection';
 
 /** Shows only the number-scale operations declared by this chart type. @throws Never. */
@@ -53,6 +54,7 @@ function TickIntervalField({ chart, axis }: AxisSectionProps) {
     <Field label="Tick interval" error={refused?.message}>
       <NumberField
         label="Tick interval"
+        percent={shareAxis(chart, axis)}
         value={refused ? refused.step : typeof step === 'number' ? step : null}
         onChange={(step) => {
           const outcome = applyInDialog({ name: 'axis.setTickStep', input: { axis, step } });

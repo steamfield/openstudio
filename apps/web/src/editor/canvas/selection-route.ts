@@ -1,8 +1,7 @@
 /** Routes a selected chart element to its inspector. */
 import type { ElementRef } from '@opendata-ai/openchart-core';
 import { type ChartRef, refFromElement } from '@openstudio/core/chart-ref';
-import { deriveChartType } from '@openstudio/core/chart-type';
-import { seriesField } from '@openstudio/core/chart-types/shape';
+import { onlyLineField } from '@openstudio/core/chart-types/shape';
 import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
 
@@ -18,8 +17,8 @@ export function inspectorPart(element: ElementRef, spec: SupportedSpec): ChartRe
   if (element.type === 'annotation' && element.path?.startsWith('/overrides/')) return null;
   if (element.type === 'series' && element.series === null) {
     const chart = chartOf(spec);
-    if (chart && deriveChartType(chart) === 'line' && !seriesField(chart) && chart.encoding.y)
-      return { kind: 'series', name: chart.encoding.y.field };
+    const name = chart && onlyLineField(chart);
+    if (name) return { kind: 'series', name };
   }
   return refFromElement(element, spec);
 }

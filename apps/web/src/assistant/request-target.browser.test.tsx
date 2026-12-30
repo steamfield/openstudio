@@ -1,13 +1,15 @@
 /** Exercises the target through the real composer, editor and saved request path. */
 import { newProject } from '@openstudio/core/project';
-import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
+import { refineProject, singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it } from 'vitest';
 import { connectEndpoint, recordedReply } from '../test/assistant';
 import { outlinedBars } from '../test/branches';
+import { clickOnlyLine } from '../test/canvas-step';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
 import { type ModelBody, modelText, stubCustomModel } from '../test/network/models';
+import { emulateReducedMotion } from '../test/reduced-motion';
 import { renderStudio } from '../test/studio';
 import { preview, readDocument } from '../test/visualize-step';
 import {
@@ -250,6 +252,32 @@ it('the sent request names the selected series as the composer does', async () =
   await expect
     .element(studio.getByRole('article', { name: 'Your request' }))
     .toHaveTextContent('Selected: the Amazon seriesWhich line?');
+});
+
+it('a request about the only line on a chart reaches the model, also after an edit', async () => {
+  const { bodies } = stubCustomModel([() => modelText('Read it.'), () => modelText('Again.')]);
+  await emulateReducedMotion();
+  const studio = await renderStudio({
+    project: singleLineProject(),
+    viewport: { width: 1440, height: 900 },
+  });
+  await connectEndpoint(studio);
+  await clickOnlyLine(studio);
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toHaveAccessibleDescription('Selected: the revenue series');
+  await request.fill('Which line?');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.getByText('Read it.', { exact: true })).toBeVisible();
+  const color = studio.getByRole('textbox', { name: 'Chart color', exact: true });
+  await color.fill('#123456');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(color).toHaveValue('#123456');
+  await expect.element(request).toHaveAccessibleDescription('Selected: the revenue series');
+  await request.fill('And now?');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.getByText('Again.', { exact: true })).toBeVisible();
+  expect(sentSelections(bodies[0])).toEqual(['Selected: "series:revenue"']);
+  expect(bodies).toHaveLength(2);
 });
 
 it('removing the selected note explains what happened and Undo restores its name', async () => {

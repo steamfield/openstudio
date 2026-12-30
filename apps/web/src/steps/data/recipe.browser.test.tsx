@@ -43,8 +43,9 @@ const SPARSE_TABLE = JSON.stringify(
 );
 
 async function expectPrepared(studio: Studio, ...rows: string[]) {
+  const count = rows.length === 1 ? '1 prepared row' : `${rows.length} prepared rows`;
   await expect
-    .element(studio.getByText(`${rows.length} prepared rows. Edit Source data to change values.`))
+    .element(studio.getByText(`${count}. Edit Source data to change values.`))
     .toBeVisible();
   await expect.poll(() => preparedRows(studio)).toEqual(rows);
 }

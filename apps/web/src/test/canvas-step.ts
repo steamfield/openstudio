@@ -46,3 +46,17 @@ export function undoButton(studio: Studio) {
     .getByRole('main', { name: 'Canvas' })
     .getByRole('button', { name: 'Undo', exact: true });
 }
+
+/** Clicks the middle of a straight, two-point line. Reduce motion first: until the line has drawn in, there is nothing there to click. */
+export async function clickOnlyLine(studio: Studio) {
+  const chart = preview(studio);
+  const line = await chart.getByLabelText(/line with 2 data points/i).findElement();
+  const bounds = line.getBoundingClientRect();
+  const area = chart.element().getBoundingClientRect();
+  await chart.click({
+    position: {
+      x: bounds.left + bounds.width / 2 - area.left,
+      y: bounds.top + bounds.height / 2 - area.top,
+    },
+  });
+}

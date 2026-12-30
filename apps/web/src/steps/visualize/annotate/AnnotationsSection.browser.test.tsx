@@ -4,7 +4,7 @@ import { chartOf } from '@openstudio/core/spec-kind';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
-import { annotationRow, openAddWithValues } from '../../../test/annotate-step';
+import { addTypedNote, annotationRow, openAddWithValues } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, sectionHead, select } from '../../../test/visualize-step';
@@ -61,6 +61,20 @@ test.each([
         ? { id: expect.any(String), type: 'range', x1: anchors[0], x2: anchors[1], label: text }
         : { id: expect.any(String), type: 'refline', y: 300, label: text };
   expect(notes).toEqual([expected]);
+});
+test('a corrected value adds the note after the first one was refused', async () => {
+  const studio = await renderStudio({ hash });
+  await addTypedNote(studio, { kind: 'Text', anchors: ['2022-01-01', '30o'], text: 'Peak' });
+  const alert = studio.getByRole('alert');
+  await expect.element(alert).toHaveTextContent('Use a numeric anchor on a numeric axis.');
+  const form = studio.getByRole('group', { name: 'Add with values', exact: true });
+  await form.getByRole('textbox', { name: 'Anchor revenue', exact: true }).fill('300');
+  await expect.element(alert).not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(annotationRow(studio, 'Peak')).toBeVisible();
+  expect(chartOf(await readDocument(studio))?.annotations).toEqual([
+    { id: expect.any(String), type: 'text', x: '2022-01-01', y: 300, text: 'Peak' },
+  ]);
 });
 test('a pie offers a description instead of adding an invisible note', async () => {
   const studio = await renderStudio({ hash, project: chartProject('pie', { refine: 0 }) });

@@ -236,3 +236,14 @@ test('Percent range shows percentages and stores each end as a fraction', async 
   });
   await expectUndo(studio, 'Set the vertical axis range to 0.1 to 0.8');
 });
+
+test('Percent tick interval takes the percentage the axis shows', async () => {
+  const studio = await renderStudio({ project: refineProject('stacked-column') });
+  await pressChoice(studio, 'Stack mode', 'Percent');
+  await expect.element(preview(studio).getByText('100%', { exact: true })).toBeVisible();
+  await typeNumber(studio, 'Tick interval', '25');
+  await expect.element(studio.getByRole('textbox', { name: 'Tick interval' })).toHaveValue('25%');
+  for (const label of ['0%', '25%', '50%', '75%', '100%'])
+    await expect.element(preview(studio).getByText(label, { exact: true })).toBeVisible();
+  expect((await readChartDocument(studio)).encoding.y?.axis).toMatchObject({ tickStep: 0.25 });
+});

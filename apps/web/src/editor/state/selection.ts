@@ -1,6 +1,7 @@
 /** The chart part and observation selection the editor starts from and returns to. */
 import type { ReaderSelection } from '@opendata-ai/openchart-core';
 import { type ChartRef, elementFromRef, formatRef } from '@openstudio/core/chart-ref';
+import { onlyLineField } from '@openstudio/core/chart-types/shape';
 import { categoryField, exactColors } from '@openstudio/core/series-style';
 import { chartOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import type { ActionReducers, EditorState } from './state';
@@ -20,6 +21,7 @@ export function partAfterHistory(part: ChartRef | null, spec: SupportedSpec): Ch
   if (part.kind === 'axis') return chartOf(spec)?.encoding[part.axis] ? part : null;
   if (part.kind === 'series') {
     const chart = chartOf(spec);
+    if (chart && onlyLineField(chart) === part.name) return part;
     const color = chart?.encoding.color;
     const field =
       color && 'field' in color

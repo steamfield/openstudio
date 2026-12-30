@@ -32,6 +32,11 @@ export function seriesField(chart: ChartSpec): string | undefined {
   return color.field === category ? undefined : color.field;
 }
 
+/** The measure a chart's only line draws. The engine gives that line no series name. @throws Never. */
+export function onlyLineField(chart: ChartSpec): string | undefined {
+  return markOf(chart) === 'line' && !seriesField(chart) ? chart.encoding.y?.field : undefined;
+}
+
 /** Whether a value channel's `stack` setting keeps series off each other: side by side or overlaid. @throws Never. */
 export function isUnstacked(stack: EncodingChannel['stack']): boolean {
   return stack === null || stack === false || stack === 'group' || stack === 'overlay';

@@ -139,6 +139,8 @@ function DraftForm({ chart }: { chart: ChartSpec }) {
   };
   return (
     <form
+      noValidate
+      onChange={() => setError('')}
       onSubmit={(event) => {
         event.preventDefault();
         if (!reason && draft.text.trim()) add();

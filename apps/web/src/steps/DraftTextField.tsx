@@ -49,12 +49,16 @@ function DraftInput({
   const [draft, setDraft] = useState(value);
   const [focused, setFocused] = useState(false);
   if (saved.project !== project || saved.value !== value) {
-    const keepDraft = (focused && draft !== saved.resetValue) || (!!error && saved.value === value);
+    const keepDraft =
+      (focused && draft !== saved.resetValue) || (!!error && (focused || saved.value === value));
     setSaved({ project, value, resetValue: keepDraft ? saved.resetValue : value });
     if (!keepDraft) setDraft(value);
   }
   const commit = () => {
-    if (draft !== value || error || commitUnchanged) onCommit(draft);
+    if (draft === value && !error && !commitUnchanged) return;
+    // A submitted draft is no longer unsaved text, so a later edit on the chart may replace it.
+    setSaved({ ...saved, resetValue: draft });
+    onCommit(draft);
   };
   const input = {
     ...props,

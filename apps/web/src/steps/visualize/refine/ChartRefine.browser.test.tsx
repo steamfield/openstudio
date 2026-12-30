@@ -1,6 +1,7 @@
 import { singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { describe, expect, test } from 'vitest';
 import { annotationRow } from '../../../test/annotate-step';
+import { clickOnlyLine } from '../../../test/canvas-step';
 import { goToTab } from '../../../test/data-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
 import { emulateReducedMotion } from '../../../test/reduced-motion';
@@ -189,16 +190,7 @@ test('a single line opens Chart color when its stroke is clicked', async () => {
   const studio = await renderStudio({ project: singleLineProject() });
   const colors = sectionHead(studio, 'Colors One color');
   if ((await colors.findElement()).getAttribute('aria-expanded') === 'true') await colors.click();
-  const chart = preview(studio);
-  const line = await chart.getByLabelText(/line with 2 data points/i).findElement();
-  const bounds = line.getBoundingClientRect();
-  const area = chart.element().getBoundingClientRect();
-  await chart.click({
-    position: {
-      x: bounds.left + bounds.width / 2 - area.left,
-      y: bounds.top + bounds.height / 2 - area.top,
-    },
-  });
+  await clickOnlyLine(studio);
   await expect
     .element(studio.getByRole('textbox', { name: 'Chart color', exact: true }))
     .toBeVisible();
