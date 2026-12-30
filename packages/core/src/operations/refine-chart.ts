@@ -6,6 +6,7 @@ import { fieldChannel } from '../composition';
 import { isDateFormat } from '../date-format';
 import { isNumberFormat } from '../number-format';
 import { requireRefineOperation } from '../refine/controls';
+import { withSavedSetting } from '../refine/saved-settings';
 import { chartOf } from '../spec-kind';
 import { AXIS_NAMES, type Axis } from './axes';
 import {
@@ -32,6 +33,24 @@ import {
   withZeroBaseline,
 } from './refine-chart-spec';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
+
+// Editing a title or format also reveals a hidden axis. Start with its other settings.
+function editAxisText(
+  project: Parameters<typeof axisEdit>[0],
+  axis: Axis,
+  edit: Parameters<typeof axisEdit>[2],
+) {
+  const saved = project.refineSettings?.[axis];
+  const edited = axisEdit(project, axis, (channel, chart) =>
+    edit(
+      channel.axis === false && saved?.field === channel.field
+        ? { ...channel, axis: saved.axis }
+        : channel,
+      chart,
+    ),
+  );
+  return saved ? withSavedSetting(edited, axis, undefined) : edited;
+}
 
 const BASELINES = {
   auto: 'Set an automatic baseline',
@@ -74,7 +93,7 @@ export const refineChartOperations = [
         : `Clear the ${AXIS_NAMES[axis]} title`,
     run: (project, { axis, title }) => {
       requireRefineOperation(project, 'axis.setTitle');
-      return axisEdit(project, axis, (channel) => withAxisTitle(channel, title));
+      return editAxisText(project, axis, (channel) => withAxisTitle(channel, title));
     },
   }),
   defineOperation({
@@ -84,7 +103,16 @@ export const refineChartOperations = [
     label: ({ axis, shown }) => `${shown ? 'Show' : 'Hide'} the ${AXIS_NAMES[axis]}`,
     run: (project, { axis, shown }) => {
       requireRefineOperation(project, 'axis.setShown');
-      return axisEdit(project, axis, (channel) => withAxisShown(channel, shown));
+      const channel = chartOf(project.spec)?.encoding[axis];
+      const hidden = project.refineSettings?.[axis];
+      const saved = channel?.axis ? { field: channel.field, axis: channel.axis } : hidden;
+      const next = axisEdit(project, axis, (current) =>
+        withAxisShown(
+          shown && saved?.field === current.field ? { ...current, axis: saved.axis } : current,
+          shown,
+        ),
+      );
+      return withSavedSetting(next, axis, shown ? undefined : saved);
     },
   }),
   defineOperation({
@@ -100,13 +128,16 @@ export const refineChartOperations = [
         : `Use automatic formatting on the ${AXIS_NAMES[axis]}`,
     run: (project, { axis, format }) => {
       requireRefineOperation(project, 'axis.setFormat');
-      return axisEdit(project, axis, (channel) => {
+      const edited = editAxisText(project, axis, (channel) => {
         if (format && channel.type === 'quantitative' && !isNumberFormat(format))
           throw new OperationInputError(`“${format}” is not a number format, such as ,.1f.`);
         if (format && channel.type === 'temporal' && !isDateFormat(format))
           throw new OperationInputError(`“${format}” is not a date format, such as %b %Y.`);
         return withAxisFormat(channel, format);
       });
+      return project.refineSettings?.format?.field === chartOf(project.spec)?.encoding[axis]?.field
+        ? withSavedSetting(edited, 'format', undefined)
+        : edited;
     },
   }),
   defineOperation({

@@ -207,18 +207,25 @@ it.each([
     { field: 'company', type: 'nominal', legend: null, scale: { scheme: 'blue' } },
     'Use the Blues palette',
   ],
-  [
-    'colors.setByValue',
-    { scheme: 'blue' },
-    { field: 'revenue', type: 'quantitative', scale: { scheme: 'blue' } },
-    'Color the bars by value with the Blues palette',
-  ],
 ] as const)('%s reports replacing individual colors', (name, input, color, label) => {
   expect(run(custom, name, input)).toEqual({
     ok: true,
     label,
     project: painted(bar, color),
     notice: 'Individual colors were replaced.',
+  });
+});
+it('value coloring temporarily hides individual colors', () => {
+  const value = applyOk(custom, 'colors.setByValue', { scheme: 'blue' });
+  expect(value.label).toBe('Color the bars by value with the Blues palette');
+  expect(value.project.spec).toEqual(
+    painted(bar, { field: 'revenue', type: 'quantitative', scale: { scheme: 'blue' } }).spec,
+  );
+  expect(value.notice).toBeUndefined();
+  expect(run(value.project, 'colors.setByValue', { scheme: null })).toEqual({
+    ok: true,
+    label: 'Stop coloring by value',
+    project: custom,
   });
 });
 it('single color clears conditions and restores mark paint', () => {

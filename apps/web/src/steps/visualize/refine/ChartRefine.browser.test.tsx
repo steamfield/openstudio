@@ -63,7 +63,7 @@ test('Turning off Show values removes the bar labels', async () => {
   for (const label of labels) await expect.element(label).toBeVisible();
   await studio.getByText('Show values', { exact: true }).click();
   for (const label of labels) await expect.element(label).not.toBeInTheDocument();
-  expect(await readDocument(studio)).toMatchObject({ labels: false });
+  expect(await readDocument(studio)).toMatchObject({ labels: { density: 'none', format: '.3~s' } });
 });
 
 /** Canvas selection opens and marks only its corresponding inspector section. */

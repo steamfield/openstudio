@@ -1,11 +1,13 @@
 /** Stack, spacing and line style edits for Refine. */
-import type { ChartSpec, MarkDef } from '@opendata-ai/openchart-core';
+import type { MarkDef } from '@opendata-ai/openchart-core';
 import { markOf } from '../chart-type';
 import { seriesField } from '../chart-types/shape';
 import { encodingRows } from '../composition';
+import { type StudioProject, updateSpec } from '../project';
 import { requireRefineOperation } from '../refine/controls';
 import { itemNoun, valueAxisOf } from '../refine/orientation';
 import { axisConfigOf } from '../refine/readers';
+import { withSavedSetting } from '../refine/saved-settings';
 import { seriesNames } from '../series-style';
 import { chartOf } from '../spec-kind';
 import {
@@ -51,23 +53,40 @@ function seriesStyleInput(input: unknown) {
   };
 }
 
-function withStack(chart: ChartSpec, choice: 'stacked' | 'grouped' | 'percent'): ChartSpec {
-  if (!seriesField(chart))
+function withStack(project: StudioProject, choice: 'stacked' | 'grouped' | 'percent') {
+  const chart = chartOf(project.spec);
+  if (!chart || !seriesField(chart))
     throw new OperationRefusedError('Choose a Group by column in Chart type first.');
   const axis = valueAxisOf(chart);
   const channel = chart.encoding[axis];
   if (!channel) throw new OperationRefusedError('Choose a Group by column in Chart type first.');
   const stack = choice === 'grouped' ? null : choice === 'percent' ? 'normalize' : 'zero';
   const next = { ...channel, stack };
-  const config = axisConfigOf(channel);
-  if (channel.axis !== false && channel.axis !== null) {
-    if (choice === 'percent') next.axis = { ...config, format: '.0%' };
-    else if (channel.stack === 'normalize' && config.format === '.0%') {
-      const { format: _, ...withoutPercent } = config;
-      next.axis = withoutPercent;
+  const hidden = project.refineSettings?.[axis];
+  const visible = channel.axis !== false && channel.axis !== null;
+  const config = !visible && hidden?.field === channel.field ? hidden.axis : axisConfigOf(channel);
+  const previous = project.refineSettings?.format;
+  let changed = config;
+  if (stack === 'normalize' && channel.stack !== 'normalize') {
+    project = withSavedSetting(
+      project,
+      'format',
+      config.format ? { field: channel.field, value: config.format } : undefined,
+    );
+    changed = { ...config, format: '.0%' };
+  } else if (stack !== 'normalize' && channel.stack === 'normalize') {
+    if (config.format === '.0%') {
+      const { format: _, ...rest } = config;
+      changed = previous?.field === channel.field ? { ...rest, format: previous.value } : rest;
     }
+    project = withSavedSetting(project, 'format', undefined);
   }
-  return checkedEncoding(chart, { ...chart.encoding, [axis]: next });
+  if (changed !== config) {
+    if (visible) next.axis = changed;
+    else if (hidden)
+      project = withSavedSetting(project, axis, { field: channel.field, axis: changed });
+  }
+  return updateSpec(project, checkedEncoding(chart, { ...chart.encoding, [axis]: next }));
 }
 
 /** Mark operations preserve authored settings outside their controls. @throws Through each operation's parse and run. */
@@ -139,7 +158,7 @@ export const refineMarkOperations = [
     },
     run: (project, { choice }) => {
       requireRefineOperation(project, 'mark.setStack');
-      return chartEdit(project, (chart) => withStack(chart, choice));
+      return withStack(project, choice);
     },
   }),
   defineOperation({

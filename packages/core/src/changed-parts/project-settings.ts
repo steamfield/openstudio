@@ -27,6 +27,7 @@ const PROJECT_KEYS = {
   // A chart remembers its table's columns, and they are a setting only while it is a table.
   sourceColumns: 'split',
   tableSettings: 'follows',
+  refineSettings: 'follows',
   recipe: 'split',
   columns: 'split',
   published: 'publish',

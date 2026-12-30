@@ -1,8 +1,15 @@
-import type { DataRow, FieldMetadata, SequenceSpec, TableSpec } from '@opendata-ai/openchart-core';
+import type {
+  AxisConfig,
+  ChartSpec,
+  DataRow,
+  FieldMetadata,
+  SequenceSpec,
+  TableSpec,
+} from '@opendata-ai/openchart-core';
 import type { QueryParam } from '../assistant/find-data';
 import type { ChartTypeId } from '../chart-type';
 import type { ColorScaleModel } from '../geography/color-scale';
-import type { GeographyRef } from '../geography/types';
+import type { BundledGeographyId, GeographyMatch, GeographyRef } from '../geography/types';
 import type { ColumnFormat } from '../reading/types';
 import type { RecipeStep } from '../recipe/types';
 import type { SupportedSpec } from '../spec-kind';
@@ -14,6 +21,20 @@ import type { ChartTheme } from '../theme/types';
  * only. Any top-level key not named here is kept and written back unchanged,
  * so a file from a later 2.x build survives a round trip.
  */
+
+/** Settings that have no place in the active OpenChart spec while a control is off. */
+export interface RefineSettings {
+  x?: { field: string; axis: AxisConfig };
+  y?: { field: string; axis: AxisConfig };
+  format?: { field: string; value: string };
+  colors?: {
+    field: string;
+    color?: ChartSpec['encoding']['color'];
+    paint?: { fill?: string; stroke?: string };
+  };
+  steps?: { field: string; scale: Extract<ColorScaleModel, { mode: 'stepped' }> };
+  matches?: Partial<Record<BundledGeographyId, GeographyMatch>>;
+}
 
 /** Room reserved for a later spec: any plain object, preserved verbatim, never written by this sprint. */
 export type Reserved = { readonly [key: string]: unknown };
@@ -99,6 +120,8 @@ export interface StudioProjectV2 {
     geography?: GeographyRef;
     color?: { field: string; scheme?: string; scale?: ColorScaleModel };
   };
+  /** Inactive controls. Each entry goes away when the setting returns to the spec. */
+  refineSettings?: RefineSettings;
   /** Field metadata of the source columns. */
   sourceFields?: Record<string, FieldMetadata>;
   /** Ordered steps from the source rows to the prepared rows. */

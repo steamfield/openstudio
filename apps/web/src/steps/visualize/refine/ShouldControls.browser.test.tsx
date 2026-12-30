@@ -76,12 +76,18 @@ test('bar highlight colors and sequential value palettes apply', async () => {
   await studio.getByRole('textbox', { name: 'Highlight color', exact: true }).fill(orange);
   await studio.userEvent.keyboard('{Enter}');
   await expectUndo(studio, `Set the highlight color to ${orange}`);
+  const before = await readChartDocument(studio);
   await pressChoice(studio, 'Color by', 'Value');
   await expectUndo(studio, 'Color the bars by value with the Blues palette');
   await expect
     .element(studio.getByRole('button', { name: /Value palette/ }))
     .toHaveTextContent('Blues');
   await expect.element(sectionHead(studio, 'Colors By value, Blues palette')).toBeVisible();
+  await pressChoice(studio, 'Color by', 'Highlight');
+  await expect
+    .element(studio.getByRole('button', { name: /Highlighted bar/ }))
+    .toHaveTextContent('India');
+  expect(await readChartDocument(studio)).toEqual(before);
 });
 test('a color below 3 to 1 reports the exact contrast and a dark color clears it', async () => {
   const studio = await renderStudio();

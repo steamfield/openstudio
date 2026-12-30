@@ -263,6 +263,10 @@ test('a line has no swap and keeps title, visibility and zero baseline operation
     .getByRole('group', { name: /^Vertical axis/ })
     .getByText('Show axis', { exact: true })
     .click();
+  await expectUndo(studio, 'Show the vertical axis');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Y axis title', exact: true }))
+    .toHaveValue('Sales');
   await select(studio, /Zero baseline/, 'Include zero');
   await expectUndo(studio, 'Include zero on the vertical axis');
 });
