@@ -40,7 +40,7 @@ export function NextStep({
   const examples = useMemo(() => nextStepExamples(project, { rows }), [project, rows]);
   const choices = useTrendChoices();
   const choosing = suggesting || Boolean(tableOf(project.spec));
-  if (!choosing && !choices && examples.length === 0) return null;
+
   return (
     <section
       aria-label="Next step"
@@ -78,9 +78,14 @@ export function NextStep({
           onChoose={(text, cohort) => onRequest(text, cohort, true)}
         />
       )}
+      {!choosing && !choices && !examples.length && (
+        <p className="type-body text-ink-2">Ask for a change, or ask about the data.</p>
+      )}
       {examples.length > 0 && (
         <>
-          <p className="type-caption text-muted">{NEXT_STEP_EXAMPLES_LABEL}</p>
+          <p className="type-caption text-muted">
+            {choosing || choices ? NEXT_STEP_EXAMPLES_LABEL : 'Ask for something specific'}
+          </p>
           <ul aria-label="Example requests" className="flex flex-col gap-2">
             {examples.map((example) => (
               <li key={example}>

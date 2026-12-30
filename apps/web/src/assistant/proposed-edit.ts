@@ -1,15 +1,17 @@
 /** Checks the actual color change before commit and scopes consent to the reviewed chart. */
-import { isOpaqueColor } from '@opendata-ai/openchart-core';
+import type { ApplyOutcome } from '@openstudio/assistant/loop';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { sameJson } from '@openstudio/core/document';
 import { otherMarksChange } from '@openstudio/core/exact-color';
 import { isAttachedCopy } from '@openstudio/core/geography/reference';
+import { normalizedHex } from '@openstudio/core/operations/refine-color-input';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { colorModeOf, highlightOf } from '@openstudio/core/refine/color-controls';
 import { colorTargetNoun } from '@openstudio/core/refine/orientation';
 import { chartOf } from '@openstudio/core/spec-kind';
+import { parseColor } from 'react-aria-components';
 import {
   type AssistantReply,
   applyAssistantCall,
@@ -37,32 +39,41 @@ interface PendingColor {
   reply: AssistantReply;
   /** The edit group of the reply's earlier step, which an approved change joins. */
   group?: string;
-  closeGroup?: () => void;
+  decision: PromiseWithResolvers<boolean>;
   project: WeakRef<StudioProject>;
   selection: EditorState['requestTarget'];
   connection: Connection;
 }
 
-/** Optional consent to muting the remaining marks. */
-const MUTES_THE_REST =
-  /^,? and (mute|dim|fade|gr[ae]y out) (the (others|rest)|(all )?the other (bars|columns|lines|areas|points|dots|slices|series|marks))$/;
+function matchesColor(word: string, input: unknown) {
+  if (!isPlainObject(input) || typeof input.color !== 'string') return false;
+  const hex = normalizedHex(input.color);
+  if (!hex) return false;
+  if (word.startsWith('#')) return normalizedHex(word) === hex;
+  // React Aria names the actual hue, including shades such as "light orange".
+  return parseColor(hex).getColorName('en-US').toLowerCase().split(' ').at(-1) === word;
+}
 
-/** Whether the author asked for this one highlight, with nothing left to interpret. */
+/** A separate clause may name the other edits, but exclusions always require review. */
 function explicitHighlight(author: string, names: readonly string[], input: unknown) {
   if (names.length !== 1 || !names[0].trim()) return false;
   const words = author
     .trim()
     .toLowerCase()
-    .replace(/[.!]$/, '')
     .replace(/^please\s+/, '');
+  if (/\?|\b(not|never|no|without|except|leave|keep|preserve|avoid|only|don['’]t)\b/.test(words))
+    return false;
+  const clauses = words.split(/\s*(?:[,;.!]|\band\b)\s*/).filter(Boolean);
   const target = `highlight ${names[0].toLowerCase()}`;
-  if (!words.startsWith(target)) return false;
-  let rest = words.slice(target.length);
-  if (isPlainObject(input) && typeof input.color === 'string') {
-    const phrase = /^ in (#?[a-z0-9]+)/.exec(rest);
-    if (phrase && isOpaqueColor(phrase[1])) rest = rest.slice(phrase[0].length);
-  }
-  return !rest || MUTES_THE_REST.test(rest);
+  const highlight = clauses.find((part) => part.startsWith(target));
+  if (!highlight) return false;
+  const color = highlight.slice(target.length);
+  if (color && (!color.startsWith(' in ') || !matchesColor(color.slice(4), input))) return false;
+  const mute = clauses.find((part) => /^(mute|dim|fade|gr[ae]y out) /.test(part));
+  if (!mute) return clauses.length === 1 || Boolean(color);
+  return /^(mute|dim|fade|gr[ae]y out) (the (others|rest)|(all )?the other (bars|columns|lines|areas|points|dots|slices|series|marks))$/.test(
+    mute,
+  );
 }
 
 /** Returns the additional effect of a validated operation, if it needs the author's approval. */
@@ -144,7 +155,7 @@ export function runReplyEdit(
   return outcome;
 }
 
-/** Holds one decision in memory after the provider turn has finished. */
+/** Pauses the current tool call so subsequent calls stay in this reply and edit group. */
 export class ColorReviews {
   private pending?: PendingColor;
 
@@ -164,7 +175,7 @@ export class ColorReviews {
   clear() {
     const pending = this.pending;
     this.pending = undefined;
-    pending?.closeGroup?.();
+    pending?.decision.resolve(false);
   }
 
   check(host: ReplyHost, reply: AssistantReply, author: string, call: OperationCall) {
@@ -174,10 +185,9 @@ export class ColorReviews {
       const effect = colorEffect(author, call, before, after);
       if (!effect) return;
       const group = reply.recorded ? editor.history.group : undefined;
-      const { dispatch } = host.deps.commands;
       this.pending = {
         group,
-        closeGroup: group ? () => dispatch({ type: 'editGroupClosed', group }) : undefined,
+        decision: Promise.withResolvers<boolean>(),
         reply,
         call,
         project: new WeakRef(before),
@@ -189,35 +199,46 @@ export class ColorReviews {
     };
   }
 
-  resolve(host: ReplyHost, steps: ReplySteps, approve: boolean, context?: SendContext) {
+  async wait(host: ReplyHost, signal: AbortSignal) {
     const pending = this.pending;
-    if (!pending || host.state.disposed || host.state.running) return;
-    try {
-      return this.decide(pending, host, steps, approve, context);
-    } finally {
+    if (!pending || signal.aborted) {
       this.clear();
+      return false;
+    }
+    const stop = () => this.clear();
+    signal.addEventListener('abort', stop);
+    try {
+      host.notify();
+      return await pending.decision.promise;
+    } finally {
+      signal.removeEventListener('abort', stop);
     }
   }
 
-  private decide(
-    pending: PendingColor,
-    host: ReplyHost,
-    steps: ReplySteps,
-    approve: boolean,
-    context?: SendContext,
-  ) {
+  resolve(approve: boolean) {
+    this.pending?.decision.resolve(approve);
+  }
+
+  apply(host: ReplyHost, steps: ReplySteps, approve: boolean, context?: SendContext): ApplyOutcome {
+    const pending = this.pending;
+    this.pending = undefined;
+    if (!pending || host.state.disposed) return { ok: false, message: 'Stopped.' };
+    const decline = (message: string) =>
+      ({ ok: false, end: true, cause: 'review', message }) as const;
     const { call, reply } = pending;
     const editor = host.deps.commands.getState();
-    if (!approve)
-      return { message: reply.recorded ? 'Color change canceled.' : 'Canceled. Nothing changed.' };
+    if (!approve) {
+      const skipped = `Skipped “${pending.proposal.label}” and the rest of the request.`;
+      return decline(reply.recorded ? skipped : `${skipped} Nothing changed.`);
+    }
     const problem =
       editRefusal(host.deps.commands, [call])?.message ??
       staleProposal(pending, editor, host.state.connection) ??
       targetProblem(context, editor.history.present) ??
       targetRefusal(call, context);
-    if (problem) return { message: problem };
-    if (!host.replyTarget())
-      return { message: 'The connection changed. Ask for the color change again.' };
+    if (problem) return decline(problem);
+    if (!host.replyTarget(reply.id))
+      return decline('The connection changed. Ask for the color change again.');
     // Undo and Redo close the group. The reviewed chart is open, so the newest step is this reply's.
     if (pending.group && !editor.history.group)
       host.deps.commands.dispatch({ type: 'editGroupReopened', group: pending.group });
@@ -226,16 +247,6 @@ export class ColorReviews {
       if (label !== pending.proposal.label || effect !== pending.proposal.effect)
         return 'The color change is different now. Ask for the color change again.';
     });
-    if (!outcome.ok) return { message: outcome.message };
-    const group = host.deps.commands.getState().history.group;
-    if (group && group !== editor.history.group)
-      host.deps.commands.dispatch({ type: 'editGroupClosed', group });
-    return {
-      change: {
-        operation: call.name,
-        label: outcome.label,
-        ...(outcome.ref && { ref: outcome.ref }),
-      },
-    };
+    return outcome.ok ? outcome : decline(outcome.message);
   }
 }

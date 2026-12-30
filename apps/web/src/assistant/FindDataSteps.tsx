@@ -9,18 +9,32 @@ import type { Activity } from './reply-activity';
 
 export interface FindDataStepsProps {
   steps: FindDataStep[];
+  proposal?: Pick<FindDataStep, 'sql' | 'params'>;
   running?: boolean;
   activity?: Activity;
 }
 
-export function FindDataSteps({ steps, running, activity }: FindDataStepsProps) {
+function queryKey({ sql, params }: Pick<FindDataStep, 'sql' | 'params'>) {
+  return JSON.stringify([sql, params ?? []]);
+}
+
+/** Keeps the final query with its plan and shows each earlier query once. */
+export function FindDataSteps({ steps, running, activity, proposal }: FindDataStepsProps) {
+  const seen = new Set(proposal ? [queryKey(proposal)] : []);
+  const visible = steps.filter((step) => {
+    if (!step.sql) return true;
+    const key = queryKey(step);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   return (
     <ol
       role="log"
       aria-label="Find data progress"
-      className={`flex flex-col gap-2${steps.length || running ? ' p-3' : ''}`}
+      className={`flex flex-col gap-2${visible.length || running ? ' p-3' : ''}`}
     >
-      {steps.map((step, index) => (
+      {visible.map((step, index) => (
         <li key={`${index}:${step.sentence}`} className="type-body text-ink">
           <p>{step.sentence}</p>
           {step.sql && (

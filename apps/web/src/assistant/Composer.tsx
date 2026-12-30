@@ -280,7 +280,6 @@ export function RequestRecovery({
   failed,
   current,
   onEdit,
-  onEditFailed,
   onClear,
   disabled,
   focusAfterStop,
@@ -290,30 +289,26 @@ export function RequestRecovery({
   failed?: string;
   current: string;
   onEdit(text: string): void;
-  onEditFailed(): void;
   onClear?(): void;
   disabled: boolean;
-  focusAfterStop: boolean;
+  focusAfterStop?: boolean;
   children?: ReactNode;
 }) {
-  type Source = 'brief' | 'failed';
-  const [replace, setReplace] = useState<Source>();
+  const [replace, setReplace] = useState(false);
   const edit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (focusAfterStop && !disabled) edit.current?.focus();
   }, [focusAfterStop, disabled]);
-  function restore(source: Source, confirmed = false) {
-    const text = source === 'brief' ? brief : failed;
-    if (!text) return;
-    if (!confirmed && current && current !== text) setReplace(source);
-    else if (source === 'failed') onEditFailed();
-    else onEdit(text);
-  }
-  if (!brief && !failed) return null;
+  const text = brief ?? failed;
+  if (!text) return null;
   return (
     <section
       aria-label={brief ? 'Suggestion request' : 'Unfinished request'}
-      className="type-body mx-3 flex max-h-32 shrink-0 flex-col gap-1 overflow-auto border-t border-line py-2"
+      className={
+        brief
+          ? 'type-body mx-3 flex max-h-32 shrink-0 flex-col gap-1 overflow-auto border-t border-line py-2'
+          : 'type-body'
+      }
     >
       {brief && (
         <>
@@ -326,15 +321,10 @@ export function RequestRecovery({
           ref={edit}
           variant="text"
           isDisabled={disabled}
-          onPress={() => restore(brief && brief !== failed ? 'brief' : 'failed')}
+          onPress={() => (current && current !== text ? setReplace(true) : onEdit(text))}
         >
           Edit request
         </Button>
-        {brief && failed && failed !== brief && (
-          <Button variant="text" isDisabled={disabled} onPress={() => restore('failed')}>
-            Edit unfinished request
-          </Button>
-        )}
         {children}
         {brief && onClear && (
           <Button variant="text" isDisabled={disabled} onPress={onClear}>
@@ -346,14 +336,14 @@ export function RequestRecovery({
         <Dialog
           title="Replace your draft?"
           isOpen
-          onOpenChange={() => setReplace(undefined)}
+          onOpenChange={() => setReplace(false)}
           actions={
             <>
-              <Button onPress={() => setReplace(undefined)}>Cancel</Button>
+              <Button onPress={() => setReplace(false)}>Cancel</Button>
               <Button
                 onPress={() => {
-                  restore(replace, true);
-                  setReplace(undefined);
+                  onEdit(text);
+                  setReplace(false);
                 }}
               >
                 Replace draft

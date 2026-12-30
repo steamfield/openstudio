@@ -168,7 +168,7 @@ test('an unlinked copy distinguishes its saved filter from its visible year', as
   await expect
     .element(aside.getByText('Year: 2023 (unverified filter)', { exact: true }))
     .toBeVisible();
-  await expect.element(aside.getByText('Visible rows: 2024', { exact: true })).toBeVisible();
+  await expect.element(aside.getByText('Periods shown: 2024', { exact: true })).toBeVisible();
 });
 
 function renderAccepted(project: StudioProject) {
@@ -222,7 +222,7 @@ California,100149,2024`),
     .toBeVisible();
   await expect.element(aside.getByText('Year: 2024', { exact: true })).toBeVisible();
   await expect
-    .element(aside.getByText('Visible rows: 2024', { exact: true }))
+    .element(aside.getByText('Periods shown: 2024', { exact: true }))
     .not.toBeInTheDocument();
 });
 
@@ -234,11 +234,11 @@ test('a chart filter narrows visible years and undoing a cell edit restores the 
   const period = aside.getByText('Filtered to 2019–2021', { exact: true });
   await source.click();
   await expect.element(period).toBeVisible();
-  await expect.element(aside.getByText('Visible rows: 2019, 2021', { exact: true })).toBeVisible();
+  await expect.element(aside.getByText('Periods shown: 2019, 2021', { exact: true })).toBeVisible();
   await filterRows(studio, [{ column: 'State', op: 'equals', value: 'Iowa' }]);
   await expectUndo(studio, 'Filter rows: State = Iowa');
   await expect.element(period).toBeVisible();
-  const narrowed = aside.getByText('Visible rows: 2021', { exact: true });
+  const narrowed = aside.getByText('Periods shown: 2021', { exact: true });
   await expect.element(narrowed).toBeVisible();
   // Undo must recover the filtered chart with the member's original acceptance.
   await editCell(studio, 'Rent', 2, '950');

@@ -147,7 +147,8 @@ export interface AssistantView {
   proposedEdit?: ProposedEdit;
   /** Latest limit reply whose early-ending context is still held in this conversation. */
   continueReplyId?: string;
-  suggestions?: { replyId: string; field: SuggestInput['field']; options: string[] };
+  /** Only choices for a text field the author requested can be applied. */
+  suggestions?: { replyId: string; field?: SuggestInput['field']; options: string[] };
   usage?: SessionUsage;
   activity?: Activity;
   readOnly: boolean;
@@ -425,7 +426,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       grants.replace({ sendRows: false });
     },
     proposalImported,
-    completeContinuation,
     replyFinished,
   };
   const connectionController = createSessionConnection(host);
@@ -730,11 +730,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     );
   }
 
-  function replyTarget() {
+  function replyTarget(resumeId?: string) {
     const { connection, activeClient, disposed, running } = state;
     if (
       disposed ||
-      running ||
+      (running && resumeId !== state.activeReplyId) ||
       connection.state !== 'connected' ||
       !connection.model ||
       !activeClient
@@ -852,13 +852,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     state.activeAbort = null;
     state.activeReplyId = null;
     state.running = false;
-    // A pending approval can still extend this reply's last edit.
-    if (
-      state.disposed ||
-      state.recordVersion !== recordVersion ||
-      reply.read(deps.commands.getState()).proposedEdit?.replyId !== replyId
-    )
-      deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
+    deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
     void connectionController.refreshUsage();
     startRequestedFindData();
     if (state.disposed || state.recordVersion !== recordVersion) {

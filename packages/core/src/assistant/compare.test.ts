@@ -324,3 +324,22 @@ it('explains when a comparison label can be omitted', () => {
     forEdit: false,
   });
 });
+
+it('rounds high precision differences with the field unit after ranking', () => {
+  const spec = tableSpec([
+    { Region: 'A', Year: 2023, Sales: 78.12 },
+    { Region: 'A', Year: 2024, Sales: 83.8429268292683 },
+    { Region: 'B', Year: 2023, Sales: 78.12 },
+    { Region: 'B', Year: 2024, Sales: 83.844 },
+  ]);
+  const chart = newProject({
+    ...spec,
+    fields: { ...spec.fields, Sales: { type: 'number', unit: 'years' } },
+  });
+  const { rows, leaders, conclusion } = compare(chart, { ...long, measure: 'absolute' });
+  expect({ amounts: rows.map((row) => row.absoluteText), leaders, conclusion }).toEqual({
+    amounts: ['+5.72 years', '+5.72 years'],
+    leaders: ['B'],
+    conclusion: 'B had the largest absolute gain at +5.72 years.',
+  });
+});

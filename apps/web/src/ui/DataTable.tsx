@@ -51,6 +51,8 @@ export interface DataTableColumn {
 /** Props for {@link DataTable}. */
 export interface DataTableProps<T> {
   'aria-label': string;
+  /** Let three short columns fit side by side in a docked preview. */
+  compact?: boolean;
   columns: readonly DataTableColumn[];
   rows: readonly T[];
   /** A key unique among `rows`. */
@@ -67,6 +69,7 @@ const LAYOUT = { rowHeight: TABLE_ROW_HEIGHT, headingHeight: TABLE_ROW_HEIGHT, g
  */
 export function DataTable<T>({
   'aria-label': label,
+  compact,
   columns,
   rows,
   rowId,
@@ -85,14 +88,20 @@ export function DataTable<T>({
             <Column
               isRowHeader={column.id === columns[0]?.id}
               width="1fr"
-              minWidth={TABLE_COLUMN_MIN_WIDTH}
+              minWidth={compact ? 80 : TABLE_COLUMN_MIN_WIDTH}
               className={classes(
                 TABLE_HEADER_CLASS,
                 'type-label-strong flex items-center text-ink',
                 column.numeric && 'justify-end',
               )}
             >
-              {column.label}
+              {compact ? (
+                <span className="truncate" title={column.label}>
+                  {column.label}
+                </span>
+              ) : (
+                column.label
+              )}
             </Column>
           )}
         </TableHeader>
@@ -107,7 +116,11 @@ export function DataTable<T>({
                     column.numeric ? 'type-data justify-end' : 'type-body',
                   )}
                 >
-                  {cell(item.row, column)}
+                  {compact ? (
+                    <span className="truncate">{cell(item.row, column)}</span>
+                  ) : (
+                    cell(item.row, column)
+                  )}
                 </Cell>
               )}
             </Row>

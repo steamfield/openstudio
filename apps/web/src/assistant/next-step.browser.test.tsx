@@ -377,7 +377,7 @@ it('After picking a suggested chart, the next step no longer asks to choose a ch
   const preview = studio.getByRole('region', { name: 'Chart preview' });
   await expect.element(preview.getByText('Rates over time', { exact: true })).toBeVisible();
   await expect.element(preview.getByText('Shows the trend', { exact: true })).toBeVisible();
-  await expect.element(next).not.toBeInTheDocument();
+  await expect.element(next).toHaveTextContent('Next stepAsk for a change, or ask about the data.');
 });
 
 it('choosing a chart type and writing its description leaves only row-sharing offers', async () => {
@@ -398,19 +398,19 @@ it('choosing a chart type and writing its description leaves only row-sharing of
   await expect
     .poll(() => next.element().textContent)
     .toBe(
-      'Next stepOr ask for something specificWrite a title and description that say what the data shows',
+      'Next stepAsk for something specificWrite a title and description that say what the data shows',
     );
   await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
   await studio
     .getByRole('textbox', { name: 'Description', exact: true })
     .fill('Rates across two years');
-  await expect.element(next).not.toBeInTheDocument();
+  await expect.element(next).toHaveTextContent('Next stepAsk for a change, or ask about the data.');
   const options = await openSentOptions(studio);
   await options.getByText('Send rows for this chart', { exact: true }).click();
   await studio.userEvent.keyboard('{Escape}');
   await expect
     .poll(() => next.element().textContent)
-    .toBe('Next stepOr ask for something specificPoint out the highest Rate');
+    .toBe('Next stepAsk for something specificPoint out the highest Rate');
   const request = panel.getByRole('textbox', { name: 'Request', exact: true });
   await request.fill('Keep this request');
   await next.getByRole('button', { name: 'Point out the highest Rate', exact: true }).click();
@@ -422,7 +422,7 @@ it('choosing a chart type and writing its description leaves only row-sharing of
   const rows = await openSentOptions(studio);
   await rows.getByText('Send rows for this chart', { exact: true }).click();
   await studio.userEvent.keyboard('{Escape}');
-  await expect.element(next).not.toBeInTheDocument();
+  await expect.element(next).toHaveTextContent('Next stepAsk for a change, or ask about the data.');
   await expect
     .element(panel.getByText('Or ask for something specific', { exact: true }))
     .not.toBeInTheDocument();
@@ -690,4 +690,55 @@ it('Exploring ideas on the Data shortcut previews chart choices without editing 
       .map((button) => button.textContent),
   ).toEqual(['ComparisonCompares companies', 'RankingRanks companies', 'TableLists companies']);
   expect(await readDocument(studio)).toEqual(before);
+});
+
+it('Send from Data chart help builds a chart in one request', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([
+    () =>
+      modelTools([
+        {
+          name: 'start_candidate',
+          input: { title: 'Rates over time', caption: 'Shows the trend' },
+        },
+        {
+          name: 'chartType_choose',
+          input: { type: 'line', assignment: { labels: ['year'], values: ['Rate'] } },
+        },
+      ]),
+  ]);
+  const studio = await renderStudio({
+    project: pastedProject(RATE_TABLE),
+    hash: '#/data',
+  });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await studio.getByRole('button', { name: 'Ask the assistant to suggest charts' }).click();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  const suggestions = panel.getByRole('group', { name: 'Suggested charts' });
+  await suggestions.getByRole('button', { name: 'Rates over time', exact: true }).click();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Chart preview', exact: true })
+        .getByRole('img', { name: /^Line chart/ }),
+    )
+    .toBeVisible();
+  expect(model.bodies.map(({ tools }) => tools.map((tool) => tool.function.name).sort())).toEqual([
+    ['chartType_choose', 'start_candidate', 'text_set'],
+  ]);
+  const preview = studio.getByRole('region', { name: 'Chart preview' });
+  await expect.element(preview.getByText('Rates over time', { exact: true })).toBeVisible();
+  await expect.element(preview.getByText('Shows the trend', { exact: true })).toBeVisible();
+});
+
+it('an empty conversation on a finished chart still suggests a next step', async () => {
+  await findDataKeys();
+  stubFindDataModel([]);
+  const studio = await renderStudio();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  await expect
+    .element(studio.getByRole('region', { name: 'Next step' }))
+    .toHaveTextContent('Next stepAsk for a change, or ask about the data.');
 });

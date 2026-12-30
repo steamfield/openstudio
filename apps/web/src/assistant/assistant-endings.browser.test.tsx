@@ -70,22 +70,20 @@ it('Stop counts the applied changes and preserves the ending after Undo', async 
   await expect
     .element(reply)
     .toHaveTextContent(
-      'Changed 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied.Undo',
+      'Changed 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied.UndoEdit requestTry againUndo and try again',
     );
   await expect
-    .element(studio.panel.getByRole('button', { name: 'Edit request', exact: true }))
+    .element(reply.getByRole('button', { name: 'Edit request', exact: true }))
     .toBeVisible();
-  await expect
-    .element(studio.panel.getByRole('button', { name: 'Try again', exact: true }))
-    .toBeVisible();
-  const restart = studio.panel.getByRole('button', { name: 'Undo and try again' });
+  await expect.element(reply.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+  const restart = reply.getByRole('button', { name: 'Undo and try again' });
   await expect.element(restart).toBeVisible();
   await reply.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect.element(restart).not.toBeInTheDocument();
   await expect
     .element(reply)
     .toHaveTextContent(
-      'Changed 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied. · UndoneRedo',
+      'Changed 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied. · UndoneRedoEdit requestTry again',
     );
   await expect
     .element(
@@ -130,7 +128,7 @@ it('An unexpected stop is danger, says what is kept and offers Try again', async
   await expect
     .element(reply)
     .toHaveTextContent(
-      'Changed 1 setting.Set the title to “Assistant title”The assistant hit an errorTry againUndo and try againPartially appliedUndo',
+      'Changed 1 setting.Set the title to “Assistant title”The assistant hit an errorTry againUndo and try againPartially appliedUndoEdit request',
     );
   await expect
     .element(reply.getByText('The assistant hit an error', { exact: true }))
@@ -150,7 +148,7 @@ it('An unexpected failure before the first edit says nothing was changed', async
   const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
   await expect
     .element(reply)
-    .toHaveTextContent('The assistant hit an errorNothing was changed.Try again');
+    .toHaveTextContent('The assistant hit an errorNothing was changed.Try againEdit request');
   await expect.element(reply.getByRole('alert')).not.toBeInTheDocument();
   await expect.element(reply.getByRole('status')).not.toBeInTheDocument();
 });

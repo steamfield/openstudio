@@ -33,7 +33,7 @@ it('shows Working on the chart after a change without text and Stop keeps the ch
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleChanged 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied.Undo',
+      'Set a titleChanged 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied.UndoEdit requestTry againUndo and try again',
     );
   await expect.element(studio.request).toHaveFocus();
   await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -164,7 +164,7 @@ it('a manual inspector edit stops a reply without taking focus out of that field
   await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
   const titleField = studio.getByRole('textbox', { name: 'Title', exact: true });
   await titleField.fill('Manual title');
-  await expect.element(studio.log).toHaveTextContent(`Wait${STOPPED}`);
+  await expect.element(studio.log).toHaveTextContent(`Wait${STOPPED}Edit requestTry again`);
   await expect.element(titleField).toHaveFocus();
 });
 

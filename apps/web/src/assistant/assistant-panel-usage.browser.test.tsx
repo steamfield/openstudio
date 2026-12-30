@@ -22,19 +22,19 @@ it('shows tokens between rounds and starts the meter over with a new conversatio
   await studio.request.fill('Set a title');
   await studio.userEvent.keyboard('{Enter}');
   const meter = studio.getByRole('status', { name: 'Usage this session' });
-  await expect.element(meter).toHaveTextContent('Usage this session · 143 tokens');
+  await expect.element(meter).toHaveTextContent('143 tokens');
   await expect.element(studio.log.getByText('Round 2', { exact: true })).toBeVisible();
   await studio.request.fill('Draft for later');
   await studio.userEvent.keyboard('{Escape}');
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'Set a titleChanged 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied.Undo',
+      'Set a titleChanged 1 setting.Set the title to “Assistant title”Stopped. 1 change was applied.UndoEdit requestTry againUndo and try again',
     );
   await expect.element(studio.request).toHaveValue('Draft for later');
   await expect.element(studio.request).toHaveFocus();
   await studio.userEvent.keyboard('{Enter}');
-  await expect.element(meter).toHaveTextContent('Usage this session · 170 tokens');
+  await expect.element(meter).toHaveTextContent('170 tokens');
   const menu = await openProviderMenu(studio);
   await expect
     .element(menu)
@@ -65,7 +65,9 @@ it('shows elapsed time for a silent request and lets Escape stop it outside IME 
   await vi.advanceTimersByTimeAsync(65000);
   await expect.element(studio.log.getByText('1m 05s', { exact: true })).toBeVisible();
   await studio.userEvent.keyboard('{Escape}');
-  await expect.element(studio.log).toHaveTextContent('ExplainStopped. Nothing changed.');
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('ExplainStopped. Nothing changed.Edit requestTry again');
 });
 
 it('shows reported public data usage in the panel header', async () => {
@@ -77,5 +79,5 @@ it('shows reported public data usage in the panel header', async () => {
   await expect.element(studio.getByText('Try another year.', { exact: true })).toBeVisible();
   await expect
     .element(studio.getByRole('status', { name: 'Usage this session' }))
-    .toHaveTextContent('Usage this session · 804 tokens');
+    .toHaveTextContent('804 tokens');
 });

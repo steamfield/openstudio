@@ -63,7 +63,7 @@ it('a failed reply keeps its change and shows the plain sentence, what was kept,
   await expect
     .element(reply)
     .toHaveTextContent(
-      'Changed 1 setting.Set the title to “Temporary change”It couldn’t finish: a chart change kept failing.DetailsEnter text for the annotation.Try againUndo and try againPartially appliedUndo',
+      'Changed 1 setting.Set the title to “Temporary change”It couldn’t finish: a chart change kept failing.DetailsEnter text for the annotation.Try againUndo and try againPartially appliedUndoEdit request',
     );
   const details = reply.getByRole('button', { name: 'Details', exact: true });
   await expect.element(details).toHaveAttribute('aria-expanded', 'false');
@@ -136,7 +136,7 @@ it('a failed reply offers no retry once the key is forgotten, and its kept chang
   await expect
     .element(reply)
     .toHaveTextContent(
-      'Changed 1 setting.Set the title to “Temporary change”It couldn’t finish: a chart change kept failing.DetailsEnter text for the annotation.Partially appliedUndo',
+      'Changed 1 setting.Set the title to “Temporary change”It couldn’t finish: a chart change kept failing.DetailsEnter text for the annotation.Partially appliedUndoEdit request',
     );
   await expect
     .element(reply.getByRole('button', { name: 'Try again', exact: true }))
@@ -217,7 +217,7 @@ it('offers a single share below the applied edits and retries only unfinished wo
   await expect
     .element(reply)
     .toHaveTextContent(
-      `Changed 1 setting.Set the title to “Annual revenue”${needsRows}The changes above were applied. The rest of the request is unfinished.${scope}DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.${share}Keep rows offUndo and try againPartially appliedUndo`,
+      `Changed 1 setting.Set the title to “Annual revenue”${needsRows}The changes above were applied. The rest of the request is unfinished.${scope}DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.${share}Keep rows offUndo and try againPartially appliedUndoEdit request`,
     );
   await reply.getByRole('button', { name: share, exact: true }).click();
   await expect.element(studio.log.getByText('Finished.', { exact: true })).toBeVisible();
@@ -234,7 +234,7 @@ it('Keep rows off closes the offer without a generic retry', async () => {
   await expect
     .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
     .toHaveTextContent(
-      `${needsRows}Nothing was changed.DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.`,
+      `${needsRows}Nothing was changed.DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.Edit request`,
     );
   await expect
     .element(studio.log.getByRole('button', { name: /retry|try again|keep rows off/i }))
@@ -254,7 +254,7 @@ it('gives the workspace reason without offering a share or retry', async () => {
   await expect
     .element(studio.getByRole('article', { name: 'Assistant reply' }))
     .toHaveTextContent(
-      'Your workspace does not send rows.DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.',
+      'Your workspace does not send rows.DetailsRows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.Edit request',
     );
   await expect
     .element(

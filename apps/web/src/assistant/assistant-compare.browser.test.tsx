@@ -458,3 +458,39 @@ it('keeps a local comparison across a title change but drops it after a cell edi
   expect(session.view().comparisons?.has(id)).toBeFalsy();
   expect(session.view().transcript.entries.at(-1)).toEqual(marker);
 });
+
+it('Compare values shows years at the precision of the less precise observation', async () => {
+  const { bodies } = stubCustomModel([]);
+  const project = newProject(
+    tableSpec(
+      [
+        { year: 1990, series: 'Japan', life_expectancy: 78.12 },
+        { year: 2020, series: 'Japan', life_expectancy: 83.8429268292683 },
+        { year: 1990, series: 'Brazil', life_expectancy: 66.123 },
+        { year: 2020, series: 'Brazil', life_expectancy: 74.767 },
+      ],
+      { fields: { life_expectancy: { type: 'number', unit: 'years' } } },
+    ),
+  );
+  const studio = await renderStudio({ project });
+  await connectEndpoint(studio);
+  const button = (name: string) => studio.getByRole('button', { name, exact: true });
+  await button('Compare values').click();
+  await button('Percentage Measure').click();
+  await studio.getByRole('option', { name: 'Absolute', exact: true }).click();
+  await button('Calculate').click();
+  const log = studio.getByRole('log');
+  await expect.element(log.getByRole('table')).toBeVisible();
+  expect(
+    log
+      .getByRole('row')
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual(['seriesAbsolutePercentage', 'Japan+5.72 years+7.33%', 'Brazil+8.644 years+13.07%']);
+  await expect
+    .element(
+      log.getByText('Brazil had the largest absolute gain at +8.644 years.', { exact: true }),
+    )
+    .toBeVisible();
+  expect(bodies).toEqual([]);
+});

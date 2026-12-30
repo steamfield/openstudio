@@ -2,8 +2,11 @@
 
 import type { Comparison } from '@openstudio/core/assistant/compare';
 import type { ReplyChange, TranscriptEntry } from '@openstudio/core/assistant/transcript';
-import { memo, useRef, useState } from 'react';
+import { refLabel } from '@openstudio/core/chart-ref';
+import { memo, type ReactNode, useRef, useState } from 'react';
 import type { useStickToBottom } from 'use-stick-to-bottom';
+import { useEditor } from '../editor/EditorProvider';
+import { optionalChartRef } from '../shared/optional-chart-ref';
 import { Button, classes, Disclosure, Notice } from '../ui';
 import { UNEXPECTED_STOP_COPY } from './assistant-copy';
 import type { RetryOptions } from './assistant-session';
@@ -20,6 +23,7 @@ import type { ReplyStatus } from './reply-status';
 /** Inputs to the transcript log, with undo availability decided by the session. */
 export interface ConversationProps {
   entries: TranscriptEntry[];
+  recovery?: ReactNode;
   /** Comparisons this tab calculated, by reply. */
   comparisons?: ReadonlyMap<string, Comparison>;
   undoReplyId?: string;
@@ -114,9 +118,21 @@ function EndingNotice({
   );
 }
 
+function SelectedPart({ context }: { context: string }) {
+  const { state } = useEditor();
+  const part = optionalChartRef(context);
+  return (
+    <p className="type-caption text-muted">
+      Selected: {part ? refLabel(part, state.history.present) : 'Unavailable selection'}
+    </p>
+  );
+}
+
 // Pure transcript updates preserve settled entries, so only the live entry rerenders per delta.
 const Entry = memo(function Entry({
   entry,
+  afterReversal,
+  recovery,
   comparison,
   fresh,
   progress,
@@ -135,6 +151,8 @@ const Entry = memo(function Entry({
   staleChange,
 }: {
   entry: TranscriptEntry;
+  afterReversal: boolean;
+  recovery?: ReactNode;
   comparison?: Comparison;
   /** Added during this session, so it fades in; entries restored with the chart appear at once. */
   fresh: boolean;
@@ -167,7 +185,7 @@ const Entry = memo(function Entry({
         aria-label="Your request"
         className={classes('flex flex-col items-end gap-1', fresh && 'fade-in')}
       >
-        {entry.context && <p className="type-caption text-muted">Selected: {entry.context}</p>}
+        {entry.context && <SelectedPart context={entry.context} />}
         <p className="type-body max-w-[85%] whitespace-pre-wrap rounded-xs bg-panel px-3 py-2 text-ink">
           {entry.text}
         </p>
@@ -184,6 +202,11 @@ const Entry = memo(function Entry({
         className="flex flex-col gap-2"
       >
         {!comparison && <ReplyText text={answerText(entry)} />}
+        {afterReversal &&
+          entry.status === 'done' &&
+          !entry.changes.length &&
+          !entry.comparison &&
+          !comparison && <p className="type-caption text-muted">No chart changes in this reply.</p>}
         {(comparison || entry.comparison) && (
           <ComparisonResult comparison={comparison} local={entry.comparison === 'local'} />
         )}
@@ -212,7 +235,7 @@ const Entry = memo(function Entry({
         )}
         {status?.text && <p className="type-caption text-muted">{status.text}</p>}
       </div>
-      {entry.status === 'running' && (
+      {entry.status === 'running' && !proposedEdit && (
         <ReplyActivity activity={activity} label={activity?.tool ?? progress ?? 'Thinking'} />
       )}
       {(onAction || onContinue) && (
@@ -221,6 +244,7 @@ const Entry = memo(function Entry({
           {onContinue && <Button onPress={onContinue}>Continue</Button>}
         </div>
       )}
+      {recovery}
     </article>
   );
 });
@@ -228,6 +252,7 @@ const Entry = memo(function Entry({
 /** Shows the log and an in-flow control for returning to the latest entry. */
 export function Conversation({
   entries,
+  recovery,
   comparisons,
   undoReplyId,
   status,
@@ -272,11 +297,14 @@ export function Conversation({
         role="log"
         aria-label="Conversation"
         aria-live="polite"
-        aria-busy={running}
+        aria-busy={running && !proposedEdit}
         className="assistant-log min-h-0 flex-1 overflow-y-auto"
       >
         <div ref={bottom.contentRef} className="flex flex-col gap-4 p-3">
-          {entries.map((entry) => {
+          {entries.map((entry, index) => {
+            const previous = entries[index - 2];
+            const earlier =
+              previous?.role === 'assistant' ? status?.get(previous.id)?.kind : undefined;
             const settledLatest = !running && entry === latest && entry.role === 'assistant';
             const current = status?.get(entry.id);
             const undoable = !running && entry.id === undoReplyId;
@@ -285,6 +313,8 @@ export function Conversation({
               <Entry
                 key={entry.id}
                 entry={entry}
+                afterReversal={earlier === 'undone' || earlier === 'superseded'}
+                recovery={settledLatest ? recovery : undefined}
                 comparison={comparisons?.get(entry.id)}
                 fresh={!restored.has(entry.id)}
                 activity={
