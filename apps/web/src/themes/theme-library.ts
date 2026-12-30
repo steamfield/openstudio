@@ -18,6 +18,7 @@ import {
 } from '@openstudio/core/theme/files';
 import { parseTheme, ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StartingTheme, StudioTheme } from '@openstudio/core/theme/types';
+import { SignedOutError } from '@openstudio/library/errors';
 import { type UploadedFace, uploadedFaces } from '@openstudio/library/published-fonts';
 import {
   StaleThemeError,
@@ -35,6 +36,7 @@ export interface ThemeListing {
   themes: ListedTheme[];
   /** The store's list failed; built-ins are still listed. */
   failed: boolean;
+  signedOut?: string;
 }
 
 /** One row of the theme list. */
@@ -80,6 +82,8 @@ export async function listThemes(store: ThemeStore): Promise<ThemeListing> {
     });
     return { themes: [...builtIns, ...stored], failed: false };
   } catch (cause) {
+    if (cause instanceof SignedOutError)
+      return { themes: builtIns, failed: true, signedOut: cause.message };
     console.error('This browser could not load themes.', cause);
     return { themes: builtIns, failed: true };
   }
@@ -373,9 +377,16 @@ export async function importTheme(
 export async function exportThemeFile(
   store: ThemeStore,
   theme: StudioTheme,
+  pendingFonts?: ReadonlyMap<string, Uint8Array>,
 ): Promise<{ name: string; bytes: Uint8Array }> {
   const assets = await Promise.all(
-    theme.fonts.map(async (font) => ({ font, file: await store.getAsset(font.assetId) })),
+    theme.fonts.map(async (font) => {
+      const pending = pendingFonts?.get(font.assetId);
+      return {
+        font,
+        file: pending ? new Blob([new Uint8Array(pending)]) : await store.getAsset(font.assetId),
+      };
+    }),
   );
   const missing = new Set<string>();
   const available: { font: StudioTheme['fonts'][number]; file: Blob }[] = [];

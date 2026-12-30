@@ -222,7 +222,11 @@ test('exports the complete theme through the theme menu', async () => {
     .toEqual([
       {
         name: 'herald.theme.json',
-        theme: { ...theme, fonts: [{ ...theme.fonts[0], data: encodeFontData(bytes) }] },
+        theme: {
+          ...theme,
+          name: 'Unsaved export name',
+          fonts: [{ ...theme.fonts[0], data: encodeFontData(bytes) }],
+        },
       },
     ]);
 });

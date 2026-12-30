@@ -228,6 +228,10 @@ function assignedName(project: StudioProject, place: string, written: string): s
 
 function placesLabel(places: string[], ignored: boolean): string {
   const [only] = places;
+  if (places.length === 1 && only === '')
+    return ignored
+      ? 'Leave a row with no place off the map'
+      : 'Put a row with no place back on the map';
   const named = places.length === 1 ? `“${only}”` : `${groupedCount(places.length)} places`;
   return ignored ? `Leave ${named} off the map` : `Put ${named} back on the map`;
 }

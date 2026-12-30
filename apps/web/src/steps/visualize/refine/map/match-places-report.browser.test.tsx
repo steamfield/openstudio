@@ -213,7 +213,7 @@ test('A place whose cell is empty is named "No place" and can be left off the ma
 
   await button(studio, 'Leave No place off the map').click();
 
-  await expectUndo(studio, 'Leave “” off the map');
+  await expectUndo(studio, 'Leave a row with no place off the map');
   await expect.element(refine.getByText('All 2 places matched.', { exact: true })).toBeVisible();
 });
 
