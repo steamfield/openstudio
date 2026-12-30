@@ -87,7 +87,7 @@ function review(
   project: StudioProject,
   call: ImportCall,
   trend = false,
-  notice?: string,
+  commitNotices: Partial<Record<string, string>> = {},
   dateField?: string,
 ) {
   const source = call.input.imported.rows.map((row) =>
@@ -102,7 +102,7 @@ function review(
       ok: true,
       label: 'Use OpenData data',
       project: option.project,
-      notice,
+      notice: commitNotices[option.route],
     });
     expect(option.project.dataOrigin).toEqual(call.input.origin);
     expect(option.project.source).toEqual(source);
@@ -116,7 +116,7 @@ const asTable = {
   route: 'table',
   keeps: titles,
   removes: true,
-  notices: [switchNotice],
+  notices: [],
   changes: [...barLoss, 'Removes the axes'],
 };
 const asLine = {
@@ -130,7 +130,7 @@ const asLine = {
 it('turns I2 into fifteen observations with explicit series and reviews the lost note', () => {
   const project = bars();
   const plan = planImport(project, series, context);
-  expect(review(project, series, false, switchNotice)).toEqual({
+  expect(review(project, series, false, { line: switchNotice })).toEqual({
     refusal: repeats,
     options: [
       { ...asLine, calls: [table, series, line] },
@@ -168,17 +168,22 @@ it('keeps both switch and replacement notices after resetting exactly the lost s
     name: 'social.reset',
     input: { targetId: target.id, field: 'note', annotationId: 'phase-3-id' },
   }));
-  const notices = [switchNotice, 'Rank was not in the new data and was removed.'];
+  const missing = 'Rank was not in the new data and was removed.';
   const sizes = [
     'Removes the position of the note “Highest” on “Instagram portrait”',
     'Removes the position of the note “Highest” on “LinkedIn landscape”',
   ];
   const calls = [...resets, table, series];
-  expect(review(project, series, false, notices[1])).toEqual({
+  expect(review(project, series, false, { line: switchNotice, table: missing })).toEqual({
     refusal: repeats,
     options: [
-      { ...asLine, calls: [...calls, line], notices, changes: [...asLine.changes, ...sizes] },
-      { ...asTable, calls, notices, changes: [...asTable.changes, ...sizes] },
+      {
+        ...asLine,
+        calls: [...calls, line],
+        notices: [missing, switchNotice],
+        changes: [...asLine.changes, ...sizes],
+      },
+      { ...asTable, calls, notices: [missing], changes: [...asTable.changes, ...sizes] },
     ],
   });
 });
@@ -203,7 +208,7 @@ it('offers only the direct edit when the bars still fit', () => {
 
 it('offers only a table for repeated bars without a time column', () => {
   const call = proposal([headings, ...states, ...states]);
-  expect(review(bars(), call, false, switchNotice)).toEqual({
+  expect(review(bars(), call)).toEqual({
     refusal: repeats,
     options: [{ ...asTable, calls: [table, call] }],
   });

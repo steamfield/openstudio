@@ -600,7 +600,7 @@ test.each(['check_chart', 'render_chart'] as const)(
         'Preview only. No changes saved.',
         'Chart: branches',
         'Base revision: 1',
-        'Removes the note “2,000 ahead of Valley”. Removes the highlight on Central. Resets the Branch sort.',
+        'Removes the note “2,000 ahead of Valley”. Resets the Branch sort.',
       ]);
       expect(await store.get(id)).toEqual(before);
     } finally {

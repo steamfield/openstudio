@@ -97,6 +97,8 @@ it('keeps table source columns synchronized through `document.replaceSpec`', asy
     [patchCall([{ pointer: '', value: named.project.spec }]), done],
     [done],
   ]);
+  // A whole replacement spec says nothing about the chart it replaced, so none is set aside.
+  const { tableSettings: _saved, ...replaced } = named.project;
   expect(
     await runModelCase(
       {
@@ -126,7 +128,7 @@ it('keeps table source columns synchronized through `document.replaceSpec`', asy
     firstChangeMs: 0,
     costUsd: null,
     failures: [],
-    project: named.project,
+    project: replaced,
   });
 });
 

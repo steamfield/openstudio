@@ -3,6 +3,7 @@ import { buildAssistantContext, renderContext } from '@openstudio/core/assistant
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import type { ModelEvaluationCase } from '@openstudio/core/evaluation/model-case';
 import { parseProject } from '@openstudio/core/project';
+import { chartOf } from '@openstudio/core/spec-kind';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { TurnEvent } from '../src/model-client';
 import { historicalProjectText } from '../test/project-fixtures';
@@ -401,6 +402,7 @@ it('compiles a table using the table compiler', async () => {
           '/spec/search',
           '/spec/columns',
           '/sourceColumns',
+          '/tableSettings',
         ],
       },
     },
@@ -408,6 +410,8 @@ it('compiles a table using the table compiler', async () => {
     'named',
     () => fixture,
   );
+  // The table keeps the chart's design for the way back, without its rows.
+  const { data: _rows, fields: _fields, ...design } = chartOf(parseProject(fixture).spec)!;
   expect(changed).toEqual({
     name: keepChartEvaluation.name,
     pass: true,
@@ -424,6 +428,7 @@ it('compiles a table using the table compiler', async () => {
       ],
       sourceFields: undefined,
       sourceKey: undefined,
+      tableSettings: { chart: design },
       spec: {
         type: 'table',
         mobileLayout: 'scroll',

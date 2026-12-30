@@ -128,7 +128,10 @@ test.each(numericCases)(
 
 test('Small multiples refusal stays under its toggle and clears after choosing a group', async () => {
   const studio = await renderStudio();
-  await importData(studio, 'Year,Value,Region\n2023-01-01,10,North\n2024-01-01,20,South');
+  await importData(
+    studio,
+    'Year,Value,Region\n2022-01-01,10,North\n2023-01-01,20,South\n2024-01-01,30,North',
+  );
   await goToTab(studio, 'Chart type');
   // The import can suggest a grouping; clearing it reaches the ungrouped chart through Columns.
   await choose(studio, 'Group by', 'None');
