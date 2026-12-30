@@ -308,7 +308,10 @@ export function Shell(): JSX.Element {
   };
   return (
     <SocialProvider>
-      <div className={FRAME_CLASSES} style={{ gridTemplateColumns: layout.template }}>
+      <div
+        className={classes(FRAME_CLASSES, isViewer && 'viewer')}
+        style={{ gridTemplateColumns: layout.template }}
+      >
         <TopBar
           assistantOpen={assistantOpen}
           onToggleAssistant={toggleAssistant}

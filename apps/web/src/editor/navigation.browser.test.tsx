@@ -147,6 +147,7 @@ test('the editor duplicate has a direct link when the author returns to Charts',
   await expect.poll(chartPrefix).not.toBe(original);
   const copy = parseAppRoute(location.hash);
   if (copy.name !== 'chart') throw new Error('Expected the copy to open.');
+  await expect.element(documentTrigger(studio)).toHaveTextContent(`${SAMPLE_TITLE} copy`);
   await studio
     .getByRole('banner')
     .getByRole('link', { name: /^(OpenStudio|All charts)$/ })
@@ -155,7 +156,7 @@ test('the editor duplicate has a direct link when the author returns to Charts',
   await expect
     .element(
       recent.getByRole('link', {
-        name: `${SAMPLE_TITLE} · ID ${copy.id.slice(0, 6)}`,
+        name: `${SAMPLE_TITLE} copy · ID ${copy.id.slice(0, 6)}`,
         exact: true,
       }),
     )
@@ -199,7 +200,7 @@ test('Duplicate copies the displayed chart after another tab saves a newer versi
   await expect
     .element(
       studio.getByRole('button', {
-        name: `${SAMPLE_TITLE}, document menu`,
+        name: `${SAMPLE_TITLE} copy, document menu`,
         exact: true,
       }),
     )
@@ -211,4 +212,31 @@ test('Duplicate copies the displayed chart after another tab saves a newer versi
   expect(location.hash).toBe(`${chartPrefix()}/data`);
   expect(await store.list()).toHaveLength(2);
   expect(await store.get(route.id)).toEqual({ meta: otherMeta, body: otherBody });
+});
+
+test('the browser tab follows title edits and returns to OpenStudio in the library', async () => {
+  const studio = await renderStudio();
+  await expect.poll(() => document.title).toBe(`${SAMPLE_TITLE} | OpenStudio`);
+  await renameDocument(studio, 'Monthly income');
+  await expect.poll(() => document.title).toBe('Monthly income | OpenStudio');
+  location.hash = '#/';
+  await expect.poll(() => document.title).toBe('OpenStudio');
+});
+
+test('the copy number distinguishes a second duplicate without changing its public title', async () => {
+  const studio = await renderStudio();
+  for (const suffix of ['copy', 'copy 2']) {
+    const original = chartPrefix();
+    await documentTrigger(studio).click();
+    await studio.getByRole('button', { name: 'Duplicate', exact: true }).click();
+    await expect.poll(chartPrefix).not.toBe(original);
+    await expect.element(documentTrigger(studio)).toHaveTextContent(`${SAMPLE_TITLE} ${suffix}`);
+    await expect
+      .element(
+        studio
+          .getByRole('region', { name: 'Chart preview' })
+          .getByText(SAMPLE_TITLE, { exact: true }),
+      )
+      .toBeVisible();
+  }
 });

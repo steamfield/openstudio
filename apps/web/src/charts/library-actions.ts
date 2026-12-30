@@ -189,8 +189,34 @@ function setRecentAddition(store: ChartStore, addition: RecentLibraryAddition | 
   recentAdditionChanges.dispatchEvent(new Event(RECENT_ADDITION_CHANGED));
 }
 
+// Display names belong to this open library. The public title, backups and exports stay identical.
+const copies = new WeakMap<ChartStore, Map<string, { title: string; name: string }>>();
+
+/** A copy's working name until its author changes the public title. */
+export function workingName(store: ChartStore, id: string, title: string): string {
+  const copy = copies.get(store)?.get(id);
+  return copy?.title === title ? copy.name : title;
+}
+
 /** Marks `id` as the chart just duplicated in `store`, replacing any earlier marker. */
-export function reportLibraryDuplication(store: ChartStore, id: string): void {
+export async function reportLibraryDuplication(
+  store: ChartStore,
+  { id, title }: ChartMeta,
+): Promise<void> {
+  const taken = new Set<string>();
+  try {
+    for (const chart of await store.list()) {
+      taken.add(workingName(store, chart.id, chart.title));
+    }
+  } catch (cause) {
+    // The copy is already saved. A failed library refresh must not invite a second write.
+    console.error('Could not check existing copy names.', cause);
+  }
+  const labels = copies.get(store) ?? new Map();
+  let name = `${title} copy`;
+  for (let number = 2; taken.has(name); number++) name = `${title} copy ${number}`;
+  labels.set(id, { title, name });
+  copies.set(store, labels);
   setRecentAddition(store, { kind: 'duplicated', ids: [id] });
 }
 
@@ -253,7 +279,7 @@ export async function duplicateChart(
   const projectId = await activeProjectOf(store, record.meta);
   const created = await putNewChart(store, body, meta);
   announceChartWrite(created.id, created.revision, location);
-  reportLibraryDuplication(store, created.id);
+  await reportLibraryDuplication(store, created);
   return projectId === undefined ? created : fileNewChart(store, location, created, projectId);
 }
 

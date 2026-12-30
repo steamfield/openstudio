@@ -1,7 +1,8 @@
 /** The notice that links to the charts the author just duplicated or imported. */
 
 import type { ChartMeta } from '@openstudio/library/types';
-import type { RecentLibraryAddition } from '../charts/library-actions';
+import { useChartStore } from '../app/StoreProvider';
+import { type RecentLibraryAddition, workingName } from '../charts/library-actions';
 import { Button, Notice } from '../ui';
 import { libraryChartHash } from './library-list';
 import { distinctTitle, SHORT_ID_LENGTH } from './title-collisions';
@@ -30,6 +31,7 @@ export function RecentAdditionNotice({
   onFilterChange,
   onDismiss,
 }: RecentAdditionNoticeProps) {
+  const { store } = useChartStore();
   const isImport = addition.kind === 'imported';
   const count = charts.length;
   const summary = `Just imported ${count} ${count === 1 ? 'chart' : 'charts'}`;
@@ -52,7 +54,10 @@ export function RecentAdditionNotice({
         {charts.map(({ id, title, pendingData }) => (
           <li key={id}>
             <a href={libraryChartHash({ id, pendingData })} className="text-ink underline">
-              {distinctTitle(title, shortIds.get(id) ?? id.slice(0, SHORT_ID_LENGTH))}
+              {distinctTitle(
+                workingName(store, id, title),
+                shortIds.get(id) ?? id.slice(0, SHORT_ID_LENGTH),
+              )}
             </a>
           </li>
         ))}

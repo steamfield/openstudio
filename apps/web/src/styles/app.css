@@ -306,6 +306,17 @@
   }
 }
 
+@layer utilities {
+  /* Inert regions still draw the chart in its own colors. Only the controls are unavailable. */
+  .viewer
+    [inert]
+    :is(button, input, textarea, [role="tab"], [role="switch"], label:has(input)):not(
+      .studio-chart *
+    ) {
+    @apply border-line bg-panel text-muted;
+  }
+}
+
 @layer components {
   @media (prefers-reduced-motion: no-preference) {
     .studio-activity > * {
