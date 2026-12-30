@@ -152,33 +152,53 @@ function FilterRowsDialog({ onClose }: { onClose(): void }) {
         </>
       }
     >
-      <div className="-mx-1 max-h-96 divide-y divide-line overflow-y-auto px-1">
-        {drafts.map((draft, position) => (
-          <FilterConditionRow
-            key={draft.key}
-            index={position}
-            draft={draft}
-            columns={columns}
-            onChange={change}
-            onRemove={drafts.length > 1 ? () => remove(draft.key) : undefined}
-          />
-        ))}
-      </div>
-      <div>
-        <Button onPress={add} isDisabled={drafts.length >= MAX_CONDITIONS}>
-          Add condition
-        </Button>
-      </div>
-      {drafts.length > 1 && (
-        <Field label="Match">
-          <RadioGroup label="Match" options={MATCH_OPTIONS} value={match} onChange={setMatch} />
-        </Field>
-      )}
-      {error && (
-        <p role="alert" className="type-caption text-danger">
-          {error}
-        </p>
-      )}
+      <form
+        className="grid gap-3"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          applyFilter();
+        }}
+      >
+        <div className="-mx-1 max-h-96 divide-y divide-line overflow-y-auto px-1">
+          {drafts.map((draft, position) => (
+            <FilterConditionRow
+              key={draft.key}
+              index={position}
+              draft={draft}
+              columns={columns}
+              onChange={(next) => {
+                setError('');
+                change(next);
+              }}
+              onRemove={
+                drafts.length > 1
+                  ? () => {
+                      setError('');
+                      remove(draft.key);
+                    }
+                  : undefined
+              }
+            />
+          ))}
+        </div>
+        <div>
+          <Button onPress={add} isDisabled={drafts.length >= MAX_CONDITIONS}>
+            Add condition
+          </Button>
+        </div>
+        {drafts.length > 1 && (
+          <Field label="Match">
+            <RadioGroup label="Match" options={MATCH_OPTIONS} value={match} onChange={setMatch} />
+          </Field>
+        )}
+        {error && (
+          <p role="alert" className="type-caption text-danger">
+            {error}
+          </p>
+        )}
+        <button type="submit" hidden />
+      </form>
     </Dialog>
   );
 }

@@ -16,18 +16,14 @@ export function BarsSection({
   chart: ChartSpec;
   operations: readonly OperationName[];
 }) {
-  const { applyInDialog, state } = useEditor();
+  const { apply, applyInDialog, state } = useEditor();
   const project = state.history.present;
   const [refused, setRefused] = useState<{
     project: typeof project;
     percent: number;
     message: string;
   } | null>(null);
-  const [stackError, setStackError] = useState<{ project: typeof project; message: string } | null>(
-    null,
-  );
   if (refused && refused.project !== project) setRefused(null);
-  if (stackError && stackError.project !== project) setStackError(null);
   const [draft, setDraft] = useState<number | null>(null);
   const noun = sortNoun(chart) === 'columns' ? 'Column' : 'Bar';
   const stacked = operations.includes('mark.setStack');
@@ -39,15 +35,12 @@ export function BarsSection({
       meta={stacked ? `${stackLabel}, spacing ${spacing}` : `Spacing ${spacing}`}
     >
       {stacked && (
-        <Field label="Stack" layout="stack" error={stackError?.message}>
+        <Field label="Stack" layout="stack">
           <Segmented
             label="Stack mode"
             options={STACK_OPTIONS_BARS}
             value={stackOf(chart)}
-            onChange={(choice) => {
-              const outcome = applyInDialog({ name: 'mark.setStack', input: { choice } });
-              setStackError(outcome.ok ? null : { project, message: outcome.message });
-            }}
+            onChange={(choice) => apply({ name: 'mark.setStack', input: { choice } })}
           />
         </Field>
       )}

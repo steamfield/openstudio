@@ -1,7 +1,9 @@
 /** Color operations shared by Refine and scripts. */
 import { SEQUENTIAL_PALETTES, SUPPORTED_SCHEME_NAMES } from '@opendata-ai/openchart-core';
 import { markOf } from '../chart-type';
+import { pickedNames } from '../merge-styles';
 import type { StudioProject } from '../project';
+import { highlightOf } from '../refine/color-controls';
 import { requireRefineOperation } from '../refine/controls';
 import { colorTargetNoun } from '../refine/orientation';
 import { paletteName } from '../refine/palettes';
@@ -46,6 +48,19 @@ function seriesEdit(input: unknown) {
   }
   const edit = seriesColorInput(input);
   return { ...edit, ...(preserveOthers === undefined ? {} : { preserveOthers }) };
+}
+
+// The scale also contains automatic swatches, frozen so that editing one never moves its neighbors.
+function recordPicks(before: StudioProject, edited: StudioProject, names: string[]) {
+  const color = chartOf(edited.spec)?.encoding.color;
+  if (!color || !('field' in color)) return edited;
+  const previous = chartOf(before.spec)?.encoding.color;
+  const picked =
+    previous && 'field' in previous && previous.field === color.field
+      ? pickedNames(before, previous)
+      : new Set<string>();
+  for (const name of names) picked.add(name);
+  return withSavedSetting(edited, 'picked', { field: color.field, names: [...picked] });
 }
 
 function reportReplacement(before: StudioProject, project: StudioProject) {
@@ -108,7 +123,11 @@ export const refineColorOperations = [
     label: ({ color }) => `Set the highlight color to ${color}`,
     run: (project, { color }) => {
       requireRefineOperation(project, 'colors.setHighlightColor');
-      return chartEdit(project, (chart) => withHighlightColor(chart, color));
+      return recordPicks(
+        project,
+        chartEdit(project, (chart) => withHighlightColor(chart, color)),
+        highlightOf(chartOf(project.spec)!),
+      );
     },
   }),
   defineOperation({
@@ -143,10 +162,14 @@ export const refineColorOperations = [
         return chartEdit(project, (chart) => withExactColor(chart, ref.name, color));
       return reportReplacement(
         project,
-        chartEdit(project, (chart) =>
-          withUnmutedColors(chart, (unhighlighted) =>
-            withSeriesColor(withCategoryColor(unhighlighted), ref.name, color),
+        recordPicks(
+          project,
+          chartEdit(project, (chart) =>
+            withUnmutedColors(chart, (unhighlighted) =>
+              withSeriesColor(withCategoryColor(unhighlighted), ref.name, color),
+            ),
           ),
+          [ref.name],
         ),
       );
     },
@@ -165,7 +188,11 @@ export const refineColorOperations = [
       requireRefineOperation(project, 'colors.setPalette');
       return reportReplacement(
         project,
-        chartEdit(project, (chart) => withPalette(chart, scheme)),
+        withSavedSetting(
+          chartEdit(project, (chart) => withPalette(chart, scheme)),
+          'picked',
+          undefined,
+        ),
       );
     },
   }),
@@ -199,10 +226,11 @@ export const refineColorOperations = [
     },
     run: (project, { values, color }) => {
       requireRefineOperation(project, 'colors.setHighlight');
-      return chartEdit(project, (chart) => {
+      const edited = chartEdit(project, (chart) => {
         const highlighted = withHighlight(chart, values);
         return color ? withHighlightColor(highlighted, color) : highlighted;
       });
+      return color ? recordPicks(project, edited, values) : edited;
     },
   }),
 ] as const satisfies readonly AnyOperationDef[];

@@ -106,6 +106,7 @@ export function TokensDialog({ api, onClose }: { api: AccountsApi; onClose(): vo
             !problem && <Loading label="Loading agent tokens" transition={loading.props} />
           )}
           <form
+            noValidate
             className="grid min-w-0 gap-3"
             onSubmit={(event) => {
               event.preventDefault();
@@ -113,7 +114,15 @@ export function TokensDialog({ api, onClose }: { api: AccountsApi; onClose(): vo
             }}
           >
             <Field label="Name" layout="stack" error={nameError}>
-              <TextField label="Name" autoFocus value={name} onChange={setName} />
+              <TextField
+                label="Name"
+                autoFocus
+                value={name}
+                onChange={(value) => {
+                  setNameError(undefined);
+                  setName(value);
+                }}
+              />
             </Field>
             <Field label="Expires" layout="stack">
               <Segmented label="Expires" options={EXPIRIES} value={expiry} onChange={setExpiry} />

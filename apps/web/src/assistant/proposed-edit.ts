@@ -31,6 +31,7 @@ export interface ProposedEdit {
   replyId: string;
   label: string;
   effect?: string;
+  notice?: string;
   following: readonly string[];
   stale?: string;
 }
@@ -162,6 +163,7 @@ export function runReplyEdit(
 interface ReviewedCall {
   call: OperationCall;
   label: string;
+  notice?: string;
 }
 
 /** Each additional color risk gets its own decision, as does a later model round. */
@@ -179,7 +181,7 @@ function followingEdits(
       applyOperation(project, call, OPERATION_CONTEXT),
     );
     if (!result.ok || colorEffect(author, call, project, result.project)) break;
-    edits.push({ call, label: result.label });
+    edits.push({ call, label: result.label, notice: result.notice });
     project = result.project;
   }
   return edits;
@@ -220,7 +222,7 @@ export class ColorReviews {
   ) {
     const editor = host.deps.commands.getState();
     const before = editor.history.present;
-    return (after: StudioProject, label: string) => {
+    return (after: StudioProject, label: string, notice?: string) => {
       const effect = colorEffect(author, call, before, after);
       if (this.approved?.replyId === reply.id) {
         const reviewed = this.approved.edits.shift();
@@ -228,7 +230,8 @@ export class ColorReviews {
           !effect &&
           reviewed?.call.name === call.name &&
           reviewed.call.input === call.input &&
-          reviewed.label === label
+          reviewed.label === label &&
+          reviewed.notice === notice
         )
           return;
       } else if (!effect) return;
@@ -247,7 +250,10 @@ export class ColorReviews {
           replyId: reply.id,
           label,
           effect,
-          following: following.map((edit) => edit.label),
+          notice,
+          following: following.map((edit) =>
+            edit.notice ? `${edit.label}. ${edit.notice}` : edit.label,
+          ),
         },
       };
       return 'The proposed edit was not applied.';
@@ -297,9 +303,13 @@ export class ColorReviews {
     // Undo and Redo close the group. The reviewed chart is open, so the newest step is this reply's.
     if (pending.group && !editor.history.group)
       host.deps.commands.dispatch({ type: 'editGroupReopened', group: pending.group });
-    const outcome = runReplyEdit(host, steps, reply, call, (after, label) => {
+    const outcome = runReplyEdit(host, steps, reply, call, (after, label, notice) => {
       const effect = colorEffect(pending.author, call, editor.history.present, after);
-      if (label !== pending.proposal.label || effect !== pending.proposal.effect)
+      if (
+        label !== pending.proposal.label ||
+        effect !== pending.proposal.effect ||
+        notice !== pending.proposal.notice
+      )
         return 'The edit is different now. Ask for it again.';
     });
     if (outcome.ok) this.approved = { replyId: reply.id, edits: pending.following };

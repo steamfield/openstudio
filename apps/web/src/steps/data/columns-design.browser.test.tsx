@@ -1,7 +1,10 @@
 /** Follow named marks through data edits and a saved table. */
+import { chartProject } from '@openstudio/core/test/generate/charts';
 import { channelSales, finishedBars } from '@openstudio/core/test/generate/data-changes';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import { App } from '../../app/App';
+import { paste } from '../../test/clipboard';
 import {
   columnButton,
   goToStep,
@@ -10,8 +13,8 @@ import {
   type Studio,
   select,
 } from '../../test/data-step';
-import { editCell } from '../../test/grid';
-import { expectUndo } from '../../test/refine-controls';
+import { cell, editCell } from '../../test/grid';
+import { expectUndo, readChartDocument } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 import { sectionHead } from '../../test/visualize-step';
 
@@ -129,4 +132,77 @@ test('a saved Table returns to all three lines without asking to discard their d
     },
     () => checkLine(studio, 'Online'),
   );
+});
+
+test.each(['current', 'legacy'])(
+  'merging a highlighted category with Sum keeps its hand-picked bar color in a %s chart',
+  async (version) => {
+    const project = finishedBars();
+    if (version === 'legacy') delete project.refineSettings?.picked;
+    const studio = await renderStudio({ project });
+    await checkBar(studio, 'Ohio');
+    await goToStep(studio, 'Data');
+    await editCell(studio, 'State', 1, 'Iowa');
+    await studio.getByRole('button', { name: 'Sum', exact: true }).click();
+    await history(
+      studio,
+      'Sum repeated categories',
+      () => checkBar(studio, 'Ohio'),
+      () => checkBar(studio, 'Iowa'),
+    );
+  },
+);
+
+test('a block paste merging grouped lines keeps the destination dash and the source width and color', async () => {
+  const project = chartProject('line', {
+    refine: 0,
+    table: dataTable(
+      [
+        { Day: '2024-01-01', Region: 'East', Sales: 10 },
+        { Day: '2024-02-01', Region: 'East', Sales: 15 },
+        { Day: '2024-03-01', Region: 'South', Sales: 30 },
+        { Day: '2024-04-01', Region: 'South', Sales: 12 },
+        { Day: '2024-01-01', Region: 'West', Sales: 6 },
+        { Day: '2024-04-01', Region: 'West', Sales: 19 },
+      ],
+      { roles: { labels: ['Day'], values: ['Sales'], groupBy: ['Region'] } },
+    ),
+    edits: [
+      { name: 'colors.setHighlight', input: { values: ['East'], color: '#db2777' } },
+      {
+        name: 'lines.setSeriesStyle',
+        input: { ref: 'series:East', lineStyle: 'dashed', strokeWidth: 4 },
+      },
+      { name: 'lines.setSeriesStyle', input: { ref: 'series:South', lineStyle: 'dotted' } },
+    ],
+  });
+  const studio = await renderStudio({ project });
+  const before = await readChartDocument(studio);
+  await goToStep(studio, 'Data');
+  const start = cell(studio, 'Region', 1);
+  await start.click();
+  await paste(await start.findElement(), 'South\nSouth');
+  await expectUndo(studio, 'Paste 2 cells');
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification' })
+        .getByText('South kept its line style (dotted) instead of East’s (dashed).', {
+          exact: true,
+        }),
+    )
+    .toBeVisible();
+  await goToTab(studio, 'Refine');
+  const merged = await readChartDocument(studio);
+  expect(merged.seriesStyles).toEqual({ South: { lineStyle: 'dotted', strokeWidth: 4 } });
+  await expect.element(sectionHead(studio, 'Colors South highlighted')).toBeVisible();
+  await expect
+    .poll(() =>
+      Array.from(preview(studio).element().getElementsByTagName('path'))
+        .filter((path) => path.getAttribute('stroke') === '#db2777')
+        .map((path) => path.getAttribute('stroke-width')),
+    )
+    .toEqual(['4']);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await readChartDocument(studio)).toEqual(before);
 });

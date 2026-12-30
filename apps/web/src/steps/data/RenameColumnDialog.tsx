@@ -48,6 +48,8 @@ function RenameColumnForm({ column, onClose }: Omit<RenameColumnDialogProps, 'is
       }
     >
       <form
+        noValidate
+        onChange={() => setError('')}
         onSubmit={(event) => {
           event.preventDefault();
           rename();

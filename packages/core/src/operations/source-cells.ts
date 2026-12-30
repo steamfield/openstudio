@@ -18,6 +18,7 @@ import { followEditedKey } from './source-key';
 import { emptyRows, ROW_LIMIT_SENTENCE, sourceColumnNames } from './source-rows';
 import {
   type AnyOperationDef,
+  type NoticedProject,
   type OperationContext,
   OperationInputError,
   OperationRefusedError,
@@ -237,7 +238,7 @@ export function setCells(
   project: StudioProject,
   { start, cells }: SetCellsInput,
   context: OperationContext,
-): StudioProject {
+): StudioProject | NoticedProject {
   const columns = sourceColumnNames(project);
   const left = startColumnIndex(project, columns, start.column);
   if (Math.max(project.source.length, start.row + cells.length) > MAX_IMPORT_ROWS)
@@ -258,7 +259,9 @@ export function setCells(
     context.newId,
   );
   checkEditedKeys(addressed, source, targets, start.row, values);
-  return preparedWithSource(followEditedKey(addressed, source, targets), source);
+  const losses: string[] = [];
+  const edited = preparedWithSource(followEditedKey(addressed, source, targets, losses), source);
+  return losses.length ? { project: edited, notice: [...new Set(losses)].join(' ') } : edited;
 }
 
 /** Every operation in this module, registered by `registry.ts`. */

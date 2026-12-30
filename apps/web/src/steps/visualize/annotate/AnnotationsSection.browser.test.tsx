@@ -2,6 +2,7 @@
 
 import { chartOf } from '@openstudio/core/spec-kind';
 import { chartProject } from '@openstudio/core/test/generate/charts';
+import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { expect, test } from 'vitest';
 import { annotationRow, openAddWithValues } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
@@ -34,7 +35,7 @@ test.each([
   if (kind === 'Line')
     await expect
       .element(studio.getByRole('tabpanel'))
-      .toMatchTextContent(/Draw a horizontal line at this revenue value\./);
+      .toMatchTextContent(/Draw a horizontal line at this point on the revenue axis\./);
   for (const anchor of anchors) {
     await studio.userEvent.tab();
     await studio.userEvent.keyboard(anchor);
@@ -231,4 +232,37 @@ test('phone preset moves one responsive note below the chart until Keep on the c
     await expect.element(chart.getByText(text, { exact: true })).toBeVisible();
   await expect.element(footnote).not.toBeInTheDocument();
   await expect.element(markers).not.toBeInTheDocument();
+});
+
+test('Line names the Value axis once and adds the target there', async () => {
+  const studio = await renderStudio({
+    hash,
+    project: chartProject('line', {
+      refine: 0,
+      table: dataTable(
+        [
+          { Month: '2024-01-01', Value: 30 },
+          { Month: '2024-02-01', Value: 60 },
+        ],
+        { roles: { labels: ['Month'], values: ['Value'] } },
+      ),
+    }),
+  });
+  await openAddWithValues(studio);
+  await studio
+    .getByRole('radiogroup', { name: 'Note type' })
+    .getByText('Line', { exact: true })
+    .click();
+  await expect
+    .element(
+      studio.getByText('Draw a horizontal line at this point on the Value axis.', { exact: true }),
+    )
+    .toBeVisible();
+  const input = studio.getByRole('textbox', { name: 'Line value' });
+  await input.fill('40');
+  await studio.userEvent.keyboard('{Tab}Target{Tab}{Enter}');
+  await expect.element(preview(studio).getByText('Target', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Add a line at 40');
 });

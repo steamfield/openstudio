@@ -39,7 +39,8 @@ test('password refusals keep typed values, success closes with a notice and the 
     .element(dialog.getByRole('alert'))
     .toHaveTextContent('Use a password of at least 12 characters.');
   await next.fill('a replacement password');
-  await change.click();
+  await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Enter}');
   await expect.element(dialog).not.toBeInTheDocument();
   await expect
     .element(studio.getByRole('region', { name: 'Notification', exact: true }).getByRole('status'))

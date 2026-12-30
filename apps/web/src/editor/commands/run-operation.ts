@@ -213,7 +213,7 @@ export function applyAssistantCall(
   deps: CommandDeps,
   call: OperationCall,
   reply: AssistantReply,
-  review?: (project: StudioProject, label: string) => string | undefined,
+  review?: (project: StudioProject, label: string, notice?: string) => string | undefined,
 ): ApplyOutcome {
   const refusal = editRefusal(deps, [call]);
   if (refusal) return { ok: false, message: refusal.message };
@@ -224,7 +224,7 @@ export function applyAssistantCall(
   );
   logUnexpected(call.name, applied);
   if (!applied.ok) return { ok: false, message: applied.message };
-  const pending = review?.(applied.project, applied.label);
+  const pending = review?.(applied.project, applied.label, applied.notice);
   if (pending) return { ok: false, end: true, cause: 'review', message: pending };
   const baseGroup = assistantGroup(reply.id);
   const split = reply.recorded && history.group !== baseGroup;

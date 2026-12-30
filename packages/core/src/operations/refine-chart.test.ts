@@ -41,6 +41,7 @@ interface RefineCase {
   invalid: [field: string, value: unknown];
   start?: ChartSpec;
   expected: ChartSpec;
+  picked?: { field: string; names: string[] };
 }
 
 /** Each expected spec is written out from the input and the fixture, never built by the operation's own helpers. */
@@ -161,6 +162,7 @@ const cases: RefineCase[] = [
   {
     name: 'colors.setSeriesColor',
     label: 'Set the Acme series color to #c0392b',
+    picked: { field: 'Company', names: ['Acme'] },
     input: { ref: 'series:Acme', color: '#c0392b' },
     invalid: ['ref', 7],
     expected: {
@@ -190,9 +192,11 @@ const cases: RefineCase[] = [
 describe('chart Refine operations', () => {
   it.each(cases)(
     '$label and preserves the rest of the design',
-    ({ name, input, start = line, expected, label }) => {
+    ({ name, input, start = line, expected, label, picked }) => {
       const project = newProject(start);
-      expectEdit(project, { name, input }, updateSpec(project, expected), label);
+      const next = updateSpec(project, expected);
+      if (picked) next.refineSettings = { picked };
+      expectEdit(project, { name, input }, next, label);
     },
   );
 

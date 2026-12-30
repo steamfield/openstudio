@@ -85,3 +85,43 @@ test('stacking leaves a named undo step and one undo restores the wide table', a
   await undo.click();
   expect((await downloadProject(studio)).recipe).toEqual([]);
 });
+
+test('typing a corrected stack heading clears the refusal and Enter stacks the columns', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(studio, WIDE);
+  await chooseTable(studio);
+  await studio.getByRole('button', { name: 'Stack columns into series' }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Stack columns into series' });
+  for (const name of COMPANIES) await dialog.getByText(name, { exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Name column' }).fill('company');
+  const input = dialog.getByRole('textbox', { name: 'Value column' });
+  await input.fill('year');
+  await dialog.getByRole('button', { name: 'Stack columns', exact: true }).click();
+  const error = dialog.getByText('Give every column a unique, nonempty heading.', { exact: true });
+  await expect.element(error).toBeVisible();
+  await input.fill('revenue');
+  await expect.element(error).not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Stack 5 columns into company / revenue');
+  const saved = await downloadProject(studio);
+  expect(saved.spec.data.map((row: Row) => [row.company, row.revenue])).toEqual([
+    ['Apple', 260],
+    ['Microsoft', 126],
+    ['Alphabet', 162],
+    ['Amazon', 280],
+    ['Meta', 71],
+    ['Apple', 274],
+    ['Microsoft', 143],
+    ['Alphabet', 183],
+    ['Amazon', 386],
+    ['Meta', 86],
+    ['Apple', 366],
+    ['Microsoft', 168],
+    ['Alphabet', 258],
+    ['Amazon', 470],
+    ['Meta', 118],
+  ]);
+});

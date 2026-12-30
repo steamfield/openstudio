@@ -80,6 +80,8 @@ function StackColumnsForm({ onClose, step }: { onClose(): void; step?: DataStack
       }
     >
       <form
+        noValidate
+        onChange={() => setError('')}
         className="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault();
@@ -106,6 +108,7 @@ function StackColumnsForm({ onClose, step }: { onClose(): void; step?: DataStack
           <TextField label="Value column" value={value} onChange={setValue} />
         </Field>
         {error && <Notice tone="danger" title={error} />}
+        <button type="submit" hidden />
       </form>
     </Dialog>
   );

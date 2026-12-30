@@ -137,3 +137,41 @@ test('a range can use diagonal stripes and stays inline by default', async () =>
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   expect((await readChartDocument(studio)).annotations).toEqual([range]);
 });
+
+test('a short numeric anchor keeps its full precision until the author edits it', async () => {
+  const studio = await renderStudio({
+    hash,
+    project: annotatedProject([
+      { id: 'peak', type: 'text', x: '2022-01-01', y: 374.2671009771986, text: 'Peak' },
+    ]),
+  });
+  await annotationRow(studio, 'Peak').click();
+  const before = await readChartDocument(studio);
+  const field = studio.getByRole('textbox', { name: 'Anchor revenue' });
+  await expect.element(field).toHaveValue('374.27');
+  await field.click();
+  await studio.userEvent.keyboard('{Enter}{Tab}');
+  await expectUndo(studio, 'Nothing to undo');
+  expect(await readChartDocument(studio)).toEqual(before);
+  await field.fill('374.123456');
+  await studio.userEvent.keyboard('{Enter}');
+  await expectUndo(studio, 'Move the note “Peak”');
+  expect((await readChartDocument(studio)).annotations).toEqual([
+    { id: 'peak', type: 'text', x: '2022-01-01', y: 374.123456, text: 'Peak' },
+  ]);
+});
+
+test('Anchored at distinguishes close positions on a narrow numeric axis', async () => {
+  const project = annotatedProject([
+    { id: 'peak', type: 'text', x: '2022-01-01', y: 300.001234567, text: 'Peak' },
+  ]);
+  const channel = chartOf(project.spec)!.encoding.y!;
+  channel.scale = { domainMin: 300, domainMax: 300.005 };
+  channel.axis = { tickStep: 0.001 };
+  const studio = await renderStudio({ hash, project });
+  await annotationRow(studio, 'Peak').click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Anchor revenue' }))
+    .toHaveValue('300.00123');
+  await expectUndo(studio, 'Nothing to undo');
+});

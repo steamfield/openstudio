@@ -18,10 +18,12 @@ export function authored(type: Exclude<GalleryTypeId, 'table'>, edit: (chart: Ch
 }
 
 /** Asserts the complete edit and its exact history label. @throws {Error} When the fixture is not a chart or the operation fails. */
-export function expectRefineEdit(project: StudioProject, call: OperationCall, edit: (chart: ChartSpec) => void, label: string): void {
+export function expectRefineEdit(project: StudioProject, call: OperationCall, edit: (chart: ChartSpec) => void, label: string, picked?: {field: string; names: string[]}): void {
   const chart = chartOf(project.spec);
   if (!chart) throw new Error('Expected a chart.');
   const next = structuredClone(chart);
   edit(next);
-  expectEdit(project, call, updateSpec(project, next), label);
+  const expected = updateSpec(project, next);
+  if (picked) expected.refineSettings = { ...expected.refineSettings, picked };
+  expectEdit(project, call, expected, label);
 }
