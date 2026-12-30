@@ -20,6 +20,7 @@ import { mapOf } from '@openstudio/core/spec-kind';
 import { GEOGRAPHIES } from '@openstudio/geography/catalog';
 import { type JSX, useEffect, useMemo, useRef, useState } from 'react';
 import { Input, SearchField } from 'react-aria-components';
+import { flushSync } from 'react-dom';
 import type { BoundaryRun } from '../../../editor/commands/run-operation';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Dialog, Notice, Working } from '../../../ui';
@@ -197,9 +198,15 @@ function PickerDialog({
   }, [chosen, sets, input, fields, chosenMatch, type, coordinates, swap]);
   // Until both coordinate columns are chosen nothing places the rows, so nothing is checked.
   const awaitingColumns = asking !== undefined && coordinates === undefined;
+  // A weak match is worth counting even when it cannot choose a column automatically.
+  const compared = issues.find((issue) => issue.code === 'other-geography')?.comparedPlaces;
+  const counts =
+    chosen && compared && !chosenMatch
+      ? { ...places.counts, [chosen.id]: compared }
+      : places.counts;
   const checks =
     chosen && !awaitingColumns
-      ? pickerChecks(issues, chosen, places.counts[chosen.id]?.matched)
+      ? pickerChecks(issues, chosen, counts[chosen.id]?.matched)
       : undefined;
   // With no place column for the chosen set, the counts read a column that is not one.
   const noPlace = checks?.shown.some(({ code }) => NO_PLACE_CODES.includes(code)) ?? false;
@@ -238,6 +245,13 @@ function PickerDialog({
     setOutcome(undefined);
     setChanged(false);
   };
+  const finish = useRef<HTMLButtonElement>(null);
+  const selectAndFocus = (id: BundledGeographyId) => {
+    flushSync(() => select(id));
+    finish.current?.focus();
+  };
+  const needle = query.trim().toLowerCase();
+  const shown = (sets ?? LISTED).filter(({ name }) => name.toLowerCase().includes(needle));
   const name = chosen?.name;
   const reason = !sets
     ? undefined
@@ -264,6 +278,7 @@ function PickerDialog({
           {reason && <p className="type-caption mr-auto self-center text-muted">{reason}</p>}
           <Button onPress={onClose}>Cancel</Button>
           <Button
+            ref={finish}
             variant="primary"
             isDisabled={!chosen || reason !== undefined || pending !== undefined}
             onPress={() => chosen && void choose(chosen.id)}
@@ -292,7 +307,7 @@ function PickerDialog({
           key={issue.code}
           issue={issue}
           sets={sets ?? []}
-          onUseSet={select}
+          onUseSet={selectAndFocus}
           onMakeSymbolMap={
             onTypeChange &&
             (() => {
@@ -321,15 +336,21 @@ function PickerDialog({
         (askingColumns || places.fieldsShown(chosen.id)) &&
         placeFields}
       <UploadedSetRow project={project} selected={!chosen} />
-      <SearchField aria-label="Search geographies" value={query} onChange={setQuery}>
+      <SearchField
+        aria-label="Search geographies"
+        value={query}
+        onChange={setQuery}
+        onSubmit={() => {
+          if (shown.length === 1) selectAndFocus(shown[0].id);
+        }}
+      >
         <Input placeholder="Search geographies" className={SEARCH_CLASSES} />
       </SearchField>
       <GeographySetList
-        sets={sets ?? LISTED}
-        query={query}
+        sets={shown}
         selected={selected}
         pending={pending}
-        counts={fit ? fit.inside : noPlace || awaitingColumns ? undefined : places.counts}
+        counts={fit ? fit.inside : noPlace || awaitingColumns ? undefined : counts}
         rows={input.data.length}
         onSelect={select}
       />

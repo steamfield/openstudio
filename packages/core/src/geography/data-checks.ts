@@ -31,7 +31,7 @@ import {
   tooFewColumns,
   valueIsText,
 } from './data-checks/value-checks';
-import { suggestMatchColumns } from './match';
+import { type PlaceCount, suggestMatchColumns } from './match';
 import type { BundledGeographyId, FeatureIndex, GeographyMatch, LoadedGeography } from './types';
 
 /** One code per row of the RFC's "Data checks" table. */
@@ -89,6 +89,8 @@ export interface MapDataIssue {
   message: string;
   /** The columns the issue concerns: place columns first, then the rest in table order. */
   columns: string[];
+  /** Distinct places in the chosen set, even when only the closest column matched. */
+  comparedPlaces?: PlaceCount;
   /** The fixes, recommended first. */
   fixes: MapDataFix[];
 }

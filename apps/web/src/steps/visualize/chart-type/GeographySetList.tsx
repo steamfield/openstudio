@@ -16,8 +16,6 @@ import type { PickerCount, PickerSet } from './geography-ranking';
 export interface GeographySetListProps {
   /** The sets to list by id and name, which show before their name tables load. */
   sets: readonly Pick<PickerSet, 'id' | 'name'>[];
-  /** The search text; rows whose name does not contain it are hidden. */
-  query: string;
   selected: BundledGeographyId | undefined;
   /** The set whose boundaries load for the last press; its row shows Loading for its count. */
   pending: BundledGeographyId | undefined;
@@ -57,7 +55,7 @@ function countLine(counted: PickerCount | number, rows: number): string {
     if (counted.gap) return `${groupedCount(counted.gap.drawn)} of ${groupedCount(places)} drawn`;
     return matched === 0
       ? 'None match'
-      : `${groupedCount(matched)} of ${groupedCount(places)} match`;
+      : `${groupedCount(matched)} of ${groupedCount(places)} ${matched === 1 ? 'matches' : 'match'}`;
   }
   const [part, whole] = [groupedCount(counted), groupedCount(rows)];
   if (counted === 0) return 'No rows inside';
@@ -67,15 +65,12 @@ function countLine(counted: PickerCount | number, rows: number): string {
 /** The bundled sets as a single-choice list named "Geographies", narrowed by the search text. */
 export function GeographySetList({
   sets,
-  query,
   selected,
   pending,
   counts,
   rows,
   onSelect,
 }: GeographySetListProps): JSX.Element {
-  const needle = query.trim().toLowerCase();
-  const shown = sets.filter(({ name }) => name.toLowerCase().includes(needle));
   return (
     <ListBox
       aria-label="Geographies"
@@ -91,7 +86,7 @@ export function GeographySetList({
         <p className="type-body px-2 py-2 text-muted">No geography matches.</p>
       )}
     >
-      {shown.map((set) => {
+      {sets.map((set) => {
         const count = counts?.[set.id];
         const matched = typeof count === 'number' ? count : count?.matched;
         return (

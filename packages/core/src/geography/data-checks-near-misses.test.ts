@@ -100,6 +100,7 @@ describe('mapDataChecks', () => {
         noPlaceColumn,
         {
           code: 'other-geography',
+          comparedPlaces: { matched: 2, places: 6 },
           severity: 'warns',
           message:
             'Place looks like Other set, not Chosen set: 4 of 6 rows match Other set and 2 match Chosen set.',
@@ -126,6 +127,7 @@ describe('mapDataChecks', () => {
       expect(checkAgainstOne(['A', 'B', 'C', 'D'])).toEqual([
         {
           code: 'other-geography',
+          comparedPlaces: { matched: 1, places: 6 },
           severity: 'warns',
           message:
             'Place looks like Other set, not Chosen set: 4 of 6 rows match Other set and 1 matches Chosen set.',

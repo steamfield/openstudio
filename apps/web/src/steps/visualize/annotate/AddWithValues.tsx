@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useAuthoringDraft } from '../../../editor/AuthoringDrafts';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Field, Section, Segmented, TextField } from '../../../ui';
+import { anchorInput } from '../axis-units';
 import { ANNOTATION_KIND_OPTIONS, type AnnotationDraft, rangeLineReason } from './annotations';
 
 function useNoteDraft(chart: ChartSpec) {
@@ -83,11 +84,9 @@ function DraftAnchor({
 function DraftContent({
   chart,
   authoring,
-  add,
 }: {
   chart: ChartSpec;
   authoring: ReturnType<typeof useNoteDraft>;
-  add: () => void;
 }) {
   const { draft, setText } = authoring;
   return (
@@ -111,7 +110,7 @@ function DraftContent({
         />
       </Field>
       <div>
-        <Button isDisabled={!draft.text.trim()} onPress={add}>
+        <Button isDisabled={!draft.text.trim()} type="submit">
           {draft.kind === 'text' ? 'Add note' : draft.kind === 'range' ? 'Add range' : 'Add line'}
         </Button>
       </div>
@@ -126,27 +125,41 @@ function DraftForm({ chart }: { chart: ChartSpec }) {
   const [error, setError] = useState('');
   const reason = draft.kind === 'text' ? undefined : rangeLineReason(chart);
   const add = () => {
-    const outcome = applyInDialog({ name: 'annotation.add', input: { draft } });
+    const input = {
+      ...draft,
+      x: anchorInput(chart, 'x', draft.x),
+      y: anchorInput(chart, 'y', draft.y),
+      start: anchorInput(chart, draft.axis, draft.start),
+      end: anchorInput(chart, draft.axis, draft.end),
+    };
+    const outcome = applyInDialog({ name: 'annotation.add', input: { draft: input } });
     if (!outcome.ok) return setError(outcome.message);
     setError('');
     setText('');
   };
   return (
-    <fieldset aria-label="Add with values" className="grid min-w-0 gap-2">
-      <Field label="Type" error={error}>
-        <Segmented
-          label="Note type"
-          options={ANNOTATION_KIND_OPTIONS}
-          value={draft.kind}
-          onChange={setKind}
-        />
-      </Field>
-      {reason ? (
-        <p className="type-caption text-muted">{reason}</p>
-      ) : (
-        <DraftContent chart={chart} authoring={authoring} add={add} />
-      )}
-    </fieldset>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!reason && draft.text.trim()) add();
+      }}
+    >
+      <fieldset aria-label="Add with values" className="grid min-w-0 gap-2">
+        <Field label="Type" error={error}>
+          <Segmented
+            label="Note type"
+            options={ANNOTATION_KIND_OPTIONS}
+            value={draft.kind}
+            onChange={setKind}
+          />
+        </Field>
+        {reason ? (
+          <p className="type-caption text-muted">{reason}</p>
+        ) : (
+          <DraftContent chart={chart} authoring={authoring} />
+        )}
+      </fieldset>
+    </form>
   );
 }
 
