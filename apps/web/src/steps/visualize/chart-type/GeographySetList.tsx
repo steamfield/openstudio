@@ -5,13 +5,12 @@
  * coordinates the count is how many rows fall inside the set.
  */
 
-import type { PlaceCount } from '@openstudio/core/geography/match';
 import type { BundledGeographyId } from '@openstudio/core/geography/types';
 import { groupedCount } from '@openstudio/core/geography/wording';
 import type { JSX } from 'react';
 import { ListBox, ListBoxItem } from 'react-aria-components';
 import { classes, Icon, Working } from '../../../ui';
-import type { PickerSet } from './geography-ranking';
+import type { PickerCount, PickerSet } from './geography-ranking';
 
 /** Props for {@link GeographySetList}. */
 export interface GeographySetListProps {
@@ -27,7 +26,7 @@ export interface GeographySetListProps {
    * rows inside it for symbols placed by coordinates; undefined when there is nothing to count.
    */
   counts:
-    | Partial<Record<BundledGeographyId, PlaceCount>>
+    | Partial<Record<BundledGeographyId, PickerCount>>
     | Partial<Record<BundledGeographyId, number>>
     | undefined;
   /** How many rows the table has, for "3 of 5 rows inside". */
@@ -52,9 +51,10 @@ const ROW_CLASSES =
   'data-focus-visible:focus-ring-inset';
 
 /** A set's count as its row shows it, digits grouped: "3,231 of 3,231 match", or "All 30 rows inside". */
-function countLine(counted: PlaceCount | number, rows: number): string {
+function countLine(counted: PickerCount | number, rows: number): string {
   if (typeof counted !== 'number') {
     const { matched, places } = counted;
+    if (counted.gap) return `${groupedCount(counted.gap.drawn)} of ${groupedCount(places)} drawn`;
     return matched === 0
       ? 'None match'
       : `${groupedCount(matched)} of ${groupedCount(places)} match`;
@@ -112,6 +112,9 @@ export function GeographySetList({
                     {isSelected && <Icon name="check" />}
                   </span>
                 </span>
+                {!isSelected && typeof count === 'object' && count.gap && (
+                  <span className="type-caption">{count.gap.message}</span>
+                )}
                 <span className="type-caption text-muted">{SET_LINES[set.id]}</span>
               </>
             )}

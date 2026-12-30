@@ -51,12 +51,11 @@ export function attachedGeographyOf(project: StudioProject): LoadedGeography | u
 function coverageOf(
   project: StudioProject,
   map: GeoMapSpec,
-  geography: LoadedGeography,
   { report, keys }: ReturnType<typeof matchRegions>,
 ): MapCoverage {
   const { matched, places } = placeCount(report);
   const duplicate = new Set(report.duplicates.map(({ featureId }) => featureId));
-  const excluded = regionsLeftOutOnPurpose(project.geography, geography.geo);
+  const excluded = regionsLeftOutOnPurpose(project.geography, map.geo);
   const color = map.encoding.color;
   let regionsWithValues = 0;
   if (color) {
@@ -174,7 +173,13 @@ function readMapData(
     kind: map.points ? 'symbolMap' : 'choropleth',
     geography:
       geography && index
-        ? { name: geography.name, index, keyParts: geography.keyParts }
+        ? {
+            id: geography.id,
+            projection: map.geo.projection,
+            name: geography.name,
+            index,
+            keyParts: geography.keyParts,
+          }
         : undefined,
     match,
     measure: measureOf(map),
@@ -187,7 +192,6 @@ function readMapData(
   return {
     report: matched.report,
     issues,
-    ...(!map.points &&
-      !map.encoding.time && { coverage: coverageOf(project, map, geography, matched) }),
+    ...(!map.points && !map.encoding.time && { coverage: coverageOf(project, map, matched) }),
   };
 }

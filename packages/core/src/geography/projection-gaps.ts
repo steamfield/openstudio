@@ -6,7 +6,7 @@
  * project for some other reason. Pure.
  */
 import { featureIndex } from './feature-index';
-import type { BundledGeographyId, GeographyRef, LoadedGeography } from './types';
+import type { BundledGeographyId, FeatureIndex, GeographyRef, LoadedGeography } from './types';
 
 /** State FIPS codes of the territories albersUsa leaves out: AS, GU, MP, PR and VI. */
 const US_TERRITORY_CODES = ['60', '66', '69', '72', '78'] as const;
@@ -30,11 +30,24 @@ export function regionsLeftOutOnPurpose(
   geo: LoadedGeography['geo'],
 ): ReadonlySet<string> {
   const source = geography?.source;
-  const codes = source?.kind === 'bundled' ? LEFT_OUT_BY_PROJECTION[source.id] : undefined;
+  return projectionGaps(
+    source?.kind === 'bundled' ? source.id : undefined,
+    featureIndex(geo),
+    geo.projection,
+  );
+}
+
+/** The picker has only names and ids. With no authored projection, use the set's default. */
+export function projectionGaps(
+  id: BundledGeographyId | undefined,
+  index: FeatureIndex,
+  projection?: LoadedGeography['geo']['projection'],
+): ReadonlySet<string> {
+  const type = typeof projection === 'string' ? projection : projection?.type;
+  if (type && type !== 'albersUsa') return new Set();
+  const codes = id && LEFT_OUT_BY_PROJECTION[id];
   if (!codes) return new Set();
   return new Set(
-    featureIndex(geo)
-      .features.map(({ id }) => id)
-      .filter((id) => codes.some((code) => id.startsWith(code))),
+    index.features.map(({ id }) => id).filter((id) => codes.some((code) => id.startsWith(code))),
   );
 }
