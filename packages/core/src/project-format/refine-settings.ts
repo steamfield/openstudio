@@ -15,6 +15,17 @@ function validSetting(key: string, setting: unknown): boolean {
   }
   if (typeof setting.field !== 'string') return false;
   if (key === 'format') return typeof setting.value === 'string';
+  if (key === 'units')
+    return Object.entries(setting).every(([name, value]) =>
+      name === 'labels' || name === 'endpointLabels'
+        ? isPlainObject(value) &&
+          Object.entries(value).every(
+            ([option, text]) =>
+              ['prefix', 'suffix', 'format'].includes(option) && typeof text === 'string',
+          )
+        : ['field', 'labelPrefix', 'labelSuffix', 'channelFormat'].includes(name) &&
+          typeof value === 'string',
+    );
   if (key === 'steps') {
     const model = readColorScaleInput(setting.scale);
     return (

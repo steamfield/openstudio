@@ -27,6 +27,14 @@ export interface RefineSettings {
   x?: { field: string; axis: AxisConfig };
   y?: { field: string; axis: AxisConfig };
   format?: { field: string; value: string };
+  units?: {
+    field: string;
+    labelPrefix?: string;
+    labelSuffix?: string;
+    channelFormat?: string;
+    labels?: { prefix?: string; suffix?: string; format?: string };
+    endpointLabels?: { prefix?: string; suffix?: string; format?: string };
+  };
   colors?: {
     field: string;
     color?: ChartSpec['encoding']['color'];

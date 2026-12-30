@@ -1,9 +1,10 @@
 /** Stack, spacing and line style edits for Refine. */
-import type { MarkDef } from '@opendata-ai/openchart-core';
+import type { ChartSpec, MarkDef } from '@opendata-ai/openchart-core';
 import { markOf } from '../chart-type';
 import { seriesField } from '../chart-types/shape';
 import { encodingRows } from '../composition';
 import { type StudioProject, updateSpec } from '../project';
+import type { RefineSettings } from '../project-format/types';
 import { requireRefineOperation } from '../refine/controls';
 import { itemNoun, valueAxisOf } from '../refine/orientation';
 import { axisConfigOf } from '../refine/readers';
@@ -54,7 +55,7 @@ function seriesStyleInput(input: unknown) {
 }
 
 function withStack(project: StudioProject, choice: 'stacked' | 'grouped' | 'percent') {
-  const chart = chartOf(project.spec);
+  let chart = chartOf(project.spec);
   if (!chart || !seriesField(chart))
     throw new OperationRefusedError('Choose a Group by column in Chart type first.');
   const axis = valueAxisOf(chart);
@@ -73,12 +74,59 @@ function withStack(project: StudioProject, choice: 'stacked' | 'grouped' | 'perc
       'format',
       config.format ? { field: channel.field, value: config.format } : undefined,
     );
-    changed = { ...config, format: '.0%' };
+    // Normalized axes already use percentages. A forced format also multiplies raw tooltip values by 100.
+    const { labelPrefix, labelSuffix, format: _format, ...rest } = config;
+    changed = rest;
+    const units: NonNullable<RefineSettings['units']> = { field: channel.field };
+    if (labelPrefix !== undefined) units.labelPrefix = labelPrefix;
+    if (labelSuffix !== undefined) units.labelSuffix = labelSuffix;
+    if (channel.format !== undefined) units.channelFormat = channel.format;
+    delete next.format;
+    for (const key of ['labels', 'endpointLabels'] as const) {
+      const labels: ChartSpec[typeof key] = chart[key];
+      if (typeof labels !== 'object' || !labels) continue;
+      const { prefix, suffix, format, ...style } = labels;
+      if (prefix === undefined && suffix === undefined && format === undefined) continue;
+      units[key] = {
+        ...(prefix !== undefined && { prefix }),
+        ...(suffix !== undefined && { suffix }),
+        ...(format !== undefined && { format }),
+      };
+      chart = { ...chart, [key]: style };
+    }
+    project = withSavedSetting(project, 'units', Object.keys(units).length > 1 ? units : undefined);
   } else if (stack !== 'normalize' && channel.stack === 'normalize') {
-    if (config.format === '.0%') {
+    if (config.format === undefined || config.format === '.0%') {
       const { format: _, ...rest } = config;
       changed = previous?.field === channel.field ? { ...rest, format: previous.value } : rest;
     }
+    const units = project.refineSettings?.units;
+    if (units?.field === channel.field) {
+      const { field: _, channelFormat, labels, endpointLabels, ...affixes } = units;
+      changed = { ...affixes, ...changed };
+      if (
+        channelFormat !== undefined &&
+        channel.format === undefined &&
+        config.format === undefined
+      )
+        next.format = channelFormat;
+      if (labels)
+        chart = {
+          ...chart,
+          labels: { ...labels, ...(typeof chart.labels === 'object' ? chart.labels : {}) },
+        };
+      if (endpointLabels)
+        chart = {
+          ...chart,
+          endpointLabels: {
+            ...endpointLabels,
+            ...(typeof chart.endpointLabels === 'boolean'
+              ? { show: chart.endpointLabels }
+              : chart.endpointLabels),
+          },
+        };
+    }
+    project = withSavedSetting(project, 'units', undefined);
     project = withSavedSetting(project, 'format', undefined);
   }
   if (changed !== config) {

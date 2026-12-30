@@ -178,21 +178,30 @@ function LabelAffixes({
     );
     setError(outcome.ok ? null : { project, message: outcome.message, affix: key });
   };
-  const help = `Prefix and suffix. Labels read ${labelExample(chart)}.${placement ? ' Automatic puts a label inside each part tall enough to hold it.' : ''}`;
+  const example = `Labels read ${labelExample(chart)}.${placement ? ' Automatic puts a label inside each part tall enough to hold it.' : ''}`;
+  if (stackOf(chart) === 'percent')
+    return (
+      <p className="type-caption text-muted">
+        {endpoints ? 'Percent leaves out the original units.' : example}
+      </p>
+    );
   return (
-    <Field label="Around values" help={endpoints ? undefined : help} error={error?.message}>
+    <Field
+      layout="stack"
+      label="Around values"
+      help={endpoints ? undefined : `Prefix and suffix. ${example}`}
+      error={error?.message}
+    >
       <DraftTextField
         label={endpoints ? 'Endpoint prefix' : 'Prefix'}
-        placeholder={endpoints ? 'Endpoint prefix' : 'Prefix'}
-        width="short"
+        placeholder="Prefix"
         value={affixes.prefix ?? ''}
         error={error?.affix === 'prefix' ? error.message : undefined}
         onCommit={(value) => commit('prefix', value)}
       />
       <DraftTextField
         label={endpoints ? 'Endpoint suffix' : 'Suffix'}
-        placeholder={endpoints ? 'Endpoint suffix' : 'Suffix'}
-        width="short"
+        placeholder="Suffix"
         value={affixes.suffix ?? ''}
         error={error?.affix === 'suffix' ? error.message : undefined}
         onCommit={(value) => commit('suffix', value)}

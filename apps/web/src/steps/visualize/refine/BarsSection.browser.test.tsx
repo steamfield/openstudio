@@ -64,7 +64,6 @@ test('Stacked bars show currency after a look at Percent', async () => {
   await expectUndo(studio, 'Show bars as share of total');
   expect((await readChartDocument(studio)).encoding.x?.axis).toEqual({
     title: 'Revenue',
-    format: '.0%',
   });
   await pressChoice(studio, 'Stack mode', 'Stacked');
   await expectUndo(studio, 'Stack the bars');
@@ -88,10 +87,9 @@ test('Stack mode on a stacked bar', async () => {
   expect((await readChartDocument(studio)).encoding.x?.stack).toBeNull();
   await expectUndo(studio, 'Group the bars');
   await pressChoice(studio, 'Stack mode', 'Percent');
-  expect((await readChartDocument(studio)).encoding.x).toMatchObject({
-    stack: 'normalize',
-    axis: { format: '.0%' },
-  });
+  const channel = (await readChartDocument(studio)).encoding.x;
+  expect(channel?.stack).toBe('normalize');
+  expect(typeof channel?.axis === 'object' && channel.axis?.format).toBeUndefined();
   await expectUndo(studio, 'Show bars as share of total');
   await expect
     .element(studio.getByRole('slider', { name: 'Bar spacing', exact: true }))

@@ -48,7 +48,8 @@ export function FormatBuilder(props: AxisProps & { operations: readonly Operatio
       ) : (
         <BuilderPrecision {...props} />
       )}
-      {props.operations.includes('axis.setAffixes') && <AxisAffixes {...props} />}
+      {props.chart.encoding[props.axis]?.stack !== 'normalize' &&
+        props.operations.includes('axis.setAffixes') && <AxisAffixes {...props} />}
       <FormatExample {...props} />
       {!isCustom && (
         <div>
@@ -123,6 +124,7 @@ function AxisAffixes({ chart, axis }: AxisProps) {
 }
 
 function FormatExample(props: AxisProps) {
+  if (props.chart.encoding[props.axis]?.stack === 'normalize') return null;
   const values = axisValues(props);
   if (!values.length) return null;
   const channel = props.chart.encoding[props.axis];

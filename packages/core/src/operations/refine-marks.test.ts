@@ -29,11 +29,6 @@ test.each([
         const channel = chart.encoding[axis];
         if (!channel) throw new Error('Missing value axis');
         channel.stack = stack;
-        if (choice === 'percent')
-          channel.axis = {
-            ...(typeof channel.axis === 'object' ? channel.axis : {}),
-            format: '.0%',
-          };
       },
       label,
     );
@@ -49,10 +44,8 @@ test('percent stacking replaces an authored currency format', () => {
   const percent = run(project, 'mark.setStack', { choice: 'percent' });
   if (!percent.ok) throw Error(percent.message);
   expect(percent.label).toBe('Show bars as share of total');
-  expect(chartOf(percent.project.spec)?.encoding.x).toMatchObject({
-    stack: 'normalize',
-    axis: { format: '.0%' },
-  });
+  const channel = chartOf(percent.project.spec)?.encoding.x;
+  expect([channel?.stack, channel?.axis]).toEqual(['normalize', {}]);
   expect(run(percent.project, 'mark.setStack', { choice: 'stacked' })).toEqual({
     ok: true,
     project,
@@ -278,4 +271,48 @@ test('sorting refuses an authored category domain instead of claiming the order 
     reason: 'refused',
     message: 'This axis lists its categories in a fixed order, so sorting cannot change it.',
   });
+});
+
+test('Percent suspends area units on the value axis and line ends until Stacked', () => {
+  const project = authored('stacked-area', (chart) => {
+    chart.encoding.y!.axis = { labelPrefix: '$', labelSuffix: 'm', format: ',.1f' };
+    chart.encoding.y!.format = '$,.1f';
+    chart.endpointLabels = { show: true, prefix: 'US$', suffix: 'm', format: ',.1f' };
+  });
+  const percent = run(project, 'mark.setStack', { choice: 'percent' });
+  if (!percent.ok) throw Error(percent.message);
+  expect(percent.label).toBe('Show areas as share of total');
+  const chart = chartOf(percent.project.spec)!;
+  expect([chart.encoding.y?.axis, chart.encoding.y?.format, chart.endpointLabels]).toEqual([
+    {},
+    undefined,
+    { show: true },
+  ]);
+  expect(run(percent.project, 'mark.setStack', { choice: 'stacked' })).toEqual({
+    ok: true,
+    label: 'Stack the areas',
+    project,
+  });
+});
+
+test('Percent does not let an assistant reintroduce currency on shares', () => {
+  const project = refineProject('stacked-bar');
+  const result = run(project, 'mark.setStack', { choice: 'percent' });
+  if (!result.ok) throw Error(result.message);
+  expect(result.label).toBe('Show bars as share of total');
+  const refusal = {
+    ok: false,
+    reason: 'refused',
+    message: 'Switch out of Percent to add a prefix or suffix.',
+  };
+  expect(run(result.project, 'axis.setAffixes', { axis: 'x', prefix: '$', suffix: '' })).toEqual(
+    refusal,
+  );
+  expect(run(result.project, 'labels.setFormat', { prefix: '$' })).toEqual(refusal);
+  const area = run(refineProject('stacked-area'), 'mark.setStack', { choice: 'percent' });
+  if (!area.ok) throw Error(area.message);
+  expect(area.label).toBe('Show areas as share of total');
+  expect(run(area.project, 'labels.setEndpointAffixes', { prefix: '$', suffix: '' })).toEqual(
+    refusal,
+  );
 });
