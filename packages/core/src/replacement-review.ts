@@ -38,10 +38,11 @@ function reviewPreparation(
   after: StudioProject,
   privateNames: Set<string>,
   review: ReplacementReview,
+  agent: boolean,
 ) {
   const problem = preparationProblem(after);
   if (!problem) return false;
-  review.lines.push(problem);
+  if (agent) review.lines.push(problem);
   const broken = brokenSteps(after.source, after.recipe);
   for (const { step, missing, taken } of broken) {
     for (const [reason, columns] of [
@@ -55,14 +56,19 @@ function reviewPreparation(
           `recipe:${codePart(step.id)}:${reason}:${hidden ? `@withheld-${index}` : codePart(column)}`,
         );
         review.notices.push(
-          `${KIND_NAMES[step.kind]} (${step.id}) ${reason === 'missing' ? 'needs' : 'cannot overwrite'} ${label}.`,
+          `${KIND_NAMES[step.kind]}${agent ? ` (${step.id})` : ''} ${reason === 'missing' ? 'needs' : 'cannot overwrite'} ${label}.`,
         );
       }
     }
   }
   if (broken.some(({ step }) => step.owner === 'columns'))
     review.notices.push('Choose the missing values again in Chart type.');
-  review.lines.push(...review.notices, 'Drawing and playback paused until preparation succeeds.');
+  review.lines.push(
+    ...review.notices,
+    agent
+      ? 'Drawing and playback paused until preparation succeeds.'
+      : 'The chart will keep showing the previous data until you fix the recipe.',
+  );
   return true;
 }
 
@@ -125,7 +131,7 @@ export function reviewReplacement(
   if (reminder) notices.push(reminder);
   const totals = totalSelectionNotice(before, after);
   if (totals) notices.push(totals);
-  if (reviewPreparation(after, privateNames, review)) return review;
+  if (reviewPreparation(after, privateNames, review, agent)) return review;
   const waiting = !!mapOf(after.spec) && !attachedGeographyOf(after) && !!after.geography;
   const drawing = waiting ? undefined : renderReport(after, reportSizes(after));
   const draw = waiting
@@ -133,19 +139,40 @@ export function reviewReplacement(
     : drawing?.failure
       ? 'Base chart cannot draw.'
       : 'Base chart draws.';
-  const status = [`Preparation current. ${draw}`];
+  const status = [
+    agent
+      ? `Preparation current. ${draw}`
+      : waiting
+        ? 'Load the map boundaries to check the chart.'
+        : drawing?.failure
+          ? 'The chart cannot show these rows. Check the column matches.'
+          : 'The chart can show these rows.',
+  ];
   const withheld = !!after.sequence && sequenceWithheld(after);
   if (withheld) {
-    notices.push('Playback withheld. Check hidden or identity columns in Steps.');
+    notices.push(
+      agent
+        ? 'Playback withheld. Check hidden or identity columns in Steps.'
+        : 'Check the hidden columns in Steps before playing the chart.',
+    );
     codes.push('playback:@withheld');
   } else if (after.sequence) {
     const playback = inspectPlayback(after, drawing);
     if (playback) {
-      status.push(...playback.lines);
+      const affected = new Set([...playback.confirmed, ...playback.unverified]);
+      if (agent) {
+        status.push(...playback.lines, ...new Set(playback.failures.map(sequenceProblem)));
+      } else if (playback.lines.length) {
+        const names = after.sequence.steps.flatMap((step, index) =>
+          affected.has(step.id) ? [step.name ? `“${step.name}”` : `step ${index + 1}`] : [],
+        );
+        const review = names.length
+          ? `Review ${new Intl.ListFormat('en').format(names)} in Steps.`
+          : 'Check the chart in Steps.';
+        status.push(playback.failures.length ? `Playback will stop. ${review}` : review);
+      }
       if (playback.failures.length) {
-        status.push(...new Set(playback.failures.map(sequenceProblem)));
-        for (const id of [...playback.confirmed, ...playback.unverified])
-          codes.push(`playback:${codePart(id)}`);
+        for (const id of affected) codes.push(`playback:${codePart(id)}`);
         if (!playback.confirmed.length) codes.push('playback:@base');
       } else if (!playback.lines.length) status.push('Playback ready at chart and phone widths.');
     }
