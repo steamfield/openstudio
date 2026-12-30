@@ -174,15 +174,27 @@ test('a missing theme asset warns once by theme name and still downloads the cha
   const downloads = captureBinaryDownloads();
   await studio.getByRole('button', { name: 'Back up all', exact: true }).click();
   await expect
-    .element(studio.getByRole('status').filter({ hasText: 'Some themes could not be backed up' }))
+    .element(studio.getByRole('status').filter({ hasText: 'Fonts missing from the backup' }))
     .toHaveTextContent(
-      'Some themes could not be backed up“Herald” could not be backed up: This theme uses a font file that is no longer stored. Upload the font again.',
+      'Fonts missing from the backup“Herald” was backed up without Herald Sans. The font file is missing.',
     );
   await expect.poll(() => downloads.length).toBe(1);
   const archive = unzipSync(await downloads[0].bytes);
   expect(Object.keys(archive).sort()).toEqual([
     await sampleBackupName(studio),
     'themes/default.json',
+    'themes/herald.theme.json',
+  ]);
+  const { themes } = await openThemeStore();
+  await themes.delete('herald');
+  await importCopies(studio, [
+    new File([new Uint8Array(await downloads[0].bytes)], 'backup.zip', { type: 'application/zip' }),
+  ]);
+  await expect
+    .element(studio.getByText('Imported 1 chart and 1 theme.', { exact: true }))
+    .toBeVisible();
+  expect((await themes.list()).map((row) => JSON.parse(row.body))).toEqual([
+    { ...theme, fonts: [] },
   ]);
 });
 

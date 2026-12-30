@@ -92,20 +92,38 @@ test('reports a missing font without losing the rest of the backup', async () =>
   const { themes } = await openThemeStore(factory);
   const theme = themeFor(await themes.putAsset(new Blob([bytes])));
   await saveTheme(themes, theme, null);
+  const ledger = {
+    ...theme,
+    id: 'ledger',
+    name: 'Ledger',
+    config: { colors: { background: '#fafafa' } },
+    fonts: [],
+  };
+  await saveTheme(themes, ledger, null);
   const db = await wrap(factory.open(THEMES_DB));
   if (!db) throw new Error('No database');
   await db.delete('themeAssets', theme.fonts[0].assetId);
-  expect(await themeBackupEntries(themes)).toEqual({
-    entries: [defaultEntry(null)],
-    failed: [
-      {
-        name: 'Herald',
-        reason:
-          '“Herald” could not be backed up: This theme uses a font file that is no longer stored. Upload the font again.',
-      },
-    ],
-  });
+  const backup = await themeBackupEntries(themes);
   db.close();
+  expect(backup.entries.map((entry) => entry.name)).toEqual([
+    'themes/herald.theme.json',
+    'themes/ledger.theme.json',
+    'themes/default.json',
+  ]);
+  expect(backup.failed).toEqual([
+    {
+      name: 'Herald',
+      missingFonts: ['Herald Sans'],
+      reason: '“Herald” was backed up without Herald Sans. The font file is missing.',
+    },
+  ]);
+  const target = createMemoryThemeStore();
+  const restored = [{ ...theme, fonts: [] }, ledger];
+  expect(await restoreThemeEntries(target, backup.entries)).toEqual({
+    ...empty,
+    imported: restored,
+  });
+  expect((await target.list()).map((row) => JSON.parse(row.body))).toEqual(restored);
 });
 
 test('restores themes and the default into an empty store', async () => {

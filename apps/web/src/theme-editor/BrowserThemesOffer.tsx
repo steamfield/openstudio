@@ -55,13 +55,10 @@ export function BrowserThemesOffer({ onCopied }: { onCopied(): Promise<void> }) 
     if (!source || !host || busy) return;
     setBusy(true);
     try {
-      const next = await copyBrowserThemes(source.store, themes);
-      if (
-        next.imported.length + next.copied.length + next.identical.length > 0 ||
-        !next.failed.length
-      )
-        settleThemeCopy(host);
-      setSource(null);
+      const next = await copyBrowserThemes(source.store, themes, result?.retry);
+      const copied = next.imported.length + next.identical.length > 0;
+      if (!next.retry.length && (copied || !next.failed.length)) settleThemeCopy(host);
+      if (!next.retry.length || (!copied && !result?.retry.length)) setSource(null);
       setResult(next);
       await onCopied();
     } catch (cause) {
@@ -73,7 +70,7 @@ export function BrowserThemesOffer({ onCopied }: { onCopied(): Promise<void> }) 
   if (!host) return null;
   return (
     <section aria-label="Browser theme copy" aria-busy={checking || busy} className="px-4">
-      {source && (
+      {source && !result && (
         <Notice
           title={`Copy this browser's themes to ${host}?`}
           actions={
@@ -101,6 +98,14 @@ export function BrowserThemesOffer({ onCopied }: { onCopied(): Promise<void> }) 
         <Notice
           tone={result.failed.length ? 'warning' : 'info'}
           title={`Copied ${result.imported.length} ${result.imported.length === 1 ? 'theme' : 'themes'} to ${host}.`}
+          actions={
+            source &&
+            result.retry.length > 0 && (
+              <Button isDisabled={busy} onPress={() => void copy()}>
+                Retry {result.retry.length} {result.retry.length === 1 ? 'theme' : 'themes'}
+              </Button>
+            )
+          }
         >
           {result.copied.map(({ from, to }) => (
             <p key={from}>
