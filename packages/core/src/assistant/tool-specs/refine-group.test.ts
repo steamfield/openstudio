@@ -76,3 +76,9 @@ it('the shared assistant and MCP color schema accepts reset only with preservati
     validate({ ...input, preserveOthers: true }),
   ]).toEqual([false, false, true]);
 });
+
+it('keeps lengths anchored at zero unless the author asks for another baseline', () => {
+  expect(REFINE_GROUP['axis.setZeroBaseline']?.description).toBe(
+    'Use the string "auto" for the chart default, "true" to include zero or "false" to fit observations. For bars, columns and areas, keep "auto" or "true" so lengths start at zero. Use "false" for these marks only if the author explicitly requests a nonzero baseline. Lines and points may fit observations.',
+  );
+});

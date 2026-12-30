@@ -217,7 +217,7 @@ export const axisToolSpecs: ToolSpecs = {
   },
   'axis.setZeroBaseline': {
     description:
-      'Use choice true to include zero on a numeric axis, false to fit observations, or auto for the chart default. Pass these choices as strings.',
+      'Use the string "auto" for the chart default, "true" to include zero or "false" to fit observations. For bars, columns and areas, keep "auto" or "true" so lengths start at zero. Use "false" for these marks only if the author explicitly requests a nonzero baseline. Lines and points may fit observations.',
     input: {
       type: 'object',
       properties: { axis, choice: { type: 'string', enum: ['auto', 'true', 'false'] } },

@@ -208,3 +208,52 @@ export function refusalMessage(message: unknown): string | undefined {
   const refusal = fields(message).refusal;
   return typeof refusal === 'string' && refusal.trim() ? refusal : undefined;
 }
+
+const TOOL_TAG =
+  /<\/?(?:｜DSML｜[\w.-]+|invoke|parameter|function_calls)(?:\s+[\w:-]+\s*=[^<>]*)?\s*\/?>/g;
+const TOOL_PREFIXES = ['｜DSML｜', 'invoke', 'parameter', 'function_calls'];
+const MARKUP_LIMIT = 16;
+
+function pendingTag(text: string): string {
+  const tail = /<\/?([^<>]*)$/.exec(text);
+  if (!tail) return '';
+  if (TOOL_PREFIXES.some((prefix) => prefix.startsWith(tail[1]))) return tail[0];
+  // The name is complete, but the attributes or closing bracket may still be in flight.
+  return /^(?:｜DSML｜[\w.-]+|invoke|parameter|function_calls)(?:\s+[\w:-]+\s*(?:=.*)?|\s*\/?)$/s.test(
+    tail[1],
+  )
+    ? tail[0]
+    : '';
+}
+
+/**
+ * Filters leaked tool tags from one turn's prose before display and native history.
+ * @throws {ProviderError} When the provider streams only markup for a sustained run.
+ */
+export function chatText(provider: ProviderId) {
+  let pending = '';
+  let tags = 0;
+  let hasText = false;
+  return {
+    push(fragment: string, hasCalls: boolean) {
+      const text = pending + fragment;
+      pending = pendingTag(text);
+      const visible = text.slice(0, text.length - pending.length).replace(TOOL_TAG, () => {
+        tags++;
+        return '';
+      });
+      hasText ||= !!visible.trim();
+      if (hasText) return visible;
+      if (!hasCalls && tags >= MARKUP_LIMIT)
+        throw new ProviderError(
+          'network',
+          provider,
+          'The provider kept sending tool markup without a tool call.',
+        );
+      // Keep spacing in case prose follows, but don't display a page of blank lines.
+      pending = visible + pending;
+      return '';
+    },
+    finish: () => (tags && !pending.trim() ? '' : pending),
+  };
+}
