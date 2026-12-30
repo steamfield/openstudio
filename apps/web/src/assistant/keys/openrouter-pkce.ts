@@ -155,6 +155,13 @@ async function exchange(code: string, verifier: string, signal?: AbortSignal): P
   return body.key;
 }
 
+const NOT_CONNECTED = 'OpenRouter wasn’t connected. Start sign-in again.';
+
+function callbackCode(data: object) {
+  if ('error' in data || !('code' in data) || typeof data.code !== 'string') return;
+  if (data.code.trim()) return data.code;
+}
+
 function waitForCode(
   channel: BroadcastChannel,
   state: string,
@@ -167,19 +174,12 @@ function waitForCode(
     }
     signal.addEventListener('abort', abort, { once: true });
     channel.onmessage = ({ data }: MessageEvent<unknown>) => {
-      if (
-        !data ||
-        typeof data !== 'object' ||
-        !('state' in data) ||
-        data.state !== state ||
-        !('code' in data) ||
-        typeof data.code !== 'string' ||
-        !data.code.trim()
-      )
-        return;
+      if (!data || typeof data !== 'object' || !('state' in data) || data.state !== state) return;
       signal.removeEventListener('abort', abort);
       channel.close();
-      resolve(data.code);
+      const code = callbackCode(data);
+      if (code) resolve(code);
+      else reject(new SignInError(NOT_CONNECTED));
     };
     if (signal.aborted) abort();
   });
@@ -187,7 +187,7 @@ function waitForCode(
 
 /**
  * Opens sign-in while the click still has browser activation, then returns the exchanged key.
- * @remarks The promise settles only on a code or abort. A closed popup cannot be detected:
+ * @remarks The promise settles on a callback or abort. A closed popup cannot be detected:
  * COOP severs the opener, making popup.closed read true. The caller must offer Cancel
  * and abort before starting another sign-in.
  * @throws {PopupBlockedError} When the browser blocks the popup.
@@ -261,11 +261,11 @@ export async function finishSignInInThisTab(): Promise<string | null> {
     typeof received !== 'object' ||
     !('state' in received) ||
     received.state !== pending.state ||
-    !('code' in received) ||
-    typeof received.code !== 'string' ||
-    !received.code.trim()
+    ('code' in received && typeof received.code !== 'string')
   ) {
     throw new SignInError('OpenRouter sign-in did not match this tab. Start sign-in again.');
   }
-  return exchange(received.code, pending.verifier);
+  const code = callbackCode(received);
+  if (!code) throw new SignInError(NOT_CONNECTED);
+  return exchange(code, pending.verifier);
 }

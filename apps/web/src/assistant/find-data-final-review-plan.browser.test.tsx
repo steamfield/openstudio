@@ -261,7 +261,7 @@ it.each([
         .element(panel.getByRole('alert'))
         .toHaveTextContent(
           kind === 'denied'
-            ? 'OpenRouter sign-in did not match this tab. Start sign-in again.'
+            ? 'OpenRouter wasn’t connected. Start sign-in again.'
             : 'Approval was refused.',
         );
     }

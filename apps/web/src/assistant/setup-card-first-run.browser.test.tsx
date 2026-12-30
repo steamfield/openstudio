@@ -1,7 +1,7 @@
 /** Exercises the setup card's first run, reconnect and Change provider flows. */
 
 import { sseResponse } from '@openstudio/assistant/test/sse';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { changeProvider, connectEndpoint, forgetProvider } from '../test/assistant';
 import { answerHosts, hostIn } from '../test/network/models';
 import { renderStudio } from '../test/studio';
@@ -294,6 +294,30 @@ it('a failed Change provider connect shows its error, which is gone after Cancel
     .toBeVisible();
   await expect.element(panel.getByRole('alert')).not.toBeInTheDocument();
 });
+
+it.each(['error=access_denied', ''])(
+  'a popup callback without a code settles sign-in and allows a fresh attempt (%s)',
+  async (query) => {
+    const opened = fakeOpenRouterPopup();
+    const studio = await setup();
+    const signIn = studio.getByRole('button', { name: 'Sign in with OpenRouter', exact: true });
+    await signIn.click();
+    const state = (await opened).searchParams.get('state');
+    const frame = document.createElement('iframe');
+    frame.title = 'OpenRouter callback';
+    frame.src = `/openrouter-callback.html?state=${state}&${query}`;
+    document.body.append(frame);
+    onTestFinished(() => frame.remove());
+    await expect
+      .element(studio.getByRole('alert'))
+      .toHaveTextContent('OpenRouter wasn’t connected. Start sign-in again.');
+    const retry = fakeOpenRouterPopup();
+    await signIn.click();
+    expect((await retry).searchParams.get('state')).not.toBe(state);
+    await studio.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect.element(signIn).toBeEnabled();
+  },
+);
 
 it('a blocked popup offers same-tab sign-in with its refusal', async () => {
   vi.spyOn(window, 'open').mockReturnValue(null);

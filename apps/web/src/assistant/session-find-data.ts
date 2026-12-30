@@ -476,6 +476,7 @@ export function createSessionFindData(host: FindDataHost) {
     if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
       await host.discardRejectedKey(provider);
       if (!current()) return;
+      if (!findDataView?.proposal) findDataRun = undefined;
       updateFindData({ needs: 'model' });
     }
     const error = findDataEndingCopy(ending, provider);

@@ -308,10 +308,11 @@ it('same-tab OpenRouter return waits with the original question and no selected 
   await waiting(studio, model, 'Choose a model');
 });
 
-it('an auth failure reconnects without refilling or resending the composer', async () => {
+it('an auth failure reconnects with the original question and waits for Send', async () => {
   await findDataKeys();
   const model = stubFindDataModel([
     () => Response.json({ error: { message: 'Key expired' } }, { status: 401 }),
+    () => modelText('No matching data.'),
   ]);
   network();
   const studio = await buildFindDataChart();
@@ -329,9 +330,12 @@ it('an auth failure reconnects without refilling or resending the composer', asy
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect
     .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
-    .toHaveValue('');
+    .toHaveValue(QUESTION);
   await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   expect(model.bodies).toEqual(sent);
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(studio.getByText('No matching data.', { exact: true })).toBeVisible();
+  expect(model.bodies.map((body) => body.messages)).toEqual([sent[0].messages, sent[0].messages]);
 });
 
 it('session Send and all spending entry points refuse an empty model choice', async () => {
