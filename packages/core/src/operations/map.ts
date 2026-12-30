@@ -23,6 +23,7 @@ import {
 import { cut, groupedCount, orList } from '../geography/wording';
 import { prepareProject, type StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
+import { keptMatch, rememberMatches } from './chart-type-map';
 import { callInput, defineOperation, readBoolean, readOneOf, readString } from './define';
 import { setColorScaleOperation } from './map-color-scale';
 import {
@@ -116,9 +117,12 @@ function setGeography(
   const source = { kind: 'bundled', id } as const;
   // Symbols placed by coordinates match no places, so the new set needs no match.
   const geography: GeographyRef = matched
-    ? { source, match: { columns: matchColumnsFor(project, map, loaded) } }
+    ? {
+        source,
+        match: keptMatch(project, id) ?? { columns: matchColumnsFor(project, map, loaded) },
+      }
     : { source };
-  return moveToGeography({ ...project, geography }, loaded);
+  return moveToGeography({ ...rememberMatches(project, id), geography }, loaded);
 }
 
 function setMatchColumns(

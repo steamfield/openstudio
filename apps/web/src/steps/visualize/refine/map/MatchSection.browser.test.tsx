@@ -122,6 +122,39 @@ test('Choosing another place column matches the places again, and Undo matches t
   await expect.element(region(studio, 'California: 5.40')).toBeVisible();
 });
 
+test('Returning to US states restores skipped places and hand matches after looking at countries', async () => {
+  const table =
+    'State,Country,Rate\nTexas,France,4.2\nPennsylvnia,Germany,3.8\nNarnia,Japan,2\nOhio,Spain,3.1';
+  const studio = await renderStudio({
+    project: await statesMap(table, [
+      { name: 'map.setMatchColumns', input: { columns: ['State'] } },
+      { name: 'map.assignRegion', input: { place: 'Pennsylvnia', featureId: '42' } },
+      leaveOff('Narnia'),
+    ]),
+  });
+  const refine = inspector(studio);
+  await expect.element(region(studio, 'Pennsylvania: 3.80')).toBeVisible();
+  for (const name of ['World countries', 'US states']) {
+    await refine.getByRole('button', { name: 'Change', exact: true }).click();
+    const picker = studio.getByRole('dialog', { name: 'Choose a geography for the map' });
+    await picker.getByRole('option', { name: new RegExp(`^${name}`) }).click();
+    if (name === 'US states') {
+      await picker.getByRole('button', { name: /Places are in/ }).click();
+      await studio
+        .getByRole('listbox', { name: /Places are in/ })
+        .getByRole('option', { name: 'State', exact: true })
+        .click();
+    }
+    await picker.getByRole('button', { name: `Use ${name}`, exact: true }).click();
+    await expectUndo(studio, `Change the map to ${name}`);
+  }
+  await expect.element(region(studio, 'Pennsylvania: 3.80')).toBeVisible();
+  await refine.getByRole('button', { name: /^Left off the map/ }).click();
+  await expect
+    .element(refine.getByRole('button', { name: 'Put Narnia back on the map' }))
+    .toBeVisible();
+});
+
 test('Change opens the picker, and the set chosen there replaces the map as one undo step', async () => {
   // Counties with their states, so the rows match both the states and the counties set.
   const table =
