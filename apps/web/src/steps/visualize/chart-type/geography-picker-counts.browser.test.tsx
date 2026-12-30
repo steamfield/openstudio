@@ -78,13 +78,15 @@ test('the picker and Match name a territory the states map cannot draw', async (
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, 'State,Rate\nOhio,3.1\nTexas,4.2\nPuerto Rico,20.1');
   const dialog = await openPicker(studio);
-  const message =
-    "2 of 3 places are drawn. Puerto Rico isn't on this map. Choose World countries to show US territories.";
+  const message = "2 of 3 places are drawn. Puerto Rico isn't on this map.";
   await expect
     .element(setRow(studio, 'US states'))
     .toHaveAccessibleName(/^US states\s*2 of 3 drawn\s/);
-  await expect.element(dialog.getByRole('button', { name: 'Use World countries' })).toBeVisible();
   await expect.element(dialog.getByText(message, { exact: true })).toBeVisible();
+  // World countries would draw Puerto Rico but lose every state.
+  await expect
+    .element(dialog.getByRole('button', { name: 'Use World countries' }))
+    .not.toBeInTheDocument();
   await dialog.getByRole('button', { name: 'Use US states', exact: true }).click();
   await goToTab(studio, 'Refine');
   await expect

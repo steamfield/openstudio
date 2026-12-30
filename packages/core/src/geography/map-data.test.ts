@@ -404,10 +404,9 @@ it.each(['choropleth', 'symbolMap'])(
       {
         code: 'outside-projection',
         severity: 'warns',
-        message:
-          "2 of 3 places are drawn. Puerto Rico isn't on this map. Choose World countries to show US territories.",
+        message: "2 of 3 places are drawn. Puerto Rico isn't on this map.",
         columns: ['State'],
-        fixes: [{ kind: 'change-geography', geography: 'world-countries' }],
+        fixes: [],
       },
     ]);
     for (const spec of [

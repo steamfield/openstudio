@@ -67,9 +67,10 @@ export function CheckNotice({
   ) : issue.code === 'coordinates-swapped' ? (
     onSwap && <Button onPress={onSwap}>Swap latitude and longitude</Button>
   ) : issue.code === 'no-place-column' ||
-    issue.code === 'county-needs-state' ? undefined : better ? (
+    issue.code === 'county-needs-state' ||
+    issue.code === 'outside-projection' ? undefined : issue.code === 'other-geography' && better ? (
     <Button onPress={() => onUseSet(better.id)}>Use {better.name}</Button>
-  ) : issue.code === 'outside-projection' ? undefined : issue.code === 'coordinates-text' ? (
+  ) : issue.code === 'coordinates-text' ? (
     <Button onPress={onGoToData}>Go to Data</Button>
   ) : (
     <Button onPress={onGoToData}>Stack the place columns in Data</Button>

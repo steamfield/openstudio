@@ -379,12 +379,11 @@ export const outsideProjection: Check = (context) => {
   if (!gap) return undefined;
   const { places } = placeCount(report);
   const count = `${groupedCount(gap.drawn)} of ${counted(places, 'place')} ${places === 1 ? 'is' : 'are'} drawn.`;
-  const states = geography.id === 'us-states';
   return {
     code: 'outside-projection',
     severity: 'warns',
-    message: `${count} ${gap.message}${states ? ' Choose World countries to show US territories.' : ''}`,
+    message: `${count} ${gap.message}`,
     columns: input.match.columns,
-    fixes: states ? [{ kind: 'change-geography', geography: 'world-countries' }] : [],
+    fixes: [],
   };
 };
