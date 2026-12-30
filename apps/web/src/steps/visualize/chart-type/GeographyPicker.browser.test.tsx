@@ -217,8 +217,8 @@ describe('the geography picker', () => {
     await openPickerFor(studio, STATE_TABLE);
     await picker(studio).getByRole('button', { name: 'Use US states', exact: true }).click();
     await expect.element(picker(studio)).not.toBeInTheDocument();
-    await expect.element(region(studio, 'Alabama: 4.20')).toBeVisible();
-    await expect.element(region(studio, 'Arizona: 3.10')).toBeVisible();
+    await expect.element(region(studio, 'Alabama: 4.2')).toBeVisible();
+    await expect.element(region(studio, 'Arizona: 3.1')).toBeVisible();
     await expect.element(region(studio, 'Ohio: no data')).toBeVisible();
     await expect
       .element(undoButton(studio))
@@ -226,7 +226,7 @@ describe('the geography picker', () => {
 
     await undoButton(studio).click();
     await expect.element(tableHeader(studio, 'State')).toBeVisible();
-    await expect.element(region(studio, 'Alabama: 4.20')).not.toBeInTheDocument();
+    await expect.element(region(studio, 'Alabama: 4.2')).not.toBeInTheDocument();
     await expect.element(undoButton(studio)).toBeDisabled();
   });
 
@@ -392,7 +392,7 @@ describe('an imported bundled map', () => {
     const studio = await renderStudio({ hash: '#/data' });
     await importData(studio, serializeProject(project));
     await goToStep(studio, 'Visualize');
-    await expect.element(region(studio, 'Alabama: 4.20')).toBeVisible();
+    await expect.element(region(studio, 'Alabama: 4.2')).toBeVisible();
     await expect.element(region(studio, 'Ohio: no data')).toBeVisible();
   });
 });

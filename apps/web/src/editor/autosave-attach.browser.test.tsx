@@ -97,7 +97,7 @@ async function loadBoundaries(studio: Studio, map: SavedMap) {
   Object.assign(atlases[map.atlas].mocked, atlases[map.atlas].real);
   await button(studio, 'Try again').click();
   await expect
-    .element(preview(studio).getByRole('listitem', { name: `${map.region}: 2.60`, exact: true }))
+    .element(preview(studio).getByRole('listitem', { name: `${map.region}: 2.6`, exact: true }))
     .toBeVisible();
 }
 

@@ -140,8 +140,11 @@ export function applyOperation(
   try {
     const parsed = operation.parse(input);
     let ran = ranProject(operation.run(project, parsed, context));
-    const spec = withoutUndefined(ran.project.spec);
-    if (spec !== ran.project.spec) ran = { ...ran, project: { ...ran.project, spec } };
+    // An edit that changed nothing returns the same chart, which is how callers know to skip it.
+    if (ran.project.spec !== project.spec) {
+      const spec = withoutUndefined(ran.project.spec);
+      if (spec !== ran.project.spec) ran = { ...ran, project: { ...ran.project, spec } };
+    }
     checkSavedFilters(ran.project);
     checkSocialChange(name, project, ran.project);
     if (

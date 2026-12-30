@@ -136,7 +136,7 @@ const harness = {
 };
 describeDemo(demoEntry(MAPS_ID), harness);
 
-/** The live map's region for `state`, named as OpenChart names it: "Ohio: 3.40". */
+/** The live map's region for `state`, named as OpenChart names it: "Ohio: 3.4". */
 function regionNames(root: Locator): string[] {
   return root
     .getByRole('region', { name: 'Chart', exact: true })
@@ -237,7 +237,7 @@ describe('maps walkthrough', () => {
     await expect.poll(() => regionNames(view.root)).toContain('Pennsylvania: no data');
     await view.root.getByRole('button', { name: 'Use Pennsylvania', exact: true }).click();
     await expect.poll(match).toBe('All 51 places matched.');
-    await expect.poll(() => regionNames(view.root)).toContain('Pennsylvania: 3.50');
+    await expect.poll(() => regionNames(view.root)).toContain('Pennsylvania: 3.5');
     expect(regionNames(view.root)).not.toContain('Pennsylvania: no data');
     await view.root.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.poll(() => regionNames(view.root)).toContain('Pennsylvania: no data');

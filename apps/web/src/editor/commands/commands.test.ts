@@ -339,8 +339,8 @@ describe('editor commands: chart type edits', () => {
     };
     expect(commands.apply(composition)).toBe(true);
     const changed = dispatched.reduce(editorReducer, start);
+    expect(changed.history.present.spec).toEqual(spec);
     expect(changed.history.present).toMatchObject({
-      spec,
       chartType: 'stacked-area',
       source: original.source,
     });

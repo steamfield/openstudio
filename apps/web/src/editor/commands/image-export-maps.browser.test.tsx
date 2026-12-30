@@ -66,7 +66,7 @@ test('a choropleth exports its matched regions in their scale colors and the res
   const regions = regionsOf(svg);
   expect(regions).toHaveLength(51);
   const colored = regions.filter(({ fill }) => HEX.test(fill ?? ''));
-  expect(colored.map(({ name }) => name).sort()).toEqual(['Ohio: 3.10', 'Texas: 4.20']);
+  expect(colored.map(({ name }) => name).sort()).toEqual(['Ohio: 3.1', 'Texas: 4.2']);
   expect(new Set(colored.map(({ fill }) => fill)).size).toBe(2);
   expect(
     regions

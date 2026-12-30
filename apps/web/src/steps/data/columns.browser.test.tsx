@@ -95,7 +95,7 @@ test('Rename gives the column its new heading in the grid, the chart and the pub
   const bar = preview(studio).getByLabelText(/^2023: /);
   const tooltip = preview(studio).getByRole('tooltip');
   await studio.userEvent.hover(bar);
-  await expect.element(tooltip).toHaveAccessibleName('2023 Rate 0.20');
+  await expect.element(tooltip).toHaveAccessibleName('2023 Rate 0.2');
   await expectPublished(studio, NOTE_SHIPS);
 
   await chooseColumnAction(studio, 'Rate', /^Rename/);
@@ -109,7 +109,7 @@ test('Rename gives the column its new heading in the grid, the chart and the pub
   await expectCell(studio, 'Unemployment rate', 1, '0.2');
   await goToStep(studio, 'Visualize');
   await studio.userEvent.hover(bar);
-  await expect.element(tooltip).toHaveAccessibleName('2023 Unemployment rate 0.20');
+  await expect.element(tooltip).toHaveAccessibleName('2023 Unemployment rate 0.2');
   await expectPublished(
     studio,
     'What leaves with the chart: the Year, Unemployment rate and Note columns, 2 rows. The Region column stays in this project.',

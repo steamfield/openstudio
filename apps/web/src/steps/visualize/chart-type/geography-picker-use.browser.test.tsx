@@ -54,7 +54,7 @@ describe('the geography picker', () => {
     (await useButton(studio, 'US states').findElement()).focus();
     await studio.userEvent.keyboard('{Enter}{Enter}');
     await expect.element(picker(studio)).not.toBeInTheDocument();
-    await expect.element(region(studio, 'Alabama: 4.20')).toBeVisible();
+    await expect.element(region(studio, 'Alabama: 4.2')).toBeVisible();
     await expect
       .element(undoButton(studio))
       .toHaveAccessibleDescription('Change chart type to Choropleth map');
@@ -76,7 +76,7 @@ describe('the geography picker', () => {
     await setRow(studio, 'US states').click();
     await useButton(studio, 'US states').click();
     await expect.element(picker(studio)).not.toBeInTheDocument();
-    await expect.element(region(studio, 'Alabama: 4.20')).toBeVisible();
+    await expect.element(region(studio, 'Alabama: 4.2')).toBeVisible();
     await expect
       .element(undoButton(studio))
       .toHaveAccessibleDescription('Change the map to US states');
@@ -119,7 +119,7 @@ describe('the geography picker', () => {
       .not.toBeInTheDocument();
     await useButton(studio, 'US states').click();
     await expect.element(picker(studio)).not.toBeInTheDocument();
-    await expect.element(region(studio, 'Alabama: 4.20')).toBeVisible();
+    await expect.element(region(studio, 'Alabama: 4.2')).toBeVisible();
     await expect
       .element(undoButton(studio))
       .toHaveAccessibleDescription('Change chart type to Choropleth map');

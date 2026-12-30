@@ -56,9 +56,9 @@ test('county regions are named with their state in accessible names, the tooltip
   await mounted.whenDrawn();
 
   expect(regionMarks(container).map((region) => region.getAttribute('aria-label'))).toEqual([
-    'Washington County, GA: 2.20',
+    'Washington County, GA: 2.2',
     'Multnomah County, OR: no data',
-    'Washington County, OR: 3.10',
+    'Washington County, OR: 3.1',
   ]);
 
   const oregon = page.getByRole('listitem', { name: /^Washington County, OR\b/ });

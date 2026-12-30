@@ -131,7 +131,7 @@ test('the Publish link and checks agree after resizing the edited chart from Des
   await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   const missingRevenue = checks(studio)
     .getByRole('listitem')
-    .filter({ hasText: /^1 observations have no revenue\./ });
+    .filter({ hasText: /^1 observation has no revenue\./ });
   for (const name of ['Desktop', 'Phone']) {
     await widths.getByText(name, { exact: true }).click();
     await expect.element(widths.getByRole('radio', { name, exact: true })).toBeChecked();

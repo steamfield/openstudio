@@ -49,7 +49,7 @@ test('A write of an older edit that lands after the attach does not mark the new
   await whenVisible(button(studio, 'Renamed twice, document menu'));
   expect(studio.getByRole('dialog').query()).toBeNull();
   expect(documentTrigger(studio).element()).toHaveAccessibleName('Renamed twice, document menu');
-  const japan = preview(studio).getByRole('listitem', { name: 'Japan: 2.60', exact: true });
+  const japan = preview(studio).getByRole('listitem', { name: 'Japan: 2.6', exact: true });
   const attached = whenVisible(japan);
   Object.assign(atlas, realAtlas);
   const retry = button(studio, 'Try again').element();

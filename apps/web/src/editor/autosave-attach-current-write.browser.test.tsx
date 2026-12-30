@@ -52,7 +52,7 @@ test('A write of the open edit that lands after the attach marks the chart saved
   Object.assign(atlas, realAtlas);
   await button(studio, 'Try again').click();
   await expect
-    .element(preview(studio).getByRole('listitem', { name: 'Japan: 2.60', exact: true }))
+    .element(preview(studio).getByRole('listitem', { name: 'Japan: 2.6', exact: true }))
     .toBeVisible();
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);
   await release();

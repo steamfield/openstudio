@@ -56,13 +56,13 @@ test('A place with a near match offers it as a button that matches it as choosin
   await expect
     .element(refine.getByRole('button', { name: /^Use / }))
     .toHaveAccessibleName('Use Pennsylvania');
-  await expect.element(region(studio, 'Pennsylvania: 3.80')).not.toBeInTheDocument();
+  await expect.element(region(studio, 'Pennsylvania: 3.8')).not.toBeInTheDocument();
 
   await button(studio, 'Use Pennsylvania').click();
 
   await expectUndo(studio, 'Match “Pennsylvnia” to Pennsylvania');
   await expect.element(refine.getByText('4 of 6 places matched.', { exact: true })).toBeVisible();
-  await expect.element(region(studio, 'Pennsylvania: 3.80')).toBeVisible();
+  await expect.element(region(studio, 'Pennsylvania: 3.8')).toBeVisible();
   await expect.element(refine.getByRole('button', { name: /^Use / })).not.toBeInTheDocument();
 });
 
@@ -92,7 +92,7 @@ test('Change to a set with the place column chosen in the picker is one undo ste
   await expect.element(picker).not.toBeInTheDocument();
   await expectUndo(studio, 'Change the map to US states');
   await expect.element(refine.getByRole('button', { name: 'Where Places' })).toBeVisible();
-  await expect.element(region(studio, 'Alabama: 4.20')).toBeVisible();
+  await expect.element(region(studio, 'Alabama: 4.2')).toBeVisible();
 
   await button(studio, 'Undo').click();
 
@@ -122,7 +122,7 @@ test('A local file changed outside the editor rematches its places in the report
     .toHaveAccessibleDescription('change made outside the editor');
   await expect.element(refine.getByText('4 of 6 places matched.', { exact: true })).toBeVisible();
   await expect.element(refine.getByText('Pennsylvnia', { exact: true })).not.toBeInTheDocument();
-  await expect.element(region(studio, 'Pennsylvania: 3.80')).toBeVisible();
+  await expect.element(region(studio, 'Pennsylvania: 3.8')).toBeVisible();
 });
 
 test('The caption under Sum and Average speaks of several places when several have two rows', async () => {
@@ -262,7 +262,7 @@ test('Using one region for an ambiguous place matches it and the map colors it',
     project: await countiesMap(TABLES.baltimore, ['County', 'State']),
   });
   const refine = inspector(studio);
-  await expect.element(region(studio, 'Baltimore County, MD: 4.10')).not.toBeInTheDocument();
+  await expect.element(region(studio, 'Baltimore County, MD: 4.1')).not.toBeInTheDocument();
 
   await refine.getByRole('button', { name: /^Use Baltimore County\b/ }).click();
 
@@ -271,5 +271,5 @@ test('Using one region for an ambiguous place matches it and the map colors it',
   await expect
     .element(refine.getByRole('heading', { name: /^Matches two regions/ }))
     .not.toBeInTheDocument();
-  await expect.element(region(studio, 'Baltimore County, MD: 4.10')).toBeVisible();
+  await expect.element(region(studio, 'Baltimore County, MD: 4.1')).toBeVisible();
 });
