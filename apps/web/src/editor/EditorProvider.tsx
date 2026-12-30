@@ -108,6 +108,8 @@ export interface EditorApi extends EditorCommands {
    * Why a pending import or a broken recipe blocks reader output. Undefined for current rows.
    */
   stalePreparation: string | undefined;
+  /** Why the current chart cannot go to readers, independent of image format. */
+  outputProblem: string | undefined;
   /** The years "Preview through year" offers. */
   years: string[];
   /** The year the preview runs through, if the chart has years. */
@@ -155,6 +157,7 @@ type DerivedValues = Pick<
   | 'isTable'
   | 'hasData'
   | 'stalePreparation'
+  | 'outputProblem'
   | 'selectedYear'
   | 'mapChecks'
   | 'failedChecks'
@@ -204,6 +207,10 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
     isTable,
     hasData,
     stalePreparation,
+    outputProblem: !hasData
+      ? 'Add data before publishing.'
+      : (stalePreparation ??
+        (state.renderError !== null ? 'Fix the chart in Visualize before publishing.' : undefined)),
     selectedYear,
     mapChecks,
     failedChecks,

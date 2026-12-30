@@ -24,18 +24,20 @@ function stackableColumns(project: StudioProject): string[] {
   return gridColumns(project.source, project.sourceFields).filter((column) => column !== identity);
 }
 
+type DataStack = Extract<RecipeStep, { kind: 'stack' }>;
+
 /** The first stack the Data step owns, which the dialog edits; Columns manages its own. */
-function dataStack(recipe: readonly RecipeStep[]): Extract<RecipeStep, { kind: 'stack' }> | null {
+function dataStack(recipe: readonly RecipeStep[]): DataStack | null {
   for (const step of recipe) if (step.kind === 'stack' && step.owner === 'data') return step;
   return null;
 }
 
 /** The open dialog's form, mounted fresh on each open so it starts from the current stack. */
-function StackColumnsForm({ onClose }: { onClose(): void }): JSX.Element {
+function StackColumnsForm({ onClose, step }: { onClose(): void; step?: DataStack }): JSX.Element {
   const { state, applyInDialog } = useEditor();
   const project = state.history.present;
   const columns = stackableColumns(project);
-  const current = dataStack(project.recipe);
+  const current = step ?? dataStack(project.recipe);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set(current?.columns));
   const [key, setKey] = useState(current?.key ?? '');
   const [value, setValue] = useState(current?.value ?? '');
@@ -113,14 +115,14 @@ function StackColumnsForm({ onClose }: { onClose(): void }): JSX.Element {
  * The "Stack columns into series" button, and its dialog while open.
  * @throws Never: a refusal shows on the dialog's error line.
  */
-export function StackColumns(): JSX.Element {
+export function StackColumns({ step }: { step?: DataStack }): JSX.Element {
   const [isOpen, setOpen] = useState(false);
   return (
     <>
       <Button variant="ghost" onPress={() => setOpen(true)}>
-        {TITLE}
+        {step ? 'Edit stack' : TITLE}
       </Button>
-      {isOpen && <StackColumnsForm onClose={() => setOpen(false)} />}
+      {isOpen && <StackColumnsForm step={step} onClose={() => setOpen(false)} />}
     </>
   );
 }

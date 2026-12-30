@@ -434,3 +434,50 @@ test('assigning the Region heading to value clears the suggested filter repair',
     .element(recipeStep(studio, FILTER_LABEL))
     .toMatchTextContent('Broken: Region is missing');
 });
+
+test('Review stack on Data focuses the problem and offers the stack editor beside it', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: stackedLines() });
+  await importData(studio, 'year,Microsoft,Alphabet\n2021,168,257', {});
+  await studio.getByRole('button', { name: 'Review stack', exact: true }).click();
+  const step = recipeStep(studio, STACK_LABEL);
+  await expect.element(step.getByText('Broken: Apple is missing')).toHaveFocus();
+  expect(getComputedStyle(step.getByText('Broken: Apple is missing').element()).outlineStyle).toBe(
+    'solid',
+  );
+  const edit = step.getByRole('button', { name: 'Edit stack', exact: true });
+  await expect.element(edit).toBeVisible();
+  await edit.click();
+  const dialog = studio.getByRole('dialog', { name: 'Stack columns into series' });
+  await dialog.getByRole('button', { name: 'Stack columns', exact: true }).click();
+  await expect
+    .element(recipeStep(studio, 'Stacked 2 columns into company / revenue'))
+    .toBeVisible();
+  await expect.element(studio.getByText('Showing previous data')).not.toBeInTheDocument();
+});
+
+test('a broken Columns stack links to its Values control and stays managed there', async () => {
+  const wide = 'year,Apple,Microsoft,Alphabet\n2019,260,126,162\n2020,274,143,183';
+  const table = pastedProject(dataTable(csvParse(wide)));
+  const project = after(table, 'chartType.choose', {
+    type: 'line',
+    assignment: { labels: ['year'], values: companies.columns },
+  });
+  const studio = await renderStudio({ hash: '#/data', project });
+  await importData(studio, 'year,Microsoft,Alphabet\n2021,168,257', {});
+  await studio.getByRole('button', { name: 'Review stack', exact: true }).click();
+  const step = recipeStep(studio, 'Stacked 3 columns into Series / Value');
+  await expect.element(step.getByText('Broken: Apple is missing')).toHaveFocus();
+  await expect.element(step.getByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+  const edit = step.getByRole('button', { name: 'Edit in Columns' });
+  await expect.element(edit).toBeVisible();
+  await edit.click();
+  await studio
+    .getByRole('tabpanel')
+    .getByRole('button', { name: /Values$/ })
+    .click();
+  await expect
+    .element(
+      studio.getByRole('listbox', { name: 'Values' }).getByRole('option', { name: 'Microsoft' }),
+    )
+    .toBeVisible();
+});

@@ -30,8 +30,15 @@ export function EmbedSection({
   publication?: Publication;
   focusRequest?: SectionProps['focusRequest'];
 }): JSX.Element {
-  const { state, hasData, stalePreparation, downloadEmbed, openTestEmbed, themeFonts } =
-    useEditor();
+  const {
+    state,
+    hasData,
+    stalePreparation,
+    outputProblem,
+    downloadEmbed,
+    openTestEmbed,
+    themeFonts,
+  } = useEditor();
   const project = state.history.present;
   const darkMode = darkModeOf(project);
   const [siteAddress, setSiteAddress] = useState(readSiteAddress);
@@ -112,8 +119,7 @@ export function EmbedSection({
         : embedSnippets(slug, snippetTitle, height ?? 0, siteAddress),
     [slug, snippetTitle, height, siteAddress],
   );
-  const disabled =
-    !hasData || state.renderError !== null || state.exporting || stalePreparation !== undefined;
+  const disabled = state.exporting || outputProblem !== undefined;
   async function run(action: 'download' | 'test') {
     setWorking(action);
     setFeedback(undefined);
