@@ -151,6 +151,21 @@ describe('W2 replacement data', () => {
     await view.root.getByRole('button', { name: 'Play demo', exact: true }).click();
     await playUntil(view.root.getByRole('button', { name: 'Replay demo', exact: true }));
     await expect.element(undo(view.root)).toHaveAccessibleDescription('Replace data');
+    const chart = view.root.getByRole('region', { name: 'Chart', exact: true });
+    await expect
+      .element(chart.getByText('Student rides rise in spring', { exact: true }))
+      .toBeVisible();
+    const strokes = () =>
+      ['Monthly pass', 'Student pass'].map((series) => {
+        const line = chart
+          .getByLabelText(`${series}: line with 3 data points`, { exact: true })
+          .element();
+        return Array.from(
+          line.getElementsByTagName('path'),
+          (path) => getComputedStyle(path).stroke,
+        );
+      });
+    await expect.poll(strokes).toEqual([['rgb(212, 212, 216)'], ['rgb(150, 0, 0)']]);
     await view.root.getByRole('link', { name: 'Data', exact: true }).click();
     expect(view.read().rows).toEqual(NEW_ROWS);
     await undo(view.root).click();

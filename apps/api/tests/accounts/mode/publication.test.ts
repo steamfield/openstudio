@@ -220,3 +220,15 @@ test('the daily allowance includes its last edition and then preserves that live
   ]);
   expect(await result(await f.request(f.path))).toEqual(first);
 });
+
+test('removing the publisher leaves the public link and its edition available', async () => {
+  const first = await result(await f.publish(0));
+  const url = first.url ?? '';
+  const before = await (await f.readerGet(url)).text();
+  expect(before).toContain(`${url}v/1/fallback.png`);
+  expect(
+    (await f.request(`/admin/members/${f.member.member.id}`, f.admin, { method: 'DELETE' })).status,
+  ).toBe(204);
+  const page = await f.readerGet(url);
+  expect([page.status, await page.text()]).toEqual([200, before]);
+});
