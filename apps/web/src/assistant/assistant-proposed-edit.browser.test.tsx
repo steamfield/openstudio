@@ -168,6 +168,29 @@ it('a preparatory color field waits before replacing the value scale', async () 
   );
 });
 
+it('a title with the wrong sign leaves the chart untouched until the model corrects it', async () => {
+  const set = (text: string) => modelTools([{ name: 'text_set', input: { key: 'title', text } }]);
+  const studio = await connected(
+    [
+      () => set('Sales were -90'),
+      () => set('Sales were -90'),
+      () => set('Sales were 90'),
+      () => modelText('Corrected.'),
+    ],
+    sales,
+  );
+  await studio.request.fill('Title the chart with southern sales');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  await expect
+    .element(studio.getByRole('main', { name: 'Canvas' }).getByRole('button', { name: 'Undo' }))
+    .toBeDisabled();
+  await studio.log.getByRole('button', { name: 'Details' }).click();
+  await expect.element(studio.log.getByText(/The figure “-90” is not supported/)).toBeVisible();
+  await studio.log.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect.element(preview(studio).getByText('Sales were 90', { exact: true })).toBeVisible();
+});
+
 it('a direct instruction to mute others highlights immediately', async () => {
   const words = 'Highlight South and mute the others';
   const studio = await ask(sales, words, 'South');
@@ -213,16 +236,24 @@ it('a changed chart refuses the pending edit without replacing the manual change
   });
 });
 
-it('a new selection invalidates a pending edit', async () => {
-  const { harness, session } = await review();
-  harness.dispatch({ type: 'partSelected', part: { kind: 'chrome', key: 'title' } });
-  session.resolveProposedEdit(true);
-  await expect.poll(() => session.view().running).toBe(false);
-  expect(harness.state().history).toEqual({ past: [], present: sales, future: [] });
-  expect(session.view().transcript.entries.at(-1)).toMatchObject({
-    changes: [],
-    error: 'The selection changed. Ask for the color change again.',
-  });
+it('a new selection keeps a pending highlight on the named bar', async () => {
+  const project = applyOk(sales, 'text.set', { key: 'title', text: 'Regional sales' }).project;
+  const studio = await ask(project, request, 'South');
+  await expect.element(studio.log.getByRole('button', { name: 'Apply' })).toBeVisible();
+  await preview(studio).getByText('Regional sales', { exact: true }).click();
+  await expect.element(studio.request).toHaveAccessibleDescription('Selected: the title');
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(`${request}Highlight SouthThis will mute the other bars.ApplyCancel`);
+  await studio.log.getByRole('button', { name: 'Apply' }).click();
+  await expect.element(studio.log).toHaveTextContent(`${request}Done.Highlight SouthAppliedUndo`);
+  await expect.element(studio.undo).toHaveAccessibleDescription('Assistant: Highlight South');
+  await expect
+    .poll(savedProject)
+    .toEqual(applyOk(project, 'colors.setHighlight', highlight('South').input).project);
+  await studio.undo.click();
+  await expect.element(studio.undo).toBeDisabled();
+  await expect.poll(savedProject).toEqual(project);
 });
 
 it('a viewer cannot apply the waiting edit', async () => {

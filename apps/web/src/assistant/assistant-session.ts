@@ -287,7 +287,7 @@ export interface AssistantSession {
   suggestCharts(request: string): void;
   /**
    * Replays a finished candidate's calls on the present project with `runOperations` as one undo
-   * step labelled `Assistant: <title>`, then clears the candidates. Returns false on a refusal,
+   * step labelled `Assistant: <title>`, then hides the candidates until Undo. Returns false on a refusal,
    * whose message goes in `candidates.body`, or when there is nothing to pick.
    * Picking during a suggestion run cancels it and leaves the session idle immediately.
    */

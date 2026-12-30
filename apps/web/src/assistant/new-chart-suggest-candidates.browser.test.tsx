@@ -202,7 +202,21 @@ it.each(['chart', 'table'])(
     expect(await readDocument(studio)).toEqual(before);
     await expect.element(undo).toBeDisabled();
     await studio.getByRole('link', { name: 'Data', exact: true }).click();
+    await expect.element(group).toBeVisible();
+    expect(
+      group
+        .getByRole('button')
+        .elements()
+        .map((button) => button.textContent),
+    ).toEqual(TITLES.map((title, index) => `${title}${CAPTIONS[index]}`));
+    await studio.getByRole('button', { name: 'Redo', exact: true }).click();
     await expect.element(group).not.toBeInTheDocument();
+    await undo.click();
+    await group.getByRole('button', { name: TITLES[2], exact: true }).click();
+    expect(await readDocument(studio)).toEqual({
+      ...renamed.project.spec,
+      chrome: { ...renamed.project.spec.chrome, title: 'Revenue by firm' },
+    });
   },
 );
 

@@ -4,6 +4,7 @@ import { chartProject } from '@openstudio/core/test/generate/charts';
 import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it } from 'vitest';
 import { connectEndpoint, recordedReply } from '../test/assistant';
+import { annotatedProject } from '../test/fixtures/annotate-projects';
 import { type ModelBody, modelText, stubCustomModel } from '../test/network/models';
 import { renderStudio } from '../test/studio';
 import { preview, readDocument } from '../test/visualize-step';
@@ -41,6 +42,29 @@ function sentSelections({ messages }: ModelBody) {
         .filter((line) => line.startsWith('Selected:')),
     );
 }
+
+it('a selected note keeps its name in the sent request after reopening', async () => {
+  stubCustomModel([() => modelText('Read it.')]);
+  const studio = await renderStudio({
+    project: annotatedProject(),
+    viewport: { width: 1440, height: 900 },
+  });
+  await connectEndpoint(studio);
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toBeEnabled();
+  await preview(studio).getByText('Peak', { exact: true }).click();
+  await request.fill('Which note?');
+  await studio.userEvent.keyboard('{Enter}');
+  const message = studio.getByRole('log').getByRole('article', { name: 'Your request' });
+  await expect.element(message).toHaveTextContent('Selected: the note “Peak”Which note?');
+  await expect.element(studio.getByRole('log')).toHaveAttribute('aria-busy', 'false');
+  const hash = location.hash;
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await expect.element(studio.getByRole('heading', { name: 'All charts' })).toBeVisible();
+  location.hash = hash;
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect.element(message).toHaveTextContent('Selected: the note “Peak”Which note?');
+});
 
 it('a pointer selection sends only the latest target after focus moves to the request', async () => {
   const { bodies } = stubCustomModel(

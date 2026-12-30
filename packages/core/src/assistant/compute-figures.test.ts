@@ -76,10 +76,23 @@ it('checks annotation labels and alt text without treating anchors as prose', ()
   ).toEqual({ ok: true });
 });
 
+it('refuses an explicit wrong sign at display precision and in percentages', () => {
+  const source = {
+    project: formattedVisits([
+      { Month: 'A', Visits: 42 },
+      { Month: 'B', Visits: -0.25 },
+    ]),
+    computed: [],
+  };
+  for (const figure of ['-42', '−42', '+25%'])
+    expect(checkFigures(`Change was ${figure}`, source)).toEqual(refused(figure));
+  expect(checkFigures('Fell 25%', source)).toEqual({ ok: true });
+});
+
 it.each([
   { text: '2019-2023', values: [2019, 2023] },
   { text: 'COVID-19', values: [19] },
-  { text: 'Change was -42', values: [42] },
+  { text: 'Fell 42', values: [-42] },
 ])('[12,13] reads signs and absolute values: $text', ({ text, values }) => {
   expect(
     checkFigures(text, {

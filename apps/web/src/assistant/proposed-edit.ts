@@ -1,7 +1,6 @@
 /** Checks the actual color change before commit and scopes consent to the reviewed chart. */
 import type { ApplyOutcome } from '@openstudio/assistant/loop';
 import { callRef } from '@openstudio/core/assistant/call-ref';
-import { sameJson } from '@openstudio/core/document';
 import { otherMarksChange } from '@openstudio/core/exact-color';
 import { isAttachedCopy } from '@openstudio/core/geography/reference';
 import { normalizedHex } from '@openstudio/core/operations/refine-color-input';
@@ -41,7 +40,6 @@ interface PendingColor {
   group?: string;
   decision: PromiseWithResolvers<boolean>;
   project: WeakRef<StudioProject>;
-  selection: EditorState['requestTarget'];
   connection: Connection;
 }
 
@@ -130,8 +128,6 @@ function staleProposal(pending: PendingColor, editor: EditorState, connection: C
     (reviewed !== editor.history.present && !isAttachedCopy(reviewed, editor.history.present))
   )
     return 'The chart changed. Ask for the color change again.';
-  if (!sameJson(pending.selection, editor.requestTarget))
-    return 'The selection changed. Ask for the color change again.';
 }
 
 /** Runs a call through the editor and records only the step that actually landed. */
@@ -191,7 +187,6 @@ export class ColorReviews {
         reply,
         call,
         project: new WeakRef(before),
-        selection: editor.requestTarget,
         connection: host.state.connection,
         proposal: { replyId: reply.id, label, effect },
       };
