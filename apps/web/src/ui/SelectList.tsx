@@ -1,5 +1,5 @@
 /** A single-selection list contract for inspector rows. */
-import type { ReactNode } from 'react';
+import type { PointerEvent, ReactNode } from 'react';
 import { GridList, GridListItem } from 'react-aria-components';
 
 /** Row identity, accessible text and controlled selection. @throws Never. */
@@ -11,6 +11,15 @@ export interface SelectListProps<T> {
   selectedKey: string | null;
   onSelect: (item: T) => void;
   children: (item: T) => ReactNode;
+}
+
+/**
+ * Leaves the focused field before a row acts. A row is chosen on the press, before the browser
+ * moves focus, so its settings would replace the field with the typed text unsaved.
+ */
+function leaveField({ currentTarget }: PointerEvent<HTMLElement>) {
+  const field = document.activeElement;
+  if (field instanceof HTMLElement && !currentTarget.contains(field)) field.blur();
 }
 
 /** Renders the inspector's selectable rows. @throws Never. */
@@ -31,6 +40,7 @@ export function SelectList<T>({
   return (
     <GridList
       aria-label={label}
+      onPointerDownCapture={leaveField}
       items={rows}
       selectionMode="single"
       selectionBehavior="replace"

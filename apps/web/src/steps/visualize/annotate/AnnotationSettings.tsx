@@ -56,17 +56,22 @@ function noteAnchors(chart: ChartSpec, note: Annotation, ticks: DrawnTicks): Anc
       ];
 }
 
-function useNoteEdit(id: string) {
+function useNoteEdit(note: Annotation, id: string) {
   const { applyInDialog } = useEditor();
-  const [error, setError] = useState<{ field: string; message: string } | null>(null);
+  const [error, setError] = useState<{ field: string; message: string; saved: string } | null>(
+    null,
+  );
+  // A refusal is about the note as it was. Undo or a drag changes the note, so it no longer applies.
+  const saved = JSON.stringify(note);
   const commit = (field: string, changes: Changes) => {
     const outcome = applyInDialog({
       name: 'annotation.update',
       input: { ref: formatRef({ kind: 'annotation', id }), changes },
     });
-    setError(outcome.ok ? null : { field, message: outcome.message });
+    setError(outcome.ok ? null : { field, message: outcome.message, saved });
   };
-  const message = (field: string) => (error?.field === field ? error.message : undefined);
+  const message = (field: string) =>
+    error?.field === field && error.saved === saved ? error.message : undefined;
   return { commit, message };
 }
 
@@ -127,7 +132,7 @@ function NoteStyleFields({ note, commit, message }: { note: Annotation } & NoteE
 
 function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; id: string }) {
   const { state } = useEditor();
-  const edit = useNoteEdit(id);
+  const edit = useNoteEdit(note, id);
   const { commit, message } = edit;
   const text = note.type === 'text';
   return (

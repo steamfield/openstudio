@@ -4,9 +4,11 @@ import { chartOf } from '@openstudio/core/spec-kind';
 import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { describe, expect, test } from 'vitest';
 import { parseAppRoute } from '../../../app/routes';
+import { clickOnlyLine } from '../../../test/canvas-step';
 import { holdChartLock } from '../../../test/chart-lock';
 import { choose, columnButton, goToStep, goToTab, importData } from '../../../test/data-step';
 import { recipeSteps } from '../../../test/recipe-controls';
+import { emulateReducedMotion } from '../../../test/reduced-motion';
 import { renderStudio } from '../../../test/studio';
 import { companies, values, wide } from '../../../test/values-picker';
 import { preview, readDocument, type Studio } from '../../../test/visualize-step';
@@ -41,6 +43,34 @@ test('Refine names the plotted value and offers the other year for comparison', 
       'Utah, 2024: 93.4k',
     ]);
   await expect.element(single).not.toBeInTheDocument();
+});
+
+test('adding a second value with the only line selected stays on Chart type with the list open', async () => {
+  await emulateReducedMotion();
+  const studio = await renderStudio();
+  await importData(studio, 'Year,Bus,Rail\n2023-01-01,120,80\n2024-01-01,140,95');
+  await goToTab(studio, 'Refine');
+  await clickOnlyLine(studio);
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Chart color', exact: true }))
+    .toBeVisible();
+  await goToTab(studio, 'Chart type');
+  await studio
+    .getByRole('tabpanel')
+    .getByRole('button', { name: /Values$/ })
+    .click();
+  const list = studio.getByRole('listbox', { name: 'Values', exact: true });
+  await list.getByRole('option', { name: 'Rail', exact: true }).click();
+  await expect
+    .element(preview(studio).getByLabelText('Rail: line with 2 data points', { exact: true }))
+    .toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('tab', { name: 'Chart type', exact: true }))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect.element(list).toBeVisible();
+  await expect
+    .element(list.getByRole('option', { name: 'Rail', exact: true }))
+    .toHaveAttribute('aria-selected', 'true');
 });
 
 const rides = 'Month,Bus,Rail\nJan,120,80\nFeb,140,95';
