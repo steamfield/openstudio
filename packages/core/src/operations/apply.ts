@@ -7,6 +7,7 @@ import { checkSocialLayouts } from '../project-format/social-references';
 import { pointNoteReminder } from '../sequence';
 import { isSupported } from '../spec-kind';
 import { totalSelectionNotice } from '../table/total-selection';
+import { checkSavedFilters } from './recipe-filter';
 import { operations } from './registry';
 import { checkSocialChange } from './social-guard';
 import {
@@ -117,6 +118,7 @@ export function applyOperation(
   try {
     const parsed = operation.parse(input);
     let ran = ranProject(operation.run(project, parsed, context));
+    checkSavedFilters(ran.project);
     checkSocialChange(name, project, ran.project);
     if (
       name !== 'theme.apply' &&

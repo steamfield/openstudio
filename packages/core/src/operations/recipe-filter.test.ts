@@ -144,3 +144,21 @@ describe('recipe.setFilter while a step the project holds is broken', () => {
     });
   });
 });
+
+it.each([
+  ['data.replaceData', { imported: importDelimited('Year,Sales\n2025,6'), mapping: {} }],
+  ['data.setCells', { start: { row: 0, column: 'Year' }, cells: [['2025']] }],
+  ['data.deleteRows', { rows: ['r1'] }],
+] as const)('%s names the saved filter that would leave the chart empty', (name, input) => {
+  let id = 0;
+  const table = tableProject(importDelimited('Year,Sales\n2024,5\n2023,4', () => `r${++id}`));
+  const filtered = after(table, 'recipe.setFilter', {
+    match: 'all',
+    conditions: [{ column: 'Year', op: 'equals', value: '2024' }],
+  });
+  expect(run(filtered, name, input)).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'No rows match “Filtered: Year = 2024”. Remove this step in Data and try again.',
+  });
+});

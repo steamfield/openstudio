@@ -14,6 +14,7 @@ import type { ColumnMeta } from '../project-format/types';
 import { columnFormat, editFormat, readCell } from '../reading/cells';
 import { callInput, defineOperation, readNumber, readObject, readString } from './define';
 import { withRowIdentity } from './row-identity';
+import { followEditedKey } from './source-key';
 import { emptyRows, ROW_LIMIT_SENTENCE, sourceColumnNames } from './source-rows';
 import {
   type AnyOperationDef,
@@ -257,7 +258,10 @@ export function setCells(
     context.newId,
   );
   checkEditedKeys(addressed, source, targets, start.row, values);
-  return preparedWithSource(addressed, source);
+  const prepared = preparedWithSource(addressed, source);
+  return addressed.sourceKey && targets.includes(addressed.sourceKey)
+    ? followEditedKey(addressed, prepared)
+    : prepared;
 }
 
 /** Every operation in this module, registered by `registry.ts`. */

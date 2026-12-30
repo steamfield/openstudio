@@ -82,7 +82,10 @@ function withPreparedRows(
   if (!('type' in spec)) {
     spec.encoding = { ...spec.encoding };
     if (identity && !groupsRows(spec) && !columnsFold(spec))
-      spec.encoding.key = { field: identity, type: 'nominal' };
+      spec.encoding.key =
+        spec.encoding.key?.field === identity
+          ? spec.encoding.key
+          : { field: identity, type: 'nominal' };
     else delete spec.encoding.key;
     return spec;
   }

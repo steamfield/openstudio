@@ -1,9 +1,21 @@
 /** Importing a separate chart on the Data step, including refused writes. */
 
+import {
+  finishedBars,
+  finishedMap,
+  finishedTable,
+} from '@openstudio/core/test/generate/data-changes';
 import { expect, test } from 'vitest';
 import { openStore } from '../../store/open-store';
 import { assistantChart } from '../../test/assistant-projects';
-import { choose, importData, openImport } from '../../test/data-step';
+import {
+  choose,
+  downloadProject,
+  goToStep,
+  importData,
+  openImport,
+  preview,
+} from '../../test/data-step';
 import { SAMPLE_TITLE } from '../../test/document-menu';
 import { findDataKeys } from '../../test/find-data';
 import { expectCell } from '../../test/grid';
@@ -273,3 +285,87 @@ test('a replacement with duplicate headings keeps its original paste for review 
   await expectCell(studio, 'revenue', 1, '400');
   await expectCell(studio, 'revenue', 2, '450');
 });
+
+test.each([
+  [
+    'table',
+    finishedTable,
+    'North,5.5\nSouth,9\nWest,7',
+    [
+      { North: 'South', '5.5': 9 },
+      { North: 'West', '5.5': 7 },
+    ],
+  ],
+  [
+    'map',
+    finishedMap,
+    'State,Sales\nOhio,5\nIowa,7',
+    [
+      { State: 'Ohio', Sales: 5 },
+      { State: 'Iowa', Sales: 7 },
+    ],
+  ],
+  [
+    'bar',
+    finishedBars,
+    'State,Sales,Internal\nOhio,5,C\nIowa,7,D',
+    [
+      { State: 'Ohio', Sales: 5, Internal: 'C' },
+      { State: 'Iowa', Sales: 7, Internal: 'D' },
+    ],
+  ],
+] as const)(
+  'Replacing data on a finished %s changes only its rows',
+  async (kind, build, csv, rows) => {
+    const project = build();
+    if (kind === 'bar') {
+      await findDataKeys();
+      stubFindDataModel([]);
+    }
+    const studio = await renderStudio({
+      hash: '#/data',
+      project,
+      beforeMount: async () => {
+        if (kind !== 'bar') return;
+        const { store } = await openStore();
+        const [chart] = await store.list();
+        await store.putAssistant(chart.id, {
+          sendRows: false,
+          transcript: {
+            entries: [
+              { role: 'you', id: 'q', text: 'Which state led?' },
+              { role: 'assistant', id: 'a', text: 'Iowa led.', status: 'done', changes: [] },
+            ],
+          },
+        });
+      },
+    });
+    const before = await downloadProject(studio);
+    await importData(studio, csv, {});
+    const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+    await expect.element(undo).toHaveAccessibleDescription('Replace data');
+    const next = await downloadProject(studio);
+    const source = rows.map((row) => ({ ...row, _rowId: expect.any(String) }));
+    const data = source.map((row) => {
+      const { Internal: _private, ...visible } = row as typeof row & { Internal?: string };
+      return visible;
+    });
+    expect(next).toEqual({ ...before, source, spec: { ...before.spec, data } });
+    await goToStep(studio, 'Visualize');
+    if (kind === 'bar') {
+      await expect.element(preview(studio).getByText('New service', { exact: true })).toBeVisible();
+      await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+      await expect
+        .element(studio.getByRole('log'))
+        .toHaveTextContent('Which state led?Iowa led.Data changed: 2 rows to 2 rows.');
+    }
+    if (kind === 'map')
+      await expect
+        .element(preview(studio).getByRole('listitem', { name: 'Ohio: 5.00', exact: true }))
+        .toBeVisible();
+    if (kind === 'table')
+      await expect.element(preview(studio).getByText('9.00', { exact: true })).toBeVisible();
+    await undo.click();
+    expect(await downloadProject(studio)).toEqual(before);
+  },
+);

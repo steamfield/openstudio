@@ -22,6 +22,19 @@ import { hasTotalSettings } from './table/total-selection';
 
 type StudioProject = StudioProjectV2;
 
+/**
+ * Name a linked OpenData credit only while the chart still shows the imported name.
+ * @throws Never.
+ */
+export function retainedCredit(project: StudioProject): string | undefined {
+  const origin = project.dataOrigin;
+  const source = project.spec.chrome?.source;
+  if (!origin || !source || typeof source === 'string' || !source.text?.trim()) return;
+  if (origin.originalCredit ? source.text !== origin.originalCredit : source.href !== origin.url)
+    return;
+  return `The previous query was removed. The source still says “${source.text}”. Edit Source name in Visualize under Annotate.`;
+}
+
 /** A replaced column, `to` in the project, and the new data's column `from` that feeds it. */
 type ResolvedColumn = readonly [to: string, from: string];
 
@@ -385,7 +398,13 @@ export function replacedSource(
   // Only restored fields return to a table's display list. Extras join the source alone.
   let next = replacedProject(project, imported, [...resolved, ...extras], missing, restored);
   for (const [from, to] of renames) next = renameColumn(next, from, to);
-  const notice = replaceNotice(next, missing);
+  const notice = [
+    replaceNotice(next, missing),
+    project.sourceReading &&
+      'The new data uses the first row as headings and the original row order.',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return notice ? { project: next, notice } : { project: next };
 }
 
@@ -436,8 +455,9 @@ function replacedProject(
         columns[key] = { ...meta, tableColumn: { ...meta.tableColumn, total: false } };
     }
   }
+  const { sourceReading: _reading, ...design } = project;
   const replaced: StudioProject = {
-    ...project,
+    ...design,
     source,
     sourceFields,
     sourceKey: key,

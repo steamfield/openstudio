@@ -63,7 +63,8 @@ export function defineImportOpenData(readReplacement: (input: unknown) => Replac
       const next = replacement.project;
       const accepted = {
         ...next,
-        dataOrigin: origin,
+        dataOrigin:
+          credit.href === origin.url ? origin : { ...origin, originalCredit: credit.text },
         spec: { ...next.spec, chrome: { ...next.spec.chrome, source: credit } },
       };
       return replacement.notice === undefined

@@ -213,7 +213,10 @@ export async function downloadText(action: () => Promise<void>, name: string | R
 }
 
 /** Opens a document menu action by its button name. */
-export async function documentAction(studio: Studio, name: 'View JSON' | 'Download project') {
+export async function documentAction(
+  studio: Studio,
+  name: 'View JSON' | 'Download project' | 'Back to all charts',
+) {
   await studio
     .getByRole('banner')
     .getByRole('button', { name: /, document menu$/ })

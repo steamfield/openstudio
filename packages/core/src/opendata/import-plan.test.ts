@@ -395,3 +395,16 @@ it('plots elapsed time against years and reports table settings lost only on con
     ],
   });
 });
+
+it('warns when the new states leave a saved note off the chart', () => {
+  const call = proposal([headings, ...states.slice(1)]);
+  expect(review(bars(), call)).toEqual({
+    options: [
+      {
+        ...direct(call),
+        keeps: [...titles, 'Keeps the value labels', 'Keeps the axes'],
+        changes: ['The note “Highest” will be off the chart.'],
+      },
+    ],
+  });
+});

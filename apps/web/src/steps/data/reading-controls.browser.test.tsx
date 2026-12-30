@@ -6,11 +6,12 @@
 
 import type { StudioProject } from '@openstudio/core/project';
 import { after } from '@openstudio/core/test/fixtures/broken-recipe';
+import { finishedLine, finishedTable } from '@openstudio/core/test/generate/data-changes';
 import { pastedProject } from '@openstudio/core/test/generate/projects';
 import { dataTable } from '@openstudio/core/test/generate/tables-custom';
 import { csvParse } from 'd3-dsv';
 import { expect, test } from 'vitest';
-import { downloadProject, goToStep, type Studio } from '../../test/data-step';
+import { downloadProject, goToStep, preview, type Studio } from '../../test/data-step';
 import {
   headerRowSwitch,
   notification,
@@ -134,4 +135,71 @@ test('swapping rows and columns with a line chart on the old columns chooses its
   const restored = await downloadProject(studio);
   expect(lineFields(restored)).toEqual({ chartType: 'line', x: 'quarter', y: 'Apple' });
   expect(restored.source).toEqual(before.source);
+});
+
+test.each([false, true])(
+  'A finished line keeps its design when headings change (swap %s)',
+  async (swap) => {
+    const studio = await renderStudio({ hash: '#/data', project: finishedLine(swap) });
+    const before = await downloadProject(studio);
+    if (swap) await swapRowsAndColumns(studio);
+    else await setHeaderRow(studio, false);
+    const changed = await downloadProject(studio);
+    const { encoding, annotations, ...design } = before.spec;
+    const [x, y] = swap ? ['Quarter', 'Q1'] : ['Column 1', 'Column 2'];
+    expect(changed.spec).toEqual({
+      ...design,
+      data: changed.source,
+      fields: changed.sourceFields,
+      annotations: [annotations[0]],
+      encoding: {
+        ...encoding,
+        x: { ...encoding.x, field: x },
+        y: { ...encoding.y, field: y },
+        tooltip: swap
+          ? [encoding.tooltip[0]]
+          : encoding.tooltip.map((channel: { field: string }, index: number) => ({
+              ...channel,
+              field: [x, y][index],
+            })),
+      },
+    });
+    await expect
+      .element(notification(studio))
+      .toHaveTextContent(
+        swap ? `${NOTICE} Removes the note “First quarter”. Removes East from tooltips.` : NOTICE,
+      );
+    await expect
+      .element(undoButton(studio))
+      .toHaveAccessibleDescription(swap ? 'Swap rows and columns' : 'Read the first row as data');
+    await goToStep(studio, 'Visualize');
+    await expect.element(preview(studio).getByText('Target', { exact: true })).toBeVisible();
+    await undoButton(studio).click();
+    expect(await downloadProject(studio)).toEqual(before);
+  },
+);
+
+test('A header change keeps table layout and formats by column position', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: finishedTable() });
+  const before = await downloadProject(studio);
+  await setHeaderRow(studio, false);
+  const next = await downloadProject(studio);
+  const columns = before.spec.columns.map((column: object, index: number) => ({
+    ...column,
+    key: `Column ${index + 1}`,
+    label: `Column ${index + 1}`,
+  }));
+  expect(next.spec).toEqual({
+    ...before.spec,
+    sort: { column: 'Column 2', direction: 'desc' },
+    columns,
+    data: next.source,
+    fields: next.sourceFields,
+  });
+  expect(next.sourceColumns).toEqual(columns);
+  await expect
+    .element(undoButton(studio))
+    .toHaveAccessibleDescription('Read the first row as data');
+  await undoButton(studio).click();
+  expect(await downloadProject(studio)).toEqual(before);
 });

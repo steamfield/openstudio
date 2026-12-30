@@ -135,6 +135,11 @@ describe('refusing a bad data origin', () => {
       { retrievedAt: '2026-12-02' },
       `"dataOrigin.retrievedAt" field must be a date and time such as 2026-12-02T09:30:00Z.`,
     ],
+    [
+      'an invalid credit',
+      { originalCredit: 42 },
+      '"dataOrigin.originalCredit" field must be non-empty text.',
+    ],
     ['an ftp url', { url: 'ftp://x' }, `"dataOrigin.url" field must be an http or https address.`],
   ])('refuses %s, saying what the field must be', (_case, change, expected) => {
     const open = () => parseEnvelope({ ...savedFile(), dataOrigin: { ...validOrigin, ...change } });

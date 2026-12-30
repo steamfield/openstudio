@@ -133,8 +133,20 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
           ? spec.rowKey
           : project.sourceKey
         : spec.encoding.key?.field;
+  const source = project.spec.chrome?.source;
+  const nextSource = spec.chrome?.source;
+  const nextText = typeof nextSource === 'string' ? nextSource : nextSource?.text;
+  const origin = project.dataOrigin;
+  const creditChanged =
+    origin &&
+    !origin.originalCredit &&
+    typeof source === 'object' &&
+    source?.href === origin.url &&
+    source.text?.trim() &&
+    source.text !== nextText;
   return {
     ...project,
+    ...(creditChanged && { dataOrigin: { ...origin, originalCredit: source.text } }),
     spec: withAnnotationIds(spec),
     chartType: deriveChartType(spec),
     sourceColumns,

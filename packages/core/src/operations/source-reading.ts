@@ -26,6 +26,7 @@ import { chartColumns } from '../shipped-data';
 import { mapOf, tableOf } from '../spec-kind';
 import { hasTotalSettings } from '../table/total-selection';
 import { callInput, defineOperation, readBoolean, readObject } from './define';
+import { readingDesign } from './source-design';
 import {
   type AnyOperationDef,
   type NoticedProject,
@@ -238,9 +239,10 @@ function preparedAgain(
     built && hasTotalSettings(previous)
       ? { ...built, columns: built.columns.map((column) => ({ ...column, total: false })) }
       : spec;
+  const design = readingDesign(previous, table, withUnitDefaults(reset, table));
   return {
-    project: updateSpec(table, withUnitDefaults(reset, table)),
-    notice: FIELDS_CHOSEN_AGAIN,
+    project: updateSpec(design.table, design.spec),
+    notice: [FIELDS_CHOSEN_AGAIN, ...design.losses].join(' '),
   };
 }
 

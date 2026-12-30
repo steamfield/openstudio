@@ -11,7 +11,9 @@ import { cellText, columnFormat, readCell } from '../reading/cells';
 import type { ColumnFormat } from '../reading/types';
 import { conditionText } from '../recipe/condition-text';
 import type { FilterRecipeStep } from '../recipe/filter';
+import { stepLabel } from '../recipe/labels';
 import { filterInsertIndex } from '../recipe/order';
+import { recipeResult } from '../recipe/run';
 import type { FilterCondition, FilterOp, RecipeStep } from '../recipe/types';
 import {
   callInput,
@@ -243,3 +245,17 @@ export const recipeFilterOperations = [
     },
   }),
 ] as const satisfies readonly AnyOperationDef[];
+
+/** Checks the saved filters after a source edit.
+ * @throws OperationRefusedError when replaying a saved filter leaves the chart empty. */
+export function checkSavedFilters(project: StudioProject): void {
+  if (project.spec.data.length || !project.recipe.some((step) => step.kind === 'filter')) return;
+  const { emptyFilter } = recipeResult(project.source, project.recipe, project.sourceKey);
+  if (!emptyFilter) return;
+  const label = stepLabel(emptyFilter, (column, value) => filterValueText(project, column, value));
+  const remedy =
+    emptyFilter.owner === 'data'
+      ? 'Remove this step in Data and try again.'
+      : 'Use rows that match this filter.';
+  throw new OperationRefusedError(`No rows match “${label}”. ${remedy}`);
+}

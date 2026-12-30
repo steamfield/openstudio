@@ -169,12 +169,12 @@ function renamedSequence(
 }
 
 /** The published policy with the renamed column in its lists. */
-function renamedPolicy(policy: PublishedDataPolicy, rename: Rename): PublishedDataPolicy {
-  const columns =
-    policy.columns === 'chart'
-      ? policy.columns
-      : policy.columns.map((column) => renamedName(column, rename));
-  const getTheData = policy.getTheData?.map((column) => renamedName(column, rename));
+export function renamedPolicy(
+  policy: PublishedDataPolicy,
+  rename: (name: string) => string,
+): PublishedDataPolicy {
+  const columns = policy.columns === 'chart' ? policy.columns : policy.columns.map(rename);
+  const getTheData = policy.getTheData?.map(rename);
   return { ...policy, columns, ...(getTheData && { getTheData }) };
 }
 
@@ -207,7 +207,7 @@ export function renameColumn(project: StudioProject, from: string, to: string): 
     ...(sourceFields && { sourceFields: withRenamedKey(sourceFields, rename) }),
     ...(sourceColumns && { sourceColumns: renamedTableColumns(sourceColumns, rename) }),
     ...(sourceKey !== undefined && { sourceKey: renamedName(sourceKey, rename) }),
-    ...(published && { published: renamedPolicy(published, rename) }),
+    ...(published && { published: renamedPolicy(published, (name) => renamedName(name, rename)) }),
     ...(geography && { geography: renamedGeography(geography, rename) }),
   };
   return { ...next, spec: prepareSpec(next, next.recipe) };

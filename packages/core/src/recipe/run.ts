@@ -17,9 +17,23 @@ export function runRecipe(
   steps: readonly RecipeStep[],
   sourceKey?: string,
 ): DataRow[] {
+  return recipeResult(source, steps, sourceKey).rows;
+}
+
+/**
+ * Runs the recipe, remembering which filter first excluded every remaining row.
+ * @throws ProjectFormatError for multiple summaries.
+ * @throws TypeError for a cell that cannot be converted to text or a grouping value that cannot be serialized.
+ */
+export function recipeResult(source: DataRow[], steps: readonly RecipeStep[], sourceKey?: string) {
   checkStepOrder(steps);
   const context = { source, sourceKey, stackKeys: new Set<string>() };
   let rows = source;
-  for (const step of steps) rows = kindOf(step).run(rows, step, context);
-  return rows;
+  let emptyFilter: RecipeStep | undefined;
+  for (const step of steps) {
+    const previous = rows;
+    rows = kindOf(step).run(rows, step, context);
+    if (step.kind === 'filter' && previous.length && !rows.length) emptyFilter = step;
+  }
+  return { rows, emptyFilter };
 }

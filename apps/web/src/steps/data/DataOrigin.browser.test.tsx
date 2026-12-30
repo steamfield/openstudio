@@ -18,7 +18,7 @@ import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { openStore } from '../../store/open-store';
 import { paste } from '../../test/clipboard';
-import { filterRows } from '../../test/data-step';
+import { downloadProject, filterRows, goToStep, goToTab } from '../../test/data-step';
 import { DATASET, proposedData, RESULT, SQL } from '../../test/find-data';
 import { editCell } from '../../test/grid';
 import { expectUndo } from '../../test/refine-controls';
@@ -86,6 +86,7 @@ test('a chart without an OpenData origin shows no Data source section', async ()
 
 test('replacing the data clears the saved origin and its Data source section', async () => {
   const studio = await renderStudio({ hash: '#/data', project: openDataChart() });
+  const before = await downloadProject(studio);
   const aside = dataSource(studio);
   await expect
     .element(aside.getByRole('button', { name: 'Data source', exact: true }))
@@ -103,6 +104,27 @@ test('replacing the data clears the saved origin and its Data source section', a
   await expect
     .element(dataSource(studio).getByRole('button', { name: 'Data source', exact: true }))
     .not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('region', { name: 'Notification' }))
+    .toHaveTextContent(
+      'The previous query was removed. The source still says “U.S. Department of Housing and Urban Development”. Edit Source name in Visualize under Annotate.',
+    );
+  await expectUndo(studio, 'Replace data');
+  await goToStep(studio, 'Visualize');
+  await goToTab(studio, 'Annotate');
+  const source = studio.getByRole('textbox', { name: 'Source name', exact: true });
+  await expect.element(source).toHaveValue('U.S. Department of Housing and Urban Development');
+  await source.fill('Local survey');
+  await studio.userEvent.tab();
+  expect((await downloadProject(studio)).spec.chrome.source.text).toBe('Local survey');
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await undo.click();
+  await undo.click();
+  await goToStep(studio, 'Data');
+  await aside.getByRole('button', { name: 'Data source', exact: true }).click();
+  await aside.getByRole('button', { name: 'Show query', exact: true }).click();
+  await expect.element(aside.getByRole('region', { name: 'Query' })).toHaveTextContent(SQL);
+  expect(await downloadProject(studio)).toEqual(before);
 });
 
 afterEach(cleanup);

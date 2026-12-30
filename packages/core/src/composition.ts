@@ -126,6 +126,7 @@ function observationRepeats(
   const identities = new Set<string>();
   const repeatedCategories = new Set<string>();
   for (const row of observations) {
+    if (row[category] == null || row[category] === '') continue;
     const categoryKey = [row[category], facet ? row[facet.field] : null];
     const identity = JSON.stringify([...categoryKey, series ? row[series] : null]);
     if (identities.has(identity)) repeatedCategories.add(JSON.stringify(categoryKey));
