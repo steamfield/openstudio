@@ -187,12 +187,14 @@ const MountedPreview = forwardRef<PreviewHandle, PreviewProps>(function MountedP
           pointerClick.current !== null && pointerClick.current.eventPhase !== Event.NONE;
         pointerClick.current = null;
         actualSelection.current = element;
-        // Redrawing the editor's own selection is no new choice, so it opens no inspector.
-        if (synchronizing.current) return;
         if (kind === 'table' && element.type === 'column')
           latest.current.onColumnSelect?.({ field: element.key, index: element.index }, pointer);
         else if (!navigation || navigation.eventPhase === Event.NONE)
-          latest.current.onSelect?.(element, pointer);
+          latest.current.onSelect?.(
+            element,
+            pointer,
+            ...(synchronizing.current ? ([true] as const) : []),
+          );
       },
       onDeselect(element) {
         actualSelection.current = null;

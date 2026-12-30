@@ -133,7 +133,7 @@ test('picking another note in the list saves the position being typed', async ()
   ]);
 });
 
-test('Undo after a refused position clears the refusal with the value', async () => {
+test('Undo after a refused position clears the refusal, and Redo does not bring it back', async () => {
   const studio = await renderStudio({ hash, project: annotatedProject() });
   await annotationRow(studio, 'Peak').click();
   const anchor = studio.getByRole('textbox', { name: 'Anchor revenue', exact: true });
@@ -146,6 +146,10 @@ test('Undo after a refused position clears the refusal with the value', async ()
   await expect.element(refusal).toBeVisible();
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect.element(anchor).toHaveValue('300');
+  await expect.element(refusal).not.toBeInTheDocument();
+  await expect.element(anchor).toBeValid();
+  await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect.element(anchor).toHaveValue('400');
   await expect.element(refusal).not.toBeInTheDocument();
   await expect.element(anchor).toBeValid();
 });

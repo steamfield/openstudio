@@ -28,8 +28,11 @@ export interface PreviewHandle {
 }
 /** Chart callbacks and rendered preview options. @throws Never. */
 export interface PreviewProps {
-  /** Receives a part selected on a chart in select or edit mode. */
-  onSelect?: (element: ElementRef, pointer?: boolean) => void;
+  /**
+   * Receives a part selected on a chart in select or edit mode. `redrawn` is true when the preview
+   * is drawing `selectedElement` again, which is no new choice by the author.
+   */
+  onSelect?: (element: ElementRef, pointer?: boolean, redrawn?: boolean) => void;
   /** Receives a part deselected on a chart in select or edit mode. */
   onDeselect?: (element: ElementRef) => void;
   /**

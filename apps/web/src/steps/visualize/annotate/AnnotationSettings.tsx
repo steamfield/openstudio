@@ -63,6 +63,7 @@ function useNoteEdit(note: Annotation, id: string) {
   );
   // A refusal is about the note as it was. Undo or a drag changes the note, so it no longer applies.
   const saved = JSON.stringify(note);
+  if (error && error.saved !== saved) setError(null);
   const commit = (field: string, changes: Changes) => {
     const outcome = applyInDialog({
       name: 'annotation.update',
@@ -70,8 +71,7 @@ function useNoteEdit(note: Annotation, id: string) {
     });
     setError(outcome.ok ? null : { field, message: outcome.message, saved });
   };
-  const message = (field: string) =>
-    error?.field === field && error.saved === saved ? error.message : undefined;
+  const message = (field: string) => (error?.field === field ? error.message : undefined);
   return { commit, message };
 }
 

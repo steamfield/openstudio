@@ -31,8 +31,11 @@ export function useControlledSelection(
     if (selectedElement) {
       if (selected !== selectionKey(selectedElement)) {
         synchronizing.current = true;
-        renderer.select(selectedElement, { focus: false });
-        synchronizing.current = false;
+        try {
+          renderer.select(selectedElement, { focus: false });
+        } finally {
+          synchronizing.current = false;
+        }
       }
       lastControlledSelection.current = selectionKey(actual.current) ?? null;
     } else if (selected === previous) renderer.select(null);
