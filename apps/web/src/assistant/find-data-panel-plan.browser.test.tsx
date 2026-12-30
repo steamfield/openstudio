@@ -491,9 +491,12 @@ it('explains why a source cell edit prevents revising the OpenData query', async
   const { studio, button, request, model, network, before } = await staleReview('cell');
   await expect
     .element(
-      studio.getByText('Editing the rows removed the saved query. Start a new search.', {
-        exact: true,
-      }),
+      studio.getByText(
+        'The rows were edited or replaced, so the saved query is gone. Start a new search.',
+        {
+          exact: true,
+        },
+      ),
     )
     .toBeVisible();
   await expect.element(request).toHaveValue(followUp);

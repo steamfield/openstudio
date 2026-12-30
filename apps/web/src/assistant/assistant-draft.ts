@@ -10,6 +10,7 @@ import {
   clearMemoryDrafts,
   type Drafts,
   hasMemoryDraft,
+  holdDrafts,
   remove,
   restore,
   type TextEdit,
@@ -61,14 +62,14 @@ function useDraftStorage(
   owner: SessionOwner | null,
   draft: Drafts,
   { blocked, invalidated }: ReturnType<typeof useInvalidation>,
-  memoryOnly: boolean,
+  signedOut: boolean,
 ) {
   const [warning, setWarning] = useState(false);
   const save = useEffectEvent((current = draft) => {
     // A sign-out redirect can fire before React commits the cleared field.
     if (blocked || invalidated.current) return;
     if (owner?.access() === 'changed') return forgetAssistantDrafts();
-    setWarning(!write(current, memoryOnly));
+    setWarning(!write(current));
   });
   useLayoutEffect(() => {
     const flush = () => save();
@@ -84,14 +85,12 @@ function useDraftStorage(
     };
   }, [draft.chartId]);
   useLayoutEffect(() => {
+    // An expired session may leave this screen to someone else. Sign-out forgets drafts itself.
+    if (signedOut && !invalidated.current) holdDrafts(draft);
     if (blocked) return;
-    if (memoryOnly) {
-      save(draft);
-      return;
-    }
     const timer = setTimeout(() => save(draft), SAVE_DELAY);
     return () => clearTimeout(timer);
-  }, [draft, blocked, memoryOnly]);
+  }, [draft, blocked, signedOut, invalidated]);
   return !blocked && warning;
 }
 
@@ -125,7 +124,6 @@ export function useAssistantDraft(
   search: FindDataView | undefined,
   pending: FindDataRequest | null | undefined,
   source?: string,
-  memoryOnly = false,
 ) {
   const access = owner?.access();
   const invalidation = useInvalidation(chartId, signedOut, access === 'changed');
@@ -178,7 +176,7 @@ export function useAssistantDraft(
     }),
     [scope, ordinary, suggestion, sizeReview, review, edit],
   );
-  const warning = useDraftStorage(owner, draft, invalidation, memoryOnly);
+  const warning = useDraftStorage(owner, draft, invalidation, signedOut);
   return {
     ordinary: blocked ? { text: '' } : ordinary,
     setOrdinary,

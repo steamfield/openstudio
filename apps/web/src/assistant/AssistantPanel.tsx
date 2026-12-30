@@ -69,7 +69,7 @@ export default function AssistantPanel({
   const { view, session } = useAssistant(isOpen);
   useRevealChanges(view.transcript.entries, isOpen && inspectorShown);
   const editor = useEditor();
-  const { pendingOwner, memberId } = useChartStore();
+  const { pendingOwner } = useChartStore();
   const { signedOut, routeStep, social } = editor.state;
   useLayoutEffect(() => {
     void signedOut;
@@ -129,7 +129,6 @@ export default function AssistantPanel({
     view.findData,
     editor.state.findDataRequest ?? editor.pendingSearch?.request,
     view.receipt?.request.source,
-    Boolean(memberId),
   );
   const [offer, setOffer] = useState<AssistantDraft>();
   const [stopFocus, setStopFocus] = useState(false);

@@ -9,7 +9,7 @@ export const reviewCopy = {
   viewer: 'This chart is open in another tab. Take over to edit here.',
   chart: 'The chart changed. Check this result again.',
   source: 'The source changed. Start a new data request.',
-  noQuery: 'Editing the rows removed the saved query. Start a new search.',
+  noQuery: 'The rows were edited or replaced, so the saved query is gone. Start a new search.',
   destination: 'The model or workspace settings changed. Check this result again.',
   unavailable: 'Reconnect and check the workspace settings before using this result.',
   changed: 'The import changed. Review it again.',

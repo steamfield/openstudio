@@ -99,7 +99,22 @@ it('keeps table source columns synchronized through `document.replaceSpec`', asy
   ]);
   expect(
     await runModelCase(
-      { ...evaluation, expect: { pointers: { '/spec/type': 'table' } } },
+      {
+        ...evaluation,
+        expect: {
+          pointers: { '/chartType': 'table', '/spec/type': 'table' },
+          alsoChanges: [
+            '/spec/annotations',
+            '/spec/mark',
+            '/spec/encoding',
+            '/spec/mobileLayout',
+            '/spec/pagination',
+            '/spec/search',
+            '/spec/columns',
+            '/sourceColumns',
+          ],
+        },
+      },
       { client, model: 'eval-model' },
       'patch',
       () => fixture,

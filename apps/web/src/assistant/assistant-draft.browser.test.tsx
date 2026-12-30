@@ -440,20 +440,24 @@ it('hides an expired draft and lets the same member send after signing back in',
   await open(studio);
   const field = studio.getByRole('textbox', { name: 'Request', exact: true });
   await field.fill('Private draft');
-  const draftKey = key(scope().chartId);
-  window.dispatchEvent(new Event('pagehide'));
-  expect(sessionStorage.getItem(draftKey)).toBeNull();
+  const stored = () =>
+    Object.keys(sessionStorage).flatMap((name) => {
+      const text = sessionStorage.getItem(name) ?? '';
+      return text.includes('Private draft') ? [name] : [];
+    });
+  // While signed in the tab keeps it, so a reload or a sign-in redirect loses nothing.
+  await expect.poll(stored).toHaveLength(1);
   await server.signOut(server.accounts.member.email);
   await renameDocument(studio, 'Waiting to save');
   await expect.element(saveStatus(studio)).toHaveTextContent('Not saved');
   await expect.element(field).toHaveValue('');
   await expect.element(field).toBeDisabled();
-  expect(sessionStorage.getItem(draftKey)).toBeNull();
+  expect(stored()).toEqual([]);
   await server.signIn(server.accounts.member.email);
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
   await expect.element(field).toBeEnabled();
   await expect.element(field).toHaveValue('Private draft');
-  expect(sessionStorage.getItem(draftKey)).toBeNull();
+  await expect.poll(stored).toHaveLength(1);
   await server.provider.queue(CHAT, { frames: textFrames('Ready.', 1, 1) });
   await button(studio, 'Send').click();
   await expect.element(studio.getByRole('log')).toHaveTextContent('Private draftReady.');
