@@ -3,7 +3,7 @@
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.4.0/shared/scripts/plan_graph.py
 Started: 2026-12-29 10:20. Timebox: none. Landing branch: deliver/assistant-tray.
-Progress: phases 1 to 5 built and reviewed. An Astra agent tested build `8e68c4cd` by hand on staging and found two release blockers and six smaller problems, all fixed. The gate, a second staging test and the merge to main follow.
+Progress: phases 1 to 5 built and reviewed. Astra agents tested builds `8e68c4cd` and `835e6388` by hand on staging. The three release blockers and the smaller problems they found are fixed. The gate, a short re-test on staging and the merge to main follow.
 Gate: `rr gate`, then `rr vitest-ci` before the merge to main. Filtered tests: `rr test <path>`, `rr test-server <path>`, `rr e2e <path>`. Typecheck: `rr check` (lint and typecheck).
 Runner: `rr` for every test, lint and typecheck run, by the orchestrator and by lanes.
 Worktree setup: `bun install --frozen-lockfile`.
@@ -374,6 +374,12 @@ Lane a shares no file with lane 4/a, so it starts before the phase 4 gate. Lane 
   - One-letter searches, SQL and suggestion titles trace to the unanchored `\S` pattern in the tool schemas, which constrained decoding reads as the whole string. Every tool pattern is now anchored and a test keeps it so.
   - The figure check reads “QA2”, “CO2” and “G20” as names. Listing every change also states the largest gain and decline. A reworded follow-up after an import carries the saved request. A stopped reply offers Edit request and Try again.
   - Left as they are: undoing an import returns to the earlier source, whose sharing choice was off, and Chrome's accessibility snapshot can hold an old placeholder until reload.
+- 2026-12-29: second staging test, build `835e6388`. The first round's fixes held. It found one more release blocker and five problems worth fixing, all fixed:
+  - With rows off, the model subtracted a total that left out one row from the whole-table total and answered with that row's value. A calculation now refuses filters that leave out exactly one row, a group with one usable number, and window, joinaggregate, fold or downsample steps before the first aggregate. A request that only rows can answer ends with the sharing offer, whatever calculation follows. Several overlapping totals can still reveal a value, and the privacy guide says so.
+  - Undone and Redone are saved with the reply. Undoing an import marks its divider and retires a comparison of the replaced rows.
+  - Tool markup written as text is kept out of the panel and history, and a stream of nothing else ends the turn. Stop clears unfinished prose, such as a claim that a plan is ready.
+  - A failed comparison or calculation is no longer called a chart change. A stale color proposal loses Apply. Saved comparison tables fit the 320 px panel.
+  - The baseline tool tells the model to start bars and areas at zero.
 
 ## Follow-ups
 
