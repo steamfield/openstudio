@@ -10,6 +10,7 @@ import { isPlainObject } from '../project-format/fields';
 import type { ColumnMeta } from '../project-format/types';
 import type { ColumnFormat } from '../reading/types';
 import { PERIOD_UNITS } from '../recipe/summarize';
+import { retainedCredit } from '../replace-source';
 import type { ReplacementInput } from '../replacement-review';
 import {
   type ColumnTypeChange,
@@ -301,7 +302,8 @@ export const dataOperations = [
     label: () => 'Replace data',
     run: (project, { imported, mapping, ...choices }) => {
       const { project: replaced, notice } = replacedData(project, imported, mapping, choices);
-      return notice === undefined ? replaced : { project: replaced, notice };
+      const message = [notice, retainedCredit(project)].filter(Boolean).join(' ');
+      return message ? { project: replaced, notice: message } : replaced;
     },
   }),
 ] as const satisfies readonly AnyOperationDef[];

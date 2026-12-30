@@ -9,6 +9,7 @@ import { KIND_NAMES } from './recipe/labels';
 import { renderReport } from './render-report/report';
 import { reportSizes } from './render-report/sizes';
 import { codePart, reviewFields } from './replacement-fields';
+import { retainedCredit } from './replace-source';
 import { inspectPlayback, pointNoteReminder, sequenceWithheld } from './sequence';
 import { sequenceProblem } from './sequence-problem';
 import { mapOf } from './spec-kind';
@@ -128,6 +129,8 @@ export function reviewReplacement(
   const review = reviewFields(before, input, agent, privateNames);
   const { codes, notices, lines } = review;
   const reminder = pointNoteReminder(before, after);
+  const credit = !after.dataOrigin && retainedCredit(before);
+  if (credit) notices.push(credit);
   if (reminder) notices.push(reminder);
   const totals = totalSelectionNotice(before, after);
   if (totals) notices.push(totals);

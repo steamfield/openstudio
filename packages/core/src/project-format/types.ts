@@ -63,6 +63,8 @@ export interface PublishedDataPolicy {
  */
 export interface DataOrigin {
   kind: 'opendata';
+  /** Imported name if the credit uses a different link or the author has edited the name. */
+  originalCredit?: string;
   /** The data plan's title. */
   title: string;
   /** Every `provider/dataset` the query reads, in first appearance order in the SQL. */
