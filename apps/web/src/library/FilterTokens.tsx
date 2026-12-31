@@ -1,18 +1,11 @@
 /** The filters in force as removable tokens, with one Clear filters for all of them. */
 import { EXAMPLES_ID, type LibraryProject } from '@openstudio/library/projects';
-import type { ChartMeta } from '@openstudio/library/types';
-import { useEffect, useState } from 'react';
-import { useThemeStore } from '../app/StoreProvider';
-import { onThemeChange } from '../themes/theme-events';
-import { listThemes } from '../themes/theme-library';
 import { Button } from '../ui';
 import type { EditedPeriod, LibraryQuery } from './query';
 
 /** The words filters are shown with, resolved from ids the query holds. */
 export interface FilterNames {
   projects: ReadonlyMap<string, string>;
-  themes: ReadonlyMap<string, string>;
-  people: ReadonlyMap<string, string>;
   /** Archived project ids: turning off Include archived drops a Project filter that names one. */
   archived: ReadonlySet<string>;
 }
@@ -26,44 +19,10 @@ export const EDITED_LABELS: Record<Exclude<EditedPeriod, object>, string> = {
   older: 'Older than 30 days',
 };
 
-/** Theme names by id, from the built-ins and this library's themes; a failed read leaves ids bare. */
-function useThemeNames(): ReadonlyMap<string, string> {
-  const { themes } = useThemeStore();
-  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
-  useEffect(() => {
-    let live = true;
-    let sequence = 0;
-    const refresh = () => {
-      const request = ++sequence;
-      void listThemes(themes).then((listing) => {
-        if (live && request === sequence)
-          setNames(new Map(listing.themes.map((theme) => [theme.id, theme.name])));
-      });
-    };
-    const unsubscribe = onThemeChange(refresh);
-    refresh();
-    return () => {
-      live = false;
-      unsubscribe();
-    };
-  }, [themes]);
-  return names;
-}
-
-/** The filter names the toolbar needs for tokens, and the theme read behind them. */
-export function useFilterNames(
-  scope: readonly ChartMeta[],
-  projects: readonly LibraryProject[],
-): FilterNames {
-  const themes = useThemeNames();
-  const people = new Map<string, string>();
-  for (const chart of scope)
-    for (const person of [chart.createdBy, chart.updatedBy])
-      if (person) people.set(person.id, person.name ?? 'Removed member');
+/** Project labels and archive status for the current library. */
+export function filterNames(projects: readonly LibraryProject[]): FilterNames {
   return {
     projects: new Map([[EXAMPLES_ID, 'Examples'], ...projects.map((p) => [p.id, p.name] as const)]),
-    themes,
-    people,
     archived: new Set(projects.filter((p) => p.archived).map((p) => p.id)),
   };
 }
@@ -108,10 +67,6 @@ export function filterTokens(query: LibraryQuery, names: FilterNames): FilterTok
       `Edited: ${typeof query.edited === 'object' ? `${query.edited.from} to ${query.edited.to}` : EDITED_LABELS[query.edited]}`,
       {},
     );
-  if (query.themeId !== undefined)
-    add('themeId', `Theme: ${names.themes.get(query.themeId) ?? query.themeId}`, {});
-  if (query.personId !== undefined)
-    add('personId', `Edited by: ${names.people.get(query.personId) ?? 'Removed member'}`, {});
   return tokens;
 }
 
@@ -131,7 +86,7 @@ export function FilterTokens({
       {tokens.map((token) => (
         <li
           key={token.key}
-          className="type-label inline-flex items-center gap-1 rounded-xs border border-line-strong bg-panel pl-2 text-ink"
+          className="type-label inline-flex items-center gap-1 wrap-anywhere rounded-xs border border-line-strong bg-panel pl-2 text-ink"
         >
           {token.text}
           <Button

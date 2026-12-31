@@ -4,7 +4,7 @@ import type { LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { useMemo, useState } from 'react';
 import { Button, Icon, Popover, RadioGroup, Segmented, TextField } from '../ui';
-import { FilterTokens, filterTokens, useFilterNames, withoutFilters } from './FilterTokens';
+import { FilterTokens, filterNames, filterTokens, withoutFilters } from './FilterTokens';
 import { LibraryFilters } from './LibraryFilters';
 import { type LibraryPlace, type LibraryQuery, type LibrarySort, queryLibrary } from './query';
 import { readView, savedSorts } from './view-preferences';
@@ -100,7 +100,7 @@ export function LibraryToolbar({
       ),
     [charts, projects, place, memberId, includeArchived, query.now],
   );
-  const names = useFilterNames(scope, projects);
+  const names = filterNames(projects);
   const tokens = filterTokens(query, names);
   const search = (text: string) => {
     const typing = text.trim() !== '';
@@ -113,9 +113,9 @@ export function LibraryToolbar({
       <div
         role="toolbar"
         aria-label="Find charts"
-        className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line-strong pb-2"
+        className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line-strong pb-2 max-xl:gap-1 max-xl:[&_button]:gap-1 max-xl:[&_button]:px-2"
       >
-        <div className="w-80 min-w-48 max-w-full flex-initial">
+        <div className="min-w-32 max-w-80 flex-1 [&_input]:text-ellipsis">
           <TextField
             label="Search charts"
             placeholder={placeholder(place, projects)}
@@ -136,8 +136,8 @@ export function LibraryToolbar({
           <Segmented
             label="View"
             options={[
-              { value: 'list', label: 'List' },
-              { value: 'grid', label: 'Grid' },
+              { value: 'list', label: 'List', icon: 'rows' },
+              { value: 'grid', label: 'Grid', icon: 'squares-four' },
             ]}
             value={grid ? 'grid' : 'list'}
             onChange={(value) => onGrid(value === 'grid')}

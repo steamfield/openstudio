@@ -399,7 +399,7 @@ const view = (studio: Studio, name: 'List' | 'Grid') =>
   studio.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name });
 
 async function showAs(studio: Studio, name: 'List' | 'Grid') {
-  await studio.getByRole('radiogroup', { name: 'View' }).getByText(name, { exact: true }).click();
+  await studio.getByRole('radiogroup', { name: 'View' }).getByTitle(name, { exact: true }).click();
   await expect.element(view(studio, name)).toBeChecked();
 }
 
@@ -450,38 +450,35 @@ test('Saved views that cannot be read leave a list in the default order', async 
     .toBeVisible();
 });
 
-test('Theme and Edited by are offered only when charts differ in them, by name', async () => {
-  const plain = await openLibrary(SEARCHABLE);
-  expect(await buttonNames(plain.studio)).toEqual([
-    'Project',
-    'Type',
-    'Status',
-    'Edited',
-    'Sort: Last edited',
-  ]);
-  const dana = { id: 'dana', name: 'Dana Ruiz' };
-  const sam = { id: 'sam', name: null };
+test('All charts keeps the same filters across themes and editors', async () => {
   const { studio } = await openLibrary([
-    { project: chart('line', 'Wire chart', 'wire'), by: dana, age: 1 },
-    { project: chart('line', 'Broadsheet chart', 'broadsheet'), by: sam, age: 2 },
-    { project: chart('line', 'Other wire chart', 'wire'), by: dana, age: 3 },
+    { project: chart('line', 'Wire chart', 'wire'), by: { id: 'dana', name: 'Dana Ruiz' } },
+    { project: chart('line', 'Broadsheet chart', 'broadsheet'), by: { id: 'sam', name: null } },
   ]);
+  await showsExactly(studio, ['Wire chart', 'Broadsheet chart']);
   expect(await buttonNames(studio)).toEqual([
     'Project',
     'Type',
     'Status',
     'Edited',
-    'Theme',
-    'Edited by',
     'Sort: Last edited',
   ]);
-  await choose(studio, 'Theme', 'Wire');
-  await showsExactly(studio, ['Wire chart', 'Other wire chart']);
-  expect(tokens(studio)).toEqual(['Theme: Wire']);
-  await choose(studio, 'Theme', 'Any theme');
-  await choose(studio, 'Edited by', 'Removed member');
-  await showsExactly(studio, ['Broadsheet chart']);
-  await choose(studio, 'Edited by', 'Dana Ruiz');
-  await showsExactly(studio, ['Wire chart', 'Other wire chart']);
-  expect(tokens(studio)).toEqual(['Edited by: Dana Ruiz']);
+});
+
+test('Project wraps long names inside the panel and lets the author select the full name', async () => {
+  const name = `Newsroom | A long project with a reference ${'A'.repeat(60)}`;
+  const { studio } = await openLibrary([
+    { project: chart('line', 'Budget'), filed: name },
+    { project: chart('bar', 'Schools') },
+  ]);
+  await showsExactly(studio, ['Budget', 'Schools']);
+  await toolbar(studio).getByRole('button', { name: 'Project' }).click();
+  const panel = studio.getByRole('dialog', { name: 'Project' });
+  const label = panel.getByText(name, { exact: true });
+  await expect.element(label).toBeVisible();
+  expect(panel.element().scrollWidth).toBe(panel.element().clientWidth);
+  expect(label.element().scrollWidth).toBe(label.element().clientWidth);
+  await label.click();
+  await showsExactly(studio, ['Budget']);
+  expect(tokens(studio)).toEqual([`Project: ${name}`]);
 });

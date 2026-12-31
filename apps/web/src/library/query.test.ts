@@ -234,7 +234,6 @@ describe('filters', () => {
   const target = chart('target', {
     projectId: 'story',
     typeLabel: 'Line chart',
-    themeId: 'ink',
     createdBy: ana,
     updatedBy: ana,
     updatedAt: NOW - DAY,
@@ -249,16 +248,12 @@ describe('filters', () => {
     projectId: decoy('project', { projectId: 'story-b' }),
     typeLabel: decoy('type', { typeLabel: 'Table' }),
     status: decoy('status', { pendingData: true }),
-    themeId: decoy('theme', { themeId: 'paper' }),
-    personId: decoy('person', { createdBy: ben, updatedBy: ben }),
     edited: decoy('edited', { updatedAt: NOW - 20 * DAY }),
   };
   const filters = {
     projectId: 'story',
     typeLabel: 'Line chart',
     status: 'draft',
-    themeId: 'ink',
-    personId: 'ana',
     edited: 'week',
   } as const;
   const library = [target, ...Object.values(decoys)];
@@ -295,16 +290,6 @@ describe('filters', () => {
       ids(queryLibrary(library, projects, { ...all, place, projectId: 'story-b' })),
       ids(queryLibrary([target], projects, { ...all, place, projectId: 'story' })),
     ]).toEqual([[], ['target']]);
-  });
-
-  it('matches a person who created or last edited the chart', () => {
-    const rows = [
-      chart('made', { createdBy: ana, updatedBy: ben, updatedAt: 3 }),
-      chart('edited', { createdBy: ben, updatedBy: ana, updatedAt: 2 }),
-      chart('neither', { createdBy: ben, updatedBy: ben, updatedAt: 1 }),
-      chart('unattributed', { updatedAt: 0 }),
-    ];
-    expect(ids(queryLibrary(rows, [], { ...all, personId: 'ana' }))).toEqual(['made', 'edited']);
   });
 
   it('gives no status to charts that cannot be read', () => {

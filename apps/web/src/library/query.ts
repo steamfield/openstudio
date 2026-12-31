@@ -33,9 +33,6 @@ export interface LibraryQuery {
   /** A draft is a readable chart with data; unreadable charts have no status. */
   status?: 'draft' | 'waiting';
   edited?: EditedPeriod;
-  themeId?: string;
-  /** Matches charts the member created or last edited. */
-  personId?: string;
 }
 /** A chart that matched, with the field that matched when the query searched. */
 export interface LibraryMatch {
@@ -81,17 +78,10 @@ function hasStatus(chart: ChartMeta, status: 'draft' | 'waiting'): boolean {
 
 /** Whether the chart satisfies every filter the query sets. */
 function passesFilters(chart: ChartMeta, query: LibraryQuery, edited?: EditedBounds): boolean {
-  const { projectId, typeLabel, status, themeId, personId } = query;
+  const { projectId, typeLabel, status } = query;
   if (projectId !== undefined && (chart.projectId ?? null) !== projectId) return false;
   if (typeLabel !== undefined && chart.typeLabel !== typeLabel) return false;
   if (status !== undefined && !hasStatus(chart, status)) return false;
-  if (themeId !== undefined && chart.themeId !== themeId) return false;
-  if (
-    personId !== undefined &&
-    chart.createdBy?.id !== personId &&
-    chart.updatedBy?.id !== personId
-  )
-    return false;
   return !edited || (chart.updatedAt >= edited.from && chart.updatedAt <= edited.to);
 }
 

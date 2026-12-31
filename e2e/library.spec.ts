@@ -49,6 +49,21 @@ test('a fresh library opens on first-run intake and a sample copy stays under Ex
   await expect(page.getByRole('list', { name: 'Charts', exact: true }).getByRole('link')).toHaveText([SAMPLE_TITLE]);
 });
 
+test('the filtered library toolbar fits one row at the minimum editor width', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await createLibraryChart(page, 'Prices', 'year,cost\n2024,5\n2025,6');
+  await openLibrary(page);
+  const toolbar = page.getByRole('toolbar', { name: 'Find charts' });
+  const search = toolbar.getByRole('textbox', { name: 'Search charts' });
+  await search.fill('rent');
+  await expect(toolbar.getByText('0 of 1 charts')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const views = toolbar.getByRole('radiogroup', { name: 'View' });
+  await expect(views).toBeInViewport({ ratio: 1 });
+  const bottom = await search.evaluate((field) => field.getBoundingClientRect().bottom);
+  expect(await views.evaluate((group) => group.getBoundingClientRect().top)).toBeLessThan(bottom);
+});
+
 test('two new charts reopen after a real reload with independent data and fresh history', async ({ page }) => {
   for (const [index, [title, rows]] of ROWS.entries()) {
     if (index === 0) await openFirstRun(page);
