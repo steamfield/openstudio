@@ -15,6 +15,8 @@ import { Field, Select, type SelectOption } from '../../../ui';
 import { useTypeChange } from './TypeChange';
 import { type GalleryProps, TypeTiles } from './TypeGallery';
 import { useCommitFailure } from './useCommitFailure';
+import { useMapPicker } from './useMapPicker';
+import { useMapSuggestion } from './useMapSuggestion';
 
 const SUGGESTIONS = 'Suggested for your data';
 const QUESTION_OPTIONS: readonly SelectOption<DesignQuestion | 'anything'>[] = [
@@ -39,23 +41,29 @@ export interface SuggestionsProps extends GalleryProps {
 export function DataSuggestions() {
   const { state, spec, navigate } = useEditor();
   const project = state.history.present;
-  const types = useMemo(() => {
+  const { ranked, rows, profile } = useMemo(() => {
     const input = columnInputSpec(project);
+    const rows = encodingRows(input);
+    const profile = profileColumns(input);
     const ranked = suggestChartTypes(
-      profileColumns(input),
+      profile,
       undefined,
-      encodingRows(input),
+      rows,
       readAssignment(spec, project.recipe),
     );
-    return [...ranked.filter((type) => type !== 'table').slice(0, 2), 'table' as const];
+    return { ranked, rows, profile };
   }, [project, spec]);
+  const suggested = useMapSuggestion(ranked, rows, profile);
+  const types = [...suggested.filter((type) => type !== 'table').slice(0, 2), 'table' as const];
   const showChart = () => navigate({ name: 'visualize', tab: 'chart-type' });
   const commit = useCommitFailure(spec, showChart);
-  const change = useTypeChange(commit, showChart);
+  const map = useMapPicker(showChart);
+  const change = useTypeChange(commit, map.open);
   return (
     <>
       <SuggestionGrid spec={spec} types={types} commit={commit} propose={change.propose} />
       {change.dialog}
+      {map.dialogs}
     </>
   );
 }
@@ -63,12 +71,18 @@ export function DataSuggestions() {
 /** Show the types that fit the author's question in the full gallery. */
 export function Suggestions({ inputSpec, profile, question, ...props }: SuggestionsProps) {
   const { state } = useEditor();
-  const types = suggestChartTypes(
-    profile,
-    question,
-    encodingRows(inputSpec),
-    readAssignment(props.spec, state.history.present.recipe),
-  );
+  const { recipe } = state.history.present;
+  const { spec } = props;
+  const { ranked, rows } = useMemo(() => {
+    const rows = encodingRows(inputSpec);
+    return {
+      rows,
+      ranked: suggestChartTypes(profile, question, rows, readAssignment(spec, recipe)),
+    };
+  }, [inputSpec, profile, question, spec, recipe]);
+  const mapped = useMapSuggestion(ranked, rows, profile);
+  // A question names the comparison the author wants, and no question asks for a map.
+  const types = question ? ranked : mapped;
   return (
     <>
       <QuestionPicker clear={props.commit.clear} />

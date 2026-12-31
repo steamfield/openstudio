@@ -4,7 +4,11 @@
  * decide which data checks the picker shows and whether one of them stops the choice. Sets are
  * ranked from their name tables (`loadNamesIndex`), never by loading boundaries.
  */
-import type { MapDataIssue } from '@openstudio/core/geography/data-checks';
+import {
+  type FieldTypes,
+  type MapDataIssue,
+  mapDataChecks,
+} from '@openstudio/core/geography/data-checks';
 import { placeHeaders, projectionCount } from '@openstudio/core/geography/data-checks/place-checks';
 import {
   matchRegions,
@@ -159,6 +163,42 @@ export function rankSets(
     undefined,
   );
   return { fits, best: top?.id ?? headerSet(columns, sets) };
+}
+
+/** The fewest places worth a map; below this a bar chart compares them better. */
+const MAP_PLACES = 5;
+/** The share of a table's places a set must know. */
+const MAP_SHARE = 0.8;
+/** Checks that say a map would not show what the table holds. */
+const UNSUITED: readonly MapDataIssue['code'][] = ['several-rows-per-place', 'duplicate-region'];
+
+/** Whether these columns could suit a map, which decides if the name tables are worth loading. */
+export function couldSuitMap(rows: Rows, fields: FieldTypes): boolean {
+  const types = Object.values(fields);
+  return rows.length >= MAP_PLACES && types.length > 1 && types.includes('number');
+}
+
+/**
+ * Whether a choropleth suits the table: some set knows at least four in five of its places and
+ * five or more of them, each place has one row, and nothing blocks the map.
+ */
+export function suitsMap(rows: Rows, fields: FieldTypes, sets: readonly PickerSet[]): boolean {
+  if (!couldSuitMap(rows, fields)) return false;
+  const { fits, best } = rankSets(rows, Object.keys(fields), sets);
+  const geography = sets.find(({ id }) => id === best);
+  const fit = best && fits[best];
+  if (!geography || !fit) return false;
+  const { matched, places } = fit.count;
+  if (matched < MAP_PLACES || matched / places < MAP_SHARE) return false;
+  const issues = mapDataChecks({
+    rows,
+    fields,
+    kind: 'choropleth',
+    geography,
+    match: { columns: fit.columns },
+    others: [],
+  });
+  return !issues.some(({ code, severity }) => severity === 'blocks' || UNSUITED.includes(code));
 }
 
 /**

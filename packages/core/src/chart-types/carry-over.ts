@@ -63,7 +63,21 @@ export function carryOver(previous: SupportedSpec, next: SupportedSpec): Support
     carried.encoding.color = carryColors(before?.encoding.color, chart.encoding.color, rows);
   if (before && !carried.encoding.color)
     carried.encoding.color = carryIndividualColors(before, carried, rows);
-  return keepHighlights(carryDocumentSettings(before, carried, rows), rows);
+  return keepHighlights(carryPaint(before, carryDocumentSettings(before, carried, rows)), rows);
+}
+
+/** One authored color follows the marks: a line is stroked, an area is both, the rest are filled. */
+function carryPaint(before: ChartSpec | null, next: ChartSpec): ChartSpec {
+  if (!before || before.encoding.color || next.encoding.color || typeof before.mark === 'string')
+    return next;
+  const paint = before.mark.type === 'line' ? before.mark.stroke : before.mark.fill;
+  if (typeof paint !== 'string' || !offers(next, 'colors.setSingleColor')) return next;
+  const mark = typeof next.mark === 'string' ? { type: next.mark } : next.mark;
+  const carried = { ...next };
+  if (mark.type === 'line') carried.mark = { ...mark, stroke: paint };
+  else if (mark.type === 'area') carried.mark = { ...mark, fill: paint, stroke: paint };
+  else carried.mark = { ...mark, fill: paint };
+  return carried;
 }
 
 /** Discard only highlights whose marks are gone. A grouping field must still split the series.

@@ -66,14 +66,12 @@ function tooltipFields(chart: ChartSpec | null) {
   );
 }
 
-function lostDetails(before: ChartSpec, after: ChartSpec | null) {
+/** Drawing styles the next type has no use for. The rows, notes and titles all stay. */
+function lostStyles(before: ChartSpec, after: ChartSpec | null) {
   const style = markOf(before) === 'line' ? 'line' : 'series';
   const lines = Object.keys(before.seriesStyles ?? {}).filter(
     (name) => !Object.hasOwn(after?.seriesStyles ?? {}, name),
   );
-  const kept = new Set(tooltipFields(after));
-  const fields = tooltipFields(before).filter((field) => !kept.has(field));
-  const facet = before.encoding.facet?.field;
   return [
     lines.length
       ? `Removes ${lines.length === 1 ? `the ${style} style` : `${style} styles`} for ${andList(lines.map(short))}.`
@@ -81,6 +79,14 @@ function lostDetails(before: ChartSpec, after: ChartSpec | null) {
     before.endpointLabels !== undefined && after?.endpointLabels === undefined
       ? 'Removes end labels.'
       : undefined,
+  ];
+}
+
+function lostDetails(before: ChartSpec, after: ChartSpec | null) {
+  const kept = new Set(tooltipFields(after));
+  const fields = tooltipFields(before).filter((field) => !kept.has(field));
+  const facet = before.encoding.facet?.field;
+  return [
     fields.length
       ? `Removes ${fields.length === 1 ? 'the tooltip field' : 'tooltip fields'} ${andList(fields.map(short))}.`
       : undefined,
@@ -97,7 +103,7 @@ export function columnNotice(before: ChartSpec | null, after: ChartSpec | null) 
       lostNotes(before?.annotations ?? [], after?.annotations ?? []),
       lostHighlights(before, after),
       lostIndividualColors(before, after),
-      ...(before ? lostDetails(before, after) : []),
+      ...(before ? [...lostStyles(before, after), ...lostDetails(before, after)] : []),
     ]
       .filter(Boolean)
       .join(' ') || undefined
@@ -123,13 +129,29 @@ function lostSort(before: ChartSpec, after: ChartSpec | null) {
   if (lost) return `Resets the ${short(lost.field)} sort.`;
 }
 
+/** What a chart type change removes, in sentences. */
+export interface SwitchLoss {
+  notice: string;
+  /**
+   * False when only line styles or end labels go. Those return with Undo and say nothing about the
+   * data, so the switch reports them afterwards instead of asking first.
+   */
+  asksFirst: boolean;
+}
+
+/** {@link switchLoss} as its sentences alone. */
+export function switchNotice(...change: Parameters<typeof switchLoss>): string | undefined {
+  return switchLoss(...change)?.notice;
+}
+
 /** A table keeps the chart design or bundled geography. A map picker has no destination set yet. */
-export function switchNotice(
+export function switchLoss(
   project: StudioProject,
   destination: SupportedSpec | null,
   opensMap = false,
   recipe: StudioProject['recipe'] = [],
-): string | undefined {
+): SwitchLoss | undefined {
+  const asking = (notice: string): SwitchLoss => ({ notice, asksFirst: true });
   if (project.spec === destination) return;
   if (destination && tableOf(destination) && chartOf(project.spec)) return;
   project = savedChart(project) ?? project;
@@ -141,9 +163,9 @@ export function switchNotice(
   const geography = project.geography ?? saved?.geography;
   if (map || saved?.geography) {
     if (map && geography?.source.kind !== 'bundled')
-      return 'Removes the uploaded boundaries and place matches.';
+      return asking('Removes the uploaded boundaries and place matches.');
     if (table && map?.encoding.color?.type === 'quantitative' && !editableScale(map))
-      return 'Removes the custom map scale.';
+      return asking('Removes the custom map scale.');
     if (table || opensMap || (destination && mapOf(destination))) return;
     const scale = map?.encoding.color?.scale;
     const match = geography?.match;
@@ -156,15 +178,17 @@ export function switchNotice(
       match?.assign ||
       match?.ignore
     )
-      return 'Removes the map colors and place matches.';
+      return asking('Removes the map colors and place matches.');
     return;
   }
+  const styles = before ? lostStyles(before, after) : [];
   const notices = before
     ? [
         lostNotes(before.annotations ?? [], after?.annotations ?? []),
         lostHighlights(before, after),
         lostIndividualColors(before, after),
         lostSort(before, after),
+        ...styles,
         ...lostDetails(before, after),
       ]
     : [];
@@ -191,5 +215,10 @@ export function switchNotice(
         notices.push(`Removes the axis title “${short(title)}”.`);
     }
   }
-  return notices.filter(Boolean).join(' ') || undefined;
+  const removed = notices.filter((notice) => notice !== undefined);
+  if (!removed.length) return;
+  return {
+    notice: removed.join(' '),
+    asksFirst: removed.some((notice) => !styles.includes(notice)),
+  };
 }
