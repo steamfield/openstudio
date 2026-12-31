@@ -222,8 +222,50 @@ function QuickResults({
     if (separate) window.open(href, '_blank', 'noopener,noreferrer');
     else location.hash = href;
   }
+  function renderGroup(group: Option['group']) {
+    if (!items.some((item) => item.group === group)) return null;
+    return (
+      <fieldset className="min-w-0 shrink-0" aria-label={group}>
+        <p className="type-label border-b border-line px-2 py-1 text-muted">{group}</p>
+        {items.map(
+          (item, i) =>
+            item.group === group && (
+              <div
+                key={item.href}
+                role="option"
+                tabIndex={-1}
+                aria-selected={i === active}
+                id={`${listId}-${i}`}
+                onClick={(event) => go(item.href, event.metaKey || event.ctrlKey)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') go(item.href);
+                }}
+                className={`flex min-h-control cursor-pointer items-center gap-2 px-2 py-1.5 hover:bg-panel ${i === active ? 'type-body-strong bg-panel text-ink' : 'type-body'}`}
+              >
+                {item.chart && (
+                  <div className="grid h-8 w-12 shrink-0 overflow-hidden border border-line bg-canvas">
+                    <ChartThumb meta={item.chart} />
+                  </div>
+                )}
+                <div className="grid min-w-0 flex-1">
+                  <span className="truncate">{item.name}</span>
+                  {item.chart && (
+                    <span className="type-caption truncate text-muted" title={item.detail}>
+                      {item.detail}
+                    </span>
+                  )}
+                </div>
+                {!item.chart && (
+                  <span className="type-caption shrink-0 text-muted">{item.detail}</span>
+                )}
+              </div>
+            ),
+        )}
+      </fieldset>
+    );
+  }
   return (
-    <>
+    <div className="flex min-h-0 flex-col gap-3 pt-1.5">
       <input
         ref={input}
         role="combobox"
@@ -231,7 +273,7 @@ function QuickResults({
         aria-controls={listId}
         aria-expanded="true"
         aria-activedescendant={result ? id : undefined}
-        className="type-body h-control min-w-0 rounded-xs border border-line-control px-2 text-ink hover:border-line-strong focus-visible:focus-ring"
+        className="type-body h-control min-w-0 shrink-0 rounded-xs border border-line-control px-2 text-ink hover:border-line-strong focus-visible:focus-ring"
         value={term}
         onChange={(event) => {
           setTerm(event.currentTarget.value);
@@ -247,65 +289,30 @@ function QuickResults({
           event.preventDefault();
         }}
       />
-      {opening.visible && (
-        <Loading label="Searching charts and projects" layout="list" transition={opening.props} />
-      )}
       <div
         id={listId}
         role="listbox"
         aria-label="Charts and projects"
-        className="max-h-96 overflow-auto"
+        className="flex h-96 min-h-0 flex-col"
       >
-        {(['Projects', 'Charts', 'Actions'] as const).map(
-          (group) =>
-            items.some((item) => item.group === group) && (
-              <fieldset key={group} className="min-w-0" aria-label={group}>
-                <p className="type-label border-b border-line px-2 py-1 text-muted">{group}</p>
-                {items.map(
-                  (item, i) =>
-                    item.group === group && (
-                      <div
-                        key={item.href}
-                        role="option"
-                        tabIndex={-1}
-                        aria-selected={i === active}
-                        id={`${listId}-${i}`}
-                        onClick={(event) => go(item.href, event.metaKey || event.ctrlKey)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') go(item.href);
-                        }}
-                        className={`flex min-h-control cursor-pointer items-center gap-2 px-2 py-1.5 hover:bg-panel ${i === active ? 'type-body-strong bg-panel text-ink' : 'type-body'}`}
-                      >
-                        {item.chart && (
-                          <div className="grid h-8 w-12 shrink-0 overflow-hidden border border-line bg-canvas">
-                            <ChartThumb meta={item.chart} />
-                          </div>
-                        )}
-                        <div className="grid min-w-0 flex-1">
-                          <span className="truncate">{item.name}</span>
-                          {item.chart && (
-                            <span className="type-caption truncate text-muted" title={item.detail}>
-                              {item.detail}
-                            </span>
-                          )}
-                        </div>
-                        {!item.chart && (
-                          <span className="type-caption shrink-0 text-muted">{item.detail}</span>
-                        )}
-                      </div>
-                    ),
-                )}
-              </fieldset>
-            ),
-        )}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {opening.visible && (
+            <Loading
+              label="Searching charts and projects"
+              layout="list"
+              transition={opening.props}
+            />
+          )}
+          {renderGroup('Projects')}
+          {renderGroup('Charts')}
+        </div>
+        {renderGroup('Actions')}
       </div>
-      {!opening.visible && (
-        <p className="type-caption text-muted">
-          {items.length === 0 && term
-            ? 'No charts or projects match.'
-            : `Arrow keys move · Enter opens · ${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} Enter opens in a new tab · Esc closes`}
-        </p>
-      )}
-    </>
+      <p className="type-caption shrink-0 text-muted">
+        {!opening.visible && items.length === 0 && term
+          ? 'No charts or projects match.'
+          : `Arrow keys move · Enter opens · ${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} Enter opens in a new tab · Esc closes`}
+      </p>
+    </div>
   );
 }

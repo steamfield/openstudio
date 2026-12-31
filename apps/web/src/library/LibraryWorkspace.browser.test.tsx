@@ -51,6 +51,8 @@ test('the switcher keeps focus and filters the arriving charts using words typed
   const waiting = dialog.getByRole('status', { name: 'Searching charts and projects' });
   const input = dialog.getByRole('combobox');
   await expect.element(waiting).toBeVisible();
+  const frame = dialog.element().getBoundingClientRect();
+  const field = input.element().getBoundingClientRect();
   await input.fill('Metro');
   release.resolve();
   await expect
@@ -59,6 +61,34 @@ test('the switcher keeps focus and filters the arriving charts using words typed
   await expect.element(input).toHaveFocus();
   await expect.element(input).toHaveValue('Metro');
   await expect.element(waiting).not.toBeInTheDocument();
+  expect(dialog.element().getBoundingClientRect().toJSON()).toEqual(frame.toJSON());
+  expect(input.element().getBoundingClientRect().toJSON()).toEqual(field.toJSON());
+});
+
+test('the switcher keeps Actions and keyboard help in place while charts scroll', async () => {
+  const studio = await renderStudio({
+    hash: '#/',
+    charts: Array.from({ length: 6 }, (_, i) => chart(`Report ${i}`)),
+  });
+  const { store } = await openStore();
+  for (const name of ['Transit', 'Education', 'Budget']) await store.projects.create({ name });
+  await studio.userEvent.keyboard('{Control>}k{/Control}');
+  const dialog = studio.getByRole('dialog', { name: 'Find a chart or project' });
+  const action = dialog.getByRole('option', { name: 'New chart', exact: true });
+  const help = dialog.getByText(/Arrow keys move/);
+  await expect.element(action).toBeVisible();
+  const top = () => [action, help].map((item) => item.element().getBoundingClientRect().top);
+  const before = top();
+  const lastChart = dialog.getByRole('group', { name: 'Charts' }).getByRole('option').last();
+  const bottom = () => lastChart.element().getBoundingClientRect().bottom;
+  const initial = bottom();
+  await studio.userEvent.keyboard('{ArrowUp}{ArrowUp}');
+  await expect.element(lastChart).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(bottom).toBeLessThan(initial);
+  expect(bottom()).toBeLessThanOrEqual(before[0]);
+  expect(top()).toEqual(before);
+  await studio.userEvent.keyboard('{ArrowDown}{Enter}');
+  await expect.element(studio.getByRole('textbox', { name: 'Your data' })).toBeVisible();
 });
 
 test('Ctrl K reaches a different chart from the editor, then a project from the library', async () => {
