@@ -1,11 +1,11 @@
 /**
  * Keeps the test tree navigable: every folder that holds tests is in `docs/test-map.md`, every
- * folder the map names exists and holds tests, no test file is over the size cap, and no test
- * basename is used twice. Run with `bun test scripts/test-layout.test.ts`.
+ * folder the map names exists and holds tests, no test file is over the size cap, no test
+ * basename is used twice, and no test file suppresses a type or lint error. Run with `bun test scripts/test-layout.test.ts`.
  */
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { checkTestLayout, mappedFolders, MAX_TEST_LINES } from './test-layout';
+import { checkTestLayout, mappedFolders, MAX_TEST_LINES, suppressions } from './test-layout';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 
@@ -101,7 +101,23 @@ describe('checkTestLayout', () => {
   });
 });
 
-test('the repo test tree matches docs/test-map.md, the size cap and unique names', () => {
+test('names each comment that suppresses a check, and ignores the same words in code', () => {
+  // Joined, so this file doesn't hold the comments it looks for.
+  const source = [
+    ['//', '@ts-expect-error the wrong type'].join(' '),
+    ['save(1); //', '@ts-ignore'].join(' '),
+    ['{/*', 'biome-ignore lint/a11y: later */}'].join(' '),
+    "expect(rule).toBe('biome-ignore');",
+    '// Reads what the author typed.',
+  ].join('\n');
+  expect(suppressions('packages/core/src/history.test.ts', source)).toEqual([
+    'packages/core/src/history.test.ts:1 has @ts-expect-error; fix what it hides instead',
+    'packages/core/src/history.test.ts:2 has @ts-ignore; fix what it hides instead',
+    'packages/core/src/history.test.ts:3 has biome-ignore; fix what it hides instead',
+  ]);
+});
+
+test('the repo test tree matches docs/test-map.md, the size cap and unique names, with no suppressions', () => {
   const map = readFileSync(`${ROOT}docs/test-map.md`, 'utf8');
   // A remote checkout synced by rr leaves out `.claude/`. Folders and files under a top-level
   // directory this checkout doesn't have are not checked here; CI's full checkout checks them.
@@ -115,9 +131,14 @@ test('the repo test tree matches docs/test-map.md, the size cap and unique names
   const paths = listing.stdout.toString()
     .split('\0')
     .filter((path) => path && existsSync(ROOT + path));
-  const files = paths
+  const sources = paths
     .filter((path) => /\.(test|spec)\.tsx?$/.test(path))
-    .map((path) => ({ path, lines: readFileSync(`${ROOT}${path}`, 'utf8').trimEnd().split('\n').length }));
+    .map((path) => ({ path, source: readFileSync(`${ROOT}${path}`, 'utf8') }));
+  const files = sources.map(({ path, source }) => ({
+    path,
+    lines: source.trimEnd().split('\n').length,
+  }));
   const mapped = mappedFolders(map).filter(present);
   expect(checkTestLayout({ files, mapped, sources: new Set(paths) })).toEqual([]);
+  expect(sources.flatMap(({ path, source }) => suppressions(path, source))).toEqual([]);
 });

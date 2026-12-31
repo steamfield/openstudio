@@ -9,7 +9,7 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { App } from '../app/App';
 import { LIBRARY_DB } from '../store/open-store';
-import { holdAutosave, saveStatus } from '../test/autosave';
+import { dropHeldAutosave, holdAutosave, saveStatus } from '../test/autosave';
 import { downloadProject, openPublishedData } from '../test/data-step';
 import { captureProjectDownload, RENDERED_DOWNLOAD, renameDocument } from '../test/document-menu';
 import { recipeStep } from '../test/recipe-controls';
@@ -146,8 +146,8 @@ test('a failed write is reported while a newer edit waits for its debounce', asy
         }),
       )
       .toBeVisible();
-    // Browser assertions can advance fake timers. Discard the newer timer before releasing the read.
-    vi.useRealTimers();
+    // Browser assertions can advance fake timers, so drop the newer edit's save before releasing the read.
+    dropHeldAutosave();
   } finally {
     held = false;
     await transaction.done;

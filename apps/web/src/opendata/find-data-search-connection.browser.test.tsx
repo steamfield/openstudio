@@ -1,5 +1,6 @@
 /** Exercises Find public data when OpenData cannot be reached or rejects a key: stored keys, Reconnect, Connect again and failure details. */
 
+import { replaceFetch } from '@openstudio/test-network/replace-fetch';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { forgetOpenDataKey, keepOpenDataKey } from '../assistant/keys/vault';
 import { paste } from '../test/clipboard';
@@ -370,7 +371,7 @@ test('an unexpected authenticated search failure logs only its error class', asy
   // response's headers before the app does, so this fake replaces `fetch` for OpenData's
   // discover call alone. It stands for a programming error inside the client.
   const send = globalThis.fetch;
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+  replaceFetch(async (input, init) => {
     if (new Request(input, init).url !== `${OPENDATA_ORIGIN}${DISCOVER}`) return send(input, init);
     const response = discoverResponse([CONSUMER_PRICE_INDEX]);
     response.headers.get = () => {
@@ -378,7 +379,6 @@ test('an unexpected authenticated search failure logs only its error class', asy
     };
     return response;
   });
-  onTestFinished(() => fetch.mockRestore());
   const studio = await renderStudio({ hash: '#/new/find' });
   await search(studio, 'inflation');
   await expect

@@ -1,7 +1,8 @@
 /** OpenAI chat adapter mapping HTTP, stream and transport failures to `ProviderError`s. */
 
 import { OPENROUTER_BASE } from '@openstudio/test-network/openai';
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { replaceFetch } from '@openstudio/test-network/replace-fetch';
+import { expect, it } from 'vitest';
 import type { Recording } from '../../test/sse';
 import { ProviderError, type TurnEvent } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
@@ -158,10 +159,9 @@ it('retains the original transport cause through the SDK network error', async (
   // Allowed exception to faking the network with MSW: this proves the adapter passes on the very
   // TypeError the transport threw, and MSW's `HttpResponse.error()` builds its own error instead.
   const cause = new TypeError('Connection lost');
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+  replaceFetch(async () => {
     throw cause;
   });
-  onTestFinished(() => fetch.mockRestore());
   const client = await createModelClient('openai', { key: 'test-key' });
   const turn = (async () => {
     const events: TurnEvent[] = [];
@@ -294,10 +294,7 @@ it('maps a mid-body TypeError to network while preserving the transport cause', 
   // Allowed exception to faking the network with MSW: the adapter tells a dropped stream from a
   // failed request by the TypeError the response body reader throws, as a browser's fetch does.
   // MSW's Node interception turns a body that errors into a socket failure and cannot produce it.
-  const fetch = vi
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(async () => droppedStream(frame({ content: 'Partial.' }), cause));
-  onTestFinished(() => fetch.mockRestore());
+  replaceFetch(async () => droppedStream(frame({ content: 'Partial.' }), cause));
   const client = await createModelClient('openai', { key: 'test-key' });
   const events: TurnEvent[] = [];
   let failure: unknown;

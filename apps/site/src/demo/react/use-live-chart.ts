@@ -76,7 +76,7 @@ function useEntranceEnded(host: RefObject<HTMLElement | null>, wait: boolean): b
     const element = host.current;
     if (!wait || !element) return;
     const watching = new AbortController();
-    whenEntranceEnded(element, watching.signal).then(() => {
+    void whenEntranceEnded(element, watching.signal).then(() => {
       if (!watching.signal.aborted) setEnded(true);
     });
     return () => watching.abort();

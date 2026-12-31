@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
@@ -98,6 +106,9 @@ it('lints both workspaces without checking generated files or fixtures', () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'openstudio-lint-'));
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
   writeFileSync(path.join(directory, 'biome.json'), readFileSync(path.join(ROOT, 'biome.json')));
+  cpSync(path.join(ROOT, 'biome-plugins'), path.join(directory, 'biome-plugins'), {
+    recursive: true,
+  });
   const source = ['apps/web/src/source.ts', 'packages/core/src/source.ts'];
   const generated = [
     'apps/web/.vite/deps/generated.js',

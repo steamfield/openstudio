@@ -11,7 +11,7 @@ import { parseAppRoute } from '../app/routes';
 import { onLibraryChange } from '../charts/library-events';
 import { openStore } from '../store/open-store';
 import { addTypedNote, annotationRow } from '../test/annotate-step';
-import { holdAutosave, saveStatus } from '../test/autosave';
+import { dropHeldAutosave, holdAutosave, saveStatus } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
 import { choose, select } from '../test/data-step';
 import { documentMenu, renameDocument, retitled } from '../test/document-menu';
@@ -245,8 +245,8 @@ test('an outside write loses no LiveInput frame racing the autosave debounce and
   await outsideWrite(studio, retitled(initial, 'Outside while the next frame is unsaved'));
   expect(reloads).toEqual([]);
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
-  // Drop the held debounce: only the pagehide request can complete this save.
-  vi.useRealTimers();
+  // Only the pagehide request can complete this save.
+  dropHeldAutosave();
   await expect
     .element(studio.getByRole('region', { name: 'Notification' }))
     .toHaveTextContent(

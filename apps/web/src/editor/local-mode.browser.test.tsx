@@ -1,11 +1,11 @@
 /** The editor over real chart files, including outside edits and a stopped server. */
 import { serializeProject } from '@openstudio/core/project';
 import { chartProject } from '@openstudio/core/test/generate/charts';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { bootstrapLibrary } from '../charts/bootstrap';
 import { DRAFT_KEY, LIBRARY_MARKER_KEY } from '../charts/legacy-migration';
 import { openStore } from '../store/open-store';
-import { holdAutosave, saveStatus } from '../test/autosave';
+import { dropHeldAutosave, holdAutosave, saveStatus } from '../test/autosave';
 import { renameDocument } from '../test/document-menu';
 import { localServer } from '../test/local-server';
 import { openedChartId } from '../test/opened-chart-id';
@@ -90,8 +90,8 @@ test('pagehide saves the edited project as the complete pretty-printed chart fil
   await renameDocument(studio, 'A chart on disk');
   expect(await studio.local.readFile(path)).toBe(pretty(initial));
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
-  // Drop the held debounce: only the pagehide request can complete this save.
-  vi.useRealTimers();
+  // Only the pagehide request can complete this save.
+  dropHeldAutosave();
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
   expect(await studio.local.readFile(path)).toBe(
     pretty({
@@ -116,8 +116,8 @@ test.each(['keep', 'reload'] as const)(
     await renameDocument(studio, 'Changed in this tab');
     await studio.local.writeFile(path, pretty(outside));
     window.dispatchEvent(new PageTransitionEvent('pagehide'));
-    // Drop the held debounce: only the pagehide request can complete this save.
-    vi.useRealTimers();
+    // Only the pagehide request can complete this save.
+    dropHeldAutosave();
     const notice = studio.getByRole('region', { name: 'Notification' });
     await expect
       .element(notice.getByRole('alert'))

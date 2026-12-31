@@ -3,6 +3,7 @@
   "files": {
     "includes": [
       "apps/**",
+      "e2e/**",
       "packages/**",
       "deploy/**/*.ts",
       "!**/test/fixtures",
@@ -20,6 +21,12 @@
       "!apps/site/src/styles/brand-mark-motion.css"
     ]
   },
+  "plugins": [
+    {
+      "path": "./biome-plugins/test-style.grit",
+      "includes": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"]
+    }
+  ],
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2,
@@ -64,10 +71,47 @@
       "suspicious": {
         "noExplicitAny": "on",
         "noAssignInExpressions": "off"
+      },
+      "nursery": {
+        "noFloatingPromises": "error"
       }
     }
   },
   "overrides": [
+    {
+      "includes": ["e2e/**"],
+      "formatter": { "enabled": false },
+      "assist": { "enabled": false },
+      "linter": {
+        "rules": {
+          "preset": "none",
+          "correctness": { "noUnusedImports": "off", "noUnusedVariables": "off" },
+          "style": { "useImportType": "off" },
+          "suspicious": { "noExplicitAny": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noPlaywrightNetworkidle": "error",
+            "noPlaywrightWaitForTimeout": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.spec.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noPlaywrightMissingAwait": "error"
+          }
+        }
+      }
+    },
     {
       "includes": ["packages/core/**"],
       "linter": {

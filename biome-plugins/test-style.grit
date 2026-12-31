@@ -1,0 +1,101 @@
+// The parts of .claude/rules/testing.md a linter can check: waits, retries, skips, held clocks, fakes and queries.
+language js(typescript, jsx)
+
+or {
+  or {
+    `expect.poll($body)`,
+    `expect.poll($body, $_)`,
+    `vi.waitFor($body)`,
+    `vi.waitFor($body, $_)`
+  } where {
+    $body <: contains or {
+      `$_.click($...)`,
+      `$_.dblClick($...)`,
+      `$_.hover($...)`,
+      `$_.unhover($...)`,
+      `$_.fill($...)`,
+      `$_.type($...)`,
+      `$_.keyboard($...)`,
+      `$_.tab($...)`,
+      `$_.upload($...)`,
+      `$_.selectOptions($...)`
+    } as $action,
+    register_diagnostic(span=$action, message="This repeats a user action until it works, which hides a race. Wait for the condition that makes it work, then act once.")
+  },
+  or {
+    `new Promise(($done) => setTimeout($done, $ms))`,
+    `new Promise(($done) => { setTimeout($done, $ms); })`,
+    `new Promise(($done) => setTimeout(() => $done($...), $ms))`,
+    `sleep($ms)`
+  } as $sleep where {
+    register_diagnostic(span=$sleep, message="Never sleep for a fixed time. Wait on the condition with expect.element or expect.poll.")
+  },
+  `timeout: $ms` as $short where {
+    $ms <: r"(?:[0-4]_?)?[0-9]{1,3}",
+    register_diagnostic(span=$short, message="Leave waits on the 5 s default. A shorter timeout fails on CI's small runners.")
+  },
+  or { `retry: $count`, `retries: $count` } as $retry where {
+    $count <: r"[0-9]+",
+    register_diagnostic(span=$retry, message="Don't retry a flaky test. Find the race and remove it.")
+  },
+  or {
+    `$runner.only($...)`,
+    `$runner.only.each($...)`
+  } as $only where {
+    $runner <: r"(?:test|it|describe)",
+    register_diagnostic(span=$only, message="Don't commit a focused test. It stops the rest of the file from running.")
+  },
+  or {
+    `$runner.skip($title, $_)`,
+    `$runner.fixme($title, $_)`
+  } as $skip where {
+    $runner <: r"(?:test|it|describe)",
+    $title <: r"[\"'`][\s\S]*",
+    register_diagnostic(span=$skip, message="Don't skip a test. Fix it, or remove it and list what still covers it.")
+  },
+  or {
+    `vi.stubGlobal('fetch', $_)`,
+    `vi.spyOn($_, 'fetch')`,
+    `spyOn($_, 'fetch')`,
+    `globalThis.fetch = $_`,
+    `window.fetch = $_`,
+    `global.fetch = $_`
+  } as $fake where {
+    register_diagnostic(span=$fake, message="Fake HTTP with MSW: network.use(...). For what MSW can't produce, call replaceFetch() from @openstudio/test-network/replace-fetch.")
+  },
+  or {
+    `vi.mock(import($module))`,
+    `vi.mock(import($module), $_)`,
+    `vi.doMock(import($module))`,
+    `vi.doMock(import($module), $_)`,
+    `vi.mock($module)`,
+    `vi.mock($module, $_)`,
+    `vi.doMock($module)`,
+    `vi.doMock($module, $_)`,
+    `mock.module($module, $_)`
+  } as $mocked where {
+    $module <: r"[\"'`](?:\.|@openstudio/).*",
+    register_diagnostic(span=$mocked, message="Don't mock our own modules. Use the real one and fake only what the app doesn't own.")
+  },
+  or {
+    `$_.getByTestId($...)`,
+    `$_.getAllByTestId($...)`
+  } as $query where {
+    register_diagnostic(span=$query, message="Query by role, accessible name, label or visible text, never by test id.")
+  },
+  or {
+    `$_.toMatchSnapshot($...)`,
+    `$_.toMatchInlineSnapshot($...)`,
+    `$_.toMatchFileSnapshot($...)`
+  } as $snapshot where {
+    register_diagnostic(span=$snapshot, message="Write the expected value out. A snapshot records what the code did, not what it should do.")
+  },
+  `vi.useRealTimers()` as $release where {
+    $release <: not within or {
+      JsFinallyClause(),
+      `afterEach($...)`,
+      `onTestFinished($...)`
+    },
+    register_diagnostic(span=$release, message="Releasing the clock mid-test drops every timer the app scheduled while it was held. Release it in cleanup, or call dropHeldAutosave() when the held save is the one to rule out.")
+  }
+}

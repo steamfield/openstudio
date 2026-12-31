@@ -1,10 +1,17 @@
 /** Embed exports that are busy, cancelled or failing: disabled actions, failed fetches and renders, and retries. */
 import { newProject } from '@openstudio/core/project';
+import { replaceFetch } from '@openstudio/test-network/replace-fetch';
+import { passthrough } from 'msw';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { embedAssetURL } from '../../editor/commands/embed-download';
 import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../test/document-menu';
+import { network } from '../../test/network/browser';
+import { localRoute, refuseRequests } from '../../test/network/studio-server';
 import { renderStudio } from '../../test/studio';
 import { chart, download, embed } from './EmbedSection.test-support';
+
+/** The embed runtime's file list, the first asset an export fetches. */
+const isManifest = (path: string) => path === new URL(embedAssetURL('files.json')).pathname;
 
 test('Making the embed folder disables every export action, across leaving Publish, until the zip lands', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
@@ -12,19 +19,17 @@ test('Making the embed folder disables every export action, across leaving Publi
   const image = studio.getByRole('button', { name: 'Export image', exact: true });
   const local = embed(studio).getByRole('button', { name: 'Test locally', exact: true });
   await expect.element(download(studio)).toBeEnabled();
-  const original = window.fetch.bind(window);
   let release = () => {};
   const pending = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const network = vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
-    if (String(input) === embedAssetURL('files.json')) await pending;
-    return original(input, init);
-  });
-  onTestFinished(() => {
-    release();
-    network.mockRestore();
-  });
+  network.use(
+    localRoute('GET', isManifest, async () => {
+      await pending;
+      return passthrough();
+    }),
+  );
+  onTestFinished(() => release());
   const files = captureProjectDownloadBytes();
   await download(studio).click();
   await expect
@@ -86,19 +91,10 @@ test('A manifest 404 shows one embed failure, no partial zip, and permits retry'
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
   await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
   const files = captureProjectDownloadBytes();
-  const fetchOriginal = window.fetch.bind(window);
-  const network = vi
-    .spyOn(window, 'fetch')
-    .mockImplementation((input, init) =>
-      String(input) === embedAssetURL('files.json')
-        ? Promise.resolve(new Response('', { status: 404 }))
-        : fetchOriginal(input, init),
-    );
+  let missing = true;
+  network.use(refuseRequests('GET', isManifest, { status: 404 }, () => missing));
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  onTestFinished(() => {
-    network.mockRestore();
-    log.mockRestore();
-  });
+  onTestFinished(() => log.mockRestore());
   await download(studio).click();
   await expect
     .element(studio.getByRole('alert'))
@@ -112,7 +108,7 @@ test('A manifest 404 shows one embed failure, no partial zip, and permits retry'
     ],
   ]);
   expect(files).toEqual([]);
-  network.mockRestore();
+  missing = false;
   await download(studio).click();
   await expect
     .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
@@ -149,29 +145,23 @@ test('A failed fallback render logs its path once and downloads no partial embed
 test('Leaving the chart cancels a pending download without a later zip or error notice', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
   await studio.getByRole('button', { name: 'Go to Embed', exact: true }).click();
-  const original = window.fetch.bind(window);
   let release = () => {};
-  let signal: AbortSignal | null | undefined;
+  let signal: AbortSignal | undefined;
   let finished = false;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const network = vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
-    if (String(input) === embedAssetURL('files.json')) {
-      signal = init?.signal;
+  network.use(
+    localRoute('GET', isManifest, async ({ request }) => {
+      signal = request.signal;
       await gate;
-      try {
-        return await original(input, init);
-      } finally {
-        finished = true;
-      }
-    }
-    return original(input, init);
-  });
+      finished = true;
+      return passthrough();
+    }),
+  );
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   onTestFinished(() => {
     release();
-    network.mockRestore();
     log.mockRestore();
   });
   const files = captureProjectDownloadBytes();
@@ -192,17 +182,15 @@ for (const body of ['json', 'arrayBuffer'] as const) {
     const original = window.fetch.bind(window);
     const path = embedAssetURL(body === 'json' ? 'files.json' : 'runtime/runtime.js');
     const failure = new Error('Response body disconnected');
-    const network = vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+    // MSW can't serve this: the response arrives whole and only its body reader throws a known error.
+    replaceFetch(async (input, init) => {
       if (String(input) !== path) return original(input, init);
       const response = await original(input, init);
       vi.spyOn(response, body).mockRejectedValue(failure);
       return response;
     });
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    onTestFinished(() => {
-      network.mockRestore();
-      log.mockRestore();
-    });
+    onTestFinished(() => log.mockRestore());
     const files = captureProjectDownloadBytes();
     await download(studio).click();
     await expect

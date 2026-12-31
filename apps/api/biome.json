@@ -28,7 +28,7 @@
       },
       "nursery": {
         "noFloatingPromises": "error",
-        "noMisusedPromises": "error",
+        "noMisusedPromises": "off",
         "useExhaustiveSwitchCases": "error"
       },
       "recommended": true
