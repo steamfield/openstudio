@@ -117,13 +117,11 @@ export async function assertComposerFrame(studio: Studio) {
   ).toEqual([
     'Discard draft',
     'Model: test-model',
-    'What is sent: no rows',
+    'What is sent: Rows off',
     'Suggest from this request',
     'Send',
   ]);
-  await expect
-    .element(composer)
-    .toHaveTextContent('Compare revenue across companiestest-modelRows off');
+  await expect.element(composer).toHaveTextContent('Compare revenue across companiestest-model');
   const field = getComputedStyle(request.element());
   expect([
     field.borderTopWidth,
@@ -147,7 +145,7 @@ export async function assertComposerFrame(studio: Studio) {
   await studio.userEvent.tab();
   await expect.element(studio.getByRole('tooltip')).toHaveTextContent('Discard draft');
   await studio.userEvent.tab();
-  for (const label of ['What is sent', 'Suggest from this request', 'Send']) {
+  for (const label of ['What is sent: Rows off', 'Suggest from this request', 'Send']) {
     await studio.userEvent.tab();
     await expect.element(studio.getByRole('tooltip')).toHaveTextContent(label);
   }

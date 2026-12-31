@@ -65,7 +65,9 @@ it('names the destination before confirming the default and leaves the open char
     .element(options.getByRole('switch', { name: 'Share images for this chart' }))
     .not.toBeChecked();
   await studio.userEvent.keyboard('{Escape}');
-  await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'What is sent: Rows off', exact: true }))
+    .toBeVisible();
   expect(defaults.read()).toEqual({
     id: expect.any(String),
     destination: MODEL_BASE,
@@ -81,14 +83,22 @@ it('initializes a new public chart once and keeps images, copies and exported pr
   const studio = await buildFindDataChart();
   await sendFindData(studio);
   await studio.getByRole('button', { name: 'Use this data', exact: true }).click();
-  await expect.element(studio.getByText('Rows on for public data', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      studio.getByRole('button', { name: 'What is sent: Rows on for public data', exact: true }),
+    )
+    .toBeVisible();
   const options = await openSentOptions(studio);
   await expect
     .element(options.getByRole('switch', { name: 'Share images for this chart' }))
     .not.toBeChecked();
   await options.getByText(label, { exact: true }).click();
   await studio.userEvent.keyboard('{Escape}');
-  await expect.element(studio.getByText('Rows on for public data', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      studio.getByRole('button', { name: 'What is sent: Rows on for public data', exact: true }),
+    )
+    .toBeVisible();
   const id = openedChartId();
   const { store, location } = await openStore();
   await expect.poll(async () => (await store.getAssistant(id))?.rowChoice).toBe('on');
@@ -331,7 +341,9 @@ it('asks before sharing a waiting draft reopened through its find link', async (
     )
     .toBeVisible();
   await studio.userEvent.keyboard('{Escape}');
-  await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'What is sent: Rows off', exact: true }))
+    .toBeVisible();
   expect(openedChartId()).toBe(id);
   await expect.poll(async () => (await savedProject()).source.length).toBe(9);
   const project = await savedProject();
@@ -353,9 +365,15 @@ it('keeps grid focus when a cell edit suspends inherited sharing', async () => {
   const studio = await buildFindDataChart();
   await sendFindData(studio);
   await studio.getByRole('button', { name: 'Use this data', exact: true }).click();
-  await expect.element(studio.getByText('Rows on for public data', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      studio.getByRole('button', { name: 'What is sent: Rows on for public data', exact: true }),
+    )
+    .toBeVisible();
   await editCell(studio, 'Rent', 1, '1234');
-  await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'What is sent: Rows off', exact: true }))
+    .toBeVisible();
   await expect
     .element(studio.getByRole('dialog', { name: 'What is sent', exact: true }))
     .not.toBeInTheDocument();
@@ -401,7 +419,11 @@ it('keeps rows and images through the reply’s own type change and a later Send
   const { past, present } = editor.commandDeps.getState().history;
   expect(past).toEqual([{ label: 'Assistant: Read Code as text', project }]);
   expect(present.source.map((row) => row.Code)).toEqual(['123', '456']);
-  await expect.element(studio.getByText('Rows on for this chart', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      studio.getByRole('button', { name: 'What is sent: Rows on for this chart', exact: true }),
+    )
+    .toBeVisible();
   expect(session.view().sendImages).toBe(true);
   // The next request must still pass the stored choice check after a fresh session.
   await editor.commandDeps.chart?.flush();
@@ -531,7 +553,10 @@ it('keeps the inherited permission when a continuation renames an existing colum
   const studio = await buildFindDataChart();
   await sendFindData(studio);
   await studio.getByRole('button', { name: 'Use this data', exact: true }).click();
-  const status = studio.getByText('Rows on for public data', { exact: true });
+  const status = studio.getByRole('button', {
+    name: 'What is sent: Rows on for public data',
+    exact: true,
+  });
   await expect.element(status).toBeVisible();
   await expect.poll(async () => (await savedProject()).source.length).toBe(9);
   const project = await savedProject();

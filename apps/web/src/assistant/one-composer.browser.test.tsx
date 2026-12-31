@@ -347,7 +347,9 @@ it('What is sent exposes row sharing, exact preview and Escape returns focus to 
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(options).not.toBeInTheDocument();
   await expect
-    .element(composer.getByRole('button', { name: 'What is sent: rows', exact: true }))
+    .element(
+      composer.getByRole('button', { name: 'What is sent: Rows on for this chart', exact: true }),
+    )
     .toHaveFocus();
   await seeSentPreview(studio);
   await expect

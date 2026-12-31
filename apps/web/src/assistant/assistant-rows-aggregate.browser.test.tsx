@@ -51,5 +51,7 @@ it('offers sharing instead of the overall mean and answers by region after appro
     truncated: false,
     sources: { Sales: '2023' },
   });
-  await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'What is sent: Rows off', exact: true }))
+    .toBeVisible();
 });
