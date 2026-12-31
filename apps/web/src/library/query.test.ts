@@ -522,3 +522,17 @@ it('never changes the charts, projects or lists it is given', () => {
   expect(found).not.toBe(charts);
   expect({ charts, projects }).toEqual(before);
 });
+
+it('sorts Status unknown by its displayed label when the publication list failed', () => {
+  const rows = [chart('newer', { status: 'newer' }), chart('readable')];
+  expect(
+    ids(
+      queryLibrary(
+        rows,
+        [],
+        { ...all, sort: 'status' },
+        { title: (row) => row.title, statusUnknown: true },
+      ),
+    ),
+  ).toEqual(['newer', 'readable']);
+});

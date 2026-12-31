@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw';
 /** The accounts library's Status column: Draft, Published and Unpublished changes. */
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { SAMPLE_TITLE } from '../../test/document-menu';
 import { accountsServer } from '../../test/local-server';
 import { network } from '../../test/network/browser';
@@ -82,4 +82,35 @@ test('descending Status brings unpublished changes from outside the visible wind
   await expect
     .element(list.getByRole('listitem').first().getByText('Unpublished changes'))
     .toBeVisible();
+});
+
+test('a failed check keeps its status and order during a retry', async () => {
+  const server = await accountsServer({ as: 'member' });
+  await savePublished(server, 'rents', 'Household rents');
+  network.use(
+    http.get('/_studio/v1/charts/rents/publish', () => HttpResponse.json({}, { status: 503 })),
+  );
+  const studio = await renderStudio({ hash: '#/' });
+  const list = studio.getByRole('list', { name: 'Charts' });
+  const failed = list.getByText('Published, changes not checked', { exact: true });
+  await expect.element(failed).toBeVisible();
+  await studio.getByRole('button', { name: 'Sort by Status' }).click();
+  await expect.element(list.getByRole('link').first()).toHaveTextContent(SAMPLE_TITLE);
+  const retry = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  network.use(
+    http.get('/_studio/v1/charts/rents/publish', async () => {
+      retry.resolve();
+      await release.promise;
+      return HttpResponse.json({}, { status: 503 });
+    }),
+  );
+  const search = studio.getByRole('textbox', { name: 'Search charts' });
+  await search.fill('no results for this sentence');
+  await expect.element(failed).not.toBeInTheDocument();
+  await search.fill('');
+  await retry.promise;
+  await expect.element(failed).toBeVisible();
+  await expect.element(list.getByRole('link').first()).toHaveTextContent(SAMPLE_TITLE);
 });

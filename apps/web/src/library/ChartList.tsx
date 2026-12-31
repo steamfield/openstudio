@@ -140,6 +140,7 @@ function useQuery({ place, memberId, initialSearch, charts, projects, onlyRecent
   });
   const rows = queryLibrary(charts, projects, query, {
     title: (chart) => workingName(store, chart.id, chart.title),
+    statusUnknown: publications?.listing.kind === 'failed',
   });
   const filtered = onlyRecent ? rows.filter((row) => recent?.ids.includes(row.chart.id)) : rows;
   const matches = usePublicationOrder(

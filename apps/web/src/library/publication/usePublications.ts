@@ -60,7 +60,12 @@ function useChangeChecks(api: AccountsApi) {
     };
   }, []);
   const record = useCallback((key: string, check: ChangeCheck) => {
-    if (mounted.current) setChecks((current) => new Map(current).set(key, check));
+    if (!mounted.current) return;
+    setChecks((current) => {
+      // Keep a failed answer in place during a retry so mounting a row cannot reorder it away.
+      if (check === 'checking' && current.has(key)) return current;
+      return new Map(current).set(key, check);
+    });
   }, []);
   const check = useCallback(
     (chart: ChartMeta, summary: PublicationSummary) => {
