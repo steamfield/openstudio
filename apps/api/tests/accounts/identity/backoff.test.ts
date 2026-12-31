@@ -39,6 +39,19 @@ test('email histories are independent, expire an hour after the last failure, an
   pacing.failed('dana@example.org');
   expect(pacing.check('dana@example.org')).toEqual({ kind: 'ok' });
 });
+test('a later email history expires on time after the first email expires', () => {
+  let now = 0;
+  const pacing = createBackoff(() => now);
+  pacing.failed('first');
+  now = 1000;
+  for (let n = 0; n < 3; n++) pacing.failed('later');
+  now = 3_600_000;
+  pacing.check('first');
+  now = 3_601_000;
+  pacing.failed('later');
+  expect(pacing.check('later')).toEqual({ kind: 'ok' });
+});
+
 test('an address gets 30 posts in a sliding ten minutes independently of email failures', () => {
   let now = 0;
   const pacing = createBackoff(() => now);

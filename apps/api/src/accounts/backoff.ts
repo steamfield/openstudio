@@ -29,36 +29,63 @@ export interface Backoff {
 export function createBackoff(now: () => number): Backoff {
   const failures = new Map<string, { count: number; at: number }>();
   const posts = new Map<string, number[]>();
+  const expireFailures = expirationSweep(failures, 3_600_000, (entry) => entry.at);
+  const expirePosts = expirationSweep(posts, 600_000, (entry) => Math.max(...entry));
   return {
-    check: (email) => checkAttempt(failures, email, now()),
+    check(email) {
+      const at = now();
+      expireFailures(at);
+      return checkAttempt(failures, email, at);
+    },
     failed(email) {
-      prune(failures, (entry) => entry.at <= now() - 3_600_000);
+      const at = now();
+      expireFailures(at);
       const key = email.toLowerCase();
       const count = (failures.get(key)?.count ?? 0) + 1;
       failures.delete(key);
-      failures.set(key, { count, at: now() });
-      prune(failures, () => false);
+      failures.set(key, { count, at });
+      limitSize(failures);
     },
     succeeded(email) {
-      prune(failures, (entry) => entry.at <= now() - 3_600_000);
+      expireFailures(now());
       failures.delete(email.toLowerCase());
     },
     formPosted(address) {
-      const cutoff = now() - 600_000;
-      prune(posts, (entry) => entry.every((at) => at <= cutoff));
-      const recent = (posts.get(address) ?? []).filter((at) => at > cutoff);
+      const at = now();
+      const cutoff = expirePosts(at);
+      const recent = (posts.get(address) ?? []).filter((posted) => posted > cutoff);
       // Only the latest 31 posts can affect whether the budget has been exhausted.
       posts.delete(address);
-      posts.set(address, [...recent.slice(-30), now()]);
-      prune(posts, () => false);
+      posts.set(address, [...recent.slice(-30), at]);
+      limitSize(posts);
       return recent.length < 30;
     },
   };
 }
 
-/** Removes expired keys and evicts the least recently recorded keys beyond the bound. */
-function prune<T>(entries: Map<string, T>, expired: (entry: T) => boolean): void {
-  for (const [key, entry] of entries) if (expired(entry)) entries.delete(key);
+/** Skip full scans until a history could expire. A deletion or refresh can make the next scan early. */
+function expirationSweep<T>(
+  entries: Map<string, T>,
+  windowMs: number,
+  latest: (entry: T) => number,
+) {
+  let oldest = Infinity;
+  return (at: number) => {
+    const cutoff = at - windowMs;
+    if (oldest <= cutoff) {
+      oldest = Infinity;
+      for (const [key, entry] of entries) {
+        const last = latest(entry);
+        if (last <= cutoff) entries.delete(key);
+        else oldest = Math.min(oldest, last);
+      }
+    }
+    oldest = Math.min(oldest, at);
+    return cutoff;
+  };
+}
+
+function limitSize(entries: Map<string, unknown>): void {
   for (const key of entries.keys()) {
     if (entries.size <= 10_000) break;
     entries.delete(key);
@@ -71,7 +98,6 @@ function checkAttempt(
   email: string,
   now: number,
 ): Attempt {
-  prune(failures, (entry) => entry.at <= now - 3_600_000);
   const entry = failures.get(email.toLowerCase());
   if (!entry || entry.count < 4) return { kind: 'ok' };
   const remaining = entry.at + Math.min(5000 * 2 ** (entry.count - 4), 900_000) - now;
