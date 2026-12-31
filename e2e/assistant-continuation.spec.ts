@@ -84,7 +84,6 @@ test('reload restores unsent edits ahead of the accepted request without sending
   await request.fill('An unsent change');
   await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
   await page.reload();
-  await button('Assistant').click();
   await expect(
     page.getByText('This request may include work already done.', { exact: true }),
   ).toBeVisible();
@@ -100,7 +99,6 @@ test('reload restores unsent edits ahead of the accepted request without sending
   await connect();
   await request.fill('An ordinary draft');
   await page.reload();
-  await button('Assistant').click();
   await expect(request).toHaveValue('An ordinary draft');
   expect(turns).toBe(2);
 });

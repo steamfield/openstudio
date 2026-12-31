@@ -1,14 +1,15 @@
 /** Exercises the target through the real composer, editor and saved request path. */
-import { newProject } from '@openstudio/core/project';
+import { newProject, updateSpec } from '@openstudio/core/project';
 import { refineProject, singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { dataTable, tableSpec } from '@openstudio/core/test/generate/tables-custom';
 import { afterEach, expect, it } from 'vitest';
 import { connectEndpoint, recordedReply } from '../test/assistant';
-import { outlinedBars } from '../test/branches';
+import { bar, outlinedBars } from '../test/branches';
 import { clickOnlyLine } from '../test/canvas-step';
 import { goToTab } from '../test/data-step';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
+import { branchesProject } from '../test/fixtures/branches-projects';
 import { type ModelBody, modelText, stubCustomModel } from '../test/network/models';
 import { emulateReducedMotion } from '../test/reduced-motion';
 import { renderStudio } from '../test/studio';
@@ -297,7 +298,6 @@ it('a request about a selected line reaches the model after the line becomes an 
     .getByRole('grid', { name: 'Lines and areas', exact: true })
     .getByRole('row', { name: 'Area', exact: true })
     .click();
-  await studio.getByRole('button', { name: 'Use Area', exact: true }).click();
   const area = preview(studio).getByLabelText(/^Area with 2 data points$/i);
   await expect.element(area).toBeInTheDocument();
   const bounds = (await area.findElement()).getBoundingClientRect();
@@ -314,6 +314,35 @@ it('a request about a selected line reaches the model after the line becomes an 
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(studio.getByText('Read it.', { exact: true })).toBeVisible();
   expect(sentSelections(bodies[0])).toEqual(['Selected: "series:revenue"']);
+});
+
+it('pressing a bar after its selected note was removed lets the request go through', async () => {
+  const branches = branchesProject();
+  const { bodies } = stubCustomModel([() => modelText('Read it.')]);
+  const studio = await renderStudio({
+    hash: '#/visualize/annotate',
+    project: updateSpec(branches, {
+      ...branches.spec,
+      annotations: [{ id: 'busiest', type: 'text', x: 8700, y: 'Central', text: 'Busiest' }],
+    } as typeof branches.spec),
+    viewport: { width: 1440, height: 900 },
+  });
+  await connectEndpoint(studio);
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await preview(studio).getByText('Busiest', { exact: true }).click();
+  await expect.element(request).toHaveAccessibleDescription('Selected: the note “Busiest”');
+  await studio.getByRole('button', { name: 'Remove Busiest', exact: true }).click();
+  await expect
+    .element(request)
+    .toHaveAccessibleDescription(
+      'You removed the note “Busiest”. Undo or remove it from the request.',
+    );
+  await bar(studio, 'Central: 8.7k').click();
+  await expect.element(request).not.toHaveAccessibleDescription(/You removed the note/);
+  await request.fill('Which branch is this?');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.getByText('Read it.', { exact: true })).toBeVisible();
+  expect(bodies).toHaveLength(1);
 });
 
 it('removing the selected note explains what happened and Undo restores its name', async () => {

@@ -234,11 +234,30 @@ it.each([
     404,
     { error: { code: 'not_found', id: 'chart-1', message: 'Private upstream sentence' } },
     'ChartNotFoundError',
+    {},
   ],
-  [200, { sendRows: 'Private malformed content' }, 'AssistantRecordError'],
-])(
+  // A conversation that exists but cannot be read is flagged, so the panel can say so.
+  [
+    200,
+    { sendRows: 'Private malformed content' },
+    'AssistantRecordError',
+    { assistantUnreadable: true },
+  ],
+  [
+    400,
+    {
+      error: {
+        code: 'invalid_assistant',
+        message: 'The saved conversation could not be read.',
+        requestId: 'request-1',
+      },
+    },
+    'AssistantRecordError',
+    { assistantUnreadable: true },
+  ],
+] as const)(
   'opens the chart without assistant state when its GET returns %s and %j',
-  async (status, body, errorClass) => {
+  async (status, body, errorClass, assistant) => {
     const record = chartFixture();
     const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {});
     onTestFinished(() => warnings.mockRestore());
@@ -253,7 +272,7 @@ it.each([
       fetch: globalThis.fetch,
       token: { currentToken: () => 'token', refreshToken: async () => null },
     });
-    expect(await store.get(record.meta.id)).toEqual(record);
+    expect(await store.get(record.meta.id)).toEqual({ ...record, ...assistant });
     expect(warnings.mock.calls).toEqual([
       ['Could not read the chart assistant record.', { errorClass }],
     ]);

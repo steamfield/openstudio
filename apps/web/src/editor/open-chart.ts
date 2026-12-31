@@ -115,6 +115,7 @@ export function useOpenChart(
         revision: opened.revision,
         unavailableReason,
         assistant: opened.assistant ?? null,
+        assistantUnreadable: opened.assistantUnreadable === true,
       });
       if (history.state?.newFromJson) {
         const { newFromJson: _new, ...state } = history.state;

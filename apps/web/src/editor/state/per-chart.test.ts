@@ -12,6 +12,7 @@ const dirty = {
     present: after,
     future: [{ project: before, label: 'Rename' }],
   },
+  assistantUnreadable: true,
   assistant: { sendRows: true, transcript: { entries: [{ role: 'you', id: '1', text: 'Hi' }] } },
   findDataRequest: {
     question: 'Compare rents',
@@ -96,6 +97,7 @@ const openKeeps = {
 } satisfies Partial<Record<keyof EditorState, string>>;
 
 const importKeeps = {
+  assistantUnreadable: 'The saved conversation is still there and still unread.',
   cellDraftNotice: 'Replacing the table cannot discard the text kept for recovery.',
   history: 'The import operation already recorded the new project and undo step.',
   autosaveArmed: 'The import operation already armed autosave.',
@@ -182,6 +184,7 @@ it('opening a chart resets or deliberately keeps every editor field', () => {
   const project = titled('Opened');
   checkEveryField({ type: 'chartOpened', project, revision: 1 }, openKeeps, {
     ...cleared,
+    assistantUnreadable: false,
     history: { past: [], present: project, future: [] },
     autosaveArmed: false,
     storeStopped: false,

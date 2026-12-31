@@ -1,5 +1,5 @@
 /** Binds file-backed chart access to a member's authorship and private assistant state. */
-import { parseAssistantRecord } from '@openstudio/library/assistant-record';
+import { assistantPart, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartRecord, PurgeOptions, PutOptions } from '@openstudio/library/types';
 import { findMember } from '../accounts/users';
@@ -117,12 +117,8 @@ function memberStore(
       const record = await inner.get(id, { assistant: false });
       if (!record) return null;
       const meta = decorate(db, [record.meta])[0];
-      const assistant = readAssistant(db, logger, id, memberId);
-      return {
-        meta,
-        body: record.body,
-        ...(assistant === null ? {} : { assistant }),
-      };
+      const assistant = await assistantPart(() => readAssistant(db, logger, id, memberId));
+      return { meta, body: record.body, ...assistant };
     },
     put: (record, options) => put(deps, inner, { memberId, record, options }).catch(recover),
     async getAssistant(id) {

@@ -34,10 +34,16 @@ function DownloadProject(): JSX.Element {
 }
 
 function NoticeActionButton({ action }: { action: EditorNoticeAction }): JSX.Element {
-  const { dispatch, navigate } = useEditor();
+  const { dispatch, navigate, undo, state } = useEditor();
   if (action === 'goToData')
     return <Button onPress={() => navigate({ name: 'data' })}>Go to Data</Button>;
   if (action === 'downloadProject') return <DownloadProject />;
+  if (action === 'undo')
+    return (
+      <Button isDisabled={state.access === 'viewer'} onPress={undo}>
+        Undo this change
+      </Button>
+    );
   return (
     <Button onPress={() => dispatch({ type: 'dialogOpened', dialog: 'json' })}>View JSON</Button>
   );

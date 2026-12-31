@@ -6,6 +6,7 @@ import {
   type AssistantRecord,
   AssistantRecordError,
   parseAssistantRecord,
+  unreadableAssistant,
 } from '@openstudio/library/assistant-record';
 import type { Logger } from '../logging';
 import type { FileStoreFs } from './file-store';
@@ -15,30 +16,31 @@ const assistantPath = (folder: string, id: string) =>
   join(folder, '.openstudio/assistant', `${id}.json`);
 
 /**
- * Reads assistant state, treating a missing, linked or malformed sidecar as absent.
- * Unreadable sidecars are omitted and logged without their contents.
+ * Reads assistant state, or null when the chart has none.
+ * @throws {AssistantRecordError} When a sidecar exists but is linked, malformed or unreadable. It
+ * is logged here without its contents.
  */
 export async function readAssistant(
   folder: string,
   id: string,
   fs: FileStoreFs,
   logger: Logger,
-): Promise<AssistantRecord | undefined> {
+): Promise<AssistantRecord | null> {
   try {
     const contents = await fs.readFile(assistantPath(folder, id), {
       encoding: 'utf8',
       flag: constants.O_RDONLY | constants.O_NOFOLLOW,
     });
     if (!(await fs.readdir(join(folder, '.openstudio/assistant'))).includes(`${id}.json`))
-      return undefined;
+      return null;
     return parseAssistantRecord(JSON.parse(contents));
   } catch (error) {
-    if (!hasCode(error, 'ENOENT'))
-      logger.warn(
-        { id, errorClass: error instanceof Error ? error.constructor.name : typeof error },
-        'Could not read the chart assistant record.',
-      );
-    return undefined;
+    if (hasCode(error, 'ENOENT')) return null;
+    logger.warn(
+      { id, errorClass: error instanceof Error ? error.constructor.name : typeof error },
+      'Could not read the chart assistant record.',
+    );
+    throw unreadableAssistant(error);
   }
 }
 

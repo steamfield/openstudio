@@ -6,7 +6,11 @@ import { setImmediate } from 'node:timers/promises';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { withoutBundledGeometry } from '@openstudio/core/geography/reference';
 import { parseProject, projectFileWithSize } from '@openstudio/core/project';
-import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
+import {
+  type AssistantRecord,
+  assistantPart,
+  parseAssistantRecord,
+} from '@openstudio/library/assistant-record';
 import { isChartId } from '@openstudio/library/chart-id';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
@@ -673,9 +677,9 @@ class DiskStore implements FileStore {
     if (body === null) return null;
     const assistant =
       options?.assistant === false
-        ? undefined
-        : await readAssistant(this.folder, id, this.fs, this.logger);
-    return { meta, body, ...(assistant === undefined ? {} : { assistant }) };
+        ? {}
+        : await assistantPart(() => readAssistant(this.folder, id, this.fs, this.logger));
+    return { meta, body, ...assistant };
   }
 
   private async readRecord(
@@ -691,9 +695,9 @@ class DiskStore implements FileStore {
     if (body !== null && hashText(body) === this.entry(id)?.sha256) {
       const assistant =
         options?.assistant === false
-          ? undefined
-          : await readAssistant(this.folder, id, this.fs, this.logger);
-      return { meta, body, ...(assistant === undefined ? {} : { assistant }) };
+          ? {}
+          : await assistantPart(() => readAssistant(this.folder, id, this.fs, this.logger));
+      return { meta, body, ...assistant };
     }
     return force ? null : this.readRecord(id, true, options);
   }
@@ -806,6 +810,7 @@ class DiskStore implements FileStore {
   /**
    * Reads the private sidecar after checking the chart's path without opening its body.
    * @throws {ChartNotFoundError} When no chart has the id.
+   * @throws {AssistantRecordError} When a stored conversation can't be read.
    * @throws {Error} When the chart directories cannot be listed.
    */
   getAssistant(id: string): Promise<AssistantRecord | null> {
@@ -813,14 +818,14 @@ class DiskStore implements FileStore {
     if (this.drains.length)
       return this.heldRead(async () => {
         if (!this.meta(id)) throw new ChartNotFoundError(id);
-        return (await readAssistant(this.folder, id, this.fs, this.logger)) ?? null;
+        return readAssistant(this.folder, id, this.fs, this.logger);
       });
     return this.queued(id, async () => {
       if (!(await this.exactPath(id, false)) && !(await this.exactPath(id, true))) {
         await this.forget(id);
         throw new ChartNotFoundError(id);
       }
-      return (await readAssistant(this.folder, id, this.fs, this.logger)) ?? null;
+      return readAssistant(this.folder, id, this.fs, this.logger);
     });
   }
 

@@ -1,11 +1,7 @@
 /** Adapts chart and private assistant HTTP resources to the library store contract. */
 
 import { isPlainObject, isStringList } from '@openstudio/core/project-format/fields';
-import {
-  type AssistantRecord,
-  AssistantRecordError,
-  parseAssistantRecord,
-} from './assistant-record';
+import { type AssistantRecord, assistantPart, parseAssistantRecord } from './assistant-record';
 import { ChartNotFoundError, StoreUnavailableError } from './errors';
 import { createHttpProjects } from './http-projects';
 import { createServedRequest, type StoreToken } from './served-request';
@@ -91,22 +87,21 @@ export function createHttpStore(
             'OpenStudio could not read the chart. Reload the page and try again.',
             { cause: { status: response.status, id } },
           );
-        let assistant: AssistantRecord | null = null;
+        let assistant: Awaited<ReturnType<typeof assistantPart>> = {};
         try {
-          assistant = await getAssistant(id);
+          assistant = await assistantPart(() => getAssistant(id));
         } catch (error) {
           // A failed read is not "no record": saving after it would clear the stored one.
-          if (!(error instanceof AssistantRecordError || error instanceof ChartNotFoundError))
-            throw error;
+          if (!(error instanceof ChartNotFoundError)) throw error;
           console.warn('Could not read the chart assistant record.', {
-            errorClass: error instanceof Error ? error.constructor.name : typeof error,
+            errorClass: error.constructor.name,
           });
         }
-        return {
-          meta: record.meta,
-          body: record.body,
-          ...(assistant === null ? {} : { assistant }),
-        };
+        if (assistant.assistantUnreadable)
+          console.warn('Could not read the chart assistant record.', {
+            errorClass: 'AssistantRecordError',
+          });
+        return { meta: record.meta, body: record.body, ...assistant };
       } catch (error) {
         if (error instanceof ChartNotFoundError) return null;
         throw error;

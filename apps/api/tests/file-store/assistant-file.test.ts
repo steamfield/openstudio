@@ -58,14 +58,15 @@ it('keeps private state outside the chart and index and reads it after reopening
 });
 
 it.each(['{', '{"sendRows":"yes","transcript":{"entries":[]}}'])(
-  'reads a malformed assistant sidecar as absent and lists metadata without reading it: %s',
+  'opens a chart with a malformed assistant sidecar, says it is unreadable and lists metadata without reading it: %s',
   async (contents) => {
     const { store, meta, path, warnings } = await fixture();
     await fs.writeFile(path, contents);
     const record = await store.get(meta.id);
     if (!record) throw new Error('Expected a stored chart.');
     const { body } = record;
-    expect(record).toEqual({ meta, body });
+    // The author is told, so a lost conversation never looks like one that was never had.
+    expect(record).toEqual({ meta, body, assistantUnreadable: true });
     expect(warnings).toEqual([
       {
         level: 'warn',
@@ -97,6 +98,7 @@ it('lists and reads metadata without opening an assistant sidecar', async () => 
   expect(await store.get(meta.id)).toEqual({
     meta,
     body: JSON.stringify(JSON.parse(chartFixture().body), null, 2),
+    assistantUnreadable: true,
   });
 });
 
@@ -191,7 +193,7 @@ it('serves assistant GET without reading the chart file', async () => {
 });
 
 it.each(['EACCES', 'EISDIR', 'EIO'])(
-  'omits an unreadable sidecar with %s and logs only its id and error class',
+  'opens the chart with an unreadable sidecar marked for %s and logs only its id and error class',
   async (code) => {
     let refuseReads = false;
     const io: FileStoreFs = {
@@ -206,6 +208,7 @@ it.each(['EACCES', 'EISDIR', 'EIO'])(
     expect(await store.get(meta.id)).toEqual({
       meta,
       body: JSON.stringify(JSON.parse(chartFixture().body), null, 2),
+      assistantUnreadable: true,
     });
     expect(warnings).toEqual([
       {

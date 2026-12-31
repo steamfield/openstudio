@@ -131,6 +131,7 @@ const getAssistant = createRoute({
       description: 'Private assistant state, or null',
       content: jsonContent(AssistantRecordSchema),
     },
+    400: errorResponse('The stored assistant record cannot be read'),
     ...failure,
   },
 });

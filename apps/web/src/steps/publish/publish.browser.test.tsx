@@ -21,7 +21,7 @@ import { editCell, expectCell } from '../../test/grid';
 import { removeStep } from '../../test/recipe-controls';
 import { typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
-import { openSample } from '../../test/visualize-step';
+import { openSample, preview } from '../../test/visualize-step';
 
 test.each([500, 700])('Publish reports only points outside range maximum %i', async (maximum) => {
   const studio = await renderStudio();
@@ -406,6 +406,23 @@ test('Undo on Data clears the Publish check for the missing value it restored', 
   await publish.click();
   await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();
   await expect.element(checks(studio).getByText('0 open', { exact: true })).toBeVisible();
+});
+
+test('Data counts a blanked value on top of a check that is already open, as Visualize does', async () => {
+  const studio = await renderStudio();
+  const publish = step(studio, /^Publish/);
+  await typeNumber(studio, 'Range maximum', '500');
+  await expect.element(publish).toHaveAccessibleName('Publish, 1 check');
+  await step(studio, 'Data').click();
+  await editCell(studio, 'revenue', 1, '');
+  await expect.element(publish).toHaveAccessibleName('Publish, 2 checks');
+  await step(studio, 'Visualize').click();
+  await expect.element(preview(studio).getByRole('img').first()).toBeVisible();
+  await expect.element(publish).toHaveAccessibleName('Publish, 2 checks');
+  await step(studio, 'Data').click();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expectCell(studio, 'revenue', 1, '280');
+  await expect.element(publish).toHaveAccessibleName('Publish, 1 check');
 });
 
 test('Checks counts one missing Day and keeps the plural for two', async () => {

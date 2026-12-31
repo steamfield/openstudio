@@ -10,6 +10,7 @@ import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
 import { addDivider, settleTranscript } from '@openstudio/core/assistant/transcript';
 import type { DrawnTicks } from '@openstudio/core/axis-ticks';
 import type { ChartRef } from '@openstudio/core/chart-ref';
+import { deriveChartType } from '@openstudio/core/chart-type';
 import type { RepeatedObservationsError } from '@openstudio/core/composition';
 import { DEFAULT_IMAGE_OPTIONS, type ImageOptions } from '@openstudio/core/export-options';
 import { attachHistory } from '@openstudio/core/geography/attach';
@@ -83,7 +84,7 @@ export type NoticeSource = 'draft' | 'save' | 'edit' | 'export' | 'command' | 'c
 export type EditorNoticeTone = 'info' | 'warning' | 'danger';
 
 /** A recovery the notice row offers as a button. */
-export type EditorNoticeAction = 'downloadProject' | 'openJson' | 'goToData';
+export type EditorNoticeAction = 'downloadProject' | 'openJson' | 'goToData' | 'undo';
 
 /** A message in the notice row under the top bar. */
 export interface EditorNotice {
@@ -146,6 +147,8 @@ export interface EditorState {
   history: NamedHistory;
   /** The chart's rows permission and assistant transcript, saved beside the project body. */
   assistant: AssistantRecord | null;
+  /** Whether a saved conversation exists that couldn't be read when the chart opened. */
+  assistantUnreadable: boolean;
   /** One opening public-data request, consumed by the lazily mounted assistant. */
   findDataRequest: FindDataRequest | null;
   /** A contextual request for the composer; each press gets a fresh key. Never saved. */
@@ -268,6 +271,7 @@ export function initialEditorState(width: number = DEFAULT_CHART_WIDTH): EditorS
   return {
     history: { past: [], present: newProject(revenueSpec), future: [] },
     assistant: null,
+    assistantUnreadable: false,
     findDataRequest: null,
     assistantRequest: null,
     autosaveArmed: false,
@@ -325,6 +329,7 @@ export type EditorAction =
       revision: number;
       unavailableReason?: string | null;
       assistant?: AssistantRecord | null;
+      assistantUnreadable?: boolean;
     }
   | {
       type: 'outsideChartChanged';
@@ -443,11 +448,16 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
   return {
     ...state,
     history,
-    // Data has no live renderer to replace the previous chart's checks.
-    diagnostics: history.present.spec === state.history.present.spec ? state.diagnostics : [],
+    // The next drawing replaces these checks. Data has none, so a chart of the same type keeps
+    // what its last drawing found, and another type starts without checks about the old one.
+    diagnostics:
+      deriveChartType(history.present.spec) === deriveChartType(state.history.present.spec)
+        ? state.diagnostics
+        : [],
     autosaveArmed: true,
     unsavedSince: state.unsavedSince ?? Date.now(),
-    notice: message && !notice ? { source: 'edit', tone: 'info', message } : notice,
+    notice:
+      message && !notice ? { source: 'edit', tone: 'info', message, actions: ['undo'] } : notice,
     requestTarget: targetAfterEdit(state.requestTarget, history.present.spec),
     selectedMark: markAfterEdit(state.selectedMark, history.present.spec),
   };
@@ -496,8 +506,13 @@ function openedProject(
 
 /** Edits arm autosave so the provider saves the present they produce. */
 const documentReducers = {
-  chartOpened: (state, { project, unavailableReason = null, assistant = null }) =>
-    openedProject(state, project, unavailableReason, assistant),
+  chartOpened: (
+    state,
+    { project, unavailableReason = null, assistant = null, assistantUnreadable = false },
+  ) => ({
+    ...openedProject(state, project, unavailableReason, assistant),
+    assistantUnreadable,
+  }),
   outsideChartChanged: (state, { project, base, change, editor }) => {
     if (state.history.present !== base || state.unsavedSince !== null) return state;
     // An outside change replaces only the chart file; the chart's assistant record stays intact.

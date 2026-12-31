@@ -148,7 +148,7 @@ test.each([{}, { sendRows: 'yes', transcript: { entries: [] } }])(
 );
 
 test.each(['{"sendRows":"secret contents"}', '{unparseable secret contents'])(
-  'unreadable stored assistant %s is omitted and logged without contents',
+  'unreadable stored assistant %s is reported and logged without contents',
   async (record) => {
     const f = await fixture();
     await f.put(f.browsers.ada, chartFixture().body);
@@ -158,11 +158,15 @@ test.each(['{"sendRows":"secret contents"}', '{unparseable secret contents'])(
     const store = f.attribution.storeFor(f.store, f.ada.id);
     const meta = await store.getMeta('chart-1');
     if (!meta) throw new Error('Missing chart');
-    expect(await store.getAssistant('chart-1')).toBeNull();
+    await expect(store.getAssistant('chart-1')).rejects.toMatchObject({
+      name: 'AssistantRecordError',
+      message: 'The saved conversation could not be read.',
+    });
     const saved = await store.get('chart-1');
     expect(saved).toEqual({
       meta,
       body: await readFile(join(f.folder, 'charts/chart-1.studio.json'), 'utf8'),
+      assistantUnreadable: true,
     });
     expect(f.logs).toEqual(
       [0, 1].map(() => ({

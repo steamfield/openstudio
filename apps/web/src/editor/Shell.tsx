@@ -8,7 +8,7 @@ import { useKeyPresent } from '../assistant/key-present';
 import { OPENROUTER_CALLBACK_KEY } from '../assistant/keys/openrouter-names';
 import { useRevealChanges } from '../assistant/useRevealChanges';
 import { CONNECT_CALLBACK } from '../opendata/connect-names';
-import { readSessionItem } from '../shared/session-storage';
+import { readSessionItem, removeSessionItem, writeSessionItem } from '../shared/session-storage';
 import { DataStep, ImportDialog } from '../steps/data';
 import { FixPreviewDialog, PublishStep } from '../steps/publish';
 import { VisualizeStep } from '../steps/visualize';
@@ -161,14 +161,18 @@ function AssistantDock({
   );
 }
 
+/** The chart whose assistant is open in this tab, so a reload brings the panel back. */
+const ASSISTANT_OPEN_KEY = 'openstudio.assistant-open';
+
 function useAssistantDisclosure() {
-  const { state } = useEditor();
+  const { state, chartId } = useEditor();
   const requestKey = state.assistantRequest?.key;
   const toggleRef = useRef<HTMLButtonElement>(null);
   const [assistantOpen, setAssistantOpen] = useState(
     () =>
       readSessionItem(OPENROUTER_CALLBACK_KEY) !== null ||
-      readSessionItem(CONNECT_CALLBACK) !== null,
+      readSessionItem(CONNECT_CALLBACK) !== null ||
+      readSessionItem(ASSISTANT_OPEN_KEY) === chartId,
   );
   const [assistantLoaded, setAssistantLoaded] = useState(assistantOpen);
   useEffect(() => {
@@ -176,6 +180,12 @@ function useAssistantDisclosure() {
     setAssistantLoaded(true);
     setAssistantOpen(true);
   }, [requestKey]);
+  useEffect(() => {
+    if (!assistantOpen) return;
+    writeSessionItem(ASSISTANT_OPEN_KEY, chartId);
+    // Closing the panel or leaving the chart runs this; a reload doesn't, so only a reload finds it.
+    return () => removeSessionItem(ASSISTANT_OPEN_KEY);
+  }, [assistantOpen, chartId]);
   const toggleAssistant = () => {
     setAssistantLoaded(true);
     setAssistantOpen((open) => !open);
