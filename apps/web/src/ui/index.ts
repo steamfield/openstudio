@@ -18,7 +18,7 @@ export {
   TABLE_HEADER_CLASS,
   TABLE_ROW_HEIGHT,
 } from './DataTable';
-export { Dialog, type DialogProps } from './Dialog';
+export { Dialog, DialogPresence, type DialogProps } from './Dialog';
 export { Disclosure, type DisclosureProps } from './Disclosure';
 export { Dropzone, type DropzoneProps } from './Dropzone';
 export { Field, type FieldContextValue, type FieldProps, useFieldContext } from './Field';

@@ -77,6 +77,33 @@ async function catalogue() {
   }));
 }
 
+test('New project fades out on cancel and reopens with a fresh name', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const trigger = studio.getByRole('button', { name: 'New project', exact: true });
+  const dialog = studio.getByRole('dialog', { name: 'New project' });
+  const name = dialog.getByRole('textbox', { name: 'Name' });
+  await trigger.click();
+  await name.fill('Unfinished');
+  const form = dialog.element();
+  let fading = false;
+  const record = (event: AnimationEvent) => {
+    if (
+      event.animationName === 'overlay-exit' &&
+      event.target instanceof Element &&
+      event.target.contains(form)
+    )
+      fading = true;
+  };
+  document.addEventListener('animationstart', record);
+  onTestFinished(() => document.removeEventListener('animationstart', record));
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect.poll(() => fading).toBe(true);
+  await expect.element(trigger).toHaveFocus();
+  await trigger.click();
+  await expect.element(name).toHaveValue('');
+  await expect.element(name).toHaveFocus();
+});
+
 test('New project refuses a duplicate name while typing, then opens the new project page', async () => {
   const studio = await renderStudio({ hash: '#/' });
   await newProject(studio, 'Texas schools', 'Runs Sunday');

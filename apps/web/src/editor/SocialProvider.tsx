@@ -1,4 +1,5 @@
 /** Joins the chart's saved frames to the personal catalog and the current editing session. */
+
 import { MAX_SOCIAL_FILES } from '@openstudio/core/social-files';
 import type { SocialLayout } from '@openstudio/core/social-layout';
 import type { SocialTarget } from '@openstudio/core/social-sizes';
@@ -10,6 +11,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { DialogPresence } from '../ui';
 import { useEditor } from './EditorProvider';
 import { SocialSizeDialog } from './SocialSizeDialog';
 import { type SocialSelection, socialCatalog, survivingSelection } from './state/social';
@@ -115,7 +117,9 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={session}>
       {children}
-      {dialog && <SocialSizeDialog {...dialog} onClose={close} onSave={saved} onDelete={close} />}
+      <DialogPresence>
+        {dialog && <SocialSizeDialog {...dialog} onClose={close} onSave={saved} onDelete={close} />}
+      </DialogPresence>
     </Context.Provider>
   );
 }

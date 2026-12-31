@@ -13,7 +13,7 @@ import type { UploadedBoundaries } from '@openstudio/geography/uploaded';
 import { type JSX, useState } from 'react';
 import { runOperationWithBoundaries } from '../../../editor/commands/run-operation';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Button, Dialog, Dropzone, Notice } from '../../../ui';
+import { Button, Dialog, DialogPresence, Dropzone, Notice } from '../../../ui';
 import { BOUNDARY_FILE_TYPES, UploadedFileBody } from './UploadedFileBody';
 import { DROP_HINT, fileSummary, INTRO, READING } from './upload-copy';
 import { useUploadChoice } from './use-upload-choice';
@@ -68,8 +68,7 @@ function readingStatus(state: UploadFileState): string {
 
 /** The upload dialog, named "Upload boundaries". */
 export function UploadBoundaries(props: UploadBoundariesProps): JSX.Element | null {
-  if (!props.isOpen) return null;
-  return <OpenUploadBoundaries {...props} />;
+  return <DialogPresence>{props.isOpen && <OpenUploadBoundaries {...props} />}</DialogPresence>;
 }
 
 /** The open dialog; its file and choices last until it closes. */

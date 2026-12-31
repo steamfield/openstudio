@@ -2,7 +2,17 @@
 import { useRef, useState } from 'react';
 import type { AccountProfile, AccountsApi } from '../accounts/api';
 import { demoEnabled } from '../app/demo';
-import { Button, Loading, Notice, Tab, TabList, TabPanel, Tabs, useLoadingTransition } from '../ui';
+import {
+  Button,
+  DialogPresence,
+  Loading,
+  Notice,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
+  useLoadingTransition,
+} from '../ui';
 import { AccessRequests } from './AccessRequests';
 import { CreateInviteDialog } from './CreateInviteDialog';
 import { type MemberAction, MemberActionDialog } from './MemberActionDialog';
@@ -119,27 +129,31 @@ function MemberList({ api, me }: { api: AccountsApi; me: AccountProfile | null }
           />
         </>
       )}
-      {inviting && (
-        <CreateInviteDialog
-          api={api}
-          failure={failure}
-          onClose={(created) => {
-            setInviting(false);
-            if (created) refresh();
-          }}
-        />
-      )}
-      {action && (
-        <MemberActionDialog
-          action={action}
-          api={api}
-          failure={failure}
-          onClose={(changed) => {
-            setAction(null);
-            if (changed) refresh();
-          }}
-        />
-      )}
+      <DialogPresence>
+        {inviting && (
+          <CreateInviteDialog
+            api={api}
+            failure={failure}
+            onClose={(created) => {
+              setInviting(false);
+              if (created) refresh();
+            }}
+          />
+        )}
+      </DialogPresence>
+      <DialogPresence>
+        {action && (
+          <MemberActionDialog
+            action={action}
+            api={api}
+            failure={failure}
+            onClose={(changed) => {
+              setAction(null);
+              if (changed) refresh();
+            }}
+          />
+        )}
+      </DialogPresence>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import type { SocialLayout } from '@openstudio/core/social-layout';
 import type { JSX } from 'react';
-import { Button, Dialog } from '../ui';
+import { Button, Dialog, DialogPresence } from '../ui';
 import { useEditor } from './EditorProvider';
 
 /** How many saved adjustments one lost layout holds: one per note position, one for the legend. */
@@ -29,30 +29,32 @@ function lostWords({ noteOffsets, legendPosition }: SocialLayout): string {
 export function SocialLossDialog(): JSX.Element | null {
   const { state, dispatch, confirmSocialLoss } = useEditor();
   const loss = state.notice?.socialLoss;
-  if (!loss || loss.project !== state.history.present) return null;
+  if (!loss || loss.project !== state.history.present) return <DialogPresence />;
   const total = loss.losses.reduce((sum, layout) => sum + adjustments(layout), 0);
   const cancel = () => dispatch({ type: 'noticeDismissed' });
   return (
-    <Dialog
-      isOpen
-      title={`Remove ${total} size ${total === 1 ? 'adjustment' : 'adjustments'}?`}
-      onOpenChange={(open) => {
-        if (!open) cancel();
-      }}
-      actions={
-        <>
-          <Button autoFocus onPress={cancel}>
-            Cancel
-          </Button>
-          <Button variant="primary" onPress={confirmSocialLoss}>
-            Remove and continue
-          </Button>
-        </>
-      }
-    >
-      <p>This change to the shared chart also removes saved adjustments on these sizes:</p>
-      <LostAdjustments losses={loss.losses} />
-    </Dialog>
+    <DialogPresence>
+      <Dialog
+        isOpen
+        title={`Remove ${total} size ${total === 1 ? 'adjustment' : 'adjustments'}?`}
+        onOpenChange={(open) => {
+          if (!open) cancel();
+        }}
+        actions={
+          <>
+            <Button autoFocus onPress={cancel}>
+              Cancel
+            </Button>
+            <Button variant="primary" onPress={confirmSocialLoss}>
+              Remove and continue
+            </Button>
+          </>
+        }
+      >
+        <p>This change to the shared chart also removes saved adjustments on these sizes:</p>
+        <LostAdjustments losses={loss.losses} />
+      </Dialog>
+    </DialogPresence>
   );
 }
 

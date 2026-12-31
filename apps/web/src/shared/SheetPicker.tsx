@@ -5,7 +5,7 @@
  */
 
 import { type JSX, useEffect, useRef, useState } from 'react';
-import { Button, Dialog, RadioGroup } from '../ui';
+import { Button, Dialog, DialogPresence, RadioGroup } from '../ui';
 
 /** The part of a sheet the picker needs: its name, unique within the workbook. */
 export interface NamedSheet {
@@ -91,8 +91,12 @@ export function useSheetChoice(): SheetChoice {
     });
   }
 
-  const sheetPicker = pending && (
-    <SheetPicker sheets={pending.sheets} onChoose={settle} onCancel={() => settle(null)} />
+  const sheetPicker = (
+    <DialogPresence>
+      {pending && (
+        <SheetPicker sheets={pending.sheets} onChoose={settle} onCancel={() => settle(null)} />
+      )}
+    </DialogPresence>
   );
   return { chooseSheet, sheetPicker };
 }

@@ -6,7 +6,7 @@
 
 import { createServedRequest, type StoreToken } from '@openstudio/library/served-request';
 import { type JSX, useEffect, useState } from 'react';
-import { Button, Dialog, Loading, Notice, useLoadingTransition } from '../ui';
+import { Button, Dialog, DialogPresence, Loading, Notice, useLoadingTransition } from '../ui';
 import {
   type LastAgentEdit as Edit,
   lastAgentEditFailure,
@@ -133,8 +133,11 @@ export function LastAgentEdit(props: {
   isOpen: boolean;
   onClose(): void;
 }): JSX.Element | null {
-  if (!props.isOpen) return null;
   return (
-    <LastAgentEditReader chartId={props.chartId} token={props.token} onClose={props.onClose} />
+    <DialogPresence>
+      {props.isOpen && (
+        <LastAgentEditReader chartId={props.chartId} token={props.token} onClose={props.onClose} />
+      )}
+    </DialogPresence>
   );
 }

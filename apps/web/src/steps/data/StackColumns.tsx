@@ -13,7 +13,7 @@ import { lockedIdentityField, type StudioProject } from '@openstudio/core/projec
 import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { type JSX, useState } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
-import { Button, Checkbox, Dialog, Field, Notice, TextField } from '../../ui';
+import { Button, Checkbox, Dialog, DialogPresence, Field, Notice, TextField } from '../../ui';
 import { gridColumns } from './grid';
 
 const TITLE = 'Stack columns into series';
@@ -125,7 +125,9 @@ export function StackColumns({ step }: { step?: DataStack }): JSX.Element {
       <Button variant="ghost" onPress={() => setOpen(true)}>
         {step ? 'Edit stack' : TITLE}
       </Button>
-      {isOpen && <StackColumnsForm step={step} onClose={() => setOpen(false)} />}
+      <DialogPresence>
+        {isOpen && <StackColumnsForm step={step} onClose={() => setOpen(false)} />}
+      </DialogPresence>
     </>
   );
 }

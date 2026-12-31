@@ -182,8 +182,8 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Color swatch, color picker, palette picker | The only chrome that shows chart colors. The picker's gradient is the only gradient in the product |
 | Inspector section | A disclosure on a `line` hairline with a 32px head and a caret that rotates. A canvas selection fills the head with panel, draws a 1px accent inset below it, hides the meta and shows a clear button; a new part opens and reveals the section |
 | Field row | Label in a 96px column on the left, control on the right; stacked for long controls. Help text sits under the control in `type-caption` |
-| Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. The active item has a `panel` fill. An account menu has a read-only header (name, email, role) and a stable width. Optional assistant usage loads below the actions so they stay in place |
-| Dialog | A popover frame with a `type-headline-small` title and its buttons on a `line` rule at the foot |
+| Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. Use `OverlayPopover` for anchored surfaces. The active item has a `panel` fill. An account menu has a read-only header (name, email, role) and a stable width. Optional assistant usage loads below the actions so they stay in place |
+| Dialog | A popover frame with a `type-headline-small` title and its buttons on a `line` rule at the foot. Control `Dialog` with `isOpen` or wrap a conditional form in `DialogPresence` so it can finish fading out before unmounting |
 | Inline notice | A note set between two hairlines, `line-strong` above and `line` below, never a colored box and never a side stripe. Warning and danger color only the title and its icon |
 | Tooltip | `ink` fill, `canvas` text, square |
 | Hover card | A popover frame of read-only detail about its trigger, on hover and keyboard focus after a short delay. No controls, and never the only place a warning appears (the Data grid header's summary and first values) |

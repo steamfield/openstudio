@@ -23,7 +23,7 @@ import { Input, SearchField } from 'react-aria-components';
 import { flushSync } from 'react-dom';
 import type { BoundaryRun } from '../../../editor/commands/run-operation';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Button, Dialog, Notice, Working } from '../../../ui';
+import { Button, Dialog, DialogPresence, Notice, Working } from '../../../ui';
 import { coordinateFit } from './coordinate-fit';
 import { GeographySetList } from './GeographySetList';
 import { CheckNotice, type Outcome, OutcomeNotice } from './geography-picker-notices';
@@ -114,7 +114,7 @@ const SEARCH_CLASSES =
  * closing returns focus to what opened it.
  */
 export function GeographyPicker(props: GeographyPickerProps): JSX.Element | null {
-  return props.isOpen ? <PickerDialog {...props} /> : null;
+  return <DialogPresence>{props.isOpen && <PickerDialog {...props} />}</DialogPresence>;
 }
 
 /** The open dialog: the ranked list, the checks for the selected set and the foot's buttons. */

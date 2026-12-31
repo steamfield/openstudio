@@ -1,7 +1,14 @@
-import type { ReactNode } from 'react';
+import {
+  createContext,
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useState,
+} from 'react';
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { Button } from './Button';
-import { renderOverlay } from './Overlay';
+import { renderOverlay, useOpeningKey } from './Overlay';
 
 /**
  * Dialog: React Aria's Modal and Dialog, a popover frame centered over a flat
@@ -39,6 +46,32 @@ const TITLE_CLASSES = 'type-headline-small text-ink';
 const BODY_CLASSES = 'type-body-large grid min-h-0 gap-3 overflow-auto px-4 pb-4 text-ink-2';
 const FOOT_CLASSES = 'flex shrink-0 justify-end gap-2 border-t border-line px-4 py-3';
 
+const DepartingDialog = createContext<((node: HTMLDivElement | null) => void) | undefined>(
+  undefined,
+);
+
+/**
+ * Keeps a conditionally rendered dialog mounted during its exit, then releases its form state.
+ * A dialog that stays mounted can use isOpen directly.
+ */
+export function DialogPresence({
+  children,
+}: {
+  children?: ReactElement | null | undefined | false;
+}) {
+  const [last, setLast] = useState(children);
+  const key = useOpeningKey(Boolean(children));
+  if (children && children !== last) setLast(children);
+  const release = useCallback((node: HTMLDivElement | null) => {
+    if (!node) setLast(null);
+  }, []);
+  return (
+    <DepartingDialog.Provider key={key} value={children ? undefined : release}>
+      {children || last}
+    </DepartingDialog.Provider>
+  );
+}
+
 /** A modal dialog. */
 export function Dialog({
   title,
@@ -49,10 +82,12 @@ export function Dialog({
   children,
   actions,
 }: DialogProps) {
+  const departing = useContext(DepartingDialog);
   return (
     <ModalOverlay
+      ref={departing}
       render={renderOverlay}
-      isOpen={isOpen}
+      isOpen={isOpen && !departing}
       onOpenChange={onOpenChange}
       isDismissable
       className={BACKDROP_CLASSES + (alignTop ? ' items-start' : ' items-center')}

@@ -1,7 +1,7 @@
 /** The last step before a pasted or uploaded OpenData chart becomes a separate project. */
 import type { ChartSnapshot } from '@openstudio/core/opendata/chart-result';
 import { useEffect, useState } from 'react';
-import { Button, DataTable, Dialog } from '../ui';
+import { Button, DataTable, Dialog, DialogPresence } from '../ui';
 
 const SAMPLE_ROWS = 8;
 
@@ -24,25 +24,29 @@ export function useSnapshotReview() {
     setDecision(null);
   }
 
-  const dialog = decision && (
-    <Dialog
-      title="Review OpenData chart"
-      wide
-      isOpen
-      onOpenChange={(open) => {
-        if (!open) finish(false);
-      }}
-      actions={
-        <>
-          <Button onPress={() => finish(false)}>Cancel</Button>
-          <Button variant="primary" onPress={() => finish(true)}>
-            Create snapshot
-          </Button>
-        </>
-      }
-    >
-      <SnapshotDetails snapshot={decision.snapshot} />
-    </Dialog>
+  const dialog = (
+    <DialogPresence>
+      {decision && (
+        <Dialog
+          title="Review OpenData chart"
+          wide
+          isOpen
+          onOpenChange={(open) => {
+            if (!open) finish(false);
+          }}
+          actions={
+            <>
+              <Button onPress={() => finish(false)}>Cancel</Button>
+              <Button variant="primary" onPress={() => finish(true)}>
+                Create snapshot
+              </Button>
+            </>
+          }
+        >
+          <SnapshotDetails snapshot={decision.snapshot} />
+        </Dialog>
+      )}
+    </DialogPresence>
   );
   return { review, dialog };
 }
