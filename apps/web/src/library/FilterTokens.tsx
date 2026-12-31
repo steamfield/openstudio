@@ -38,8 +38,8 @@ export interface FilterToken {
 
 /** The query with every filter removed; the place, search and sort stay. */
 export function withoutFilters(query: LibraryQuery): LibraryQuery {
-  const { place, now, memberId, search, sort } = query;
-  return { place, now, memberId, search, sort };
+  const { place, now, memberId, search, sort, reverse } = query;
+  return { place, now, memberId, search, sort, reverse };
 }
 
 /** Every filter the query sets, in the order the toolbar's buttons run. */

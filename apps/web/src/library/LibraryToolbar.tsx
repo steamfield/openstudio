@@ -3,10 +3,16 @@
 import type { LibraryProject } from '@openstudio/library/projects';
 import type { ChartMeta } from '@openstudio/library/types';
 import { useMemo, useState } from 'react';
-import { Button, Icon, Popover, RadioGroup, Segmented, TextField } from '../ui';
+import { Button, Checkbox, Icon, Popover, RadioGroup, Segmented, TextField } from '../ui';
 import { FilterTokens, filterNames, filterTokens, withoutFilters } from './FilterTokens';
 import { LibraryFilters } from './LibraryFilters';
-import { type LibraryPlace, type LibraryQuery, type LibrarySort, queryLibrary } from './query';
+import {
+  effectiveSort,
+  type LibraryPlace,
+  type LibraryQuery,
+  type LibrarySort,
+  queryLibrary,
+} from './query';
 import { readView, savedSorts } from './view-preferences';
 
 export interface ToolbarProps {
@@ -23,6 +29,8 @@ const SORT_LABELS: Record<LibrarySort, string> = {
   edited: 'Last edited',
   created: 'Created',
   title: 'Title',
+  project: 'Project',
+  status: 'Status',
   best: 'Best match',
   deleted: 'Recently deleted',
 };
@@ -36,22 +44,13 @@ function placeholder(place: LibraryPlace, projects: readonly LibraryProject[]): 
   return 'Search titles, notes, sources and columns';
 }
 
-/** The sort the list is in: an explicit choice where it applies, else the view's default. */
-function shownSort(query: LibraryQuery, searching: boolean): LibrarySort {
-  const { sort, place } = query;
-  const applies =
-    sort === 'best' ? searching : sort === 'deleted' ? place === 'trash' : sort !== undefined;
-  if (sort && applies) return sort;
-  return place === 'trash' ? 'deleted' : searching ? 'best' : 'edited';
-}
-
 function SortMenu({
   query,
   searching,
   onChange,
 }: Pick<ToolbarProps, 'query' | 'onChange'> & { searching: boolean }) {
   const [open, setOpen] = useState(false);
-  const current = shownSort(query, searching);
+  const current = effectiveSort(query);
   const choices: LibrarySort[] = [
     ...(searching ? (['best'] as const) : []),
     ...savedSorts(query.place),
@@ -73,10 +72,17 @@ function SortMenu({
         options={choices.map((value) => ({ value, label: SORT_LABELS[value] }))}
         value={current}
         onChange={(sort) => {
-          onChange({ ...query, sort });
+          onChange({ ...query, sort, reverse: undefined });
           setOpen(false);
         }}
       />
+      {current !== 'best' && (
+        <Checkbox
+          label="Reverse order"
+          value={Boolean(query.reverse)}
+          onChange={(reverse) => onChange({ ...query, sort: current, reverse })}
+        />
+      )}
     </Popover>
   );
 }
@@ -105,8 +111,8 @@ export function LibraryToolbar({
   const search = (text: string) => {
     const typing = text.trim() !== '';
     // A search starts in Best match and gives the saved sort back when it ends.
-    const sort = typing === searching ? query.sort : typing ? undefined : readView(place).sort;
-    onChange({ ...query, search: text, sort });
+    const { sort, reverse } = typing === searching ? query : typing ? {} : readView(place);
+    onChange({ ...query, search: text, sort, reverse });
   };
   return (
     <>
@@ -132,7 +138,7 @@ export function LibraryToolbar({
         />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <span className="type-label whitespace-nowrap text-muted">{count}</span>
-          <SortMenu query={query} searching={searching} onChange={onChange} />
+          {grid && <SortMenu query={query} searching={searching} onChange={onChange} />}
           <Segmented
             label="View"
             options={[

@@ -28,6 +28,15 @@ test('the library tells a draft, a published chart and one with unpublished chan
   await expect
     .element(row('Weekly wages, revised').getByText('Published', { exact: true }))
     .not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Sort by Status' }).click();
+  await expect
+    .poll(() =>
+      list
+        .getByRole('link')
+        .elements()
+        .map((link) => link.textContent),
+    )
+    .toEqual([SAMPLE_TITLE, 'Household rents', 'Weekly wages, revised']);
 });
 
 test('an edit to a published chart turns Published into Unpublished changes', async () => {

@@ -435,6 +435,23 @@ describe('sorting', () => {
     ]);
   });
 
+  it('orders projects by displayed name and statuses by label, keeping recent edits first within a group', () => {
+    const rows = [
+      chart('wait', { pendingData: true, projectId: 'a', updatedAt: 2 }),
+      chart('old', { projectId: 'z', updatedAt: 1 }),
+      chart('new', { projectId: 'z', updatedAt: 3 }),
+      chart('bad', { status: 'damaged', updatedAt: 4 }),
+    ];
+    const projects = [project('a', 'Transit'), project('z', 'Budget')];
+    expect(ids(queryLibrary(rows, projects, { ...all, sort: 'project' }))).toEqual([
+      'new',
+      'old',
+      'bad',
+      'wait',
+    ]);
+    expect(order({ sort: 'status', reverse: true }, rows)).toEqual(['wait', 'new', 'old', 'bad']);
+  });
+
   it('breaks ties by latest edit, then id', () => {
     const twins = [
       chart('b', { title: 'Same', createdAt: 5, updatedAt: 4 }),
