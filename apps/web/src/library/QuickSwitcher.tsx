@@ -61,7 +61,9 @@ export function QuickSwitcher({ route, children }: { route: AppRoute; children: 
   return (
     <ShowSwitcher.Provider value={() => setOpen(true)}>
       {children}
-      {open && <FindDialog route={route} close={() => setOpen(false)} />}
+      <Dialog title="Find a chart or project" isOpen={open} onOpenChange={setOpen}>
+        <FindDialog route={route} close={() => setOpen(false)} />
+      </Dialog>
     </ShowSwitcher.Provider>
   );
 }
@@ -168,29 +170,19 @@ function FindDialog({ route, close }: { route: AppRoute; close: () => void }) {
       active = false;
     };
   }, [store]);
+  if (failed)
+    return <Notice tone="danger" title="Could not search this library. Close and try again." />;
   return (
-    <Dialog
-      title="Find a chart or project"
-      isOpen
-      onOpenChange={(value) => {
-        if (!value) close();
-      }}
-    >
-      {failed ? (
-        <Notice tone="danger" title="Could not search this library. Close and try again." />
-      ) : (
-        <QuickResults
-          index={
-            index && {
-              ...index,
-              charts: visibleCharts(index.charts, location.kind === 'server', me),
-            }
-          }
-          route={route}
-          close={close}
-        />
-      )}
-    </Dialog>
+    <QuickResults
+      index={
+        index && {
+          ...index,
+          charts: visibleCharts(index.charts, location.kind === 'server', me),
+        }
+      }
+      route={route}
+      close={close}
+    />
   );
 }
 

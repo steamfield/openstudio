@@ -29,7 +29,8 @@ export interface DialogProps {
 }
 
 /** A flat translucent ink over the page, with no blur. */
-const BACKDROP_CLASSES = 'fixed inset-0 flex justify-center bg-scrim overflow-hidden p-4';
+const BACKDROP_CLASSES =
+  'overlay-motion [--overlay-offset:0px] fixed inset-0 flex justify-center bg-scrim overflow-hidden p-4';
 const FRAME_CLASSES = 'flex max-h-full max-w-full flex-col overlay-frame';
 const DIALOG_CLASSES = 'flex min-h-0 flex-col outline-none';
 const HEAD_CLASSES = 'flex shrink-0 items-start justify-between gap-2 px-4 pt-4 pb-2';

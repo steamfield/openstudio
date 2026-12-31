@@ -44,7 +44,8 @@ A class string that three or more files need becomes a shared `@utility` in `src
 | --- | --- |
 | `focus-ring` | The 2px `accent` focus outline offset by 2px, as `data-focus-visible:focus-ring` or `focus-visible:focus-ring` |
 | `focus-ring-inset` | The same outline drawn 2px inside the edge, where a frame or region would clip it: segments, section heads |
-| `overlay-frame` | The edge, fill, corner and `shadow-overlay` of a menu, listbox, popover or dialog |
+| `overlay-frame` | The edge, fill, corner, `shadow-overlay` and `overlay-motion` of a menu, listbox, popover, hover card or dialog |
+| `overlay-motion` | Fade and settle 3px on entry and exit at `duration-fast`. Tooltips use the same motion. Backdrops only fade. Skip both under reduced motion |
 | `option-row` | A menu or listbox row with its focused `panel` fill; never a leading rule |
 | `transition-chrome` | The `duration-fast` ease-out transition on color, fill and edge, off under reduced motion |
 | `grid-cols-desk` | The desk beside the docked inspector |

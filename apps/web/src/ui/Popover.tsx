@@ -4,7 +4,7 @@ import { Popover as AriaPopover, Dialog, DialogTrigger } from 'react-aria-compon
 /**
  * Popover: React Aria's DialogTrigger, Popover and Dialog, a non-modal panel
  * anchored to its trigger: `canvas` with a `line-strong` edge, `shadow-overlay`
- * and `radius-xs`, no entrance animation. Escape or a press outside closes it
+ * and `radius-xs`. Escape or a press outside closes it
  * and returns focus to the trigger.
  */
 

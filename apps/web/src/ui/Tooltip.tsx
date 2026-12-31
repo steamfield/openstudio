@@ -24,7 +24,7 @@ export function Tooltip({ content, children }: TooltipProps) {
       {children}
       <AriaTooltip
         offset={TOOLTIP_OFFSET_PX}
-        className="type-caption rounded-none bg-ink px-2 py-1 text-canvas"
+        className="overlay-motion type-caption rounded-none bg-ink px-2 py-1 text-canvas"
       >
         {content}
       </AriaTooltip>

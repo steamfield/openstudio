@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { expect, onTestFinished, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
+import { emulateReducedMotion } from '../test/reduced-motion';
 import { echo, renderSpecimen } from '../test/specimen';
 import { Combobox, Field, Select } from './index';
 
@@ -143,6 +144,17 @@ test('Combobox shows No matches when the query has no results', async () => {
 test('Combobox displays and reports the chosen option', async () => {
   const { block, input, listbox } = await renderCombobox();
   await input.fill('No');
+  await expect.element(listbox).toBeVisible();
+  // A click while the option moves can scroll the specimen page and dismiss the list.
+  await Promise.all(
+    document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation instanceof CSSAnimation && animation.animationName === 'overlay-enter',
+      )
+      .map((animation) => animation.finished),
+  );
   await listbox.getByRole('option', { name: /^Note/ }).click();
 
   await expect.element(input).toHaveValue('Note');
@@ -201,6 +213,38 @@ async function renderPopover(name: string) {
   const panel = studio.getByRole('dialog', { name, exact: true });
   return { block, panel, studio, trigger };
 }
+
+function watchOverlay() {
+  const motion: string[] = [];
+  const record = (event: AnimationEvent) => {
+    if (event.animationName.startsWith('overlay-')) motion.push(event.animationName);
+  };
+  document.addEventListener('animationstart', record);
+  onTestFinished(() => document.removeEventListener('animationstart', record));
+  return motion;
+}
+
+test('Popover settles on open and fades away before unmounting', async () => {
+  const { panel, studio, trigger } = await renderPopover('About this chart');
+  const motion = watchOverlay();
+  await trigger.click();
+  await expect.element(panel).toBeVisible();
+  await expect.poll(() => motion).toEqual(['overlay-enter']);
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(panel).not.toBeInTheDocument();
+  expect(motion).toEqual(['overlay-enter', 'overlay-exit']);
+});
+
+test('Popover skips both animations with reduced motion', async () => {
+  await emulateReducedMotion();
+  const { panel, studio, trigger } = await renderPopover('About this chart');
+  const motion = watchOverlay();
+  await trigger.click();
+  await expect.element(panel).toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(panel).not.toBeInTheDocument();
+  expect(motion).toEqual([]);
+});
 
 test('Popover shows its content and restores trigger focus on Escape', async () => {
   const { panel, studio, trigger } = await renderPopover('About this chart');

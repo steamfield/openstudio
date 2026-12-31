@@ -74,7 +74,7 @@ const CARET_CLASSES =
   'data-disabled:cursor-not-allowed';
 
 /**
- * Overlays are `canvas` with a `line-strong` edge, no entrance animation. The list stays below
+ * Overlays are `canvas` with a `line-strong` edge. The list stays below
  * its input, never over the rows above it, and scrolls within the room there.
  */
 const POPOVER_CLASSES = 'min-w-(--trigger-width) overflow-y-auto overlay-frame';
