@@ -17,7 +17,10 @@ export async function seedMapsChapter(page: Page, chapter: DemoChapter): Promise
   await seedChapter(page, { id: MAPS_ID, script: MAPS_SCRIPT, pasted: {}, startModule: START_MODULE }, start);
   const made = calls.some((call) => call.name === 'chartType.choose');
   if (made || ui.picker === 'open') {
-    await page.getByRole('row', { name: 'Choropleth map', exact: true }).click();
+    await page
+      .getByRole('grid', { name: 'Tables and maps', exact: true })
+      .getByRole('row', { name: 'Choropleth map', exact: true })
+      .click();
     await expect(page.getByRole('dialog', { name: 'Choose a geography for the map' })).toBeVisible();
   }
   if (made) {

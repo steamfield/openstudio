@@ -75,12 +75,13 @@ test('chart load defers the panel chunk and opening it does not fetch an SDK', a
   );
   await expect(other.getByRole('region', { name: 'Assistant', exact: true })).toHaveCount(0);
   await other.close();
+  // Open is this tab's own state: another tab starts closed, and a reload here brings it back.
   await page.reload();
   await expect(page.getByRole('button', { name: 'Assistant', exact: true })).toHaveAttribute(
     'aria-pressed',
-    'false',
+    'true',
   );
-  await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toBeVisible();
 });
 
 test('Try again refetches a real failed panel chunk without reloading the chart', async ({
@@ -195,7 +196,7 @@ test('a reload reopens the assistant only while it was open on that chart', asyn
   await toggle.click();
   await expect(panel).toBeVisible();
   await page.getByRole('link', { name: 'OpenStudio', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'All charts' })).toBeVisible();
+  await expect(toggle).toHaveCount(0);
   await page.goBack();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await page.reload();

@@ -147,7 +147,7 @@ test.describe('Same-tab redirect boundary: external connect page, built callback
     await expect(page.getByRole('grid', { name: 'Data editor' })).toBeVisible();
     await expect
       .poll(() => page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage))))
-      .toEqual({});
+      .toEqual({ 'openstudio.assistant-open': expect.any(String) });
 
     // Only the accepted result of this redirect should cross the reload into editable files.
     await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');

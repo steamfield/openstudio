@@ -666,7 +666,7 @@ test('Replacing the source after an alias repair warns when TX and Texas return 
   await expect
     .element(notification(studio))
     .toHaveTextContent(
-      'Texas and TX match Texas. A region needs one row to show a value. Review Match in Refine.',
+      'Texas and TX match Texas. A region needs one row to show a value. Review Match in Refine.Undo this change',
     );
   await goToStep(studio, 'Publish');
   await studio.getByRole('button', { name: 'Go to Checks', exact: true }).click();

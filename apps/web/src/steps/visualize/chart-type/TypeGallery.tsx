@@ -32,7 +32,7 @@ export interface GalleryProps {
 /** The tiles whose type needs a geography, so pressing one opens the picker. */
 const MAP_TILES: readonly UploadMapType[] = ['choropleth', 'symbolMap'];
 
-function isMapTile(type: GalleryTypeId): type is UploadMapType {
+export function isMapTile(type: GalleryTypeId): type is UploadMapType {
   return MAP_TILES.some((tile) => tile === type);
 }
 

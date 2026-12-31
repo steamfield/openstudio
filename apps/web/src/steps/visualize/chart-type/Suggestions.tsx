@@ -13,7 +13,7 @@ import { useEditor } from '../../../editor/EditorProvider';
 import { ChartThumbnail } from '../../../shared/ChartThumbnail';
 import { Field, Select, type SelectOption } from '../../../ui';
 import { useTypeChange } from './TypeChange';
-import { type GalleryProps, TypeTiles } from './TypeGallery';
+import { type GalleryProps, isMapTile, TypeTiles } from './TypeGallery';
 import { useCommitFailure } from './useCommitFailure';
 import { useMapPicker } from './useMapPicker';
 import { useMapSuggestion } from './useMapSuggestion';
@@ -147,6 +147,7 @@ function suggestionTiles(types: GalleryTypeId[], current: ChartTypeId) {
             id: type,
             name: def.name,
             thumbnail: <ChartThumbnail kind={type} colored />,
+            opensDialog: isMapTile(type),
             hint: type === current ? 'In use' : undefined,
           },
         ]

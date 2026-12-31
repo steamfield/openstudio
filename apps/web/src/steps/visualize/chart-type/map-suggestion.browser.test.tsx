@@ -28,10 +28,11 @@ test('a table of states suggests a map on Chart type, and choosing it draws the 
   await importTable(studio, STATE_RATES);
   await goToTab(studio, 'Chart type');
   await expect.poll(() => names(studio)).toEqual(['Bar', 'Choropleth map', 'Column']);
-  await studio
+  const map = studio
     .getByRole('grid', { name: 'Suggested for your data', exact: true })
-    .getByRole('row', { name: 'Choropleth map', exact: true })
-    .click();
+    .getByRole('row', { name: 'Choropleth map', exact: true });
+  await expect.element(map).toHaveAttribute('aria-haspopup', 'dialog');
+  await map.click();
   await expect.element(picker(studio)).toBeVisible();
   await useButton(studio, 'US states').click();
   await expect.element(region(studio, 'California: 5.3')).toBeInTheDocument();

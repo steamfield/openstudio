@@ -100,7 +100,9 @@ test('popup survives a severed opener, rejects mismatched state, and exchanges S
     },
   ]);
   expect(await readStorage(page)).toEqual({ session: null, callback: null });
-  expect(await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)))).toEqual({});
+  expect(await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)))).toEqual({
+    'openstudio.assistant-open': expect.any(String),
+  });
   const proof = await page.evaluate(async (verifier) => {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
     return btoa(String.fromCharCode(...new Uint8Array(digest)))
@@ -162,7 +164,9 @@ test('same-tab sign-in saves and returns to the actual chart, then exchanges onc
   await expect(page.getByText(/remembered on this device/)).toBeVisible();
   await page.keyboard.press('Escape');
   expect(await readStorage(page)).toEqual({ session: null, callback: null });
-  expect(await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)))).toEqual({});
+  expect(await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)))).toEqual({
+    'openstudio.assistant-open': expect.any(String),
+  });
   expect(exchanges).toEqual([
     { code: 'same-tab-code', code_verifier: saved.verifier, code_challenge_method: 'S256' },
   ]);
@@ -232,6 +236,7 @@ test('Cancel aborts the waiting sign-in, and a fresh popup discards stale handsh
   ]);
   expect(await readStorage(page)).toEqual({ session: null, callback: null });
   expect(await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)))).toEqual({
+    'openstudio.assistant-open': expect.any(String),
     unrelated: 'keep',
   });
 });
