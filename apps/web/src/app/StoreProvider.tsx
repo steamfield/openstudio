@@ -102,11 +102,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
   useEffect(() => {
-    // Delete and restore both invalidate the draft, even when another tab did it. Listening
-    // waits for the library, whose location names the channel.
+    // A deleted chart keeps its question in this tab, so Undo brings back both. Once the chart is
+    // removed for good, here or in another tab, the question goes too. Listening waits for the
+    // library, whose location names the channel.
     if (!library) return;
+    const { store } = library;
     return onLibraryChange((id, revision) => {
-      if (revision === null) forgetPendingRequest(id);
+      if (revision !== null) return;
+      store.getMeta(id).then(
+        (meta) => {
+          if (!meta) forgetPendingRequest(id);
+        },
+        (error: unknown) =>
+          console.warn('Could not check whether a chart with a saved question is gone.', {
+            errorClass: error instanceof Error ? error.name : typeof error,
+          }),
+      );
     });
   }, [library]);
   const [failed, setFailed] = useState(false);

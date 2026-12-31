@@ -3,11 +3,13 @@ import {
   type AssistantRecord,
   AssistantRecordError,
   parseAssistantRecord,
+  unreadableAssistant,
 } from '@openstudio/library/assistant-record';
 import type { SqlDatabase } from '../db/sqlite';
 import type { Logger } from '../logging';
 
 /** Reads and validates private state, logging unreadable records without their contents.
+ * @throws {AssistantRecordError} When the stored record can't be read.
  * @throws Database errors when the row cannot be read.
  */
 export function readAssistant(
@@ -30,7 +32,7 @@ export function readAssistant(
       { chartId, memberId, errorClass: error.constructor.name },
       'unreadable chart assistant record',
     );
-    return null;
+    throw unreadableAssistant(error);
   }
 }
 

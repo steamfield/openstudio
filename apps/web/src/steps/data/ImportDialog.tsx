@@ -92,7 +92,7 @@ export function ImportDialog(): JSX.Element {
     [replacing, held, text],
   );
   const imported = held?.table ?? (parsed?.ok ? parsed.value : undefined);
-  const replacement = useReplacement(project, imported);
+  const replacement = useReplacement(project, imported, Boolean(held || text.trim()));
   const candidate = imported ? project : undefined;
   const [reviewed, setReviewed] = useState(candidate);
   if (reviewed !== candidate) {

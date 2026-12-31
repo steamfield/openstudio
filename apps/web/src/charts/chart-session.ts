@@ -34,7 +34,11 @@ import { storeWords } from './store-words';
 
 /** The outcome of trying to open one chart from the library. */
 export type OpenedChart =
-  | (ReadChartResult & { assistant?: AssistantRecord; projectId?: string })
+  | (ReadChartResult & {
+      assistant?: AssistantRecord;
+      assistantUnreadable?: true;
+      projectId?: string;
+    })
   | { status: 'missing'; id: string };
 
 /**
@@ -49,6 +53,7 @@ export async function openChart(store: ChartStore, id: string): Promise<OpenedCh
   return {
     ...opened,
     ...(record.assistant != null && { assistant: record.assistant }),
+    ...(record.assistantUnreadable && { assistantUnreadable: true }),
     ...(record.meta.projectId && { projectId: record.meta.projectId }),
   };
 }

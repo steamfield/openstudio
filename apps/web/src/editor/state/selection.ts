@@ -67,10 +67,21 @@ export const partReducers = {
       focusRequest: !same && field ? { key: crypto.randomUUID(), field } : null,
     };
   },
-  markSelected: (state, { mark }) =>
-    mark?.field === state.selectedMark?.field && mark?.category === state.selectedMark?.category
-      ? state
-      : { ...state, selectedMark: mark },
+  markSelected: (state, { mark }) => {
+    // Pressing a bar is the author selecting again, so it replaces a selection the edit removed.
+    const replaces = mark !== null && state.requestTarget?.kind === 'missing';
+    if (
+      !replaces &&
+      mark?.field === state.selectedMark?.field &&
+      mark?.category === state.selectedMark?.category
+    )
+      return state;
+    return {
+      ...state,
+      selectedMark: mark,
+      requestTarget: replaces ? null : state.requestTarget,
+    };
+  },
   partDeselected: (state, { part }) =>
     samePart(state.selectedPart, part)
       ? {

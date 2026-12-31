@@ -97,16 +97,38 @@ function Sample({ imported, column }: { imported: ImportedData; column: string }
   );
 }
 
-/** A new source or chart invalidates every decision, even if the headings still match. */
-export function useReplacement(project: StudioProject, imported: ImportedData | undefined) {
+/** The decisions that still apply to `imported`: those about a column it has. */
+function applicable({ mapping, keepExtra, headings }: Choices, imported: ImportedData): Choices {
+  const has = (column: string) => Object.hasOwn(imported.fields, column);
+  const kept = Object.entries(mapping).filter(([, column]) => has(column));
+  const matched = new Set(kept.map(([field]) => field));
+  return {
+    mapping: Object.fromEntries(kept),
+    keepExtra: keepExtra.filter(has),
+    headings: new Map(
+      [...headings].filter(([field]) => matched.has(field) || !Object.hasOwn(mapping, field)),
+    ),
+  };
+}
+
+/**
+ * Holds the author's column decisions for the chart being replaced. Correcting the pasted text
+ * keeps each decision whose column is still there, and brings one back when its heading returns.
+ * Another chart, or an emptied source, starts over.
+ */
+export function useReplacement(
+  project: StudioProject,
+  imported: ImportedData | undefined,
+  hasSource: boolean,
+) {
   const [draft, setDraft] = useState<{
     project: StudioProject;
-    imported: ImportedData;
     choices: Choices;
   }>();
-  const current = draft && draft.project === project && draft.imported === imported;
+  const current = draft && draft.project === project && hasSource;
   if (draft && !current) setDraft(undefined);
-  const choices = current ? draft.choices : INITIAL;
+  const held = current ? draft.choices : INITIAL;
+  const choices = useMemo(() => (imported ? applicable(held, imported) : held), [held, imported]);
   const candidate = useMemo(
     () => imported && preview(project, imported, choices),
     [project, imported, choices],
@@ -114,7 +136,7 @@ export function useReplacement(project: StudioProject, imported: ImportedData | 
   if (!candidate || !imported) return null;
   const { input, ready, error, review } = candidate;
   const update = (change: Partial<Choices>) =>
-    setDraft({ project, imported, choices: { ...choices, ...change } });
+    setDraft({ project, choices: { ...choices, ...change } });
   return {
     input,
     ready,

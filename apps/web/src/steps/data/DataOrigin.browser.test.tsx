@@ -107,7 +107,7 @@ test('replacing the data clears the saved origin and its Data source section', a
   await expect
     .element(studio.getByRole('region', { name: 'Notification' }))
     .toHaveTextContent(
-      'The previous query was removed. The source still says “U.S. Department of Housing and Urban Development”. Edit Source name in Visualize under Annotate.',
+      'The previous query was removed. The source still says “U.S. Department of Housing and Urban Development”. Edit Source name in Visualize under Annotate.Undo this change',
     );
   await expectUndo(studio, 'Replace data');
   await goToStep(studio, 'Visualize');

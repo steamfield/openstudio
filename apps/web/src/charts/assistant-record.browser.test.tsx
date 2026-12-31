@@ -100,7 +100,7 @@ for (const kind of ['browser', 'folder'] as const) {
   });
 }
 
-it('omits a malformed IndexedDB record and preserves its raw value on a later chart save', async () => {
+it('reports a malformed IndexedDB record and preserves its raw value on a later chart save', async () => {
   const store = await browserStore();
   const record = chartFixture();
   const meta = await store.put(record);
@@ -110,7 +110,7 @@ it('omits a malformed IndexedDB record and preserves its raw value on a later ch
   await db.put('bodies', { id: meta.id, body: record.body, assistant: malformed });
   const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {});
   onTestFinished(() => warnings.mockRestore());
-  expect(await store.get(meta.id)).toEqual({ meta, body: record.body });
+  expect(await store.get(meta.id)).toEqual({ meta, body: record.body, assistantUnreadable: true });
   expect(warnings.mock.calls).toEqual([
     ['Could not read the chart assistant record.', { errorClass: 'AssistantRecordError' }],
   ]);
@@ -120,7 +120,11 @@ it('omits a malformed IndexedDB record and preserves its raw value on a later ch
     body: record.body,
     assistant: malformed,
   });
-  expect(await store.get(meta.id)).toEqual({ meta: nextMeta, body: record.body });
+  expect(await store.get(meta.id)).toEqual({
+    meta: nextMeta,
+    body: record.body,
+    assistantUnreadable: true,
+  });
 });
 
 it('refuses malformed HTTP assistant state before writing any chart content', async () => {

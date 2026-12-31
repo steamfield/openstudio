@@ -201,19 +201,24 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
     return geography ? mapDataOf(project, geography) : 'pending';
   }, [project, stalePreparation]);
   // Data holds the canvas at its last drawing. Count the same missing fields as
-  // OpenChart's data.missing check without compiling a hidden chart on each edit.
+  // OpenChart's data.missing check without compiling a hidden chart on each edit, in place of
+  // whatever that drawing found missing.
   const missingFields = useMemo(() => {
     const chart = chartOf(spec);
-    if (route.name !== 'data' || diagnostics.length || !chart || stalePreparation) return 0;
+    if (route.name !== 'data' || !chart || stalePreparation) return 0;
     return [chart.encoding.x, chart.encoding.y].filter(
       (channel) =>
         channel &&
         chart.data.some((row) => row[channel.field] == null || row[channel.field] === ''),
     ).length;
-  }, [spec, route.name, diagnostics, stalePreparation]);
+  }, [spec, route.name, stalePreparation]);
   const failedChecks =
     missingFields +
-    selectFailedChecks(diagnostics) +
+    selectFailedChecks(
+      route.name === 'data'
+        ? diagnostics.filter(({ code }) => code !== 'data.missing')
+        : diagnostics,
+    ) +
     (!stalePreparation && starterTitleWarning(spec) ? 1 : 0) +
     (mapChecks && mapChecks !== 'pending' ? mapChecks.issues.length : 0);
   const saveBadge = selectSaveBadge(state);

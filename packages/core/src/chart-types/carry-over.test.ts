@@ -175,6 +175,41 @@ describe('safe switching', () => {
   });
 });
 
+describe('one authored color', () => {
+  const RED = '#b3412c';
+  const yearly = pastedProject(
+    dataTable([
+      { Year: '2023-01-01', Riders: 10 },
+      { Year: '2024-01-01', Riders: 20 },
+      { Year: '2025-01-01', Riders: 30 },
+    ]),
+  );
+  const choose = (project: StudioProject, type: string) =>
+    apply(project, { name: 'chartType.choose', input: { type } });
+  const paint = (project: StudioProject) => {
+    const { mark } = chart(project);
+    if (typeof mark === 'string') return {};
+    return { fill: mark.fill, stroke: mark.stroke };
+  };
+
+  it.each([
+    ['line', { fill: undefined, stroke: RED }],
+    ['area', { fill: RED, stroke: RED }],
+  ])('chosen on Column is kept by %s and comes back to Column', (type, expected) => {
+    const painted = apply(choose(yearly, 'column'), {
+      name: 'colors.setSingleColor',
+      input: { color: RED },
+    });
+    const switched = choose(painted, type);
+    expect(paint(switched)).toEqual(expected);
+    expect(paint(choose(switched, 'column'))).toEqual({ fill: RED, stroke: undefined });
+  });
+
+  it('left automatic stays automatic', () => {
+    expect(paint(choose(choose(yearly, 'column'), 'line'))).toEqual({});
+  });
+});
+
 describe('categorical anchors', () => {
   it('drops a note on a category that Bar Labels lack while keeping one on a present category', () => {
     const table = pastedProject(

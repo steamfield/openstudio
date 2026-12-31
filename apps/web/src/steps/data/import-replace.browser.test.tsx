@@ -106,17 +106,16 @@ test('mapping a new year shows both rows and needs a heading choice before a sin
   expect(await downloadProject(studio)).toEqual(before);
 });
 
-test('changing pasted rows with the same headings invalidates a reviewed year and its mapping', async () => {
+// Fixing a typo in one value says nothing about which column is which, so the author doesn't match
+// them again.
+test('correcting a pasted value keeps the matched year and its heading choice', async () => {
   const { studio, dialog, submit, columns, decision } = await review(nextYear);
   await choose(studio, '2024', '2025', columns);
-  await decision.getByText('Keep 2024', { exact: true }).click();
+  await decision.getByText('Rename to 2025', { exact: true }).click();
   await expect.element(submit).toBeEnabled();
   await dialog
     .getByRole('textbox', { name: 'Or paste data' })
     .fill(nextYear.replace('109500', '110200'));
-  await expect.element(select(columns, '2024')).toHaveTextContent('Choose replacement column');
-  await expect.element(submit).toBeDisabled();
-  await choose(studio, '2024', '2025', columns);
   await expect
     .element(
       dialog
@@ -124,7 +123,39 @@ test('changing pasted rows with the same headings invalidates a reviewed year an
         .getByRole('cell', { name: '110,200' }),
     )
     .toBeVisible();
+  await expect.element(select(columns, '2024')).toHaveTextContent('2025');
+  await expect.element(decision.getByRole('radio', { name: 'Rename to 2025' })).toBeChecked();
+  await submit.click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  const saved = await downloadProject(studio);
+  expect(saved.source.map(({ _rowId: _id, ...row }: Record<string, unknown>) => row)).toEqual([
+    { State: 'Maryland', '2025': 110200 },
+    { State: 'Utah', '2025': 96000 },
+  ]);
+});
+
+test('changing the heading of a matched column asks for that match again and keeps the other', async () => {
+  const { studio, dialog, submit, columns } = await review(
+    'Region,2025\nMaryland,109500\nUtah,96000',
+  );
+  const text = dialog.getByRole('textbox', { name: 'Or paste data' });
+  await choose(studio, 'State', 'Region', columns);
+  await choose(studio, '2024', '2025', columns);
+  await text.fill('Region,2026\nMaryland,109500\nUtah,96000');
+  await expect.element(select(columns, '2024')).toHaveTextContent('Choose replacement column');
+  await expect.element(select(columns, 'State')).toHaveTextContent('Region');
   await expect.element(submit).toBeDisabled();
+});
+
+test('emptying the pasted text starts the column matches over', async () => {
+  const { studio, dialog, columns } = await review(nextYear);
+  const text = dialog.getByRole('textbox', { name: 'Or paste data' });
+  await choose(studio, '2024', '2025', columns);
+  await expect.element(select(columns, '2024')).toHaveTextContent('2025');
+  await text.fill('');
+  await expect.element(columns).not.toBeInTheDocument();
+  await text.fill(nextYear);
+  await expect.element(select(columns, '2024')).toHaveTextContent('Choose replacement column');
 });
 
 test('cancelling an extra column keeps the original file, revision and history', async () => {
@@ -244,8 +275,14 @@ test('Replacement reads fresh headings and Undo restores the previous reading', 
   await expectCell(studio, 'Column 1', 1, 'East');
   await expect.element(headerRowSwitch(studio)).toBeChecked();
   await expect
-    .element(studio.getByRole('region', { name: 'Notification' }))
-    .toHaveTextContent('The new data uses the first row as headings and the original row order.');
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification' })
+        .getByText('The new data uses the first row as headings and the original row order.', {
+          exact: true,
+        }),
+    )
+    .toBeVisible();
   expect(await downloadProject(studio)).not.toHaveProperty('sourceReading');
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toHaveAccessibleDescription('Replace data');

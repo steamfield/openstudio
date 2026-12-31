@@ -17,7 +17,11 @@ import {
 } from '@openstudio/core/assistant/transcript';
 import { isPendingData } from '@openstudio/core/pending-data';
 import type { StudioProject } from '@openstudio/core/project';
-import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
+import {
+  type AssistantRecord,
+  AssistantRecordError,
+  parseAssistantRecord,
+} from '@openstudio/library/assistant-record';
 import type { CommandDeps } from '../editor/commands/commands';
 import type { ImageRender } from '../editor/commands/image-export';
 import { importDivider } from '../editor/state/import-divider';
@@ -809,10 +813,14 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     try {
       latest = await open.store.getAssistant(open.id);
     } catch (cause) {
-      console.warn('Could not check sharing permissions.', {
-        errorClass: cause instanceof Error ? cause.name : typeof cause,
-      });
-      return 'unavailable';
+      // An unreadable record grants nothing, the same as none.
+      if (!(cause instanceof AssistantRecordError)) {
+        console.warn('Could not check sharing permissions.', {
+          errorClass: cause instanceof Error ? cause.name : typeof cause,
+        });
+        return 'unavailable';
+      }
+      latest = null;
     }
     if (signal.aborted) return false;
     const context = rowContext();

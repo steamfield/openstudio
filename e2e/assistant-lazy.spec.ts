@@ -75,12 +75,13 @@ test('chart load defers the panel chunk and opening it does not fetch an SDK', a
   );
   await expect(other.getByRole('region', { name: 'Assistant', exact: true })).toHaveCount(0);
   await other.close();
+  // Open is this tab's own state: another tab starts closed, and a reload here brings it back.
   await page.reload();
   await expect(page.getByRole('button', { name: 'Assistant', exact: true })).toHaveAttribute(
     'aria-pressed',
-    'false',
+    'true',
   );
-  await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toBeVisible();
 });
 
 test('Try again refetches a real failed panel chunk without reloading the chart', async ({
@@ -157,7 +158,6 @@ test('panel sides and widths survive a reload', async ({ page }) => {
   await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeHidden();
 
   await page.reload();
-  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Inspector', exact: true })).toHaveAttribute(
@@ -174,4 +174,31 @@ test('panel sides and widths survive a reload', async ({ page }) => {
   );
   const inspector = await page.getByRole('complementary', { name: 'Inspector' }).boundingBox();
   expect({ left: inspector?.x, width: inspector?.width }).toEqual({ left: 0, width: 336 });
+});
+
+test('a reload reopens the assistant only while it was open on that chart', async ({ page }) => {
+  await openEditor(page);
+  const toggle = page.getByRole('button', { name: 'Assistant', exact: true });
+  const panel = page.getByRole('region', { name: 'Assistant', exact: true });
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await page.reload();
+  await expect(panel).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  await toggle.click();
+  await expect(panel).toBeHidden();
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(panel).toBeHidden();
+
+  // Leaving the chart closes the panel too, so a later reload does not bring it back.
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await page.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await expect(toggle).toHaveCount(0);
+  await page.goBack();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });

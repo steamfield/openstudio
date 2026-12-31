@@ -64,6 +64,28 @@ export class AssistantRecordError extends ProjectFormatError {
   override name = 'AssistantRecordError';
 }
 
+/** A record that exists but can't be read, so the author can be told their conversation is missing. */
+export function unreadableAssistant(cause: unknown): AssistantRecordError {
+  return new AssistantRecordError('The saved conversation could not be read.', { cause });
+}
+
+/**
+ * The assistant part of a chart read. A record that can't be read is marked rather than thrown,
+ * since the chart itself still opens.
+ * @throws Whatever `read` throws other than an {@link AssistantRecordError}.
+ */
+export async function assistantPart(
+  read: () => AssistantRecord | null | Promise<AssistantRecord | null>,
+): Promise<{ assistant?: AssistantRecord; assistantUnreadable?: true }> {
+  try {
+    const assistant = await read();
+    return assistant === null ? {} : { assistant };
+  } catch (error) {
+    if (!(error instanceof AssistantRecordError)) throw error;
+    return { assistantUnreadable: true };
+  }
+}
+
 function object(value: unknown, field: string): Record<string, unknown> {
   if (!isPlainObject(value))
     throw new AssistantRecordError(`The assistant "${field}" field must be an object.`);

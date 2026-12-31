@@ -6,7 +6,9 @@
 import {
   type AssistantRecord,
   AssistantRecordError,
+  assistantPart,
   parseAssistantRecord,
+  unreadableAssistant,
 } from '@openstudio/library/assistant-record';
 import {
   ChartNotFoundError,
@@ -91,7 +93,7 @@ function storedAssistant(value: unknown): AssistantRecord | null {
     console.warn('Could not read the chart assistant record.', {
       errorClass: error instanceof Error ? error.constructor.name : typeof error,
     });
-    return null;
+    throw unreadableAssistant(error);
   }
 }
 
@@ -133,8 +135,8 @@ export function createIndexedDbStore(db: IDBPDatabase): ChartStore {
           .get(id);
         if (!entry) return null;
         const filed = withFiling(meta, await readCatalogue(tx));
-        const assistant = storedAssistant(entry.assistant);
-        return { meta: filed, body: entry.body, ...(assistant === null ? {} : { assistant }) };
+        const assistant = await assistantPart(() => storedAssistant(entry.assistant));
+        return { meta: filed, body: entry.body, ...assistant };
       });
     },
     async getMeta(id) {

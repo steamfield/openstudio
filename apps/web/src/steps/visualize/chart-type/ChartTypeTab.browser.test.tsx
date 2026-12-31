@@ -119,12 +119,14 @@ for (const [group, name, image] of [
   });
 }
 
-async function acceptLineStyleLoss(studio: Studio, name: string) {
-  const dialog = studio.getByRole('dialog', { name: `Switch to ${name}?` });
+const notification = (studio: Studio) =>
+  studio.getByRole('region', { name: 'Notification', exact: true });
+
+/** Line styles go without a question, so the notice row must say so. */
+async function expectLineStyleNotice(studio: Studio) {
   await expect
-    .element(dialog.getByText(/Removes line styles for Amazon, Apple and Alphabet\./))
+    .element(notification(studio).getByText(/Removes line styles for Amazon, Apple and Alphabet\./))
     .toBeVisible();
-  await dialog.getByRole('button', { name: `Use ${name}`, exact: true }).click();
 }
 
 test('arrow keys move across tiles without applying until Enter, and Tab moves between groups', async () => {
@@ -136,7 +138,7 @@ test('arrow keys move across tiles without applying until Enter, and Tab moves b
   expect(await readDocument(studio)).toEqual(before);
   (await tile(studio, 'Bars', 'Grouped bar').findElement()).focus();
   await studio.userEvent.keyboard('{Enter}');
-  await acceptLineStyleLoss(studio, 'Grouped bar');
+  await expectLineStyleNotice(studio);
   await expect
     .element(tile(studio, 'Bars', 'Grouped bar'))
     .toHaveAttribute('aria-selected', 'true');
@@ -214,7 +216,7 @@ test('a refused pick explains repeats at the focused tile and leaves the chart',
     .toBeVisible();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await tile(studio, 'Lines and areas', 'Area').click();
-  await acceptLineStyleLoss(studio, 'Area');
+  await expectLineStyleNotice(studio);
   await expect
     .element(tile(studio, 'Lines and areas', 'Area'))
     .toHaveAttribute('aria-selected', 'true');
@@ -225,7 +227,7 @@ test('choosing Area changes the chart and Undo restores Line, title and data', a
   const studio = await renderStudio({ hash: chartType });
   const before = await readDocument(studio);
   await tile(studio, 'Lines and areas', 'Area').click();
-  await acceptLineStyleLoss(studio, 'Area');
+  await expectLineStyleNotice(studio);
   await expect
     .element(tile(studio, 'Lines and areas', 'Area'))
     .toHaveAttribute('aria-selected', 'true');
@@ -295,7 +297,7 @@ test('switch keeps notes and colors: Line to Stacked area', async () => {
   await addSwitchNote(studio, '2019-01-01', '100');
   const before = await readDocument(studio);
   await tile(studio, 'Lines and areas', 'Stacked area').click();
-  await acceptLineStyleLoss(studio, 'Stacked area');
+  await expectLineStyleNotice(studio);
   await expect
     .element(tile(studio, 'Lines and areas', 'Stacked area'))
     .toHaveAttribute('aria-selected', 'true');
@@ -306,7 +308,7 @@ test('switch keeps notes and colors: Line to Stacked area', async () => {
   await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
 });
 
-test('the gallery asks before losing a dashed series and end labels and Undo restores both', async () => {
+test('a switch that only loses a dashed series and end labels goes ahead, and its notice undoes it', async () => {
   const project = styledChart('line');
   const axis = chartOf(project.spec)?.encoding.y;
   if (!axis) throw new Error('Missing sales axis');
@@ -315,20 +317,16 @@ test('the gallery asks before losing a dashed series and end labels and Undo res
   const before = await readDocument(studio);
   await expect.element(preview(studio).getByText('Target', { exact: true })).toBeVisible();
   await tile(studio, 'Columns', 'Grouped column').click();
-  const dialog = studio.getByRole('dialog', { name: 'Switch to Grouped column?' });
-  await expect
-    .element(
-      dialog.getByText('Removes the line style for Acme. Removes end labels.', { exact: true }),
-    )
-    .toBeVisible();
-  await dialog.getByRole('button', { name: 'Use Grouped column' }).click();
   await expectUndo(studio, 'Change chart type to Grouped column');
+  const lost = 'Removes the line style for Acme. Removes end labels.';
+  await expect.element(notification(studio).getByText(lost, { exact: true })).toBeVisible();
   const after = chartOf(await readDocument(studio));
   expect(after?.annotations).toEqual(chartOf(before)?.annotations);
   await expect.element(preview(studio).getByText('Target', { exact: true })).toBeVisible();
   expect(after?.seriesStyles).toBeUndefined();
   expect(after?.endpointLabels).toBeUndefined();
-  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await notification(studio).getByRole('button', { name: 'Undo this change' }).click();
+  await expect.element(notification(studio)).not.toBeInTheDocument();
   expect(await readDocument(studio)).toEqual(before);
 });
 
@@ -425,7 +423,7 @@ test('the question select lists its six options; Parts of a whole narrows the ro
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await choose(studio, 'What do you want to show?', 'Parts of a whole');
   await suggestions(studio).getByRole('row', { name: 'Stacked column', exact: true }).click();
-  await acceptLineStyleLoss(studio, 'Stacked column');
+  await expectLineStyleNotice(studio);
   const after = await readDocument(studio);
   expect(after).toMatchObject({
     mark: 'bar',

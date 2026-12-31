@@ -3,8 +3,9 @@
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
 import { queryOrigin } from '@openstudio/core/opendata/query-origin';
-import { afterEach, expect, it, vi } from 'vitest';
-import { openStore } from '../store/open-store';
+import { openDB } from 'idb';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { LIBRARY_DB, openStore } from '../store/open-store';
 import { assistantChart } from '../test/assistant-projects';
 import { buildFindDataChart, findDataKeys, QUESTION, sendFindData } from '../test/find-data';
 import { modelText, stubCustomModel, stubFindDataModel } from '../test/network/models';
@@ -161,6 +162,43 @@ it('fades in entries added during the session and shows a chart’s restored ent
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect.element(studio.getByRole('log')).toHaveTextContent('Earlier requestEarlier reply');
   expect(getComputedStyle(request.element()).animationName).toBe('none');
+});
+
+it('says a saved conversation could not be read, and a new one replaces it', async () => {
+  const damaged = assistantChart({ title: 'Damaged conversation' });
+  const studio = await connected([() => modelText('A fresh start.')], undefined, [damaged]);
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await expect
+    .element(studio.getByRole('link', { name: 'Damaged conversation', exact: true }))
+    .toBeVisible();
+  const db = await openDB(LIBRARY_DB);
+  onTestFinished(() => db.close());
+  const { store } = await openStore();
+  const meta = (await store.list()).find(({ title }) => title === 'Damaged conversation');
+  if (!meta) throw new Error('Expected the seeded chart.');
+  const record = await db.get('bodies', meta.id);
+  await db.put('bodies', { ...record, assistant: { sendRows: 'damaged' } });
+
+  const chart = studio.getByRole('link', { name: 'Damaged conversation', exact: true });
+  await chart.click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const notice = panel.getByText('The saved conversation could not be read.', { exact: true });
+  await expect.element(notice).toBeVisible();
+  await expect
+    .element(panel.getByText('You can start a new one, which replaces it.', { exact: true }))
+    .toBeVisible();
+  await studio.request.fill('Start over');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(studio.log).toHaveTextContent('Start overA fresh start.');
+  await expect.element(notice).not.toBeInTheDocument();
+
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await chart.click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect.element(studio.log).toHaveTextContent('Start overA fresh start.');
+  await expect.element(notice).not.toBeInTheDocument();
 });
 
 it('keeps markdown characters literal in the author request', async () => {

@@ -3,11 +3,13 @@ import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
 import type { DrawnAxisTicks, DrawnTicks } from '@openstudio/core/axis-ticks';
 import { formatRef } from '@openstudio/core/chart-ref';
 import { anchorText, findNote } from '@openstudio/core/operations/annotation-input';
-import { useState } from 'react';
+import { chartOf } from '@openstudio/core/spec-kind';
+import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
 import { anchorInput, axisText, shareAxis } from '../axis-units';
+import { annotationLabel } from './annotations';
 
 type AnchorKey = 'x' | 'y' | 'x1' | 'x2' | 'y1' | 'y2';
 type Changes = Partial<Record<AnchorKey | 'text' | 'label', string>> & {
@@ -57,18 +59,35 @@ function noteAnchors(chart: ChartSpec, note: Annotation, ticks: DrawnTicks): Anc
 }
 
 function useNoteEdit(note: Annotation, id: string) {
-  const { applyInDialog } = useEditor();
+  const { applyInDialog, commandDeps, dispatch } = useEditor();
   const [error, setError] = useState<{ field: string; message: string; saved: string } | null>(
     null,
   );
   // A refusal is about the note as it was. Undo or a drag changes the note, so it no longer applies.
   const saved = JSON.stringify(note);
   if (error && error.saved !== saved) setError(null);
+  // Leaving the note removes the field that shows the refusal, so the notice row says it instead.
+  const refused = useRef<{ message: string; saved: string } | null>(null);
+  useEffect(
+    () => () => {
+      const spec = chartOf(commandDeps.getState().history.present.spec);
+      const present = spec?.annotations?.find((candidate) => candidate.id === id);
+      if (!present || refused.current?.saved !== JSON.stringify(present)) return;
+      dispatch({
+        type: 'noticeShown',
+        tone: 'warning',
+        message: refused.current.message,
+        body: `“${annotationLabel(present)}” kept its saved settings.`,
+      });
+    },
+    [commandDeps, dispatch, id],
+  );
   const commit = (field: string, changes: Changes) => {
     const outcome = applyInDialog({
       name: 'annotation.update',
       input: { ref: formatRef({ kind: 'annotation', id }), changes },
     });
+    refused.current = outcome.ok ? null : { message: outcome.message, saved };
     setError(outcome.ok ? null : { field, message: outcome.message, saved });
   };
   const message = (field: string) => (error?.field === field ? error.message : undefined);

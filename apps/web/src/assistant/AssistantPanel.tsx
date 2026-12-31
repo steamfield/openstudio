@@ -534,6 +534,11 @@ export default function AssistantPanel({
           save={() => editor.commandDeps.chart?.flush() ?? Promise.resolve(true)}
         />
       )}
+      {editor.state.assistantUnreadable && !view.transcript.entries.length && (
+        <Notice tone="warning" title="The saved conversation could not be read.">
+          You can start a new one, which replaces it.
+        </Notice>
+      )}
       {choosingDataset && <DatasetChoice href={draftLink} />}
       {showingSetup && (
         // Above a kept conversation, setup takes only the room it needs and the conversation the rest.

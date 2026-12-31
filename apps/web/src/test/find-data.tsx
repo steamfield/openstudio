@@ -298,7 +298,7 @@ export async function sendSessionFindData(studio: { read(): { session: Assistant
 
 /**
  * Checks that the tab kept `chartId`'s original search, as a draft waiting for data does by
- * design, removes it, and returns everything else tab storage still holds.
+ * design, and that the assistant is open on it, and returns everything else tab storage holds.
  */
 export async function tabStorageBesideKeptSearch(chartId: string): Promise<Record<string, string>> {
   const owner = await pendingOwner({ kind: 'browser' }, null);
@@ -308,5 +308,7 @@ export async function tabStorageBesideKeptSearch(chartId: string): Promise<Recor
     request: FIND_REQUEST,
   });
   forgetPendingRequest(chartId);
-  return Object.fromEntries(Object.entries(sessionStorage));
+  const { 'openstudio.assistant-open': open, ...rest } = { ...sessionStorage };
+  expect(open).toBe(chartId);
+  return rest;
 }

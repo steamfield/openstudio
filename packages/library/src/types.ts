@@ -54,6 +54,8 @@ export interface ChartRecord {
   body: string;
   /** Undefined preserves stored state on put; null clears it; a value replaces it. */
   assistant?: AssistantRecord | null;
+  /** Set on a read when a stored conversation exists but can't be read. Ignored on put. */
+  assistantUnreadable?: true;
 }
 
 /** Options for {@link ChartStore.list}. */
