@@ -211,7 +211,7 @@ it('a search kept by one account is removed, unshown, when another account reads
 });
 
 it.each(['editor', 'library'])(
-  'deleting a draft from the %s forgets its search even after Undo',
+  'Undo after deleting a draft from the %s brings back its question',
   async (surface) => {
     const { studio, id } = await startDraft();
     await reopen(studio, id);
@@ -236,13 +236,31 @@ it.each(['editor', 'library'])(
       .element(studio.getByRole('link', { name: DATASET.name, exact: true }))
       .toBeVisible();
     location.hash = chartHash(id, { name: 'data' });
+    await saved(studio).getByRole('button', { name: 'Resume search', exact: true }).click();
     await expect
-      .element(unavailable(studio).getByRole('link', { name: 'Search public data' }))
-      .toBeVisible();
-    await expect.element(saved(studio)).not.toBeInTheDocument();
-    expect(JSON.stringify(sessionStorage)).not.toContain(QUESTION);
+      .element(
+        studio
+          .getByRole('region', { name: 'Assistant request', exact: true })
+          .getByRole('textbox', { name: 'Request', exact: true }),
+      )
+      .toHaveValue(QUESTION);
   },
 );
+
+it('emptying the trash forgets the question of a deleted draft', async () => {
+  const { studio, id } = await startDraft();
+  await reopen(studio, id);
+  await expect.element(saved(studio)).toBeVisible();
+  location.hash = '#/';
+  await studio.getByRole('button', { name: `Actions for ${DATASET.name}`, exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
+  await expect.element(studio.getByText(`Deleted ${DATASET.name}.`, { exact: true })).toBeVisible();
+  expect(JSON.stringify(sessionStorage)).toContain(QUESTION);
+  await studio.getByRole('link', { name: 'Trash', exact: true }).click();
+  await studio.getByRole('button', { name: 'Empty trash' }).click();
+  await studio.getByRole('dialog').getByRole('button', { name: 'Remove 1 chart' }).click();
+  await expect.poll(() => JSON.stringify(sessionStorage)).not.toContain(QUESTION);
+});
 
 it('reopening a draft shows its saved search without first offering a fresh search', async () => {
   const { studio, id } = await startDraft();

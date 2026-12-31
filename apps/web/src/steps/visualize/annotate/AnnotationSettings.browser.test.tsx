@@ -133,6 +133,22 @@ test('picking another note in the list saves the position being typed', async ()
   ]);
 });
 
+test('leaving a note with a refused position says the position was not kept', async () => {
+  const studio = await renderStudio({ hash, project: annotatedProject() });
+  await annotationRow(studio, 'Peak').click();
+  const anchor = studio.getByRole('textbox', { name: 'Anchor revenue', exact: true });
+  await anchor.fill('lots');
+  await annotationRow(studio, 'Later').click();
+  await expect.element(anchor).toHaveValue('450');
+  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  await expect
+    .element(notice)
+    .toHaveTextContent('Use a numeric anchor on a numeric axis.“Peak” kept its saved settings.');
+  await annotationRow(studio, 'Peak').click();
+  await expect.element(anchor).toHaveValue('300');
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
 test('Undo after a refused position clears the refusal, and Redo does not bring it back', async () => {
   const studio = await renderStudio({ hash, project: annotatedProject() });
   await annotationRow(studio, 'Peak').click();
