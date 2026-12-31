@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { Button } from './Button';
+import { renderOverlay } from './Overlay';
 
 /**
  * Dialog: React Aria's Modal and Dialog, a popover frame centered over a flat
@@ -50,6 +51,7 @@ export function Dialog({
 }: DialogProps) {
   return (
     <ModalOverlay
+      render={renderOverlay}
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       isDismissable

@@ -1,11 +1,12 @@
 /** Exercises real library navigation, selection, recovery and keyboard switching. */
+
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, onTestFinished, test } from 'vitest';
 import { openStore } from '../store/open-store';
 import { SAMPLE_TITLE } from '../test/document-menu';
 import { network } from '../test/network/browser';
 import { holdStudioRequest } from '../test/network/studio-server';
-import { emulateReducedMotion } from '../test/reduced-motion';
+import { settleOverlays } from '../test/overlay-motion';
 import { renderStudio } from '../test/studio';
 
 const chart = (title: string) => chartProject('line', { title });
@@ -42,7 +43,6 @@ test('a project started from the rail stays in the editor and on the return trip
 });
 
 test('the switcher keeps focus and filters the arriving charts using words typed while loading', async () => {
-  await emulateReducedMotion();
   const studio = await renderStudio({ store: 'local', hash: '#/', charts: [chart('Metro map')] });
   await expect.element(studio.getByRole('link', { name: 'Metro map' })).toBeVisible();
   const release = Promise.withResolvers<void>();
@@ -53,6 +53,7 @@ test('the switcher keeps focus and filters the arriving charts using words typed
   const waiting = dialog.getByRole('status', { name: 'Searching charts and projects' });
   const input = dialog.getByRole('combobox');
   await expect.element(waiting).toBeVisible();
+  await settleOverlays();
   const frame = dialog.element().getBoundingClientRect();
   const field = input.element().getBoundingClientRect();
   await input.fill('Metro');
@@ -68,7 +69,6 @@ test('the switcher keeps focus and filters the arriving charts using words typed
 });
 
 test('the switcher keeps Actions and keyboard help in place while charts scroll', async () => {
-  await emulateReducedMotion();
   const studio = await renderStudio({
     hash: '#/',
     charts: Array.from({ length: 6 }, (_, i) => chart(`Report ${i}`)),
@@ -81,6 +81,7 @@ test('the switcher keeps Actions and keyboard help in place while charts scroll'
   const help = dialog.getByText(/Arrow keys move/);
   await expect.element(action).toBeVisible();
   const top = () => [action, help].map((item) => item.element().getBoundingClientRect().top);
+  await settleOverlays();
   const before = top();
   const lastChart = dialog.getByRole('group', { name: 'Charts' }).getByRole('option').last();
   const bottom = () => lastChart.element().getBoundingClientRect().bottom;

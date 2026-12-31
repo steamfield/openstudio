@@ -1,6 +1,7 @@
 /** Session zoom controls and the shared step ladder. */
-import { Button, Menu, MenuItem, MenuTrigger, Popover, Separator } from 'react-aria-components';
-import { Icon } from '../../ui';
+
+import { Button, Menu, MenuItem, MenuTrigger, Separator } from 'react-aria-components';
+import { Icon, OverlayPopover } from '../../ui';
 
 export const ZOOM_LEVELS = [25, 33, 50, 67, 75, 100, 125, 150, 200] as const;
 
@@ -43,7 +44,7 @@ export function ZoomControl({
         >
           {level}%
         </Button>
-        <Popover placement="top end" className="overlay-frame">
+        <OverlayPopover placement="top end">
           <Menu aria-label="Zoom" className="min-w-38 py-1 outline-none">
             <MenuItem onAction={onFit} className="option-row text-ink-2">
               Fit width
@@ -59,7 +60,7 @@ export function ZoomControl({
               </MenuItem>
             ))}
           </Menu>
-        </Popover>
+        </OverlayPopover>
       </MenuTrigger>
       <Button
         aria-label="Zoom in"

@@ -42,6 +42,7 @@ export { Meter, type MeterProps } from './Meter';
 export { MultiSelect, type MultiSelectProps } from './MultiSelect';
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { NumberField, type NumberFieldProps } from './NumberField';
+export { OverlayPopover } from './Overlay';
 /** Palette selection with named color strips. @throws Through PalettePicker. */
 export { PalettePicker, type PalettePickerProps } from './PalettePicker';
 export { Popover, type PopoverProps } from './Popover';

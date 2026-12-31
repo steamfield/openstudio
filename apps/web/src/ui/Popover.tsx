@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Popover as AriaPopover, Dialog, DialogTrigger } from 'react-aria-components';
+import { Dialog, DialogTrigger } from 'react-aria-components';
+import { OverlayPopover } from './Overlay';
 
 /**
  * Popover: React Aria's DialogTrigger, Popover and Dialog, a non-modal panel
@@ -22,7 +23,7 @@ export interface PopoverProps {
   onOpenChange?: (isOpen: boolean) => void;
 }
 
-const PANEL_CLASSES = 'max-w-80 overlay-frame';
+const PANEL_CLASSES = 'max-w-80';
 const CONTENT_CLASSES = 'type-body p-3 text-ink outline-none';
 
 /** A panel that opens from a trigger. */
@@ -30,11 +31,11 @@ export function Popover({ label, trigger, children, isOpen, onOpenChange }: Popo
   return (
     <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
       {trigger}
-      <AriaPopover placement="bottom start" className={PANEL_CLASSES}>
+      <OverlayPopover placement="bottom start" className={PANEL_CLASSES}>
         <Dialog aria-label={label} className={CONTENT_CLASSES}>
           {children}
         </Dialog>
-      </AriaPopover>
+      </OverlayPopover>
     </DialogTrigger>
   );
 }

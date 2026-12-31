@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { expect, onTestFinished, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
+import { settleOverlays } from '../test/overlay-motion';
 import { emulateReducedMotion } from '../test/reduced-motion';
 import { echo, renderSpecimen } from '../test/specimen';
 import { Combobox, Field, Select } from './index';
@@ -63,6 +64,7 @@ test.each([
     await expect.element(listbox).not.toBeInTheDocument();
     if (role === 'combobox') await expect.element(trigger).toHaveValue('Ascending');
     else await expect.element(trigger).toHaveTextContent('Ascending');
+    await expect.element(trigger).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}');
     await expect
       .element(listbox.getByRole('option', { name: 'Ascending', selected: true }))
@@ -146,15 +148,7 @@ test('Combobox displays and reports the chosen option', async () => {
   await input.fill('No');
   await expect.element(listbox).toBeVisible();
   // A click while the option moves can scroll the specimen page and dismiss the list.
-  await Promise.all(
-    document
-      .getAnimations()
-      .filter(
-        (animation) =>
-          animation instanceof CSSAnimation && animation.animationName === 'overlay-enter',
-      )
-      .map((animation) => animation.finished),
-  );
+  await settleOverlays();
   await listbox.getByRole('option', { name: /^Note/ }).click();
 
   await expect.element(input).toHaveValue('Note');
@@ -232,7 +226,7 @@ test('Popover settles on open and fades away before unmounting', async () => {
   await expect.poll(() => motion).toEqual(['overlay-enter']);
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(panel).not.toBeInTheDocument();
-  expect(motion).toEqual(['overlay-enter', 'overlay-exit']);
+  await expect.poll(() => motion).toEqual(['overlay-enter', 'overlay-exit']);
 });
 
 test('Popover skips both animations with reduced motion', async () => {

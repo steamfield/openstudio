@@ -17,8 +17,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Input, Popover, TextField } from 'react-aria-components';
-import { Button, classes } from '../../../ui';
+import { Input, TextField } from 'react-aria-components';
+import { Button, classes, OverlayPopover } from '../../../ui';
 import { cellName, shownText } from '../grid';
 import type { CellDraft } from './cell-draft';
 import { contains } from './selection';
@@ -155,13 +155,13 @@ function CellEditor({
         />
       </TextField>
       {error && (
-        <Popover
+        <OverlayPopover
           triggerRef={inputRef}
           isOpen
           isNonModal
           placement="bottom end"
           shouldCloseOnInteractOutside={() => false}
-          className="z-20 max-w-desk overlay-frame p-2 text-left type-caption"
+          className="z-20 max-w-desk p-2 text-left type-caption"
         >
           <fieldset ref={caption} aria-label={`${label} error`}>
             <p id={descriptionId} role="alert" className="text-danger">
@@ -178,7 +178,7 @@ function CellEditor({
               </Button>
             )}
           </fieldset>
-        </Popover>
+        </OverlayPopover>
       )}
     </div>
   );
