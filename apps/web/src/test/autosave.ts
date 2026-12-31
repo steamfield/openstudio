@@ -26,6 +26,15 @@ export function holdAutosave() {
   return visibility;
 }
 
+/**
+ * Drops the save `holdAutosave` is holding and lets the clock run again, so only another path
+ * (pagehide, a retry) can save the edit. Every other timer scheduled while the clock was held is
+ * dropped too, so call it only when that save is the one the test must rule out.
+ */
+export function dropHeldAutosave() {
+  vi.useRealTimers();
+}
+
 /** Checks an edit is waiting to be saved, then lets autosave's delay pass at once. */
 export async function runPendingAutosave(studio: Pick<Studio, 'getByRole'>) {
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);

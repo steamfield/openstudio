@@ -12,6 +12,7 @@ import { COARSE_POINTER_QUERY, demoEntry } from '../../../demo';
 import { describeDemo } from '../../../demo/test/describe-demo';
 import {
   browserMatches,
+  chartTakesClicks,
   preferReducedMotion,
   region,
   walkScript,
@@ -230,17 +231,13 @@ describe('the annotate demo', () => {
 
     const apple = chart.getByLabelText('Apple: line with 6 data points', { exact: true });
     await expect.element(apple).toBeInTheDocument();
-    // Apple's 2024 point, its line's last. OpenChart takes clicks once its entrance has
-    // ended, so the reader clicks until it does; a click on a highlighted line adds no step.
-    await expect
-      .poll(async () => {
-        const svg = chartSvg(chart.element());
-        await userEvent.click(page.elementLocator(svg), {
-          position: pointAlongLine(svg, apple.element(), 1),
-        });
-        return undoButton(island).element().textContent;
-      })
-      .toBe('Undo: Highlight Apple');
+    await chartTakesClicks(chart);
+    // Apple's 2024 point, its line's last.
+    const svg = chartSvg(chart.element());
+    await userEvent.click(page.elementLocator(svg), {
+      position: pointAlongLine(svg, apple.element(), 1),
+    });
+    await expect.element(undoButton(island)).toHaveTextContent('Undo: Highlight Apple');
     expect(panelOf(island)).toEqual({
       pressed: ['Apple'],
       fields: [`Text: ${NOTE_TEXT}`],

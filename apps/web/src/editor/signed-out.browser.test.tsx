@@ -1,10 +1,10 @@
 /** Exercises ended sessions and reconnect recovery through the real editor and servers. */
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { requestLeave } from '../app/leave-guard';
 import { openStore } from '../store/open-store';
-import { holdAutosave, saveStatus } from '../test/autosave';
+import { dropHeldAutosave, holdAutosave, saveStatus } from '../test/autosave';
 import { renameDocument, retitled } from '../test/document-menu';
 import { accountsServer } from '../test/local-server';
 import { openedChartId } from '../test/opened-chart-id';
@@ -106,8 +106,8 @@ test('a signed-out overwrite retries as an overwrite after sign-in and reconnect
     },
   );
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
-  // Drop the held debounce: only the pagehide request can complete this save.
-  vi.useRealTimers();
+  // Only the pagehide request can complete this save.
+  dropHeldAutosave();
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   const keep = notice.getByRole('button', { name: "Keep this tab's version", exact: true });
   await expect.element(keep).toBeVisible();

@@ -9,6 +9,7 @@
 import { expect, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import { loadMotionTools } from '../../scripts/motion/register';
+import { chartSvg } from '../../test/chart-svg';
 import { interceptRequests } from '../../test/intercept';
 import {
   compileScript,
@@ -57,6 +58,23 @@ export function currentCaption(bar: Locator): string | undefined {
   const caption = recorded.captions()[0];
   recorded.stop();
   return caption;
+}
+
+/**
+ * Waits until a point measured on the drawing is where a press will land. OpenChart ignores
+ * presses during its entrance, and its first draw can be wider than the frame: it shows scaled
+ * down until OpenChart draws again at the frame's width, which moves every mark.
+ */
+export async function chartTakesClicks(chart: Locator): Promise<void> {
+  await expect
+    .poll(() => {
+      const svg = chartSvg(chart.element());
+      return {
+        entering: svg.classList.contains('oc-animate'),
+        fits: Math.abs(svg.viewBox.baseVal.width - svg.getBoundingClientRect().width) < 1,
+      };
+    })
+    .toEqual({ entering: false, fits: true });
 }
 
 /** The pinned duplicate chart, which sits outside the island's accessibility tree. */

@@ -12,6 +12,7 @@ import { render } from 'vitest-browser-react';
 import { COARSE_POINTER_QUERY, STILL_WIDTHS } from '../../../demo';
 import {
   browserMatches,
+  chartTakesClicks,
   holdClock,
   playUntil,
   preferReducedMotion,
@@ -194,15 +195,11 @@ describe('the refine demo', () => {
       exact: true,
     });
     await expect.element(line).toBeInTheDocument();
-    // OpenChart takes clicks once its entrance has ended, so the reader clicks until it does.
-    await expect
-      .poll(async () => {
-        await userEvent.click(chart, {
-          position: pointAlongLine(chart.element(), line.element(), 0.5),
-        });
-        return panelOf(island).heading;
-      })
-      .toBe('Renewables');
+    await chartTakesClicks(chart);
+    await userEvent.click(chart, {
+      position: pointAlongLine(chart.element(), line.element(), 0.5),
+    });
+    await expect.poll(() => panelOf(island).heading).toBe('Renewables');
     await expect
       .element(island.getByRole('checkbox', { name: 'Highlight Renewables', checked: true }))
       .toBeVisible();

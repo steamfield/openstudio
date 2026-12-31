@@ -2,10 +2,10 @@
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { chartTitle } from '@openstudio/library/chart-record';
 import { HttpResponse } from 'msw';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { announceLibraryChange, onLibraryChange } from '../charts/library-events';
-import { holdAutosave, saveStatus } from '../test/autosave';
+import { dropHeldAutosave, holdAutosave, saveStatus } from '../test/autosave';
 import { documentMenu, renameDocument, retitled } from '../test/document-menu';
 import { network } from '../test/network/browser';
 import { forwardToServer, localRoute } from '../test/network/studio-server';
@@ -73,8 +73,8 @@ test('unsaved edits survive an outside event and the next save reports the folde
       .map((element) => element.getAttribute('aria-label')),
   ).toEqual(['Unsaved in this tab, document menu']);
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
-  // Drop the held debounce: only the pagehide request can complete this save.
-  vi.useRealTimers();
+  // Only the pagehide request can complete this save.
+  dropHeldAutosave();
   const notice = studio.getByRole('region', { name: 'Notification' });
   await expect
     .element(notice)
@@ -169,8 +169,8 @@ test('Keep pressed while stopped retries the overwrite and clears the conflict a
   await renameDocument(studio, 'Keep this version through restart');
   await outsideWrite(studio, retitled(initial, 'Conflicting outside version'));
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
-  // Drop the held debounce: only the pagehide request can complete this save.
-  vi.useRealTimers();
+  // Only the pagehide request can complete this save.
+  dropHeldAutosave();
   const notice = studio.getByRole('region', { name: 'Notification' });
   const keep = notice.getByRole('button', { name: "Keep this tab's version", exact: true });
   await expect.element(keep).toBeVisible();

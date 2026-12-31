@@ -313,11 +313,9 @@ test('an embed names symbols no shipped column labels Symbol N of M, and shows n
   const [symbol] = symbolMarks(host);
   if (!symbol) throw new Error('The embed drew no symbol.');
   const tooltip = page.getByRole('tooltip');
+  await page.elementLocator(symbol).hover();
   await expect
-    .poll(async () => {
-      await page.elementLocator(symbol).hover();
-      return tooltip.elements().map((element) => element.textContent);
-    })
+    .poll(() => tooltip.elements().map((element) => element.textContent))
     .toEqual([expect.stringContaining('Symbol 1 of 3')]);
   expect(tooltip.element().textContent).not.toContain('Region id');
 });

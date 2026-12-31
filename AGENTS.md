@@ -17,7 +17,7 @@ Work whose goal is how something looks or feels (landing demos, docs walkthrough
 | --- | --- |
 | `bun install --frozen-lockfile` | Install; a fresh worktree needs it before anything else |
 | `bunx playwright install chromium` | Browser for the browser projects and Playwright, once per machine |
-| `bun run lint` | Biome over `apps` and `packages` |
+| `bun run lint` | Biome over `apps`, `packages` and `deploy`, and the test rules in `biome-plugins/test-style.grit` over every test file, `e2e` included |
 | `bun run typecheck` | `tsc --noEmit`, then `tsc -p apps/api --noEmit` |
 | `bun run test` | Every Vitest project |
 | `bun run test -- <path>` | One test file; `--project web-browser` (or core, geography, mount, embed, library, web-node) for one project |

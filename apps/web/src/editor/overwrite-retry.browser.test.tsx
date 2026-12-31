@@ -4,7 +4,7 @@ import { HttpResponse } from 'msw';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
-import { holdAutosave, saveStatus } from '../test/autosave';
+import { dropHeldAutosave, holdAutosave, saveStatus } from '../test/autosave';
 import { renameDocument, retitled } from '../test/document-menu';
 import { accountsServer } from '../test/local-server';
 import { network as pageNetwork } from '../test/network/browser';
@@ -103,8 +103,8 @@ async function stoppedOverwrite(signedOut = true) {
   );
   draftRelease.resolve();
   window.dispatchEvent(new PageTransitionEvent('pagehide'));
-  // Drop the held debounce: only the pagehide request can complete this save.
-  vi.useRealTimers();
+  // Only the pagehide request can complete this save.
+  dropHeldAutosave();
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   const keep = notice.getByRole('button', { name: "Keep this tab's version", exact: true });
   await expect.element(keep).toBeVisible();
