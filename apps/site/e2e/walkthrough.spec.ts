@@ -59,7 +59,10 @@ test('the walkthrough hydrates when scrolled to, plays, and moves nothing below 
   const below = await watchBelow(page);
   release();
   const walkthrough = page.getByRole('group', { name: GROUP });
-  await walkthrough.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  // During a smooth scroll Playwright can realign Play at the top, leaving too little of the stage in view to run.
+  await walkthrough.evaluate((element) =>
+    element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+  );
   const play = walkthrough.getByRole('button', { name: 'Play demo', exact: true });
   await expect(play).toBeVisible();
   await expect(
