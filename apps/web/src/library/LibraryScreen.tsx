@@ -10,7 +10,7 @@ import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import type { RecentLibraryAddition } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { demoEnabled } from '../store/demo-mode';
-import { Button, Notice, useLoadingTransition } from '../ui';
+import { Button, DialogPresence, Notice, useLoadingTransition } from '../ui';
 import { AboutLink } from './AboutLink';
 import { AccountMenu } from './account-menu/AccountMenu';
 import { BackupNotice } from './BackupNotice';
@@ -286,7 +286,9 @@ export function LibraryScreen({ place = 'all' }: { place?: LibraryPlace }) {
                 Some previews or search results may be incomplete. Reload to try again.
               </p>
             )}
-            <ProjectDialogs controls={controls} />
+            <DialogPresence>
+              {controls.open && <ProjectDialogs controls={controls} />}
+            </DialogPresence>
             <LibraryFeedback actions={actions} batch={batch} />
             {api && (
               <PublicationNotices

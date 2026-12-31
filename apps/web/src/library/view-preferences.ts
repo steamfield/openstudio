@@ -9,14 +9,15 @@ import type { LibraryPlace, LibrarySort } from './query';
 export interface ViewPreference {
   grid: boolean;
   sort?: LibrarySort;
+  reverse?: boolean;
 }
 
 const KEY_PREFIX = 'openstudio.library.view.';
 
 /** Sorts a place can remember. `best` follows a search and is never kept. */
 const SAVED_SORTS: Record<'trash' | 'live', readonly LibrarySort[]> = {
-  trash: ['deleted', 'created', 'title'],
-  live: ['edited', 'created', 'title'],
+  trash: ['deleted', 'created', 'title', 'project'],
+  live: ['edited', 'created', 'title', 'project', 'status'],
 };
 
 function keyOf(place: LibraryPlace): string {
@@ -45,9 +46,13 @@ export function readView(
     const raw = storageOr(storage)?.getItem(keyOf(place));
     const value: unknown = raw ? JSON.parse(raw) : undefined;
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return { grid: false };
-    const { grid, sort } = value as Record<string, unknown>;
+    const { grid, sort, reverse } = value as Record<string, unknown>;
     const kept = savedSorts(place).find((candidate) => candidate === sort);
-    return { grid: grid === true, ...(kept ? { sort: kept } : {}) };
+    return {
+      grid: grid === true,
+      ...(kept ? { sort: kept } : {}),
+      ...(kept && reverse === true ? { reverse: true } : {}),
+    };
   } catch {
     return { grid: false };
   }
@@ -63,7 +68,11 @@ export function saveView(
   try {
     storageOr(storage)?.setItem(
       keyOf(place),
-      JSON.stringify({ grid: prefs.grid, ...(kept ? { sort: kept } : {}) }),
+      JSON.stringify({
+        grid: prefs.grid,
+        ...(kept ? { sort: kept } : {}),
+        ...(kept && prefs.reverse ? { reverse: true } : {}),
+      }),
     );
   } catch {
     // Remembering the view is optional.

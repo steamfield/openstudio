@@ -263,7 +263,9 @@ it('blocks rows by workspace policy and restores the chart choice when allowed a
   expect((await policy(server, { sendRows: false })).status).toBe(200);
   await open(studio);
   await expect
-    .element(studio.getByRole('button', { name: 'What is sent: no rows', exact: true }))
+    .element(
+      studio.getByRole('button', { name: 'What is sent: Rows blocked by workspace', exact: true }),
+    )
     .toBeVisible();
   const blocked = await openSentOptions(studio);
   await expect
@@ -289,7 +291,9 @@ it('blocks rows by workspace policy and restores the chart choice when allowed a
   expect((await policy(server, { sendRows: true })).status).toBe(200);
   await open(studio);
   await expect
-    .element(studio.getByRole('button', { name: 'What is sent: rows', exact: true }))
+    .element(
+      studio.getByRole('button', { name: 'What is sent: Rows on for this chart', exact: true }),
+    )
     .toBeVisible();
 });
 
@@ -314,11 +318,17 @@ it('rechecks workspace policy before sharing from an already open panel', async 
   const options = await openSentOptions(studio);
   await options.getByText('Send rows for this chart', { exact: true }).click();
   await studio.userEvent.keyboard('{Escape}');
-  await expect.element(studio.getByText('Rows on for this chart', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      studio.getByRole('button', { name: 'What is sent: Rows on for this chart', exact: true }),
+    )
+    .toBeVisible();
   expect((await policy(server, { sendRows: false })).status).toBe(200);
   await send(studio);
   await expect
-    .element(studio.getByText('Rows blocked by workspace', { exact: true }))
+    .element(
+      studio.getByRole('button', { name: 'What is sent: Rows blocked by workspace', exact: true }),
+    )
     .toBeVisible();
   expect((await server.provider.requests()).filter(({ path }) => path === CHAT)).toEqual([]);
 });
@@ -347,7 +357,11 @@ it.each([
     const options = await openSentOptions(studio);
     await options.getByText('Send rows for this chart', { exact: true }).click();
     await studio.userEvent.keyboard('{Escape}');
-    await expect.element(studio.getByText('Rows on for this chart', { exact: true })).toBeVisible();
+    await expect
+      .element(
+        studio.getByRole('button', { name: 'What is sent: Rows on for this chart', exact: true }),
+      )
+      .toBeVisible();
     let reads = 0;
     network.use(
       refuseRequests(
@@ -392,7 +406,11 @@ it('reports unavailable workspace sharing settings before suggesting charts and 
   const options = await openSentOptions(studio);
   await options.getByText('Send rows for this chart', { exact: true }).click();
   await studio.userEvent.keyboard('{Escape}');
-  await expect.element(panel.getByText('Rows on for this chart', { exact: true })).toBeVisible();
+  await expect
+    .element(
+      panel.getByRole('button', { name: 'What is sent: Rows on for this chart', exact: true }),
+    )
+    .toBeVisible();
   network.use(refuseRequests('GET', (path) => path === '/_studio/v1/assistant', { status: 503 }));
   await panel.getByRole('textbox', { name: 'Request', exact: true }).fill('Show the trend');
   await panel.getByRole('button', { name: 'Suggest from this request', exact: true }).click();
@@ -405,7 +423,7 @@ it('reports unavailable workspace sharing settings before suggesting charts and 
     )
     .toBeVisible();
   await expect
-    .element(panel.getByRole('button', { name: 'What is sent: no rows', exact: true }))
+    .element(panel.getByRole('button', { name: 'What is sent: Rows off', exact: true }))
     .toBeVisible();
   expect((await server.provider.requests()).filter(({ path }) => path === CHAT)).toEqual([]);
 });

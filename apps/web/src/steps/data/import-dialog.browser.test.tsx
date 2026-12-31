@@ -393,3 +393,21 @@ test('Replace offers to skip two padded title rows and keeps the actual headings
   await expectCell(studio, 'company', 1, 'Apple');
   await expectCell(studio, 'company', 2, 'Apple');
 });
+
+test('Ctrl K leaves an open import action list and its dialog in place', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const dialog = await openImport(studio);
+  await dialog
+    .getByRole('textbox', { name: 'Or paste data', exact: true })
+    .fill('country,value\nJapan,84.7\nBrazil,75.8');
+  await dialog.getByRole('button', { name: /Import action/ }).click();
+  const list = studio.getByRole('listbox');
+  await expect.element(list).toBeVisible();
+  await studio.userEvent.keyboard('{Control>}k{/Control}');
+  await expect
+    .element(studio.getByRole('dialog', { name: 'Find a chart or project' }))
+    .not.toBeInTheDocument();
+  await expect.element(list).toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(dialog).toBeVisible();
+});

@@ -1,4 +1,5 @@
 /** Exercises weekly assistant spend in the account menu through real priced turns. */
+
 import type { OrganizationModel } from '@openstudio/assistant/proxy-wire';
 import { logRequests } from '@openstudio/test-network/request-log';
 import { expect, onTestFinished, test, vi } from 'vitest';
@@ -6,6 +7,7 @@ import { accountsServer } from '../../test/local-server';
 import { network } from '../../test/network/browser';
 import { holdStudioRequest, STUDIO_V1 } from '../../test/network/studio-server';
 import { enableAssistant, json, spend } from '../../test/organization-assistant';
+import { settleOverlays } from '../../test/overlay-motion';
 import { renderStudio } from '../../test/studio';
 
 const kimi: OrganizationModel = {
@@ -146,6 +148,7 @@ test('the admin actions stay in place while assistant usage loads', async () => 
   await requested.promise;
   const menu = studio.getByRole('menu', { name: 'Account' });
   const bounds = () => menu.element().getBoundingClientRect().toJSON();
+  await settleOverlays();
   const before = bounds();
   const pending = studio.getByRole('status', { name: 'Loading assistant usage' });
   await expect.element(pending).toBeVisible();

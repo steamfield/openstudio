@@ -10,7 +10,8 @@ import { type EditedBounds, editedBounds } from './library-dates';
 /** The list the library shows: every active chart, the member's own, a project, Examples or Trash. */
 export type LibraryPlace = 'all' | 'mine' | 'examples' | 'trash' | { projectId: string };
 /** `best` ranks search hits and `deleted` orders Trash; where one does not apply the view's default sort is used. */
-export type LibrarySort = 'edited' | 'created' | 'title' | 'best' | 'deleted';
+export type LibrarySort =
+  'edited' | 'created' | 'title' | 'project' | 'status' | 'best' | 'deleted';
 /** A past period ending now, charts older than 30 days, or an inclusive range of local dates. */
 export type EditedPeriod =
   'today' | 'week' | 'month' | 'year' | 'older' | { from: string; to: string };
@@ -25,6 +26,8 @@ export interface LibraryQuery {
   search?: string;
   /** Defaults to `best` while searching, `deleted` in Trash and `edited` otherwise. */
   sort?: LibrarySort;
+  /** Flips the primary column only. Ties still show the latest edit first. */
+  reverse?: boolean;
   /** Shows charts in archived projects in `all` and `mine`; a project's own page always does. */
   includeArchived?: boolean;
   /** A project id, or null for charts in no project. */
@@ -33,9 +36,6 @@ export interface LibraryQuery {
   /** A draft is a readable chart with data; unreadable charts have no status. */
   status?: 'draft' | 'waiting';
   edited?: EditedPeriod;
-  themeId?: string;
-  /** Matches charts the member created or last edited. */
-  personId?: string;
 }
 /** A chart that matched, with the field that matched when the query searched. */
 export interface LibraryMatch {
@@ -81,17 +81,10 @@ function hasStatus(chart: ChartMeta, status: 'draft' | 'waiting'): boolean {
 
 /** Whether the chart satisfies every filter the query sets. */
 function passesFilters(chart: ChartMeta, query: LibraryQuery, edited?: EditedBounds): boolean {
-  const { projectId, typeLabel, status, themeId, personId } = query;
+  const { projectId, typeLabel, status } = query;
   if (projectId !== undefined && (chart.projectId ?? null) !== projectId) return false;
   if (typeLabel !== undefined && chart.typeLabel !== typeLabel) return false;
   if (status !== undefined && !hasStatus(chart, status)) return false;
-  if (themeId !== undefined && chart.themeId !== themeId) return false;
-  if (
-    personId !== undefined &&
-    chart.createdBy?.id !== personId &&
-    chart.updatedBy?.id !== personId
-  )
-    return false;
   return !edited || (chart.updatedAt >= edited.from && chart.updatedAt <= edited.to);
 }
 
@@ -127,25 +120,50 @@ function bestHit(
 }
 
 /** The sort asked for when it applies to this view, otherwise the view's default. */
-function effectiveSort(query: LibraryQuery, searching: boolean): LibrarySort {
+export function effectiveSort(query: LibraryQuery): LibrarySort {
   const { sort, place } = query;
+  const searching = Boolean(query.search?.trim());
   const applies =
     sort === 'best' ? searching : sort === 'deleted' ? place === 'trash' : sort !== undefined;
   if (sort && applies) return sort;
   return place === 'trash' ? 'deleted' : searching ? 'best' : 'edited';
 }
 
+interface DisplayLabels {
+  title: (chart: ChartMeta) => string;
+  statusUnknown?: boolean;
+}
+
+/** The project name shown and sorted in the library, including missing folders. */
+export function projectLabel(chart: ChartMeta, names: ReadonlyMap<string, string>): string {
+  return chart.projectId ? (names.get(chart.projectId) ?? 'Unknown project') : 'No project';
+}
+
+/** The Status column before the accounts library checks for a public copy. */
+export function chartStatus(chart: ChartMeta, statusUnknown = false) {
+  if (chart.status !== 'ok') return chart.status === 'newer' ? 'Newer version' : 'Damaged';
+  if (chart.pendingData) return 'Waiting for data';
+  return statusUnknown ? 'Status unknown' : 'Draft';
+}
+
 /** Orders rows by the sort's own key, then latest edit, then id so the order never shuffles. */
-function comparator(sort: LibrarySort): (a: Row, b: Row) => number {
+function comparator(query: LibraryQuery, names: Map<string, string>, labels?: DisplayLabels) {
+  const sort = effectiveSort(query);
+  const direction = query.reverse ? -1 : 1;
+  const title = (chart: ChartMeta) => labels?.title(chart) ?? chart.title;
+  const status = (chart: ChartMeta) => chartStatus(chart, labels?.statusUnknown);
   const primary: Record<LibrarySort, (a: Row, b: Row) => number> = {
-    edited: () => 0,
+    edited: (a, b) => b.chart.updatedAt - a.chart.updatedAt,
     created: (a, b) => b.chart.createdAt - a.chart.createdAt,
-    title: (a, b) => a.chart.title.localeCompare(b.chart.title, 'en'),
+    title: (a, b) => title(a.chart).localeCompare(title(b.chart), 'en'),
+    project: (a, b) =>
+      projectLabel(a.chart, names).localeCompare(projectLabel(b.chart, names), 'en'),
+    status: (a, b) => status(a.chart).localeCompare(status(b.chart), 'en'),
     deleted: (a, b) => (b.chart.deletedAt ?? 0) - (a.chart.deletedAt ?? 0),
     best: (a, b) => (a.hit?.rank ?? 0) - (b.hit?.rank ?? 0),
   };
-  return (a, b) =>
-    primary[sort](a, b) ||
+  return (a: Row, b: Row) =>
+    direction * primary[sort](a, b) ||
     b.chart.updatedAt - a.chart.updatedAt ||
     (a.chart.id < b.chart.id ? -1 : a.chart.id > b.chart.id ? 1 : 0);
 }
@@ -160,6 +178,7 @@ export function queryLibrary(
   charts: readonly ChartMeta[],
   projects: readonly LibraryProject[],
   query: LibraryQuery,
+  labels?: DisplayLabels,
 ): LibraryMatch[] {
   const archived = new Set(projects.filter((p) => p.archived).map((p) => p.id));
   const names = new Map(projects.map((p) => [p.id, p.name]));
@@ -175,6 +194,7 @@ export function queryLibrary(
     const hit = bestHit(chart, chart.projectId && names.get(chart.projectId), needle);
     if (hit) rows.push({ chart, hit });
   }
-  rows.sort(comparator(effectiveSort(query, needle !== '')));
+  names.set(EXAMPLES_ID, 'Examples');
+  rows.sort(comparator(query, names, labels));
   return rows.map(({ chart, hit }) => (hit ? { chart, match: hit.match } : { chart }));
 }

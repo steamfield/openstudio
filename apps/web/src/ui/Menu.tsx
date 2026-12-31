@@ -1,4 +1,5 @@
 /** Accessible action menus with optional read-only account details. */
+
 import { Fragment, type ReactElement, type ReactNode, useId } from 'react';
 import {
   Menu as AriaMenu,
@@ -6,11 +7,11 @@ import {
   MenuSection as AriaMenuSection,
   Header,
   MenuTrigger,
-  Popover,
   Separator,
   Text,
 } from 'react-aria-components';
 import { classes } from './classes';
+import { OverlayPopover } from './Overlay';
 
 /**
  * Menu: React Aria's MenuTrigger, Popover and Menu. Items sit in sections split
@@ -63,9 +64,9 @@ export interface MenuProps {
   sections: readonly MenuSection[];
 }
 
-/** Overlays are `canvas` with a `line-strong` edge, no entrance animation. A menu taller than the
+/** Overlays are `canvas` with a `line-strong` edge. A menu taller than the
  * room React Aria gives it scrolls, so its items never spill over the trigger. */
-const POPOVER_CLASSES = 'overlay-frame overflow-y-auto';
+const POPOVER_CLASSES = 'overflow-y-auto';
 const MENU_CLASSES = 'grid min-w-50 py-1 outline-none';
 const GROUP_TITLE_CLASSES = 'type-caption px-3 pt-2 pb-0.5 text-muted';
 const RULE_CLASSES = 'my-1 border-t border-line';
@@ -135,7 +136,7 @@ export function Menu({
   return (
     <MenuTrigger>
       {trigger}
-      <Popover placement={placement} className={POPOVER_CLASSES}>
+      <OverlayPopover placement={placement} className={POPOVER_CLASSES}>
         <span id={labelId} hidden>
           {label}
         </span>
@@ -149,7 +150,7 @@ export function Menu({
           ))}
         </AriaMenu>
         {footer}
-      </Popover>
+      </OverlayPopover>
     </MenuTrigger>
   );
 }

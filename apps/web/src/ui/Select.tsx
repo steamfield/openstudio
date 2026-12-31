@@ -4,11 +4,11 @@ import {
   Select as AriaSelect,
   type Key,
   ListBox,
-  Popover,
   SelectValue,
 } from 'react-aria-components';
 import { useFieldContext } from './Field';
 import { Icon } from './Icon';
+import { OverlayPopover } from './Overlay';
 import { type SelectOption, SelectOptionRow } from './SelectOptionRow';
 
 export type { SelectOption } from './SelectOptionRow';
@@ -57,8 +57,8 @@ const TRIGGER_CLASSES =
 const VALUE_CLASSES = 'min-w-0 truncate data-placeholder:text-muted';
 const CARET_CLASSES = 'flex text-muted';
 
-/** Overlays are `canvas` with a `line-strong` edge, no entrance animation. React Aria caps the height; the popover scrolls so a long list never spills over its trigger. */
-const POPOVER_CLASSES = 'min-w-(--trigger-width) overflow-y-auto overlay-frame';
+/** Overlays are `canvas` with a `line-strong` edge. React Aria caps the height; the popover scrolls so a long list never spills over its trigger. */
+const POPOVER_CLASSES = 'min-w-(--trigger-width) overflow-y-auto';
 const LIST_CLASSES = 'grid py-1 outline-none';
 
 /** Joins the Field's help and error ids for `aria-describedby`, or undefined when there are none. */
@@ -106,13 +106,13 @@ export function Select<T extends string>({
           <Icon name="caret-down" />
         </span>
       </AriaButton>
-      <Popover className={POPOVER_CLASSES}>
+      <OverlayPopover className={POPOVER_CLASSES}>
         <ListBox className={LIST_CLASSES}>
           {options.map((option) => (
             <SelectOptionRow key={option.value} option={option} />
           ))}
         </ListBox>
-      </Popover>
+      </OverlayPopover>
     </AriaSelect>
   );
 }

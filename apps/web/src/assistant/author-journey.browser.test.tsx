@@ -391,7 +391,9 @@ async function checkLine(studio: Studio, title: string, months: number) {
   await expect
     .element(studio.getByRole('textbox', { name: 'Alt text', exact: true }))
     .toHaveAttribute('placeholder', name);
-  await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'What is sent: Rows off', exact: true }))
+    .toBeVisible();
   await expect
     .poll(async () => {
       const project = await savedProject();

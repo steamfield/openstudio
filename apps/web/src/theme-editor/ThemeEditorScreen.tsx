@@ -43,6 +43,7 @@ import {
   Button,
   Checkbox,
   Dialog,
+  DialogPresence,
   Field,
   Icon,
   Loading,
@@ -873,15 +874,17 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
           )}
         </aside>
       </div>
-      {applyTarget && (
-        <ApplyAllDialog
-          name={applyTarget.theme.name}
-          count={applyTarget.targets.length}
-          progress={applyProgress}
-          onClose={() => setApplyTarget(null)}
-          onApply={applyAll}
-        />
-      )}
+      <DialogPresence>
+        {applyTarget && (
+          <ApplyAllDialog
+            name={applyTarget.theme.name}
+            count={applyTarget.targets.length}
+            progress={applyProgress}
+            onClose={() => setApplyTarget(null)}
+            onApply={applyAll}
+          />
+        )}
+      </DialogPresence>
       <Dialog
         title={`Discard changes to “${draft.saved?.name ?? ''}”?`}
         isOpen={Boolean(draft.pending)}
@@ -909,20 +912,22 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
           void remove();
         }}
       />
-      {importing && (
-        <ImportThemeDialog
-          isOpen={importing}
-          onOpenChange={setImporting}
-          onImported={(imported) => {
-            setImporting(false);
-            requestLeave(() => {
-              if (imported.id === selectedRef.current) void load(imported.id);
-              else navigate(imported.id);
-            });
-            void refresh();
-          }}
-        />
-      )}
+      <DialogPresence>
+        {importing && (
+          <ImportThemeDialog
+            isOpen={importing}
+            onOpenChange={setImporting}
+            onImported={(imported) => {
+              setImporting(false);
+              requestLeave(() => {
+                if (imported.id === selectedRef.current) void load(imported.id);
+                else navigate(imported.id);
+              });
+              void refresh();
+            }}
+          />
+        )}
+      </DialogPresence>
     </div>
   );
 }

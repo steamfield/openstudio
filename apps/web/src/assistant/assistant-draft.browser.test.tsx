@@ -12,7 +12,7 @@ import { openSessionOwner, type SessionOwner } from '../opendata/pending-owner';
 import { claimPendingSearches, forgetTabRequests } from '../opendata/pending-request';
 import { openStore } from '../store/open-store';
 import { createServedToken } from '../store/served-token';
-import { seeSentPreview } from '../test/assistant';
+import { openSentOptions, seeSentPreview } from '../test/assistant';
 import { saveStatus } from '../test/autosave';
 import { paste } from '../test/clipboard';
 import { renameDocument } from '../test/document-menu';
@@ -577,7 +577,7 @@ it('a chart deleted during sign-out stays blocked when the member reconnects', a
   expect(sessionStorage.getItem(key('rent'))).toBeNull();
 });
 
-it('keeps Rows off together in the Data composer', async () => {
+it('the row indicator stays square and shows sharing without moving Send in a narrow composer', async () => {
   const studio = await panel();
   await goToStep(studio, 'Data');
   await button(studio, 'Model: test-model').click();
@@ -587,12 +587,25 @@ it('keeps Rows off together in the Data composer', async () => {
   const edge = studio.getByRole('separator', { name: 'Resize assistant' });
   await edge.element().focus();
   await studio.userEvent.keyboard('{Home}');
-  const status = studio.getByText('Rows off', { exact: true });
-  await expect.element(status).toBeVisible();
+  const off = button(studio, 'What is sent: Rows off');
+  await expect.element(off).toBeVisible();
   await document.fonts.ready;
-  const range = document.createRange();
-  range.selectNodeContents(status.element());
-  expect(range.getClientRects().length).toBe(1);
+  const send = button(studio, 'Send');
+  const position = send.element().getBoundingClientRect();
+  const background = getComputedStyle(off.element()).backgroundColor;
+  const options = await openSentOptions(studio);
+  await options.getByText('Send rows for this chart', { exact: true }).click();
+  await studio.userEvent.keyboard('{Escape}');
+  const on = button(studio, 'What is sent: Rows on for this chart');
+  await expect.element(on).toHaveFocus();
+  const icon = on.element().getBoundingClientRect();
+  expect(icon.width).toBe(icon.height);
+  expect(icon.y).toBe(position.y);
+  expect(send.element().getBoundingClientRect().toJSON()).toEqual(position.toJSON());
+  expect(getComputedStyle(on.element()).backgroundColor).not.toBe(background);
+  await expect
+    .element(studio.getByRole('tooltip'))
+    .toHaveTextContent('What is sent: Rows on for this chart');
 });
 
 it('Replace preserves an edited OpenData question without sending it or binding it to the replacement', async () => {

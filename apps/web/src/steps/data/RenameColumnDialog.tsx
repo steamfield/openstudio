@@ -5,7 +5,7 @@
 
 import { type JSX, useEffect, useRef, useState } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
-import { Button, Dialog, Field, TextField } from '../../ui';
+import { Button, Dialog, DialogPresence, Field, TextField } from '../../ui';
 
 /** Props for {@link RenameColumnDialog}. */
 export interface RenameColumnDialogProps {
@@ -77,5 +77,5 @@ export function RenameColumnDialog({
   isOpen,
   ...props
 }: RenameColumnDialogProps): JSX.Element | null {
-  return isOpen ? <RenameColumnForm {...props} /> : null;
+  return <DialogPresence>{isOpen && <RenameColumnForm {...props} />}</DialogPresence>;
 }

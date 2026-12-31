@@ -1,16 +1,10 @@
 /** Palette selection contract for the Refine inspector. */
-import {
-  Button,
-  ListBox,
-  ListBoxItem,
-  Popover,
-  Select,
-  SelectValue,
-  Text,
-} from 'react-aria-components';
+
+import { Button, ListBox, ListBoxItem, Select, SelectValue, Text } from 'react-aria-components';
 import { classes } from './classes';
 import { useFieldContext } from './Field';
 import { Icon } from './Icon';
+import { OverlayPopover } from './Overlay';
 
 /** Named color strips and the controlled palette choice. @throws Never. */
 export interface PalettePickerProps {
@@ -66,7 +60,7 @@ export function PalettePicker({ label, options, value, onChange, isDisabled }: P
         </SelectValue>
         <Icon name="caret-down" />
       </Button>
-      <Popover className="overlay-frame min-w-(--trigger-width) overflow-y-auto">
+      <OverlayPopover className="min-w-(--trigger-width) overflow-y-auto">
         <ListBox className="grid py-1 outline-none">
           {options.map((option) => (
             <ListBoxItem
@@ -94,7 +88,7 @@ export function PalettePicker({ label, options, value, onChange, isDisabled }: P
             </ListBoxItem>
           ))}
         </ListBox>
-      </Popover>
+      </OverlayPopover>
     </Select>
   );
 }

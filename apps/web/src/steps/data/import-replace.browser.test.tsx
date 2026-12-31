@@ -10,6 +10,7 @@ import { paste } from '../../test/clipboard';
 import { choose, downloadProject, goToStep, preview, select } from '../../test/data-step';
 import { expectCell } from '../../test/grid';
 import { openedChartId } from '../../test/opened-chart-id';
+import { settleOverlays } from '../../test/overlay-motion';
 import { headerRowSwitch, removeStep, setHeaderRow } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
 
@@ -348,6 +349,7 @@ test('matching replacement columns keeps the next picker under the pointer', asy
       (field) => select(columns, field).element().getBoundingClientRect().top,
     );
   await expect.element(columns).toBeVisible();
+  await settleOverlays();
   const start = positions();
   await choose(studio, 'State', 'Place', columns);
   const second = positions();

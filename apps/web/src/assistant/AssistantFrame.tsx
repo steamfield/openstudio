@@ -5,6 +5,7 @@ import { Button, LoadingPlaceholder, Menu, useLoadingStage, Working } from '../u
 
 /** Keep the heading, status and close button in place while the session connects. */
 export function AssistantFrame({
+  opening = false,
   panelRef,
   onClose,
   status,
@@ -12,6 +13,7 @@ export function AssistantFrame({
   onNewConversation,
   children,
 }: {
+  opening?: boolean;
   panelRef?: Ref<HTMLElement>;
   onClose(): void;
   status?: ReactNode;
@@ -33,7 +35,14 @@ export function AssistantFrame({
         </div>
         <Menu
           label="Assistant options"
-          trigger={<Button variant="ghost" icon="overflow" aria-label="Assistant options" />}
+          trigger={
+            <Button
+              isDisabled={opening}
+              variant="ghost"
+              icon="overflow"
+              aria-label="Assistant options"
+            />
+          }
           sections={[
             {
               id: 'dock',
@@ -82,7 +91,7 @@ export function AssistantPlaceholder({ leaving = false }: { leaving?: boolean })
 /** The same dock as the connected panel, with only the controls that work now. */
 export function OpeningAssistant({ onClose }: { onClose(): void }) {
   return (
-    <AssistantFrame onClose={onClose} status={<Working label="Opening assistant" />}>
+    <AssistantFrame opening onClose={onClose} status={<Working label="Opening assistant" />}>
       <AssistantPlaceholder />
     </AssistantFrame>
   );

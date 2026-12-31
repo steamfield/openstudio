@@ -18,10 +18,9 @@ import { readColumn } from '@openstudio/core/reading/detect';
 import { formatLabel } from '@openstudio/core/reading/format-label';
 import type { ColumnFormat, ColumnReading } from '@openstudio/core/reading/types';
 import { type JSX, useId, useMemo, useRef, useState } from 'react';
-import { Popover } from 'react-aria-components';
 import { reportOperationFailure } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
-import { Badge, Button, HoverCard, Icon, type IconName } from '../../ui';
+import { Badge, Button, HoverCard, Icon, type IconName, OverlayPopover } from '../../ui';
 import { ColumnMenu } from './ColumnMenu';
 import { ColumnReadingRefusal } from './ColumnNotices';
 import type { GridColumn } from './grid/types';
@@ -241,13 +240,13 @@ export function ColumnHeader({
         />
       </div>
       {failure && (
-        <Popover
+        <OverlayPopover
           triggerRef={triggerRef}
           isOpen
           isNonModal
           placement="bottom start"
           shouldCloseOnInteractOutside={() => false}
-          className="z-20 w-80 overlay-frame px-3 text-left"
+          className="z-20 w-80 px-3 text-left"
         >
           <section id={errorId} aria-label={`${column} column error`}>
             <ColumnReadingRefusal
@@ -260,7 +259,7 @@ export function ColumnHeader({
               }
             />
           </section>
-        </Popover>
+        </OverlayPopover>
       )}
       <RenameColumnDialog column={column} isOpen={renaming} onClose={() => setRenaming(false)} />
       {hasSubline(rows, { key: column, type, format, hidden }) && (

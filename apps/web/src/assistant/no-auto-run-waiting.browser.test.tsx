@@ -99,7 +99,7 @@ it('Use this data keeps the question to edit without running suggestions until t
   if (!chart) throw new Error('Expected stored chart');
   const project = parseProject(chart.body);
   await expect
-    .element(composer.getByRole('button', { name: 'What is sent: no rows', exact: true }))
+    .element(composer.getByRole('button', { name: 'What is sent: Rows off', exact: true }))
     .toBeVisible();
   await panel.getByRole('button', { name: 'Clear', exact: true }).click();
   await panel

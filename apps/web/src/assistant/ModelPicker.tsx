@@ -15,11 +15,10 @@ import {
   ListBox,
   ListBoxItem,
   ListBoxSection,
-  Popover,
   SearchField,
   Text,
 } from 'react-aria-components';
-import { Icon, Segmented } from '../ui';
+import { Icon, OverlayPopover, Segmented } from '../ui';
 import {
   isFree,
   type ModelRow,
@@ -130,7 +129,7 @@ export function ModelPicker({
           <Icon name="caret-down" />
         </span>
       </AriaButton>
-      <Popover className="flex w-picker flex-col overlay-frame">
+      <OverlayPopover className="flex w-picker flex-col">
         <Autocomplete inputValue={query} onInputChange={setQuery}>
           <div className="flex flex-col gap-2 border-b border-line p-2">
             <SearchField aria-label="Search models" autoFocus>
@@ -179,7 +178,7 @@ export function ModelPicker({
                 ))}
           </ListBox>
         </Autocomplete>
-      </Popover>
+      </OverlayPopover>
     </AriaSelect>
   );
 }

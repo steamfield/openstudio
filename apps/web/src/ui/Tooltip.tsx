@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { Tooltip as AriaTooltip, TooltipTrigger } from 'react-aria-components';
+import { renderOverlay } from './Overlay';
 
 /**
  * Tooltip: React Aria's TooltipTrigger and Tooltip, an `ink` label with
@@ -23,8 +24,9 @@ export function Tooltip({ content, children }: TooltipProps) {
     <TooltipTrigger>
       {children}
       <AriaTooltip
+        render={renderOverlay}
         offset={TOOLTIP_OFFSET_PX}
-        className="type-caption rounded-none bg-ink px-2 py-1 text-canvas"
+        className="overlay-motion type-caption rounded-none bg-ink px-2 py-1 text-canvas"
       >
         {content}
       </AriaTooltip>

@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { withSocialResets } from '../../../editor/commands/run-operation';
 import { useEditor } from '../../../editor/EditorProvider';
 import { LostAdjustments } from '../../../editor/SocialLossDialog';
-import { Button, Dialog } from '../../../ui';
+import { Button, Dialog, DialogPresence } from '../../../ui';
 import type { useCommitFailure } from './useCommitFailure';
 
 type Choice = Extract<TypedOperationCall, { name: 'chartType.choose' }>;
@@ -84,28 +84,32 @@ export function useTypeChange(
     setPending(undefined);
     if (pending && commandDeps.getState().history.present === pending.project) pending.accept();
   }
-  const dialog = pending && pending.project === project && (
-    <Dialog
-      title={`Switch to ${pending.name}?`}
-      isOpen
-      onOpenChange={() => setPending(undefined)}
-      actions={
-        <>
-          <Button variant="secondary" onPress={() => setPending(undefined)}>
-            Keep current
-          </Button>
-          <Button onPress={confirm}>Use {pending.name}</Button>
-        </>
-      }
-    >
-      {pending.notice && <p className="wrap-anywhere">{pending.notice}</p>}
-      {pending.losses.length > 0 && (
-        <>
-          <p>Switching also removes saved adjustments on these sizes:</p>
-          <LostAdjustments losses={pending.losses} />
-        </>
+  const dialog = (
+    <DialogPresence>
+      {pending && pending.project === project && (
+        <Dialog
+          title={`Switch to ${pending.name}?`}
+          isOpen
+          onOpenChange={() => setPending(undefined)}
+          actions={
+            <>
+              <Button variant="secondary" onPress={() => setPending(undefined)}>
+                Keep current
+              </Button>
+              <Button onPress={confirm}>Use {pending.name}</Button>
+            </>
+          }
+        >
+          {pending.notice && <p className="wrap-anywhere">{pending.notice}</p>}
+          {pending.losses.length > 0 && (
+            <>
+              <p>Switching also removes saved adjustments on these sizes:</p>
+              <LostAdjustments losses={pending.losses} />
+            </>
+          )}
+        </Dialog>
       )}
-    </Dialog>
+    </DialogPresence>
   );
   return { propose, dialog };
 }

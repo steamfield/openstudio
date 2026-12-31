@@ -71,7 +71,9 @@ async function openSnapshot(withYear: boolean) {
   });
   const button = (name: string) => studio.getByRole('button', { name, exact: true });
   await button('Assistant').click();
-  await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'What is sent: Rows off', exact: true }))
+    .toBeVisible();
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   const undo = studio
     .getByRole('main', { name: 'Canvas' })

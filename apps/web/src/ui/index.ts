@@ -18,7 +18,7 @@ export {
   TABLE_HEADER_CLASS,
   TABLE_ROW_HEIGHT,
 } from './DataTable';
-export { Dialog, type DialogProps } from './Dialog';
+export { Dialog, DialogPresence, type DialogProps } from './Dialog';
 export { Disclosure, type DisclosureProps } from './Disclosure';
 export { Dropzone, type DropzoneProps } from './Dropzone';
 export { Field, type FieldContextValue, type FieldProps, useFieldContext } from './Field';
@@ -42,6 +42,7 @@ export { Meter, type MeterProps } from './Meter';
 export { MultiSelect, type MultiSelectProps } from './MultiSelect';
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { NumberField, type NumberFieldProps } from './NumberField';
+export { OverlayPopover } from './Overlay';
 /** Palette selection with named color strips. @throws Through PalettePicker. */
 export { PalettePicker, type PalettePickerProps } from './PalettePicker';
 export { Popover, type PopoverProps } from './Popover';

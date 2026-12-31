@@ -15,7 +15,15 @@ import { partAfterHistory } from '../editor/state/selection';
 import { hasSourceColumns } from '../editor/state/source-data';
 import { DatasetChoice } from '../opendata/DatasetChoice';
 import { useConnectOpenData } from '../opendata/useConnectOpenData';
-import { Button, Loading, Notice, useLoadingStage, useLoadingTransition, Working } from '../ui';
+import {
+  Button,
+  DialogPresence,
+  Loading,
+  Notice,
+  useLoadingStage,
+  useLoadingTransition,
+  Working,
+} from '../ui';
 import { AssistantFrame, AssistantPlaceholder } from './AssistantFrame';
 import { type AssistantDraft, changeDraft, useAssistantDraft } from './assistant-draft';
 import type { RetryOptions } from './assistant-session';
@@ -496,7 +504,9 @@ export default function AssistantPanel({
       }
     >
       {view.findData?.proposal && <ReviewLeaveGuard session={session} chartId={editor.chartId} />}
-      {view.findData?.replacement && <ReplaceReview session={session} />}
+      <DialogPresence>
+        {view.findData?.replacement && <ReplaceReview session={session} />}
+      </DialogPresence>
       {/* The setup card shows a failed attempt beside its button, so don't say it twice. */}
       {view.organization?.error &&
         !(showingSetup && view.organization.error === view.connectError) && (
@@ -826,18 +836,20 @@ export default function AssistantPanel({
         />
       )}
 
-      {showSent && (
-        <SentDialog
-          disclosure={disclose(operation)}
-          suggestion={canSuggest && operation !== 'suggest' ? disclose('suggest') : undefined}
-          nextStep={
-            showingNextStep && canSuggest && (chartRequest || tableOf(project.spec))
-              ? disclose('suggest', NEXT_STEP_SUGGEST_REQUEST)
-              : undefined
-          }
-          onClose={() => setShowSent(false)}
-        />
-      )}
+      <DialogPresence>
+        {showSent && (
+          <SentDialog
+            disclosure={disclose(operation)}
+            suggestion={canSuggest && operation !== 'suggest' ? disclose('suggest') : undefined}
+            nextStep={
+              showingNextStep && canSuggest && (chartRequest || tableOf(project.spec))
+                ? disclose('suggest', NEXT_STEP_SUGGEST_REQUEST)
+                : undefined
+            }
+            onClose={() => setShowSent(false)}
+          />
+        )}
+      </DialogPresence>
     </AssistantFrame>
   );
 }

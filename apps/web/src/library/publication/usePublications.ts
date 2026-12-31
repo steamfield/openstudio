@@ -1,6 +1,6 @@
 /**
  * Keeps the accounts library's view of which charts are live, re-reading the server's summaries
- * whenever the library list is read again, and asks the server whether a visible live chart has
+ * whenever the library list is read again, and asks the server whether a visible or status-sorted live chart has
  * unpublished changes once per saved revision and public version.
  */
 import type { PublicationSummary } from '@openstudio/library/publishing';
@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AccountsApi } from '../../accounts/api';
 import { useChartStore } from '../../app/StoreProvider';
 import { libraryFailureDetail } from '../../charts/library-failure';
-import { type ChangeCheck, changeKey, liveById } from './publication-state';
+import { chartStatus, type LibraryMatch } from '../query';
+import { type ChangeCheck, changeKey, liveById, publicationLabel } from './publication-state';
 
 /** The last answer to "which charts are live", or why there is none. */
 export type Listing =
@@ -59,7 +60,12 @@ function useChangeChecks(api: AccountsApi) {
     };
   }, []);
   const record = useCallback((key: string, check: ChangeCheck) => {
-    if (mounted.current) setChecks((current) => new Map(current).set(key, check));
+    if (!mounted.current) return;
+    setChecks((current) => {
+      // Keep a failed answer in place during a retry so mounting a row cannot reorder it away.
+      if (check === 'checking' && current.has(key)) return current;
+      return new Map(current).set(key, check);
+    });
   }, []);
   const check = useCallback(
     (chart: ChartMeta, summary: PublicationSummary) => {
@@ -89,3 +95,38 @@ export function usePublications(api: AccountsApi, charts: ChartMeta[] | null) {
 
 /** What {@link usePublications} gives the library. */
 export type Publications = ReturnType<typeof usePublications>;
+
+/** Resolve off-screen live charts for Status sorting. Keep the base order until every answer lands. */
+export function usePublicationOrder(
+  rows: LibraryMatch[],
+  publications: Publications | null,
+  reverse = false,
+) {
+  const live = publications?.listing.kind === 'ready' ? publications.listing.live : undefined;
+  const pending: ChartMeta[] = [];
+  const labels = new Map<string, string>();
+  let checking = 0;
+  if (live && publications) {
+    for (const { chart } of rows) {
+      const summary = live.get(chart.id);
+      if (!summary || chart.status !== 'ok' || chart.pendingData) continue;
+      const check = publications.checks.get(changeKey(chart.id, chart.revision, summary.version));
+      if (!check) pending.push(chart);
+      else if (check === 'checking') checking++;
+      else labels.set(chart.id, publicationLabel(summary, check));
+    }
+  }
+
+  useEffect(() => {
+    if (!live || !publications) return;
+    // Limit background checks while the visible rows keep priority.
+    for (const chart of pending.slice(0, Math.max(0, 4 - checking))) {
+      const summary = live.get(chart.id);
+      if (summary) publications.check(chart, summary);
+    }
+  });
+
+  if (!labels.size || pending.length || checking) return rows;
+  const label = ({ chart }: LibraryMatch) => labels.get(chart.id) ?? chartStatus(chart);
+  return rows.toSorted((a, b) => (reverse ? -1 : 1) * label(a).localeCompare(label(b), 'en'));
+}

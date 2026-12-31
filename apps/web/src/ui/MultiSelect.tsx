@@ -5,12 +5,12 @@ import {
   Button,
   ListBox,
   ListBoxItem,
-  Popover,
   SelectValue,
   Text,
 } from 'react-aria-components';
 import { Field, useFieldContext } from './Field';
 import { Icon } from './Icon';
+import { OverlayPopover } from './Overlay';
 
 /**
  * The choices, current selection and change callback for MultiSelect.
@@ -78,13 +78,13 @@ function MultiSelectControl({
       className="group min-w-0 w-full"
     >
       <MultiSelectTrigger names={names} emptyText={emptyText} />
-      <Popover className="min-w-(--trigger-width) overflow-y-auto overlay-frame">
+      <OverlayPopover className="min-w-(--trigger-width) overflow-y-auto">
         <ListBox className="grid py-1 outline-none">
           {options.map((option) => (
             <MultiSelectOption key={option.id} option={option} />
           ))}
         </ListBox>
-      </Popover>
+      </OverlayPopover>
     </AriaSelect>
   );
 }

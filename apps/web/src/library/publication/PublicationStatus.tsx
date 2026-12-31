@@ -6,6 +6,7 @@ import type { PublicationSummary } from '@openstudio/library/publishing';
 import type { ChartMeta } from '@openstudio/library/types';
 import { type ReactNode, useEffect } from 'react';
 import { Skeleton } from '../../ui';
+import { chartStatus } from '../query';
 import { changeKey, publicationLabel } from './publication-state';
 import type { Publications } from './usePublications';
 
@@ -64,7 +65,7 @@ export function PublicationStatus({
       </div>
     );
   if (listing.kind === 'failed')
-    return <span className="type-caption text-muted">Status unknown</span>;
+    return <span className="type-caption text-muted">{chartStatus(chart, true)}</span>;
   const summary = listing.live.get(chart.id);
   if (!summary) return <Label label="Draft" />;
   return <LiveLabel chart={chart} summary={summary} publications={publications} />;

@@ -9,7 +9,15 @@ import { PublishRefusedError } from '@openstudio/library/publishing';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AccountsApi } from '../accounts/api';
 import { takedownChange } from '../accounts/takedown';
-import { Button, Dialog, Loading, Notice, useLoadingTransition, Working } from '../ui';
+import {
+  Button,
+  Dialog,
+  DialogPresence,
+  Loading,
+  Notice,
+  useLoadingTransition,
+  Working,
+} from '../ui';
 import { adminFailure } from './admin-failure';
 import { memberDate } from './member-times';
 
@@ -206,18 +214,20 @@ export function PublishedPage({ api }: { api: AccountsApi }) {
       ) : (
         <p className="type-body text-muted">No published charts.</p>
       )}
-      {target && (
-        <UnpublishDialog
-          api={api}
-          chart={target}
-          onClose={() => setTarget(null)}
-          onDone={(change) => {
-            setNotice(change ?? '');
-            setTarget(null);
-            void load();
-          }}
-        />
-      )}
+      <DialogPresence>
+        {target && (
+          <UnpublishDialog
+            api={api}
+            chart={target}
+            onClose={() => setTarget(null)}
+            onDone={(change) => {
+              setNotice(change ?? '');
+              setTarget(null);
+              void load();
+            }}
+          />
+        )}
+      </DialogPresence>
     </div>
   );
 }

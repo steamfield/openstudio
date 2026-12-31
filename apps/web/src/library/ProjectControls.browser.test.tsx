@@ -7,6 +7,7 @@ import { SAMPLE_TITLE } from '../test/document-menu';
 import { accountsServer } from '../test/local-server';
 import { network } from '../test/network/browser';
 import { holdStudioRequest, STUDIO_V1 } from '../test/network/studio-server';
+import { holdOverlayExit } from '../test/overlay-motion';
 import { renderStudio } from '../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -76,6 +77,33 @@ async function catalogue() {
     archived,
   }));
 }
+
+test('New project fades out on cancel and reopens with a fresh name', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const trigger = studio.getByRole('button', { name: 'New project', exact: true });
+  const dialog = studio.getByRole('dialog', { name: 'New project' });
+  const name = dialog.getByRole('textbox', { name: 'Name' });
+  await trigger.click();
+  await name.fill('Unfinished');
+  const form = dialog.element();
+  let fading = false;
+  const record = (event: AnimationEvent) => {
+    if (
+      event.animationName === 'overlay-exit' &&
+      event.target instanceof Element &&
+      event.target.contains(form)
+    )
+      fading = true;
+  };
+  document.addEventListener('animationstart', record);
+  onTestFinished(() => document.removeEventListener('animationstart', record));
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect.poll(() => fading).toBe(true);
+  await expect.element(trigger).toHaveFocus();
+  await trigger.click();
+  await expect.element(name).toHaveValue('');
+  await expect.element(name).toHaveFocus();
+});
 
 test('New project refuses a duplicate name while typing, then opens the new project page', async () => {
   const studio = await renderStudio({ hash: '#/' });
@@ -547,4 +575,20 @@ test('a long project name ends in an ellipsis and leaves the count inside the si
   expect(count.getBoundingClientRect().right).toBeLessThanOrEqual(
     rail.element().getBoundingClientRect().right,
   );
+});
+
+test('reopening a fading project form clears its draft and focuses the new name', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const trigger = studio.getByRole('button', { name: 'New project', exact: true });
+  const name = studio
+    .getByRole('dialog', { name: 'New project' })
+    .getByRole('textbox', { name: 'Name' });
+  const paused = holdOverlayExit();
+  await trigger.click();
+  await name.fill('Unfinished');
+  await studio.userEvent.keyboard('{Escape}');
+  await paused();
+  await trigger.click();
+  await expect.element(name).toHaveValue('');
+  await expect.element(name).toHaveFocus();
 });

@@ -24,7 +24,7 @@ import { filterInsertIndex } from '@openstudio/core/recipe/order';
 import type { FilterCondition } from '@openstudio/core/recipe/types';
 import { type JSX, useMemo, useRef, useState } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
-import { Button, Dialog, Field, RadioGroup, type RadioOption } from '../../ui';
+import { Button, Dialog, DialogPresence, Field, RadioGroup, type RadioOption } from '../../ui';
 import { fieldOptions } from '../field-options';
 import { type ConditionDraft, FilterConditionRow } from './FilterConditionRow';
 
@@ -214,7 +214,9 @@ export function FilterRows(): JSX.Element {
       <Button variant="ghost" onPress={() => setOpen(true)}>
         Filter rows
       </Button>
-      {isOpen && <FilterRowsDialog onClose={() => setOpen(false)} />}
+      <DialogPresence>
+        {isOpen && <FilterRowsDialog onClose={() => setOpen(false)} />}
+      </DialogPresence>
     </>
   );
 }

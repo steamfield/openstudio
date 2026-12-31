@@ -2,7 +2,7 @@ import { sequenceCapability } from '@opendata-ai/openchart-engine';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { useState } from 'react';
 import { LazySurface } from '../app/LazySurface';
-import { Button, Field, Popover } from '../ui';
+import { Button, DialogPresence, Field, Popover } from '../ui';
 import { useEditor } from './EditorProvider';
 
 const loadSteps = () => import('./SequenceSteps');
@@ -67,13 +67,15 @@ function SequenceControls({ toolbar }: { toolbar: boolean }) {
           Replay
         </Button>
       )}
-      {open && (
-        <LazySurface
-          key={chartId}
-          load={loadSteps}
-          props={{ replay: open === 'play', close: () => setOpen(undefined) }}
-        />
-      )}
+      <DialogPresence>
+        {open && (
+          <LazySurface
+            key={chartId}
+            load={loadSteps}
+            props={{ replay: open === 'play', close: () => setOpen(undefined) }}
+          />
+        )}
+      </DialogPresence>
     </>
   );
 }
