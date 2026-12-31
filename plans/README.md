@@ -47,6 +47,7 @@ Phase 3 includes [17 · Stories and scrollytelling](17-stories-and-scrollytellin
 
 ## Recent deliveries
 
+- **30 December** · Follow-ups to the editor audit: tables of states, counties or countries suggest a map, a type switch that only drops line styles goes ahead with an Undo notice, the assistant reopens after a reload, and an unreadable saved conversation says so.
 - **30 December** · Hands-on editor audit: notes typed on a new chart stay, and colors, highlights, line styles and notes follow a renamed column, a corrected value and a trip through Table or Percent. Replacing data and swapping rows name what they drop, and publishing says which columns leave. Split bars share one scale, and a Percent axis takes the percentages it shows. A note position being typed survives picking another note, and a drag wins over it. Each fix has a regression test. OpenChart moved to 10.1.0.
 - **29 December** · [Assistant tray repairs](archive/39-assistant-tray/delivery.md): connecting OpenData returns to the waiting draft, row sharing can be allowed once, imports keep the author’s request, chart ideas can fetch a trend, claims are checked against their source, and risky color edits wait for approval.
 - **29 December** · [Editing recovery and large charts](archive/safer-reloads.md) keeps reload warnings active for unsaved work and upgrades OpenChart to 10.0.2.
