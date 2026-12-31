@@ -6,6 +6,7 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { COARSE_POINTER_QUERY } from '../../../demo';
+import { whenInViewport } from '../../../demo/test/demo-pointer.test-support';
 import {
   browserMatches,
   holdClock,
@@ -34,6 +35,8 @@ it('Replay waits for the latest reset while the cold table renderer is loading',
     .poll(chunk.held, { message: 'The renderer was already loaded in this file.' })
     .toBe(true);
   await expect.element(island.getByRole('button', { name: 'Pause demo' })).toBeVisible();
+  // Pause also shows before the demo is seen in view. Resizing then would start its first play instead of ending it.
+  await whenInViewport(island.element(), true);
   await vi.advanceTimersByTimeAsync(1000);
   await expect.element(island.getByRole('img', { name: 'The tables still' })).toBeVisible();
   // Disposing the playing controller asks for the end state while its start draw is pending.
