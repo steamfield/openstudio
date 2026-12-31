@@ -1,5 +1,5 @@
-import type { JSX } from 'react';
-import { Popover, type PopoverProps } from 'react-aria-components';
+import { type JSX, useContext, useState } from 'react';
+import { OverlayTriggerStateContext, Popover, type PopoverProps } from 'react-aria-components';
 import { classes } from './classes';
 
 /** Keep a departing surface visible only for the fade. Its controls are already closed. */
@@ -15,7 +15,17 @@ export function OverlayPopover({
   className,
   ...props
 }: Omit<PopoverProps, 'className' | 'render'> & { className?: string }) {
+  const trigger = useContext(OverlayTriggerStateContext);
+  const open = props.isOpen ?? trigger?.isOpen;
+  // Reopening mid-exit needs fresh content and a new focus scope.
+  const [cycle, setCycle] = useState({ open, key: 0 });
+  if (open !== cycle.open) setCycle({ open, key: cycle.key + (open ? 1 : 0) });
   return (
-    <Popover {...props} className={classes('overlay-frame', className)} render={renderOverlay} />
+    <Popover
+      key={cycle.key}
+      {...props}
+      className={classes('overlay-frame', className)}
+      render={renderOverlay}
+    />
   );
 }

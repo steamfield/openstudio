@@ -1,6 +1,6 @@
 /** Accessible action menus with optional read-only account details. */
 
-import { Fragment, type ReactElement, type ReactNode, useId, useState } from 'react';
+import { Fragment, type ReactElement, type ReactNode, useId } from 'react';
 import {
   Menu as AriaMenu,
   MenuItem as AriaMenuItem,
@@ -131,18 +131,12 @@ export function Menu({
   placement = 'bottom start',
 }: MenuProps) {
   const labelId = useId();
-  // Reopening during the fade must mount fresh content, including the account usage read.
-  const [opening, setOpening] = useState(0);
   // MenuTrigger labels the menu by its trigger; a hidden label of its own wins
   // over that, because an `aria-label` alone loses to `aria-labelledby`.
   return (
-    <MenuTrigger
-      onOpenChange={(open) => {
-        if (open) setOpening((n) => n + 1);
-      }}
-    >
+    <MenuTrigger>
       {trigger}
-      <OverlayPopover key={opening} placement={placement} className={POPOVER_CLASSES}>
+      <OverlayPopover placement={placement} className={POPOVER_CLASSES}>
         <span id={labelId} hidden>
           {label}
         </span>
