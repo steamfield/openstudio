@@ -2,6 +2,7 @@ import { Focusable, Radio, RadioGroup } from 'react-aria-components';
 import { classes } from './classes';
 import { useFieldContext } from './Field';
 import { HoverCard } from './HoverCard';
+import { Icon, type IconName } from './Icon';
 
 /**
  * Segmented: a single choice among a few short options in one `line-strong`
@@ -13,8 +14,10 @@ import { HoverCard } from './HoverCard';
 export interface SegmentedOption<T extends string> {
   /** The value reported by `onChange`. */
   value: T;
-  /** The segment's visible text and accessible name. */
+  /** The segment's accessible name and default visible text. */
   label: string;
+  /** Shows an icon with the label on hover. */
+  icon?: IconName;
   /** Shows the segment but stops it being chosen. */
   isDisabled?: boolean;
   /** Why this option is unavailable, shown on hover and keyboard focus. */
@@ -94,15 +97,22 @@ export function Segmented<T extends string>({
           <Radio
             key={option.value}
             value={option.value}
+            aria-label={option.icon ? option.label : undefined}
             isDisabled={option.isDisabled}
             className={classes(
               SEGMENT_CLASSES,
               fullWidth && 'flex-1 justify-center',
               wrap && 'min-h-control',
-              compact ? 'px-0.5' : 'px-3',
+              option.icon ? 'w-control justify-center' : compact ? 'px-0.5' : 'px-3',
             )}
           >
-            {option.label}
+            {option.icon ? (
+              <span title={option.label} className="grid size-full place-items-center">
+                <Icon name={option.icon} />
+              </span>
+            ) : (
+              option.label
+            )}
           </Radio>
         );
         if (!option.isDisabled || !option.disabledReason) return radio;

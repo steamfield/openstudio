@@ -18,12 +18,12 @@ import type { UploadMapType } from '@openstudio/core/operations/map-upload';
 import type { StudioProject } from '@openstudio/core/project';
 import { mapOf } from '@openstudio/core/spec-kind';
 import { GEOGRAPHIES } from '@openstudio/geography/catalog';
-import { type JSX, useEffect, useMemo, useRef, useState } from 'react';
+import { type JSX, type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Input, SearchField } from 'react-aria-components';
 import { flushSync } from 'react-dom';
 import type { BoundaryRun } from '../../../editor/commands/run-operation';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Button, Dialog, Notice, Working } from '../../../ui';
+import { Button, Dialog, DialogPresence, Notice, Working } from '../../../ui';
 import { coordinateFit } from './coordinate-fit';
 import { GeographySetList } from './GeographySetList';
 import { CheckNotice, type Outcome, OutcomeNotice } from './geography-picker-notices';
@@ -114,7 +114,14 @@ const SEARCH_CLASSES =
  * closing returns focus to what opened it.
  */
 export function GeographyPicker(props: GeographyPickerProps): JSX.Element | null {
-  return props.isOpen ? <PickerDialog {...props} /> : null;
+  const press = useRef<AbortController | undefined>(undefined);
+  // Cancel a pending choice when the picker closes, before the form finishes fading.
+  useLayoutEffect(() => {
+    if (props.isOpen) return () => press.current?.abort();
+  }, [props.isOpen]);
+  return (
+    <DialogPresence>{props.isOpen && <PickerDialog {...props} press={press} />}</DialogPresence>
+  );
 }
 
 /** The open dialog: the ranked list, the checks for the selected set and the foot's buttons. */
@@ -127,16 +134,14 @@ function PickerDialog({
   onUpload,
   onTypeChange,
   memory,
-}: GeographyPickerProps): JSX.Element {
+  press,
+}: GeographyPickerProps & { press: RefObject<AbortController | undefined> }): JSX.Element {
   const { navigate } = useEditor();
   const { sets, listFailed, retryList } = usePickerSets();
   const { picked, setPicked, query, setQuery } = memory;
   const [pending, setPending] = useState<BundledGeographyId | undefined>();
   const [outcome, setOutcome] = useState<Outcome | undefined>();
   const [changed, setChanged] = useState(false);
-  const press = useRef<AbortController | undefined>(undefined);
-  // Closing the dialog in any way while a press waits forgets that press.
-  useEffect(() => () => press.current?.abort(), []);
   const input = useMemo(() => columnInputSpec(project), [project]);
   const fields = useMemo(
     () => Object.fromEntries(profileColumns(input).columns.map(({ field, type }) => [field, type])),

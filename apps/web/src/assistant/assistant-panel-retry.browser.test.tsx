@@ -387,7 +387,9 @@ it.each([
     );
     const studio = await renderStudio({ project });
     await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-    await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+    await expect
+      .element(studio.getByRole('button', { name: 'What is sent: Rows off', exact: true }))
+      .toBeVisible();
     await send(studio, request);
     const log = studio.getByRole('log', { name: 'Conversation' });
     await expect.element(log.getByText(needsRows, { exact: true })).toBeVisible();
@@ -397,6 +399,8 @@ it.each([
     await expect.element(log.getByText(answer, { exact: true })).toBeVisible();
     expect(JSON.stringify(bodies[2])).not.toContain(advice);
     expect(JSON.parse(String(bodies[3].messages.at(-1)?.content)).rows).toEqual(rows);
-    await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+    await expect
+      .element(studio.getByRole('button', { name: 'What is sent: Rows off', exact: true }))
+      .toBeVisible();
   },
 );

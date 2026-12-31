@@ -59,7 +59,9 @@ async function regionalBars() {
 
 async function labelAfterComparison() {
   const { studio, button, request, log, undo, bodies } = await regionalBars();
-  await expect.element(studio.getByText('Rows off', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'What is sent: Rows off', exact: true }))
+    .toBeVisible();
   await request.fill('Double check the largest absolute gain. Who tied and by how much?');
   await button('Send').click();
   await expect

@@ -7,7 +7,7 @@ import { type JSX, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import { isZipName } from '../charts/import-archive';
 import { MAX_IMPORT_FILES } from '../charts/import-limits';
-import { Button, Dialog } from '../ui';
+import { Button, Dialog, DialogPresence } from '../ui';
 
 const ACCEPTED_PROJECT_TYPES = [
   '.json',
@@ -56,16 +56,18 @@ export function ImportProjects({
           Import projects
         </Button>
       </FileTrigger>
-      {unconfirmed && (
-        <ImportCopiesDialog
-          fileCount={unconfirmed.length}
-          onCancel={() => setUnconfirmed(null)}
-          onConfirm={() => {
-            setUnconfirmed(null);
-            onFiles(unconfirmed);
-          }}
-        />
-      )}
+      <DialogPresence>
+        {unconfirmed && (
+          <ImportCopiesDialog
+            fileCount={unconfirmed.length}
+            onCancel={() => setUnconfirmed(null)}
+            onConfirm={() => {
+              setUnconfirmed(null);
+              onFiles(unconfirmed);
+            }}
+          />
+        )}
+      </DialogPresence>
     </>
   );
 }

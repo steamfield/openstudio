@@ -11,7 +11,7 @@ import {
   useState,
 } from 'react';
 import { TextField as AriaTextField, ButtonContext, TextArea } from 'react-aria-components';
-import { Button, Dialog, type TextAreaProps } from '../ui';
+import { Button, Dialog, DialogPresence, type TextAreaProps } from '../ui';
 import { AssistantAction } from './AssistantAction';
 import type { Connection } from './assistant-session';
 import { ConnectionModelPicker } from './ConnectionModelPicker';
@@ -337,28 +337,30 @@ export function RequestRecovery({
           </Button>
         )}
       </div>
-      {replace && (
-        <Dialog
-          title="Replace your draft?"
-          isOpen
-          onOpenChange={() => setReplace(false)}
-          actions={
-            <>
-              <Button onPress={() => setReplace(false)}>Cancel</Button>
-              <Button
-                onPress={() => {
-                  onEdit(text);
-                  setReplace(false);
-                }}
-              >
-                Replace draft
-              </Button>
-            </>
-          }
-        >
-          Your unsent text will be replaced with this request.
-        </Dialog>
-      )}
+      <DialogPresence>
+        {replace && (
+          <Dialog
+            title="Replace your draft?"
+            isOpen
+            onOpenChange={() => setReplace(false)}
+            actions={
+              <>
+                <Button onPress={() => setReplace(false)}>Cancel</Button>
+                <Button
+                  onPress={() => {
+                    onEdit(text);
+                    setReplace(false);
+                  }}
+                >
+                  Replace draft
+                </Button>
+              </>
+            }
+          >
+            Your unsent text will be replaced with this request.
+          </Dialog>
+        )}
+      </DialogPresence>
     </section>
   );
 }

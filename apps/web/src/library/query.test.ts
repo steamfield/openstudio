@@ -234,7 +234,6 @@ describe('filters', () => {
   const target = chart('target', {
     projectId: 'story',
     typeLabel: 'Line chart',
-    themeId: 'ink',
     createdBy: ana,
     updatedBy: ana,
     updatedAt: NOW - DAY,
@@ -249,16 +248,12 @@ describe('filters', () => {
     projectId: decoy('project', { projectId: 'story-b' }),
     typeLabel: decoy('type', { typeLabel: 'Table' }),
     status: decoy('status', { pendingData: true }),
-    themeId: decoy('theme', { themeId: 'paper' }),
-    personId: decoy('person', { createdBy: ben, updatedBy: ben }),
     edited: decoy('edited', { updatedAt: NOW - 20 * DAY }),
   };
   const filters = {
     projectId: 'story',
     typeLabel: 'Line chart',
     status: 'draft',
-    themeId: 'ink',
-    personId: 'ana',
     edited: 'week',
   } as const;
   const library = [target, ...Object.values(decoys)];
@@ -295,16 +290,6 @@ describe('filters', () => {
       ids(queryLibrary(library, projects, { ...all, place, projectId: 'story-b' })),
       ids(queryLibrary([target], projects, { ...all, place, projectId: 'story' })),
     ]).toEqual([[], ['target']]);
-  });
-
-  it('matches a person who created or last edited the chart', () => {
-    const rows = [
-      chart('made', { createdBy: ana, updatedBy: ben, updatedAt: 3 }),
-      chart('edited', { createdBy: ben, updatedBy: ana, updatedAt: 2 }),
-      chart('neither', { createdBy: ben, updatedBy: ben, updatedAt: 1 }),
-      chart('unattributed', { updatedAt: 0 }),
-    ];
-    expect(ids(queryLibrary(rows, [], { ...all, personId: 'ana' }))).toEqual(['made', 'edited']);
   });
 
   it('gives no status to charts that cannot be read', () => {
@@ -450,6 +435,23 @@ describe('sorting', () => {
     ]);
   });
 
+  it('orders projects by displayed name and statuses by label, keeping recent edits first within a group', () => {
+    const rows = [
+      chart('wait', { pendingData: true, projectId: 'a', updatedAt: 2 }),
+      chart('old', { projectId: 'z', updatedAt: 1 }),
+      chart('new', { projectId: 'z', updatedAt: 3 }),
+      chart('bad', { status: 'damaged', updatedAt: 4 }),
+    ];
+    const projects = [project('a', 'Transit'), project('z', 'Budget')];
+    expect(ids(queryLibrary(rows, projects, { ...all, sort: 'project' }))).toEqual([
+      'new',
+      'old',
+      'bad',
+      'wait',
+    ]);
+    expect(order({ sort: 'status', reverse: true }, rows)).toEqual(['wait', 'new', 'old', 'bad']);
+  });
+
   it('breaks ties by latest edit, then id', () => {
     const twins = [
       chart('b', { title: 'Same', createdAt: 5, updatedAt: 4 }),
@@ -519,4 +521,18 @@ it('never changes the charts, projects or lists it is given', () => {
   ]);
   expect(found).not.toBe(charts);
   expect({ charts, projects }).toEqual(before);
+});
+
+it('sorts Status unknown by its displayed label when the publication list failed', () => {
+  const rows = [chart('newer', { status: 'newer' }), chart('readable')];
+  expect(
+    ids(
+      queryLibrary(
+        rows,
+        [],
+        { ...all, sort: 'status' },
+        { title: (row) => row.title, statusUnknown: true },
+      ),
+    ),
+  ).toEqual(['newer', 'readable']);
 });

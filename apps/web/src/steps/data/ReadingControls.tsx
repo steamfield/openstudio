@@ -10,7 +10,7 @@ import { chartOf } from '@openstudio/core/spec-kind';
 import { type JSX, useState } from 'react';
 import { withSocialResets } from '../../editor/commands/run-operation';
 import { useEditor } from '../../editor/EditorProvider';
-import { Button, Dialog, Switch } from '../../ui';
+import { Button, Dialog, DialogPresence, Switch } from '../../ui';
 
 /**
  * The header switch, on unless the open project records `headerRow: false`, and the swap button.
@@ -48,23 +48,25 @@ export function ReadingControls(): JSX.Element {
       <Button variant="ghost" onPress={propose}>
         Swap rows and columns
       </Button>
-      {review?.project === project && (
-        <Dialog
-          title="Swap rows and columns?"
-          isOpen
-          onOpenChange={() => setReview(undefined)}
-          actions={
-            <>
-              <Button variant="secondary" onPress={() => setReview(undefined)}>
-                Cancel
-              </Button>
-              <Button onPress={confirm}>Swap rows and columns</Button>
-            </>
-          }
-        >
-          <p className="wrap-anywhere">{review.notice}</p>
-        </Dialog>
-      )}
+      <DialogPresence>
+        {review?.project === project && (
+          <Dialog
+            title="Swap rows and columns?"
+            isOpen
+            onOpenChange={() => setReview(undefined)}
+            actions={
+              <>
+                <Button variant="secondary" onPress={() => setReview(undefined)}>
+                  Cancel
+                </Button>
+                <Button onPress={confirm}>Swap rows and columns</Button>
+              </>
+            }
+          >
+            <p className="wrap-anywhere">{review.notice}</p>
+          </Dialog>
+        )}
+      </DialogPresence>
     </>
   );
 }

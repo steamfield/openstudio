@@ -308,7 +308,7 @@ async function buttonNames(studio: Studio) {
 test('Trash filters by Project and Type only and has no Status or Edited', async () => {
   const { studio } = await openLibrary(TRASHED, [], '#/trash');
   await trashShows(studio, ['Dropped line', 'Dropped table', 'Dropped bar']);
-  expect(await buttonNames(studio)).toEqual(['Project', 'Type', 'Sort: Recently deleted']);
+  expect(await buttonNames(studio)).toEqual(['Project', 'Type']);
   await expect
     .element(studio.getByRole('textbox', { name: 'Search charts' }))
     .toHaveAttribute('placeholder', 'Search in Trash');
@@ -328,12 +328,14 @@ test('Trash filters by Project and Type only and has no Status or Edited', async
 
 test('Sort offers Recently deleted instead of Last edited in Trash', async () => {
   const { studio } = await openLibrary(TRASHED, [], '#/trash');
+  await showAs(studio, 'Grid');
   await toolbar(studio).getByRole('button', { name: 'Sort: Recently deleted' }).click();
   const options = studio.getByRole('dialog', { name: 'Sort' }).getByRole('radio');
   expect(options.elements().map((radio) => radio.closest('label')?.textContent)).toEqual([
     'Recently deleted',
     'Created',
     'Title',
+    'Project',
   ]);
 });
 
@@ -346,6 +348,7 @@ const SEARCHABLE: Seed[] = [
 
 test('Typing a search sorts by Best match, a chosen sort wins, and ending the search gives the old sort back', async () => {
   const { studio } = await openLibrary(SEARCHABLE);
+  await showAs(studio, 'Grid');
   await toolbar(studio).getByRole('button', { name: 'Sort: Last edited' }).click();
   await studio
     .getByRole('dialog', { name: 'Sort' })
@@ -382,7 +385,7 @@ test('Typing a search sorts by Best match, a chosen sort wins, and ending the se
       .getByRole('radio')
       .elements()
       .map((radio) => radio.closest('label')?.textContent),
-  ).toEqual(['Last edited', 'Created', 'Title']);
+  ).toEqual(['Last edited', 'Created', 'Title', 'Project', 'Status']);
 });
 
 test('A project page searches in its project and offers no Project filter', async () => {
@@ -392,14 +395,14 @@ test('A project page searches in its project and offers no Project filter', asyn
   await expect
     .element(studio.getByRole('textbox', { name: 'Search charts' }))
     .toHaveAttribute('placeholder', 'Search in Schools');
-  expect(await buttonNames(studio)).toEqual(['Type', 'Status', 'Edited', 'Sort: Last edited']);
+  expect(await buttonNames(studio)).toEqual(['Type', 'Status', 'Edited']);
 });
 
 const view = (studio: Studio, name: 'List' | 'Grid') =>
   studio.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name });
 
 async function showAs(studio: Studio, name: 'List' | 'Grid') {
-  await studio.getByRole('radiogroup', { name: 'View' }).getByText(name, { exact: true }).click();
+  await studio.getByRole('radiogroup', { name: 'View' }).getByTitle(name, { exact: true }).click();
   await expect.element(view(studio, name)).toBeChecked();
 }
 
@@ -416,15 +419,15 @@ test('Each place remembers its own view and sort and a project page does not bor
   await studio.getByRole('link', { name: /^Trash/ }).click();
   await expect.element(studio.getByRole('heading', { name: 'Trash', exact: true })).toBeVisible();
   await expect.element(view(studio, 'List')).toBeChecked();
+  await showAs(studio, 'Grid');
   await expect
     .element(toolbar(studio).getByRole('button', { name: 'Sort: Recently deleted' }))
     .toBeVisible();
-  await showAs(studio, 'Grid');
   await studio.getByRole('link', { name: /^Schools/ }).click();
   await expect.element(studio.getByRole('heading', { name: 'Schools', exact: true })).toBeVisible();
   await expect.element(view(studio, 'List')).toBeChecked();
   await expect
-    .element(toolbar(studio).getByRole('button', { name: 'Sort: Last edited' }))
+    .element(studio.getByRole('button', { name: 'Sort by Last edited, descending' }))
     .toBeVisible();
   await studio.getByRole('link', { name: /^All charts/ }).click();
   await expect
@@ -440,7 +443,7 @@ test('Saved views that cannot be read leave a list in the default order', async 
   const { studio } = await openLibrary(TRASHED);
   await expect.element(view(studio, 'List')).toBeChecked();
   await expect
-    .element(toolbar(studio).getByRole('button', { name: 'Sort: Last edited' }))
+    .element(studio.getByRole('button', { name: 'Sort by Last edited, descending' }))
     .toBeVisible();
   await studio.getByRole('link', { name: /^Trash/ }).click();
   // The grid choice is kept; only the sort that does not exist is dropped.
@@ -450,38 +453,88 @@ test('Saved views that cannot be read leave a list in the default order', async 
     .toBeVisible();
 });
 
-test('Theme and Edited by are offered only when charts differ in them, by name', async () => {
-  const plain = await openLibrary(SEARCHABLE);
-  expect(await buttonNames(plain.studio)).toEqual([
-    'Project',
-    'Type',
-    'Status',
-    'Edited',
-    'Sort: Last edited',
-  ]);
-  const dana = { id: 'dana', name: 'Dana Ruiz' };
-  const sam = { id: 'sam', name: null };
+test('All charts keeps the same filters across themes and editors', async () => {
   const { studio } = await openLibrary([
-    { project: chart('line', 'Wire chart', 'wire'), by: dana, age: 1 },
-    { project: chart('line', 'Broadsheet chart', 'broadsheet'), by: sam, age: 2 },
-    { project: chart('line', 'Other wire chart', 'wire'), by: dana, age: 3 },
+    { project: chart('line', 'Wire chart', 'wire'), by: { id: 'dana', name: 'Dana Ruiz' } },
+    { project: chart('line', 'Broadsheet chart', 'broadsheet'), by: { id: 'sam', name: null } },
   ]);
-  expect(await buttonNames(studio)).toEqual([
-    'Project',
-    'Type',
-    'Status',
-    'Edited',
-    'Theme',
-    'Edited by',
-    'Sort: Last edited',
+  await showsExactly(studio, ['Wire chart', 'Broadsheet chart']);
+  expect(await buttonNames(studio)).toEqual(['Project', 'Type', 'Status', 'Edited']);
+});
+
+test('Project wraps long names inside the panel and lets the author select the full name', async () => {
+  const name = `Newsroom | A long project with a reference ${'A'.repeat(60)}`;
+  const { studio } = await openLibrary([
+    { project: chart('line', 'Budget'), filed: name },
+    { project: chart('bar', 'Schools') },
   ]);
-  await choose(studio, 'Theme', 'Wire');
-  await showsExactly(studio, ['Wire chart', 'Other wire chart']);
-  expect(tokens(studio)).toEqual(['Theme: Wire']);
-  await choose(studio, 'Theme', 'Any theme');
-  await choose(studio, 'Edited by', 'Removed member');
-  await showsExactly(studio, ['Broadsheet chart']);
-  await choose(studio, 'Edited by', 'Dana Ruiz');
-  await showsExactly(studio, ['Wire chart', 'Other wire chart']);
-  expect(tokens(studio)).toEqual(['Edited by: Dana Ruiz']);
+  await showsExactly(studio, ['Budget', 'Schools']);
+  await toolbar(studio).getByRole('button', { name: 'Project' }).click();
+  const panel = studio.getByRole('dialog', { name: 'Project' });
+  const label = panel.getByText(name, { exact: true });
+  await expect.element(label).toBeVisible();
+  expect(panel.element().scrollWidth).toBe(panel.element().clientWidth);
+  expect(label.element().scrollWidth).toBe(label.element().clientWidth);
+  await label.click();
+  await showsExactly(studio, ['Budget']);
+  expect(tokens(studio)).toEqual([`Project: ${name}`]);
+});
+
+test('list headers sort by the displayed column and reverse on a second press', async () => {
+  const { studio } = await openLibrary([
+    { project: chart('line', 'Budget'), filed: 'Transport', age: 1 },
+    { project: pendingTableProject('Attendance'), filed: 'Schools', age: 2 },
+    { project: chart('bar', 'Rent'), age: 3 },
+  ]);
+  const header = (name: string) =>
+    studio.getByRole('button', { name: `Sort by ${name}`, exact: true });
+  await expect.poll(() => rows(studio)).toEqual(['Budget', 'Attendance', 'Rent']);
+  await header('Last edited, descending').click();
+  await expect.poll(() => rows(studio)).toEqual(['Rent', 'Attendance', 'Budget']);
+  await header('Title').click();
+  await expect.poll(() => rows(studio)).toEqual(['Attendance', 'Budget', 'Rent']);
+  await header('Title, ascending').click();
+  await expect.poll(() => rows(studio)).toEqual(['Rent', 'Budget', 'Attendance']);
+  await header('Project').click();
+  await expect.poll(() => rows(studio)).toEqual(['Rent', 'Attendance', 'Budget']);
+  await header('Status').click();
+  await expect.poll(() => rows(studio)).toEqual(['Budget', 'Rent', 'Attendance']);
+  await header('Status, ascending').click();
+  await expect.poll(() => rows(studio)).toEqual(['Attendance', 'Budget', 'Rent']);
+  await showAs(studio, 'Grid');
+  await toolbar(studio).getByRole('button', { name: 'Sort: Status' }).click();
+  const sort = studio.getByRole('dialog', { name: 'Sort' });
+  await expect.element(sort.getByRole('checkbox', { name: 'Reverse order' })).toBeChecked();
+  await sort.getByText('Reverse order').click();
+  await expect.poll(() => rows(studio)).toEqual(['Budget', 'Rent', 'Attendance']);
+});
+
+test('a search starts in Best match and clearing it restores the saved header direction', async () => {
+  const { studio } = await openLibrary(SEARCHABLE);
+  const title = studio.getByRole('button', { name: /^Sort by Title/ });
+  await title.click();
+  await title.click();
+  await studio.getByRole('link', { name: /^Schools/ }).click();
+  await expect.element(studio.getByRole('heading', { name: 'Schools' })).toBeVisible();
+  await studio.getByRole('link', { name: /^All charts/ }).click();
+  await expect.element(title).toHaveAccessibleName('Sort by Title, descending');
+  const search = toolbar(studio).getByRole('textbox', { name: 'Search charts' });
+  await search.fill('enrollment');
+  await expect.element(title).toHaveAccessibleName('Sort by Title');
+  await expect
+    .poll(() => rows(studio))
+    .toEqual(['Enrollment trend', 'Enrollment by district', 'Budget notes on enrollment']);
+  await title.click();
+  await expect
+    .poll(() => rows(studio))
+    .toEqual(['Budget notes on enrollment', 'Enrollment by district', 'Enrollment trend']);
+  await search.fill('');
+  await expect
+    .poll(() => rows(studio))
+    .toEqual([
+      'Rent index',
+      'Enrollment trend',
+      'Enrollment by district',
+      'Budget notes on enrollment',
+    ]);
 });

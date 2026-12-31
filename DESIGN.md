@@ -44,7 +44,8 @@ A class string that three or more files need becomes a shared `@utility` in `src
 | --- | --- |
 | `focus-ring` | The 2px `accent` focus outline offset by 2px, as `data-focus-visible:focus-ring` or `focus-visible:focus-ring` |
 | `focus-ring-inset` | The same outline drawn 2px inside the edge, where a frame or region would clip it: segments, section heads |
-| `overlay-frame` | The edge, fill, corner and `shadow-overlay` of a menu, listbox, popover or dialog |
+| `overlay-frame` | The edge, fill, corner, `shadow-overlay` and `overlay-motion` of a menu, listbox, popover, hover card or dialog |
+| `overlay-motion` | Fade and settle 3px on entry and exit at `duration-fast`. Tooltips use the same motion. Backdrops only fade. Skip both under reduced motion |
 | `option-row` | A menu or listbox row with its focused `panel` fill; never a leading rule |
 | `transition-chrome` | The `duration-fast` ease-out transition on color, fill and edge, off under reduced motion |
 | `grid-cols-desk` | The desk beside the docked inspector |
@@ -173,7 +174,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Tabs | Text on an ink rule; the current tab has a 2px `accent` rule; unselected tabs are `muted` |
 | Select and combobox | A `line-control` edge and a caret. The chosen option takes a `panel` fill, weight 600 and a check at its end. The field picker shows a type icon per column and a search input when open |
 | MultiSelect | One trigger with a `line-control` edge and a caret shows the selection ("Apple, Microsoft and 3 more"); a checked list opens in a popover. The field's help sits under the control in `type-caption` |
-| Text input, textarea | A `line-control` edge. Format strings use `type-data`. Password fields mask keys and use the same focus, disabled and error states. The assistant uses one canvas-filled framed box at the foot: a borderless request field with focus on the box, then a compact model trigger and tooltip-labelled What is sent, Suggest charts and Send icon actions. Send takes accent when enabled. Row sharing and the exact preview live in What is sent; the header shows reported conversation tokens and cost in muted caption text. Its provider popover gives the exact breakdown. A running reply shows the current action, round and elapsed time. Escape in the request field stops work and keeps the draft. Suggested charts are thumbnail-and-text rows above the box |
+| Text input, textarea | A `line-control` edge. Format strings use `type-data`. Password fields mask keys and use the same focus, disabled and error states. The assistant uses one canvas-filled framed box at the foot: a borderless request field with focus on the box, then a compact model trigger and tooltip-labelled What is sent, Suggest charts and Send icon actions. Send takes accent when enabled. What is sent has an ink fill while sharing rows and names the sharing status in its tooltip. Row sharing and the exact preview live in What is sent; the header shows reported conversation tokens and cost in muted caption text. Its provider popover gives the exact breakdown. A running reply shows the current action, round and elapsed time. Escape in the request field stops work and keeps the draft. Suggested charts are thumbnail-and-text rows above the box |
 | Number input | Right-aligned mono digits with the unit in `muted` inside the frame |
 | Checkbox, radio, switch | Filled with `ink` when on. The switch is square |
 | Meter | An 8px bar with a `line-control` edge on `canvas` and an `ink` fill for a share of a known whole (disk used, a weekly limit). Always beside the numbers it shows; never the only place they appear. |
@@ -181,8 +182,8 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Color swatch, color picker, palette picker | The only chrome that shows chart colors. The picker's gradient is the only gradient in the product |
 | Inspector section | A disclosure on a `line` hairline with a 32px head and a caret that rotates. A canvas selection fills the head with panel, draws a 1px accent inset below it, hides the meta and shows a clear button; a new part opens and reveals the section |
 | Field row | Label in a 96px column on the left, control on the right; stacked for long controls. Help text sits under the control in `type-caption` |
-| Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. The active item has a `panel` fill. An account menu has a read-only header (name, email, role) and a stable width. Optional assistant usage loads below the actions so they stay in place |
-| Dialog | A popover frame with a `type-headline-small` title and its buttons on a `line` rule at the foot |
+| Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. Use `OverlayPopover` for anchored surfaces. The active item has a `panel` fill. An account menu has a read-only header (name, email, role) and a stable width. Optional assistant usage loads below the actions so they stay in place |
+| Dialog | A popover frame with a `type-headline-small` title and its buttons on a `line` rule at the foot. Control `Dialog` with `isOpen` or wrap a conditional form in `DialogPresence` so it can finish fading out before unmounting |
 | Inline notice | A note set between two hairlines, `line-strong` above and `line` below, never a colored box and never a side stripe. Warning and danger color only the title and its icon |
 | Tooltip | `ink` fill, `canvas` text, square |
 | Hover card | A popover frame of read-only detail about its trigger, on hover and keyboard focus after a short delay. No controls, and never the only place a warning appears (the Data grid header's summary and first values) |
@@ -216,7 +217,7 @@ A label that does not fit a 28px control truncates with an ellipsis and shows th
 
 ## Icons
 
-Icons are Phosphor, regular weight, at `icon` (16px), inlined as SVG so they take the text color. Use one only where it separates two things that would otherwise be confused: the column type in the field picker and grid header (`text-t`, `hash`, `calendar-blank`), undo and redo, close, the select caret, the overflow menu, and the warning mark on a notice. The assistant composer row uses `paper-plane-tilt` for Send, `chart-bar` for Suggest charts, `rows` for What is sent and `stop` for Stop; its panel header uses `sliders-horizontal` for Provider, key and cost. These actions have an accessible name and matching tooltip. The filled `check-circle` marks a finished setup step and the ready state. The zoom control uses `minus` for Zoom out and `plus` for Zoom in. Everything else is a text label.
+Icons are Phosphor, regular weight, at `icon` (16px), inlined as SVG so they take the text color. Use one only where it separates two things that would otherwise be confused: the column type in the field picker and grid header (`text-t`, `hash`, `calendar-blank`), undo and redo, close, the select caret, the overflow menu, and the warning mark on a notice. The assistant composer row uses `paper-plane-tilt` for Send, `chart-bar` for Suggest charts, `rows` for What is sent and `stop` for Stop; its panel header uses `sliders-horizontal` for Provider, key and cost. These actions have an accessible name and matching tooltip. The filled `check-circle` marks a finished setup step and the ready state. The zoom control uses `minus` for Zoom out and `plus` for Zoom in. The library view switch uses `rows` for List and `squares-four` for Grid. Everything else is a text label.
 
 ## The mark
 

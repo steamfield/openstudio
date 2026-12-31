@@ -6,7 +6,7 @@ import { chartOf } from '@openstudio/core/spec-kind';
 import { useState } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { adjustmentCount, useSocial } from '../../editor/SocialProvider';
-import { Button, Dialog, Section, Segmented, Select } from '../../ui';
+import { Button, Dialog, DialogPresence, Section, Segmented, Select } from '../../ui';
 
 const positions = [
   { value: 'auto', label: 'Automatic' },
@@ -79,37 +79,39 @@ function Reset({
       >
         {all ? 'Reset this size' : 'Use global position'}
       </Button>
-      {confirm && (
-        <Dialog
-          title={`Reset ${active.name}?`}
-          isOpen
-          onOpenChange={setConfirm}
-          actions={
-            <>
-              <Button onPress={() => setConfirm(false)}>Cancel</Button>
-              {last && (
-                <Button
-                  onPress={() => {
-                    setConfirm(false);
-                    open('copy');
-                  }}
-                >
-                  Save to my sizes
+      <DialogPresence>
+        {confirm && (
+          <Dialog
+            title={`Reset ${active.name}?`}
+            isOpen
+            onOpenChange={setConfirm}
+            actions={
+              <>
+                <Button onPress={() => setConfirm(false)}>Cancel</Button>
+                {last && (
+                  <Button
+                    onPress={() => {
+                      setConfirm(false);
+                      open('copy');
+                    }}
+                  >
+                    Save to my sizes
+                  </Button>
+                )}
+                <Button variant="primary" onPress={reset}>
+                  Reset
                 </Button>
-              )}
-              <Button variant="primary" onPress={reset}>
-                Reset
-              </Button>
-            </>
-          }
-        >
-          {all
-            ? `Remove ${adjustmentCount(layout)} saved adjustment${adjustmentCount(layout) === 1 ? '' : 's'} and follow the global chart.`
-            : 'Use the global position.'}
-          {last &&
-            ' This size is only saved with this chart. Resetting will remove it from the list.'}
-        </Dialog>
-      )}
+              </>
+            }
+          >
+            {all
+              ? `Remove ${adjustmentCount(layout)} saved adjustment${adjustmentCount(layout) === 1 ? '' : 's'} and follow the global chart.`
+              : 'Use the global position.'}
+            {last &&
+              ' This size is only saved with this chart. Resetting will remove it from the list.'}
+          </Dialog>
+        )}
+      </DialogPresence>
     </>
   );
 }

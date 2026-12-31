@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { expect, onTestFinished, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
+import { holdOverlayExit, settleOverlays } from '../test/overlay-motion';
+import { emulateReducedMotion } from '../test/reduced-motion';
 import { echo, renderSpecimen } from '../test/specimen';
-import { Combobox, Field, Select } from './index';
+import { Button, Combobox, Field, Popover, Select } from './index';
 
 test('Select chooses by keyboard type-ahead and returns focus', async () => {
   const { studio, block } = await renderSpecimen('Select');
@@ -62,6 +64,7 @@ test.each([
     await expect.element(listbox).not.toBeInTheDocument();
     if (role === 'combobox') await expect.element(trigger).toHaveValue('Ascending');
     else await expect.element(trigger).toHaveTextContent('Ascending');
+    await expect.element(trigger).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}');
     await expect
       .element(listbox.getByRole('option', { name: 'Ascending', selected: true }))
@@ -143,6 +146,9 @@ test('Combobox shows No matches when the query has no results', async () => {
 test('Combobox displays and reports the chosen option', async () => {
   const { block, input, listbox } = await renderCombobox();
   await input.fill('No');
+  await expect.element(listbox).toBeVisible();
+  // A click while the option moves can scroll the specimen page and dismiss the list.
+  await settleOverlays();
   await listbox.getByRole('option', { name: /^Note/ }).click();
 
   await expect.element(input).toHaveValue('Note');
@@ -201,6 +207,38 @@ async function renderPopover(name: string) {
   const panel = studio.getByRole('dialog', { name, exact: true });
   return { block, panel, studio, trigger };
 }
+
+function watchOverlay() {
+  const motion: string[] = [];
+  const record = (event: AnimationEvent) => {
+    if (event.animationName.startsWith('overlay-')) motion.push(event.animationName);
+  };
+  document.addEventListener('animationstart', record);
+  onTestFinished(() => document.removeEventListener('animationstart', record));
+  return motion;
+}
+
+test('Popover settles on open and fades away before unmounting', async () => {
+  const { panel, studio, trigger } = await renderPopover('About this chart');
+  const motion = watchOverlay();
+  await trigger.click();
+  await expect.element(panel).toBeVisible();
+  await expect.poll(() => motion).toEqual(['overlay-enter']);
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(panel).not.toBeInTheDocument();
+  await expect.poll(() => motion).toEqual(['overlay-enter', 'overlay-exit']);
+});
+
+test('Popover skips both animations with reduced motion', async () => {
+  await emulateReducedMotion();
+  const { panel, studio, trigger } = await renderPopover('About this chart');
+  const motion = watchOverlay();
+  await trigger.click();
+  await expect.element(panel).toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(panel).not.toBeInTheDocument();
+  expect(motion).toEqual([]);
+});
 
 test('Popover shows its content and restores trigger focus on Escape', async () => {
   const { panel, studio, trigger } = await renderPopover('About this chart');
@@ -327,4 +365,23 @@ test('A long Select at the foot of the window stays open on click and scrolls to
   await expect.element(listbox).not.toBeInTheDocument();
   await expect.element(trigger).toHaveTextContent('Model 250');
   expect(chosen).toEqual(['model-250']);
+});
+
+test('reopening a fading popover starts a fresh form and focus scope', async () => {
+  onTestFinished(cleanup);
+  const view = await render(
+    <Popover label="Notes" trigger={<Button>Notes</Button>}>
+      <input aria-label="Notes" />
+    </Popover>,
+  );
+  const trigger = view.getByRole('button', { name: 'Notes' });
+  const notes = page.getByRole('textbox', { name: 'Notes' });
+  const paused = holdOverlayExit();
+  await trigger.click();
+  await notes.fill('Unfinished');
+  await userEvent.keyboard('{Escape}');
+  await paused();
+  await trigger.click();
+  await expect.element(notes).toHaveValue('');
+  await expect.element(page.getByRole('dialog', { name: 'Notes' })).toHaveFocus();
 });

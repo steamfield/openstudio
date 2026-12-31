@@ -1,7 +1,7 @@
 /** Edits and downloads a chart's portable JSON spec. */
 
 import { type JSX, useState } from 'react';
-import { Button, Dialog, Notice, TextArea } from '../ui';
+import { Button, Dialog, DialogPresence, Notice, TextArea } from '../ui';
 import { useEditor } from './EditorProvider';
 
 /**
@@ -62,5 +62,5 @@ function JsonEditor(): JSX.Element {
 /** Dialog "Portable JSON document", open while the editor's dialog is `json`. */
 export function JsonDialog(): JSX.Element {
   const { state } = useEditor();
-  return <>{state.dialog === 'json' && <JsonEditor />}</>;
+  return <DialogPresence>{state.dialog === 'json' && <JsonEditor />}</DialogPresence>;
 }

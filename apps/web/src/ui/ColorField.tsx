@@ -21,12 +21,12 @@ import {
   Dialog,
   DialogTrigger,
   Input,
-  Popover,
   parseColor,
   SliderTrack,
 } from 'react-aria-components';
 import { classes } from './classes';
 import { useFieldContext } from './Field';
+import { OverlayPopover } from './Overlay';
 
 /** Props for {@link ColorField}. @throws Never. */
 export interface ColorFieldProps {
@@ -163,7 +163,7 @@ function Picker({
   swatches?: readonly string[];
 }) {
   return (
-    <Popover offset={8} placement="bottom start" className="overlay-frame">
+    <OverlayPopover offset={8} placement="bottom start">
       <Dialog aria-label={label} className="grid w-58 gap-2 p-3 focus-visible:focus-ring">
         <ColorPicker value={value} onChange={onChange}>
           <ColorArea
@@ -203,6 +203,6 @@ function Picker({
           )}
         </ColorPicker>
       </Dialog>
-    </Popover>
+    </OverlayPopover>
   );
 }

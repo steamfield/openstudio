@@ -1,10 +1,12 @@
 /** Exercises real library navigation, selection, recovery and keyboard switching. */
+
 import { chartProject } from '@openstudio/core/test/generate/charts';
 import { expect, onTestFinished, test } from 'vitest';
 import { openStore } from '../store/open-store';
 import { SAMPLE_TITLE } from '../test/document-menu';
 import { network } from '../test/network/browser';
 import { holdStudioRequest } from '../test/network/studio-server';
+import { holdOverlayExit, settleOverlays } from '../test/overlay-motion';
 import { renderStudio } from '../test/studio';
 
 const chart = (title: string) => chartProject('line', { title });
@@ -51,6 +53,9 @@ test('the switcher keeps focus and filters the arriving charts using words typed
   const waiting = dialog.getByRole('status', { name: 'Searching charts and projects' });
   const input = dialog.getByRole('combobox');
   await expect.element(waiting).toBeVisible();
+  await settleOverlays();
+  const frame = dialog.element().getBoundingClientRect();
+  const field = input.element().getBoundingClientRect();
   await input.fill('Metro');
   release.resolve();
   await expect
@@ -59,6 +64,35 @@ test('the switcher keeps focus and filters the arriving charts using words typed
   await expect.element(input).toHaveFocus();
   await expect.element(input).toHaveValue('Metro');
   await expect.element(waiting).not.toBeInTheDocument();
+  expect(dialog.element().getBoundingClientRect().toJSON()).toEqual(frame.toJSON());
+  expect(input.element().getBoundingClientRect().toJSON()).toEqual(field.toJSON());
+});
+
+test('the switcher keeps Actions and keyboard help in place while charts scroll', async () => {
+  const studio = await renderStudio({
+    hash: '#/',
+    charts: Array.from({ length: 6 }, (_, i) => chart(`Report ${i}`)),
+  });
+  const { store } = await openStore();
+  for (const name of ['Transit', 'Education', 'Budget']) await store.projects.create({ name });
+  await studio.userEvent.keyboard('{Control>}k{/Control}');
+  const dialog = studio.getByRole('dialog', { name: 'Find a chart or project' });
+  const action = dialog.getByRole('option', { name: 'New chart', exact: true });
+  const help = dialog.getByText(/Arrow keys move/);
+  await expect.element(action).toBeVisible();
+  const top = () => [action, help].map((item) => item.element().getBoundingClientRect().top);
+  await settleOverlays();
+  const before = top();
+  const lastChart = dialog.getByRole('group', { name: 'Charts' }).getByRole('option').last();
+  const bottom = () => lastChart.element().getBoundingClientRect().bottom;
+  const initial = bottom();
+  await studio.userEvent.keyboard('{ArrowUp}{ArrowUp}');
+  await expect.element(lastChart).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(bottom).toBeLessThan(initial);
+  expect(bottom()).toBeLessThanOrEqual(before[0]);
+  expect(top()).toEqual(before);
+  await studio.userEvent.keyboard('{ArrowDown}{Enter}');
+  await expect.element(studio.getByRole('textbox', { name: 'Your data' })).toBeVisible();
 });
 
 test('Ctrl K reaches a different chart from the editor, then a project from the library', async () => {
@@ -170,4 +204,19 @@ test('Clear filters in empty search results brings the full list back', async ()
   const list = studio.getByRole('list', { name: 'Charts' });
   await expect.element(list.getByRole('link', { name: 'Metro budget' })).toBeVisible();
   await expect.element(list.getByRole('link', { name: SAMPLE_TITLE })).toBeVisible();
+});
+
+test('Ctrl K reopens a fading switcher with a fresh search and keyboard focus', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const input = studio
+    .getByRole('dialog', { name: 'Find a chart or project' })
+    .getByRole('combobox');
+  const paused = holdOverlayExit();
+  await studio.userEvent.keyboard('{Control>}k{/Control}');
+  await input.fill('Metro');
+  await studio.userEvent.keyboard('{Escape}');
+  await paused();
+  await studio.userEvent.keyboard('{Control>}k{/Control}');
+  await expect.element(input).toHaveValue('');
+  await expect.element(input).toHaveFocus();
 });

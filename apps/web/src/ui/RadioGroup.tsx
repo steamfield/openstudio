@@ -1,7 +1,7 @@
 /**
  * RadioGroup: React Aria's RadioGroup, a stacked list of round radios filled
  * with `ink` when chosen. Each option's label row is its press target,
- * `h-control` tall. Arrow keys move the choice.
+ * at least `h-control` tall. Arrow keys move the choice.
  */
 
 import { useContext, useEffect } from 'react';
@@ -105,9 +105,7 @@ function RadioOptionRow({ label, value, isDisabled }: RadioOption<string>) {
       >
         <span className="size-2 rounded-full group-data-selected:not-group-data-disabled:bg-canvas group-data-selected:group-data-disabled:bg-muted" />
       </span>
-      <span className="truncate" title={label}>
-        {label}
-      </span>
+      <span className="wrap-anywhere">{label}</span>
     </Radio>
   );
 }

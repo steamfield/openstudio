@@ -5,13 +5,22 @@ import type { ChartMeta } from '@openstudio/library/types';
 import { useEffect, useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
 import { type RecentLibraryAddition, workingName } from '../charts/library-actions';
-import { Checkbox } from '../ui';
+import { Checkbox, Icon } from '../ui';
 import { ChartRow, LIVE_TRACKS, TRASH_TRACKS } from './ChartRow';
 import { ChartWindow } from './ChartWindow';
 import { LibraryEmpty } from './LibraryEmpty';
 import { LibraryToolbar } from './LibraryToolbar';
 import { countLine } from './library-list';
-import { type LibraryPlace, type LibraryQuery, queryLibrary } from './query';
+import { usePublicationContext } from './publication/PublicationContext';
+import { usePublicationOrder } from './publication/usePublications';
+import {
+  effectiveSort,
+  type LibraryPlace,
+  type LibraryQuery,
+  type LibrarySort,
+  projectLabel,
+  queryLibrary,
+} from './query';
 import { SelectionBar } from './SelectionBar';
 import type { useBatch } from './useBatch';
 import { useChartSelection } from './useChartSelection';
@@ -44,14 +53,39 @@ function Headings({
   trash,
   grid,
   selection,
+  query,
+  update,
   size,
 }: {
   trash: boolean;
   grid: boolean;
   selection: ReturnType<typeof useChartSelection>;
+  query: LibraryQuery;
+  update: (next: LibraryQuery) => void;
   size: number;
 }) {
   const all = selection.selected.length === size;
+  const current = effectiveSort(query);
+  function heading(sort: LibrarySort, label: string) {
+    const active = current === sort;
+    const descending = (sort === 'edited' || sort === 'deleted') !== Boolean(query.reverse);
+    const direction = descending ? 'descending' : 'ascending';
+    return (
+      <button
+        type="button"
+        aria-label={active ? `Sort by ${label}, ${direction}` : `Sort by ${label}`}
+        className="flex min-h-control cursor-pointer items-center gap-1 text-left hover:text-ink hover:underline focus-visible:focus-ring"
+        onClick={() => update({ ...query, sort, reverse: active && !query.reverse })}
+      >
+        {label}
+        {active && (
+          <span className={descending ? undefined : 'rotate-180'}>
+            <Icon name="caret-down" />
+          </span>
+        )}
+      </button>
+    );
+  }
   return (
     <div
       className={`type-label mt-3 grid shrink-0 items-center gap-3 border-b border-line-strong text-ink-2 ${grid ? 'grid-cols-[20px_1fr]' : trash ? TRASH_TRACKS : LIVE_TRACKS}`}
@@ -70,14 +104,14 @@ function Headings({
       ) : (
         <>
           <span />
-          <span>Title</span>
-          <span>{trash ? 'Was in' : 'Project'}</span>
+          {heading('title', 'Title')}
+          {heading('project', trash ? 'Was in' : 'Project')}
           {trash ? (
-            <span>Deleted and time left</span>
+            heading('deleted', 'Deleted and time left')
           ) : (
             <>
-              <span>Status</span>
-              <span>Last edited</span>
+              {heading('status', 'Status')}
+              {heading('edited', 'Last edited')}
             </>
           )}
         </>
@@ -87,11 +121,14 @@ function Headings({
 }
 
 function useQuery({ place, memberId, initialSearch, charts, projects, onlyRecent, recent }: Props) {
+  const { store } = useChartStore();
+  const publications = usePublicationContext();
   const [prefs, setPrefs] = useState(() => readView(place));
   const [criteria, setCriteria] = useState<LibraryQuery>({
     place,
     now: Date.now(),
     sort: initialSearch ? undefined : prefs.sort,
+    reverse: initialSearch ? undefined : prefs.reverse,
     search: initialSearch,
   });
   const query = { ...criteria, now: Date.now(), memberId };
@@ -101,14 +138,22 @@ function useQuery({ place, memberId, initialSearch, charts, projects, onlyRecent
     now: query.now,
     includeArchived: query.includeArchived,
   });
-  const rows = queryLibrary(charts, projects, query);
-  const matches = onlyRecent ? rows.filter((row) => recent?.ids.includes(row.chart.id)) : rows;
+  const rows = queryLibrary(charts, projects, query, {
+    title: (chart) => workingName(store, chart.id, chart.title),
+    statusUnknown: publications?.listing.kind === 'failed',
+  });
+  const filtered = onlyRecent ? rows.filter((row) => recent?.ids.includes(row.chart.id)) : rows;
+  const matches = usePublicationOrder(
+    filtered,
+    effectiveSort(query) === 'status' ? publications : null,
+    query.reverse,
+  );
   const update = (next: LibraryQuery, grid = prefs.grid) => {
     const searching = Boolean(next.search?.trim());
-    const sort = searching ? prefs.sort : next.sort;
-    if (grid !== prefs.grid || sort !== prefs.sort) {
-      saveView(place, { grid, sort });
-      setPrefs({ grid, sort });
+    const { sort, reverse } = searching ? prefs : next;
+    if (grid !== prefs.grid || sort !== prefs.sort || reverse !== prefs.reverse) {
+      saveView(place, { grid, sort, reverse });
+      setPrefs({ grid, sort, reverse });
     }
     setCriteria(next);
   };
@@ -197,7 +242,14 @@ export function ChartList(props: Props) {
       )}
       {matches.length ? (
         <>
-          <Headings trash={trash} grid={grid} selection={selection} size={matches.length} />
+          <Headings
+            query={query}
+            update={update}
+            trash={trash}
+            grid={grid}
+            selection={selection}
+            size={matches.length}
+          />
           {grid && <div className="h-4 shrink-0" />}
           <ChartWindow
             rows={matches}
@@ -214,9 +266,7 @@ export function ChartList(props: Props) {
                 size={matches.length}
                 selection={selection}
                 grid={grid}
-                name={
-                  chart.projectId ? (names.get(chart.projectId) ?? 'Unknown project') : undefined
-                }
+                name={projectLabel(chart, names)}
                 actions={actions}
                 shortId={shortIds.get(chart.id)}
                 recent={recent?.ids.includes(chart.id) ? recent.kind : undefined}

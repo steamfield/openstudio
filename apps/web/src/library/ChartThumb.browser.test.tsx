@@ -81,7 +81,10 @@ test('list and grid show saved chart and upgraded table previews as empty-alt im
     ['', (await store.getMeta(tableMeta!.id))?.thumbnail],
   ];
   await expect.poll(previews).toEqual(expected);
-  await studio.getByRole('radiogroup', { name: 'View' }).getByText('Grid', { exact: true }).click();
+  await studio
+    .getByRole('radiogroup', { name: 'View' })
+    .getByTitle('Grid', { exact: true })
+    .click();
   await expect.element(studio.getByRole('radio', { name: 'Grid' })).toBeChecked();
   await expect.poll(previews).toEqual(expected);
 });

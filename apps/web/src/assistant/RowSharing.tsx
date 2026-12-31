@@ -3,23 +3,6 @@ import { useState } from 'react';
 import { Button, Switch } from '../ui';
 import type { RowSharing } from './row-permission';
 
-const labels = {
-  off: 'Rows off',
-  chart: 'Rows on for this chart',
-  public: 'Rows on for public data',
-  blocked: 'Rows blocked by workspace',
-};
-
-/** Shows the effective permission alongside the disclosure button. */
-export function RowStatus({ sharing }: { sharing: RowSharing }) {
-  return (
-    <span className="type-caption max-w-24 shrink-0 text-ink-2">
-      {labels[sharing.state]}
-      {sharing.state === 'off' && sharing.send && ' · Sharing once'}
-    </span>
-  );
-}
-
 /** Confirms a suspended permission against the destination visible now. */
 export function ConfirmRows({
   sharing,

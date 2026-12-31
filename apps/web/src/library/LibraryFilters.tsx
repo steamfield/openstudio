@@ -83,7 +83,6 @@ interface FiltersProps {
   /** The charts in the place before any filter, whose values the choices are drawn from. */
   scope: readonly ChartMeta[];
   projects: readonly LibraryProject[];
-  /** Resolved names, from `useFilterNames`. */
   names: FilterNames;
 }
 
@@ -170,40 +169,7 @@ const STATUS_CHOICES: Choice[] = [
   })),
 ];
 
-/** Theme and Edited by appear only when the place holds more than one value to choose between. */
-function DetailFilters({ query, onChange, scope, names }: FiltersProps) {
-  const themeIds = [...new Set(scope.flatMap((chart) => (chart.themeId ? [chart.themeId] : [])))];
-  const themes: Choice[] = [
-    { value: ANY, label: 'Any theme' },
-    ...themeIds.map((id) => ({ value: id, label: names.themes.get(id) ?? id })).sort(byLabel),
-  ];
-  const people: Choice[] = [
-    { value: ANY, label: 'Anyone' },
-    ...[...names.people].map(([value, label]) => ({ value, label })).sort(byLabel),
-  ];
-  return (
-    <>
-      {themeIds.length > 1 && (
-        <ChoiceFilter
-          label="Theme"
-          options={themes}
-          value={chosen(themes, query.themeId)}
-          onChange={(next) => onChange({ ...query, themeId: next === ANY ? undefined : next })}
-        />
-      )}
-      {names.people.size > 0 && (
-        <ChoiceFilter
-          label="Edited by"
-          options={people}
-          value={chosen(people, query.personId)}
-          onChange={(next) => onChange({ ...query, personId: next === ANY ? undefined : next })}
-        />
-      )}
-    </>
-  );
-}
-
-/** Project, Type, Status, Edited, Theme and Edited by, each shown only where it can narrow the place. */
+/** Filters available in the current library view. */
 export function LibraryFilters(props: FiltersProps) {
   const { query, onChange } = props;
   const { place } = query;
@@ -236,7 +202,6 @@ export function LibraryFilters(props: FiltersProps) {
               />
             )}
           </FilterPopover>
-          <DetailFilters {...props} />
         </>
       )}
     </>

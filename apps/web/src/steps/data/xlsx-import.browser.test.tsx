@@ -182,6 +182,7 @@ test('dismissing "Which sheet?" with Escape in the import dialog leaves it open 
   await expect
     .element(dialog.getByRole('button', { name: 'Replace data', exact: true }))
     .toBeDisabled();
+  await expect.poll(() => dialog.element().contains(document.activeElement)).toBe(true);
   await studio.userEvent.keyboard('{Escape}');
   await expect.element(dialog).not.toBeInTheDocument();
   await expectCell(studio, 'Sales', 1, '1');

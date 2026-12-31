@@ -7,10 +7,10 @@ import {
   Input,
   type Key,
   ListBox,
-  Popover,
 } from 'react-aria-components';
 import { useFieldContext } from './Field';
 import { Icon } from './Icon';
+import { OverlayPopover } from './Overlay';
 import { rankOptions } from './option-rank';
 import { type SelectOption, SelectOptionRow } from './SelectOptionRow';
 
@@ -74,10 +74,10 @@ const CARET_CLASSES =
   'data-disabled:cursor-not-allowed';
 
 /**
- * Overlays are `canvas` with a `line-strong` edge, no entrance animation. The list stays below
+ * Overlays are `canvas` with a `line-strong` edge. The list stays below
  * its input, never over the rows above it, and scrolls within the room there.
  */
-const POPOVER_CLASSES = 'min-w-(--trigger-width) overflow-y-auto overlay-frame';
+const POPOVER_CLASSES = 'min-w-(--trigger-width) overflow-y-auto';
 const LIST_CLASSES = 'grid py-1 outline-none';
 const EMPTY_CLASSES = 'type-body px-3 py-2 text-muted';
 
@@ -144,7 +144,7 @@ export function Combobox<T extends string>({
           <Icon name="caret-down" />
         </AriaButton>
       </Group>
-      <Popover className={POPOVER_CLASSES} shouldFlip={false}>
+      <OverlayPopover className={POPOVER_CLASSES} shouldFlip={false}>
         <ListBox
           className={LIST_CLASSES}
           renderEmptyState={() => <p className={EMPTY_CLASSES}>{EMPTY_TEXT}</p>}
@@ -153,7 +153,7 @@ export function Combobox<T extends string>({
             <SelectOptionRow key={option.value} option={option} />
           ))}
         </ListBox>
-      </Popover>
+      </OverlayPopover>
     </AriaComboBox>
   );
 }
