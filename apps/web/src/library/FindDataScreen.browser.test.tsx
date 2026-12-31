@@ -22,7 +22,7 @@ async function libraryWithProject() {
 }
 
 test('Use this dataset from a project’s search files the waiting chart in that project', async () => {
-  findDataKeys({ openData: false, model: false });
+  await findDataKeys({ openData: false, model: false });
   stubOpenData({ '/v1/discover/batch': () => discoverResponse([FAIR_MARKET_RENTS]) });
   const { studio, store, project } = await libraryWithProject();
   location.hash = `#/new/find?q=rent&project=${project.id}`;

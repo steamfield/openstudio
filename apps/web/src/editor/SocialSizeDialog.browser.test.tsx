@@ -52,8 +52,8 @@ function stored(): unknown {
 
 /** Opens the dialog from a button, closes it on any callback and records what it reported. */
 async function openDialog(mode: SocialSizeDialogProps['mode'], target: SocialTarget) {
-  onTestFinished(() => {
-    cleanup();
+  onTestFinished(async () => {
+    await cleanup();
     localStorage.removeItem(SOCIAL_PRESETS_KEY);
   });
   await page.viewport(1280, 900);

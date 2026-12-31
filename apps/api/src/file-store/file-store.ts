@@ -973,7 +973,7 @@ class DiskStore implements FileStore {
         this.holds--;
       }
     } finally {
-      this.drains.shift();
+      void this.drains.shift();
       release();
     }
   }

@@ -2,7 +2,7 @@
 
 These rules apply to anyone adding or changing tests here, people and agents alike. `docs/testing.md` covers the harness (`renderStudio`, commands, the Playwright keep list). This file covers which test to write and what makes it count.
 
-`bun run lint` rejects the mechanical mistakes in any test file: fixed sleeps, timeouts under 5 s, retries, repeated user actions, focused or skipped tests, and releasing a held clock mid-test (`biome-plugins/test-style.grit`). Fix the test. Don't suppress the rule.
+`bun run lint` rejects the mechanical mistakes in any test file: fixed sleeps, timeouts under 5 s, retries, repeated user actions, focused or skipped tests, releasing a held clock mid-test, a replaced `fetch`, mocks of our own modules, test ids and snapshots (`biome-plugins/test-style.grit`), a promise nobody awaits (everywhere, not only in tests), and Playwright's `waitForTimeout` and `networkidle`. `scripts/test-layout.test.ts` rejects `biome-ignore` and `@ts-expect-error` in test files. Fix the test. Don't suppress the rule.
 
 ## Pick the layer
 
@@ -43,7 +43,7 @@ These rules apply to anyone adding or changing tests here, people and agents ali
 - A request no handler answers is refused and fails the test, even when the app catches the failure. The app's own server is the exception: same-origin requests in the browser and loopback requests in Node reach the real server unless a handler answers them, so a test can still fail one save or read with `network.use(http.put(path, () => …, { once: true }))`.
 - To assert what was sent, read a request log (`logRequests` in `packages/test-network/src/request-log.ts`, or the upstream's own, such as `logOpenData`): `expect(await log.sent()).toEqual([...])` over method, URL, the headers the code set and the parsed body. An upstream helper may return its own list instead (`stubOpenData`'s `requests`). Either way, never spy on `fetch` to see a request.
 - A handler that throws answers 500, not a failed connection. Return `HttpResponse.error()` to fail the request the way a dropped connection does.
-- When MSW can't produce a response (a body that breaks after its headers in Node, a `Response` whose methods throw, or an exact transport error object), give the code under test its own `fetch` where it takes one, or, only where it doesn't, spy on `fetch` for that one request. Say in a comment why MSW can't serve it.
+- When MSW can't produce a response (a body that breaks after its headers in Node, a `Response` whose methods throw, or an exact transport error object), give the code under test its own `fetch` where it takes one, or, only where it doesn't, call `replaceFetch` (`packages/test-network/src/replace-fetch.ts`). Say in a comment why MSW can't serve it.
 
 ## Make it able to fail
 

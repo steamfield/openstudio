@@ -132,7 +132,7 @@ export function useProjectActions(options: ProjectControls) {
 
   const choose = (selected: readonly ChartMeta[], choice: MoveChoice) => {
     if (choice.kind === 'new') show({ kind: 'create', charts: selected, name: choice.name });
-    else moveInto(selected, choice.kind === 'none' ? null : choice.projectId);
+    else void moveInto(selected, choice.kind === 'none' ? null : choice.projectId);
   };
 
   return {

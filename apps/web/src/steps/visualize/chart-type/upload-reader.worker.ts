@@ -7,7 +7,7 @@ import { readUpload, type UploadReadRequest, type UploadReadResult } from './upl
 
 addEventListener('message', (event: MessageEvent<UploadReadRequest & { id: number }>) => {
   const { id, ...request } = event.data;
-  readUpload(request)
+  void readUpload(request)
     .catch((cause: unknown): UploadReadResult => {
       console.error('Reading a boundary file failed unexpectedly.', cause);
       return { kind: 'failed' };

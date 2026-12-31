@@ -1,7 +1,8 @@
 /** Anthropic messages adapter mapping HTTP, stream and transport failures to `ProviderError`s. */
 
 import Anthropic from '@anthropic-ai/sdk';
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { replaceFetch } from '@openstudio/test-network/replace-fetch';
+import { expect, it } from 'vitest';
 import { sseResponse } from '../../test/sse';
 import { ProviderError } from '../model-client';
 import { createModelClient, PROVIDERS } from '../providers';
@@ -117,10 +118,7 @@ it('reports a body reader TypeError mid-stream as a dropped stream and keeps its
   // Allowed exception to faking the network with MSW: the adapter tells a dropped stream from a
   // failed request by the TypeError the response body reader throws, as a browser's fetch does.
   // MSW's Node interception turns a body that errors into a socket failure and cannot produce it.
-  const fetch = vi
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(async () => droppedStream(first, cause));
-  onTestFinished(() => fetch.mockRestore());
+  replaceFetch(async () => droppedStream(first, cause));
   const client = await createModelClient('anthropic', { key: 'test-key' });
   let failure: unknown;
   try {

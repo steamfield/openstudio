@@ -9,8 +9,8 @@ const ROOT = join(import.meta.dirname, '..');
 const folder = mkdtempSync(join(ROOT, 'e2e/.test-style-'));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
-/** The lint messages for a file named `name` holding `source`. */
-function messages(source: string, name = 'probe.spec.ts'): string[] {
+/** What lint reports for a file named `name` holding `source`. */
+function diagnostics(source: string, name = 'probe.spec.ts') {
   const file = join(folder, name);
   writeFileSync(file, source);
   const result = spawnSync(
@@ -22,10 +22,11 @@ function messages(source: string, name = 'probe.spec.ts'): string[] {
   const report = JSON.parse(result.stdout) as {
     diagnostics: { category?: string; message: string }[];
   };
-  return report.diagnostics
-    .filter(({ category }) => category !== 'deserialize')
-    .map(({ message }) => message);
+  return report.diagnostics.filter(({ category }) => category !== 'deserialize');
 }
+
+const messages = (source: string, name?: string): string[] =>
+  diagnostics(source, name).map(({ message }) => message);
 
 const REPEATED =
   'This repeats a user action until it works, which hides a race. Wait for the condition that makes it work, then act once.';
@@ -37,6 +38,13 @@ const FOCUS = "Don't commit a focused test. It stops the rest of the file from r
 const SKIP = "Don't skip a test. Fix it, or remove it and list what still covers it.";
 const CLOCK =
   'Releasing the clock mid-test drops every timer the app scheduled while it was held. Release it in cleanup, or call dropHeldAutosave() when the held save is the one to rule out.';
+const FETCH =
+  "Fake HTTP with MSW: network.use(...). For what MSW can't produce, call replaceFetch() from @openstudio/test-network/replace-fetch.";
+const MOCK =
+  "Don't mock our own modules. Use the real one and fake only what the app doesn't own.";
+const TEST_ID = 'Query by role, accessible name, label or visible text, never by test id.';
+const SNAPSHOT =
+  'Write the expected value out. A snapshot records what the code did, not what it should do.';
 
 test.each([
   ['await expect.poll(async () => { await save.click(); return text(); }).toBe("Saved");', REPEATED],
@@ -53,6 +61,14 @@ test.each([
   ['test.skip("saves", () => {});', SKIP],
   ['test.fixme(`saves`, async () => {});', SKIP],
   ['test("saves", () => { hold(); vi.useRealTimers(); });', CLOCK],
+  ["vi.stubGlobal('fetch', async () => answer);", FETCH],
+  ["vi.spyOn(window, 'fetch').mockResolvedValue(answer);", FETCH],
+  ['globalThis.fetch = async () => answer;', FETCH],
+  ["vi.mock('./store');", MOCK],
+  ["vi.mock('@openstudio/core/project', () => ({}));", MOCK],
+  ["vi.doMock(import('../store'), () => ({}));", MOCK],
+  ["await page.getByTestId('save').click();", TEST_ID],
+  ['expect(rows).toMatchInlineSnapshot(`[]`);', SNAPSHOT],
 ])('rejects %s', (source, message) => {
   expect(messages(source)).toEqual([message]);
 });
@@ -66,6 +82,10 @@ test('allows what each rule is not about', () => {
       await new Promise((resolve, reject) => { onReady(resolve); setTimeout(reject, 10_000); });
       expect({ retry: '60' }).toEqual(headers);
       expect(pipeline.only('pageview')).toEqual([]);
+      vi.stubGlobal('matchMedia', () => query);
+      vi.spyOn(client, 'fetchRows').mockResolvedValue([]);
+      const send = globalThis.fetch;
+      vi.doMock('gsap', () => ({}));
       test.skip(info.project.name !== 'desktop', 'the same on the phone');
       afterEach(() => vi.useRealTimers());
       test('holds', () => {
@@ -74,6 +94,16 @@ test('allows what each rule is not about', () => {
       });
     `),
   ).toEqual([]);
+});
+
+/** The rules `source` breaks. Biome words its own messages, so these cases name the rule. */
+test.each([
+  ['async function save(): Promise<void> {}\nsave();', 'lint/nursery/noFloatingPromises'],
+  ['await page.waitForTimeout(50);', 'lint/suspicious/noPlaywrightWaitForTimeout'],
+  ["await page.goto('/', { waitUntil: 'networkidle' });", 'lint/suspicious/noPlaywrightNetworkidle'],
+  ["expect(page.getByRole('status')).toBeVisible();", 'lint/correctness/noPlaywrightMissingAwait'],
+])('Biome rejects %s', (source, rule) => {
+  expect(diagnostics(source).map(({ category }) => category)).toEqual([rule]);
 });
 
 test('checks test files only', () => {

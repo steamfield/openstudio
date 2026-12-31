@@ -178,7 +178,7 @@ export function watchStage(
     onChange({ ...stage });
   };
 
-  whenEntranceEnded(island, watching.signal).then(() => {
+  void whenEntranceEnded(island, watching.signal).then(() => {
     entered = true;
     report();
   });

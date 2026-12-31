@@ -1,4 +1,4 @@
-// The parts of .claude/rules/testing.md a linter can check: waits, sleeps, retries, skips and held clocks.
+// The parts of .claude/rules/testing.md a linter can check: waits, retries, skips, held clocks, fakes and queries.
 language js(typescript, jsx)
 
 or {
@@ -52,6 +52,43 @@ or {
     $runner <: r"(?:test|it|describe)",
     $title <: r"[\"'`][\s\S]*",
     register_diagnostic(span=$skip, message="Don't skip a test. Fix it, or remove it and list what still covers it.")
+  },
+  or {
+    `vi.stubGlobal('fetch', $_)`,
+    `vi.spyOn($_, 'fetch')`,
+    `spyOn($_, 'fetch')`,
+    `globalThis.fetch = $_`,
+    `window.fetch = $_`,
+    `global.fetch = $_`
+  } as $fake where {
+    register_diagnostic(span=$fake, message="Fake HTTP with MSW: network.use(...). For what MSW can't produce, call replaceFetch() from @openstudio/test-network/replace-fetch.")
+  },
+  or {
+    `vi.mock(import($module))`,
+    `vi.mock(import($module), $_)`,
+    `vi.doMock(import($module))`,
+    `vi.doMock(import($module), $_)`,
+    `vi.mock($module)`,
+    `vi.mock($module, $_)`,
+    `vi.doMock($module)`,
+    `vi.doMock($module, $_)`,
+    `mock.module($module, $_)`
+  } as $mocked where {
+    $module <: r"[\"'`](?:\.|@openstudio/).*",
+    register_diagnostic(span=$mocked, message="Don't mock our own modules. Use the real one and fake only what the app doesn't own.")
+  },
+  or {
+    `$_.getByTestId($...)`,
+    `$_.getAllByTestId($...)`
+  } as $query where {
+    register_diagnostic(span=$query, message="Query by role, accessible name, label or visible text, never by test id.")
+  },
+  or {
+    `$_.toMatchSnapshot($...)`,
+    `$_.toMatchInlineSnapshot($...)`,
+    `$_.toMatchFileSnapshot($...)`
+  } as $snapshot where {
+    register_diagnostic(span=$snapshot, message="Write the expected value out. A snapshot records what the code did, not what it should do.")
   },
   `vi.useRealTimers()` as $release where {
     $release <: not within or {

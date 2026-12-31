@@ -71,6 +71,9 @@
       "suspicious": {
         "noExplicitAny": "on",
         "noAssignInExpressions": "off"
+      },
+      "nursery": {
+        "noFloatingPromises": "error"
       }
     }
   },
@@ -85,6 +88,27 @@
           "correctness": { "noUnusedImports": "off", "noUnusedVariables": "off" },
           "style": { "useImportType": "off" },
           "suspicious": { "noExplicitAny": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noPlaywrightNetworkidle": "error",
+            "noPlaywrightWaitForTimeout": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.spec.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noPlaywrightMissingAwait": "error"
+          }
         }
       }
     },

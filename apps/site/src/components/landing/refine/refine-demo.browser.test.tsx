@@ -96,7 +96,7 @@ describe('the refine demo', () => {
       'input',
     ]);
     await expect.element(island.getByRole('button', { name: AXIS_LABEL })).toBeVisible();
-    screen.unmount();
+    await screen.unmount();
   });
 
   // The contract's case 2 checks a full play ends in the server's panel and chart name. This play

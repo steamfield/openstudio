@@ -1,6 +1,6 @@
 /**
  * The rules behind `docs/test-map.md`: which folders hold tests, the per-file size cap and unique
- * basenames. `test-layout.test.ts` applies them to the repo.
+ * basenames, and that no test file suppresses a check. `test-layout.test.ts` applies them to the repo.
  */
 
 /** The most lines a test file may have, so an agent can open one without loading thousands of lines. */
@@ -20,6 +20,20 @@ export function mappedFolders(page: string): string[] {
     if (match?.[1] !== undefined) folders.push(match[1].replace(/\/$/, ''));
   }
   return folders;
+}
+
+/**
+ * Lists the comments in a test file that turn off the type checker or a lint rule. Biome's plugins
+ * can't read comments, so this is checked here.
+ */
+export function suppressions(path: string, source: string): string[] {
+  const comment = /\/[/*]+\s*(@ts-(?:expect-error|ignore|nocheck)|biome-ignore)/;
+  return source.split('\n').flatMap((line, index) => {
+    const name = comment.exec(line)?.[1];
+    return name === undefined
+      ? []
+      : [`${path}:${index + 1} has ${name}; fix what it hides instead`];
+  });
 }
 
 const folderOf = (path: string): string => path.slice(0, path.lastIndexOf('/'));

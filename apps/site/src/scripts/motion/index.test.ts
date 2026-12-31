@@ -1,16 +1,11 @@
 /**
  * `withMotion` under each motion preference, and when GSAP fails to load. The
  * preference is a browser global, so `matchMedia` is faked with a query list
- * whose `matches` can flip; GSAP runs for real unless a test makes the loader fail.
+ * whose `matches` can flip; GSAP runs for real unless a test makes its module fail to load.
  */
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { withMotion } from './index';
 import { loadMotionTools } from './register';
-
-vi.mock('./register', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./register')>();
-  return { loadMotionTools: vi.fn(actual.loadMotionTools) };
-});
 
 type Listener = (event: { matches: boolean; media: string }) => void;
 
@@ -47,11 +42,15 @@ function fakeMotionPreference(reduce: boolean) {
   };
 }
 
-const loader = vi.mocked(loadMotionTools);
-
-beforeEach(() => {
-  loader.mockClear();
-});
+/** A fresh `withMotion` that hasn't loaded GSAP, with GSAP's own module replaced by `gsap`. */
+async function withMotionOver(gsap: Parameters<typeof vi.doMock>[1]) {
+  vi.resetModules();
+  vi.doMock('gsap', gsap);
+  onTestFinished(() => {
+    vi.doUnmock('gsap');
+  });
+  return (await import('./index')).withMotion;
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -67,13 +66,24 @@ afterAll(async () => {
 
 describe('withMotion', () => {
   it('never loads GSAP or runs setup when the reader prefers reduced motion', async () => {
+    let loads = 0;
+    const freshWithMotion = await withMotionOver(async (importOriginal) => {
+      loads += 1;
+      return importOriginal<typeof import('gsap')>();
+    });
     fakeMotionPreference(true);
     const setup = vi.fn();
-    const teardown = withMotion('the test section', setup);
-    await Promise.resolve();
-    expect(loader).not.toHaveBeenCalled();
+    const teardown = freshWithMotion('the test section', setup);
+    await vi.dynamicImportSettled();
+    expect(loads).toBe(0);
     expect(setup).not.toHaveBeenCalled();
     expect(teardown).not.toThrow();
+
+    // The same call loads it for everyone else, so the count above could have moved.
+    fakeMotionPreference(false);
+    freshWithMotion('the test section', setup);
+    await expect.poll(() => setup).toHaveBeenCalledTimes(1);
+    expect(loads).toBe(1);
   });
 
   it('hands setup registered GSAP tools, and the teardown reverts what setup made', async () => {
@@ -97,7 +107,8 @@ describe('withMotion', () => {
     fakeMotionPreference(false);
     const setup = vi.fn();
     withMotion('the test section', setup)();
-    await loader.mock.results[0]?.value;
+    // Every caller shares one load, so this waits for the one above.
+    await loadMotionTools();
     await Promise.resolve();
     expect(setup).not.toHaveBeenCalled();
   });
@@ -121,19 +132,21 @@ describe('withMotion', () => {
   it('logs one error naming the section when GSAP fails to load, and a later call tries again', async () => {
     fakeMotionPreference(false);
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    loader.mockRejectedValueOnce(new Error('chunk failed to load'));
+    const freshWithMotion = await withMotionOver(() => {
+      throw new Error('chunk failed to load');
+    });
     const setup = vi.fn();
-    withMotion('the hero desk', setup);
+    freshWithMotion('the hero desk', setup);
     await expect.poll(() => error).toHaveBeenCalledTimes(1);
     expect(error.mock.calls[0]?.[0]).toBe(
       'withMotion: GSAP failed to load, so the hero desk shows its final state without motion.',
     );
     expect(setup).not.toHaveBeenCalled();
 
+    vi.doUnmock('gsap');
     const retried = vi.fn();
-    withMotion('the hero desk', retried);
+    freshWithMotion('the hero desk', retried);
     await expect.poll(() => retried).toHaveBeenCalledTimes(1);
-    expect(loader).toHaveBeenCalledTimes(2);
     expect(error).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,8 +1,10 @@
 /** Gemini adapter key checks and model listing. */
+
 import { network } from '@openstudio/test-network/node';
+import { replaceFetch } from '@openstudio/test-network/replace-fetch';
 import { logRequests } from '@openstudio/test-network/request-log';
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ProviderError } from '../model-client';
 import { PROVIDERS } from '../providers';
 import { createGeminiClient } from './gemini';
@@ -49,11 +51,8 @@ it.each(['checkKey', 'listModels'] as const)(
     // Allowed exception to faking the network with MSW: this proves the adapter passes on the very
     // TypeError the transport threw, and MSW's `HttpResponse.error()` builds its own error instead.
     const cause = new TypeError('Connection lost');
-    vi.stubGlobal('fetch', async () => {
+    replaceFetch(async () => {
       throw cause;
-    });
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
     });
     const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
     const failed = client[method](signal());
