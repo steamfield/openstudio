@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { expect, onTestFinished, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
-import { settleOverlays } from '../test/overlay-motion';
+import { holdOverlayExit, settleOverlays } from '../test/overlay-motion';
 import { emulateReducedMotion } from '../test/reduced-motion';
 import { echo, renderSpecimen } from '../test/specimen';
-import { Combobox, Field, Select } from './index';
+import { Button, Combobox, Field, Popover, Select } from './index';
 
 test('Select chooses by keyboard type-ahead and returns focus', async () => {
   const { studio, block } = await renderSpecimen('Select');
@@ -365,4 +365,23 @@ test('A long Select at the foot of the window stays open on click and scrolls to
   await expect.element(listbox).not.toBeInTheDocument();
   await expect.element(trigger).toHaveTextContent('Model 250');
   expect(chosen).toEqual(['model-250']);
+});
+
+test('reopening a fading popover starts a fresh form and focus scope', async () => {
+  onTestFinished(cleanup);
+  const view = await render(
+    <Popover label="Notes" trigger={<Button>Notes</Button>}>
+      <input aria-label="Notes" />
+    </Popover>,
+  );
+  const trigger = view.getByRole('button', { name: 'Notes' });
+  const notes = page.getByRole('textbox', { name: 'Notes' });
+  const paused = holdOverlayExit();
+  await trigger.click();
+  await notes.fill('Unfinished');
+  await userEvent.keyboard('{Escape}');
+  await paused();
+  await trigger.click();
+  await expect.element(notes).toHaveValue('');
+  await expect.element(page.getByRole('dialog', { name: 'Notes' })).toHaveFocus();
 });

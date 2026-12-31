@@ -59,9 +59,15 @@ test('the filtered library toolbar fits one row at the minimum editor width', as
   await expect(toolbar.getByText('0 of 1 charts')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const views = toolbar.getByRole('radiogroup', { name: 'View' });
-  await expect(views).toBeInViewport({ ratio: 1 });
-  const bottom = await search.evaluate((field) => field.getBoundingClientRect().bottom);
-  expect(await views.evaluate((group) => group.getBoundingClientRect().top)).toBeLessThan(bottom);
+  async function expectOneRow() {
+    await expect(views).toBeInViewport({ ratio: 1 });
+    const bottom = await search.evaluate((field) => field.getBoundingClientRect().bottom);
+    expect(await views.evaluate((group) => group.getBoundingClientRect().top)).toBeLessThan(bottom);
+  }
+  await expectOneRow();
+  await views.getByTitle('Grid', { exact: true }).click();
+  await expect(toolbar.getByRole('button', { name: 'Sort: Best match' })).toBeVisible();
+  await expectOneRow();
 });
 
 test('two new charts reopen after a real reload with independent data and fresh history', async ({ page }) => {

@@ -12,12 +12,13 @@ import { LibraryEmpty } from './LibraryEmpty';
 import { LibraryToolbar } from './LibraryToolbar';
 import { countLine } from './library-list';
 import { usePublicationContext } from './publication/PublicationContext';
-import { changeKey, publicationLabel } from './publication/publication-state';
+import { usePublicationOrder } from './publication/usePublications';
 import {
   effectiveSort,
   type LibraryPlace,
   type LibraryQuery,
   type LibrarySort,
+  projectLabel,
   queryLibrary,
 } from './query';
 import { SelectionBar } from './SelectionBar';
@@ -139,16 +140,13 @@ function useQuery({ place, memberId, initialSearch, charts, projects, onlyRecent
   });
   const rows = queryLibrary(charts, projects, query, {
     title: (chart) => workingName(store, chart.id, chart.title),
-    publication: (chart) => {
-      if (!publications) return 'Draft';
-      if (publications.listing.kind !== 'ready') return 'Status unknown';
-      const summary = publications.listing.live.get(chart.id);
-      if (!summary) return 'Draft';
-      const key = changeKey(chart.id, chart.revision, summary.version);
-      return publicationLabel(summary, publications.checks.get(key) ?? 'checking');
-    },
   });
-  const matches = onlyRecent ? rows.filter((row) => recent?.ids.includes(row.chart.id)) : rows;
+  const filtered = onlyRecent ? rows.filter((row) => recent?.ids.includes(row.chart.id)) : rows;
+  const matches = usePublicationOrder(
+    filtered,
+    effectiveSort(query) === 'status' ? publications : null,
+    query.reverse,
+  );
   const update = (next: LibraryQuery, grid = prefs.grid) => {
     const searching = Boolean(next.search?.trim());
     const { sort, reverse } = searching ? prefs : next;
@@ -267,9 +265,7 @@ export function ChartList(props: Props) {
                 size={matches.length}
                 selection={selection}
                 grid={grid}
-                name={
-                  chart.projectId ? (names.get(chart.projectId) ?? 'Unknown project') : undefined
-                }
+                name={projectLabel(chart, names)}
                 actions={actions}
                 shortId={shortIds.get(chart.id)}
                 recent={recent?.ids.includes(chart.id) ? recent.kind : undefined}

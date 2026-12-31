@@ -59,6 +59,7 @@ export function DialogPresence({
 }: {
   children?: ReactElement | null | undefined | false;
 }) {
+  const parent = useContext(DepartingDialog);
   const [last, setLast] = useState(children);
   const key = useOpeningKey(Boolean(children));
   if (children && children !== last) setLast(children);
@@ -66,28 +67,25 @@ export function DialogPresence({
     if (!node) setLast(null);
   }, []);
   return (
-    <DepartingDialog.Provider key={key} value={children ? undefined : release}>
+    <DepartingDialog.Provider key={key} value={parent ?? (children ? undefined : release)}>
       {children || last}
     </DepartingDialog.Provider>
   );
 }
 
 /** A modal dialog. */
-export function Dialog({
-  title,
-  wide,
-  alignTop,
-  isOpen,
-  onOpenChange,
-  children,
-  actions,
-}: DialogProps) {
+export function Dialog(props: DialogProps) {
+  // Keep the last open layout even if closing also clears the underlying form.
+  return <DialogPresence>{props.isOpen && <DialogFrame {...props} />}</DialogPresence>;
+}
+
+function DialogFrame({ title, wide, alignTop, onOpenChange, children, actions }: DialogProps) {
   const departing = useContext(DepartingDialog);
   return (
     <ModalOverlay
       ref={departing}
       render={renderOverlay}
-      isOpen={isOpen && !departing}
+      isOpen={!departing}
       onOpenChange={onOpenChange}
       isDismissable
       className={BACKDROP_CLASSES + (alignTop ? ' items-start' : ' items-center')}

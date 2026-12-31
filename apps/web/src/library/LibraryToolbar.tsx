@@ -121,7 +121,7 @@ export function LibraryToolbar({
         aria-label="Find charts"
         className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line-strong pb-2 max-xl:gap-1 max-xl:[&_button]:gap-1 max-xl:[&_button]:px-2"
       >
-        <div className="min-w-32 max-w-80 flex-1 [&_input]:text-ellipsis">
+        <div className="min-w-28 max-w-80 flex-1 [&_input]:text-ellipsis">
           <TextField
             label="Search charts"
             placeholder={placeholder(place, projects)}
@@ -136,7 +136,7 @@ export function LibraryToolbar({
           projects={projects}
           names={names}
         />
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-xl:gap-1">
           <span className="type-label whitespace-nowrap text-muted">{count}</span>
           {grid && <SortMenu query={query} searching={searching} onChange={onChange} />}
           <Segmented

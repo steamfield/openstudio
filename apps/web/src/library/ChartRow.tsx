@@ -8,7 +8,7 @@ import { ChartThumb } from './ChartThumb';
 import { createdLabel, editTime, libraryChartHash, rowEditedLabel } from './library-list';
 import { usePublicationContext } from './publication/PublicationContext';
 import { PublicationStatus } from './publication/PublicationStatus';
-import type { LibraryMatch } from './query';
+import { chartStatus, type LibraryMatch } from './query';
 import { distinctTitle } from './title-collisions';
 import type { useChartSelection } from './useChartSelection';
 import { openLibraryChart, type useLibraryActions } from './useLibraryActions';
@@ -22,7 +22,7 @@ interface RowProps extends LibraryMatch {
   index: number;
   size: number;
   grid: boolean;
-  name?: string;
+  name: string;
   displayTitle: string;
   shortId?: string;
   recent?: RecentLibraryAddition['kind'];
@@ -163,18 +163,14 @@ function ChartTitle({ chart, displayTitle, shortId, recent, match, actions }: Ro
 
 function Status({ chart }: { chart: ChartMeta }) {
   const publications = usePublicationContext();
-  if (chart.status !== 'ok')
-    return (
-      <span className="type-caption text-danger">
-        {chart.status === 'newer' ? 'Newer version' : 'Damaged'}
-      </span>
-    );
+  const label = chartStatus(chart);
+  if (chart.status !== 'ok') return <span className="type-caption text-danger">{label}</span>;
   if (publications && !chart.pendingData)
     return <PublicationStatus chart={chart} publications={publications} />;
   return (
     <span className="type-caption flex items-center gap-1.5 text-ink-2">
       <span aria-hidden="true" className="size-1.5 shrink-0 border border-ink-2" />
-      {chart.pendingData ? 'Waiting for data' : 'Draft'}
+      {label}
     </span>
   );
 }
@@ -221,7 +217,7 @@ export function ChartRow(props: RowProps) {
     : `grid items-center gap-3 border-b border-line ${trash ? TRASH_TRACKS : LIVE_TRACKS}`;
   const project = (
     <span className="type-caption truncate text-muted" title={name}>
-      {name ?? 'No project'}
+      {name}
     </span>
   );
   return (

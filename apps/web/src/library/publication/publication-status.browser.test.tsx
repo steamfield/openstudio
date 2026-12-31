@@ -65,3 +65,21 @@ test('a failed change check does not claim that local changes are published', as
     .element(row.getByText('Published, changes not checked', { exact: true }))
     .toBeVisible();
 });
+
+test('descending Status brings unpublished changes from outside the visible window to the top', async () => {
+  const server = await accountsServer({ as: 'member' });
+  const revision = await savePublished(server, 'rents', 'Rents');
+  await editChart(server, 'rents', revision, 'Revised rents');
+  for (let i = 0; i < 25; i++) await savePublished(server, `wages-${i}`, `Weekly wages ${i}`);
+  const studio = await renderStudio({ hash: '#/' });
+  const list = studio.getByRole('list', { name: 'Charts' });
+  await expect.element(list.getByText('Published', { exact: true }).first()).toBeVisible();
+  await expect.element(list.getByText('Revised rents')).not.toBeInTheDocument();
+  const status = studio.getByRole('button', { name: 'Sort by Status' });
+  await status.click();
+  await studio.getByRole('button', { name: 'Sort by Status, ascending' }).click();
+  await expect.element(list.getByRole('link').first()).toHaveTextContent('Revised rents');
+  await expect
+    .element(list.getByRole('listitem').first().getByText('Unpublished changes'))
+    .toBeVisible();
+});

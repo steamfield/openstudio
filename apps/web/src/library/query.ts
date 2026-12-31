@@ -131,7 +131,17 @@ export function effectiveSort(query: LibraryQuery): LibrarySort {
 
 interface DisplayLabels {
   title: (chart: ChartMeta) => string;
-  publication: (chart: ChartMeta) => string;
+}
+
+/** The project name shown and sorted in the library, including missing folders. */
+export function projectLabel(chart: ChartMeta, names: ReadonlyMap<string, string>): string {
+  return chart.projectId ? (names.get(chart.projectId) ?? 'Unknown project') : 'No project';
+}
+
+/** The Status column before the accounts library checks for a public copy. */
+export function chartStatus(chart: ChartMeta) {
+  if (chart.status !== 'ok') return chart.status === 'newer' ? 'Newer version' : 'Damaged';
+  return chart.pendingData ? 'Waiting for data' : 'Draft';
 }
 
 /** Orders rows by the sort's own key, then latest edit, then id so the order never shuffles. */
@@ -139,19 +149,13 @@ function comparator(query: LibraryQuery, names: Map<string, string>, labels?: Di
   const sort = effectiveSort(query);
   const direction = query.reverse ? -1 : 1;
   const title = (chart: ChartMeta) => labels?.title(chart) ?? chart.title;
-  const project = (chart: ChartMeta) =>
-    chart.projectId ? (names.get(chart.projectId) ?? 'Unknown project') : 'No project';
-  const status = (chart: ChartMeta) => {
-    if (chart.status !== 'ok') return chart.status === 'newer' ? 'Newer version' : 'Damaged';
-    if (chart.pendingData) return 'Waiting for data';
-    return labels?.publication(chart) ?? 'Draft';
-  };
   const primary: Record<LibrarySort, (a: Row, b: Row) => number> = {
     edited: (a, b) => b.chart.updatedAt - a.chart.updatedAt,
     created: (a, b) => b.chart.createdAt - a.chart.createdAt,
     title: (a, b) => title(a.chart).localeCompare(title(b.chart), 'en'),
-    project: (a, b) => project(a.chart).localeCompare(project(b.chart), 'en'),
-    status: (a, b) => status(a.chart).localeCompare(status(b.chart), 'en'),
+    project: (a, b) =>
+      projectLabel(a.chart, names).localeCompare(projectLabel(b.chart, names), 'en'),
+    status: (a, b) => chartStatus(a.chart).localeCompare(chartStatus(b.chart), 'en'),
     deleted: (a, b) => (b.chart.deletedAt ?? 0) - (a.chart.deletedAt ?? 0),
     best: (a, b) => (a.hit?.rank ?? 0) - (b.hit?.rank ?? 0),
   };

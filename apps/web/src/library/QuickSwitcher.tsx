@@ -51,7 +51,7 @@ export function QuickSwitcher({ route, children }: { route: AppRoute; children: 
         event.shiftKey
       )
         return;
-      if (document.querySelector('[role=dialog]')) return;
+      if (document.querySelector('[role=dialog]:not([inert] *)')) return;
       event.preventDefault();
       setOpen(true);
     }

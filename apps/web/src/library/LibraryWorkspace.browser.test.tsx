@@ -6,7 +6,7 @@ import { openStore } from '../store/open-store';
 import { SAMPLE_TITLE } from '../test/document-menu';
 import { network } from '../test/network/browser';
 import { holdStudioRequest } from '../test/network/studio-server';
-import { settleOverlays } from '../test/overlay-motion';
+import { holdOverlayExit, settleOverlays } from '../test/overlay-motion';
 import { renderStudio } from '../test/studio';
 
 const chart = (title: string) => chartProject('line', { title });
@@ -204,4 +204,19 @@ test('Clear filters in empty search results brings the full list back', async ()
   const list = studio.getByRole('list', { name: 'Charts' });
   await expect.element(list.getByRole('link', { name: 'Metro budget' })).toBeVisible();
   await expect.element(list.getByRole('link', { name: SAMPLE_TITLE })).toBeVisible();
+});
+
+test('Ctrl K reopens a fading switcher with a fresh search and keyboard focus', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const input = studio
+    .getByRole('dialog', { name: 'Find a chart or project' })
+    .getByRole('combobox');
+  const paused = holdOverlayExit();
+  await studio.userEvent.keyboard('{Control>}k{/Control}');
+  await input.fill('Metro');
+  await studio.userEvent.keyboard('{Escape}');
+  await paused();
+  await studio.userEvent.keyboard('{Control>}k{/Control}');
+  await expect.element(input).toHaveValue('');
+  await expect.element(input).toHaveFocus();
 });

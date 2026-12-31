@@ -7,6 +7,7 @@ import { SAMPLE_TITLE } from '../test/document-menu';
 import { accountsServer } from '../test/local-server';
 import { network } from '../test/network/browser';
 import { holdStudioRequest, STUDIO_V1 } from '../test/network/studio-server';
+import { holdOverlayExit } from '../test/overlay-motion';
 import { renderStudio } from '../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -574,4 +575,20 @@ test('a long project name ends in an ellipsis and leaves the count inside the si
   expect(count.getBoundingClientRect().right).toBeLessThanOrEqual(
     rail.element().getBoundingClientRect().right,
   );
+});
+
+test('reopening a fading project form clears its draft and focuses the new name', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const trigger = studio.getByRole('button', { name: 'New project', exact: true });
+  const name = studio
+    .getByRole('dialog', { name: 'New project' })
+    .getByRole('textbox', { name: 'Name' });
+  const paused = holdOverlayExit();
+  await trigger.click();
+  await name.fill('Unfinished');
+  await studio.userEvent.keyboard('{Escape}');
+  await paused();
+  await trigger.click();
+  await expect.element(name).toHaveValue('');
+  await expect.element(name).toHaveFocus();
 });

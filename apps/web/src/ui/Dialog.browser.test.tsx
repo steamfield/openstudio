@@ -1,3 +1,4 @@
+import { holdOverlayExit } from '../test/overlay-motion';
 /** Checks dialog layout with a body taller than the browser viewport. */
 import '../styles/app.css';
 import { expect, onTestFinished, test } from 'vitest';
@@ -32,4 +33,21 @@ test('a tall dialog keeps its heading and foot action in view while its body scr
   await expect.poll(inView).toEqual([true, true]);
   await view.getByText('Request line 100', { exact: true }).click();
   await expect.poll(inView).toEqual([true, true]);
+});
+
+test('a closing dialog keeps its last open content and width through the fade', async () => {
+  onTestFinished(cleanup);
+  const frame = (open: boolean) => (
+    <Dialog title="Import" isOpen={open} wide={open} onOpenChange={() => undefined}>
+      {open ? 'Review the new rows' : 'Choose a file'}
+    </Dialog>
+  );
+  const view = await render(frame(true));
+  const dialog = await page.getByRole('dialog', { name: 'Import' }).findElement();
+  const width = dialog.getBoundingClientRect().width;
+  const paused = holdOverlayExit();
+  await view.rerender(frame(false));
+  await paused();
+  expect(dialog.textContent).toContain('Review the new rows');
+  expect(dialog.getBoundingClientRect().width).toBe(width);
 });
