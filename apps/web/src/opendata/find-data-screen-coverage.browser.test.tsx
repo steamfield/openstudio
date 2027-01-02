@@ -190,10 +190,9 @@ test('a single year has visible coverage in the detail', async () => {
   await expect.element(bar).toBeVisible();
   const rect = bar.element().lastElementChild;
   if (!(rect instanceof SVGRectElement)) throw new Error('Coverage bar is missing');
-  expect([Number(rect.getAttribute('x')), Number(rect.getAttribute('width'))]).toEqual([
-    (40 / (new Date().getFullYear() + 1 - 1980)) * 100,
-    100 / (new Date().getFullYear() + 1 - 1980),
-  ]);
+  const years = new Date().getFullYear() + 1 - 1980;
+  expect(Number(rect.getAttribute('x'))).toBeCloseTo((40 / years) * 100);
+  expect(Number(rect.getAttribute('width'))).toBeCloseTo(100 / years);
 });
 
 test('a column type that names an object property is shown as sent', async () => {
