@@ -78,8 +78,13 @@ const server = createServer(async (request, response) => {
 });
 
 const port = Number(process.argv[2]);
-if (!Number.isInteger(port)) throw new Error('Give the stub a port: origin-stub.ts <port>.');
-server.listen(port, '127.0.0.1');
+if (!Number.isInteger(port))
+  throw new Error('Give the stub a port, or 0 for any: origin-stub.ts <port>.');
+server.listen(port, '127.0.0.1', () => {
+  const address = server.address();
+  if (address && typeof address !== 'string')
+    console.log(`Origin stub: http://127.0.0.1:${address.port}`);
+});
 
 /** Closes the listener and any held-open stream, after which nothing keeps the stub running. */
 function stop() {

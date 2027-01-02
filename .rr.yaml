@@ -3,21 +3,34 @@ version: 1
 hosts: [prod, m4-mini, mbp, m1-mini]
 require: [bun]
 
-# Runs before every command below, so a filtered test works on a host that has never seen
-# this worktree. It takes about half a second once everything is installed.
-defaults:
-  setup:
-    - bun install --frozen-lockfile
-    # WebKit runs the built editor's CSP and blob-preview inheritance checks. WebKit and Firefox
-    # open the longest supported chart link.
-    - bunx playwright install chromium firefox webkit
-    # rr syncs without .git, and the site build reads git history for "Last updated"
-    # (apps/site/src/lib/last-updated.ts), so a host gets a one-commit snapshot repo.
-    - test -e .git || (git init -q && git add -A && git -c user.name=rr -c user.email=rr@localhost commit -qm 'rr snapshot for the site build')
-
+# A host with `slots` runs several of these tasks at once. Runs of different worktrees have
+# their own directories there, but the shards and subtasks of one run share one. So:
+# - Servers take a port from the OS (playwright.config.ts). No task sets one.
+# - Playwright empties its report and trace folders when it starts, so each shard names its own
+#   with STUDIO_TEST_RUN_NAME.
+# - Vitest's browser projects keep one Vite cache per slot (OPENSTUDIO_VITEST_SLOT), and divide
+#   the host's workers by RR_SLOTS. That's one per core, or VITEST_WORKERS from the host's `env`
+#   in ~/.rr/config.yaml. prod needs 8: with one per core a shard alone passes the 14 GB where
+#   its user slice is throttled (2027-01-01: load 58, against 12 and 10 GB with 8 workers).
 # `replaces:` lists the local commands a task stands in for. `rr hook` (.claude/settings.json,
 # .codex/hooks.json) stops an agent that types one and prints the rr command.
 tasks:
+  # Installs, once per host and run before its first command, so a filtered test works on a host
+  # that has never seen this worktree. Half a second once everything is there. It's each task's
+  # `setup` and not `defaults.setup`, which runs before every command: on a host with slots two
+  # shards would install into the same node_modules at once. Tasks set variables in `run`, not
+  # `env`, because tasks of the gate share one setup only while their `env` is the same.
+  install:
+    description: Install packages and browsers on a host; the other tasks do this themselves
+    run: &install |-
+      bun install --frozen-lockfile &&
+      bunx playwright install chromium firefox webkit &&
+      { test -e .git || { git init -q && git add -A && git -c user.name=rr -c user.email=rr@localhost commit -qm 'rr snapshot for the site build'; }; }
+    # WebKit runs the built editor's CSP and blob-preview inheritance checks. WebKit and Firefox
+    # open the longest supported chart link.
+    # rr syncs without .git, and the site build reads git history for "Last updated"
+    # (apps/site/src/lib/last-updated.ts), so a host gets a one-commit snapshot repo.
+
   # The full gate, split across hosts: `rr gate`. Same checks as running
   # lint, typecheck, Vitest, server, root Playwright, site and deploy checks locally.
   #
@@ -40,19 +53,28 @@ tasks:
 
   check:
     description: Lint and typecheck
+    setup: *install
     run: bun run lint && bun run typecheck
 
   # The gate's Vitest, on the two fast hosts. A filtered run goes through `test`, so it
   # doesn't have to wait for one of these two.
   vitest:
     description: The gate's Vitest run, in halves on the two fast hosts
-    run: bunx vitest run
+    # Not beside another run: with one worker per core, a half alone pushes m4-mini 2.5 GB into swap.
+    exclusive: true
+    exclusive_with_args: false
+    setup: *install
+    run: &vitest OPENSTUDIO_VITEST_SLOT=$((RR_SLOT + 1)) bunx vitest run --maxWorkers=$((${VITEST_WORKERS:-$(getconf _NPROCESSORS_ONLN)} / RR_SLOTS)) {args}
     shards: 2
     hosts: [m4-mini, mbp]
 
   test:
     description: Vitest while you work, one file or filter on any free host (`rr test <path>`)
-    run: bunx vitest run {args}
+    # Without a path this is all of Vitest, as in `vitest`.
+    exclusive: true
+    exclusive_with_args: false
+    setup: *install
+    run: *vitest
     shards: 6
     replaces: [vitest run, bun run test]
 
@@ -60,6 +82,8 @@ tasks:
   # Each slot starts a fresh Vitest process for the editor browser tests in its shard.
   vitest-ci:
     description: CI's twelve Vitest shards on prod, two at a time with one worker each
+    exclusive: true
+    setup: *install
     run: bash scripts/vitest-ci-shards.sh
     hosts: [prod]
     replaces: [bash scripts/vitest-ci-shards.sh, vitest-ci-shards.sh]
@@ -69,24 +93,28 @@ tasks:
   # .claude, so run those with RR_LOCAL=1 in front.
   test-server:
     description: Server tests, or any `bun test` file by path (`rr test-server <path>`)
+    setup: *install
     run: bun test {args:-apps/api --path-ignore-patterns '**/tests/release/**' --path-ignore-patterns '**/tests/docker/**'}
     replaces: [bun test, bun run test:server, { command: bun run test, in: apps/api }]
 
   test-embed:
     description: Builds the embed folder and checks it
+    setup: *install
     run: bun run test:embed-build
     replaces: [bun run test:embed-build]
 
   test-release:
     description: Builds the npm package and binaries and runs them; outside the gate
+    setup: *install
     run: bun run test:release
     replaces: [bun run test:release]
 
-  # Each shard has its own port, which also names its report folder, so a later shard on
-  # the same host doesn't delete the traces of one that failed.
+  # STUDIO_TEST_RUN_NAME gives each shard its own report and trace folders, so a shard on the
+  # same host doesn't delete the traces of one that failed.
   e2e:
     description: Root Playwright in Chromium and WebKit; one spec with `rr e2e <path>`
-    run: STUDIO_TEST_PORT=610{shard} bunx playwright test {args:---project=studio-desktop --project=studio-webkit --project=local-desktop} --shard={shard}/{shards}
+    setup: *install
+    run: STUDIO_TEST_RUN_NAME={shard} bunx playwright test {args:---project=studio-desktop --project=studio-webkit --project=local-desktop} --shard={shard}/{shards}
     shards: 4
     hosts: [m4-mini, mbp, m1-mini]
     replaces: [playwright test, bun run test:e2e]
@@ -95,14 +123,14 @@ tasks:
   # `rr e2e e2e/open-link.spec.ts` runs it in every browser, so add a --project there.
   e2e-firefox:
     description: Root Playwright in Firefox
-    run: bunx playwright test --project=studio-firefox {args}
-    env: { STUDIO_TEST_PORT: "6106" }
+    setup: *install
+    run: STUDIO_TEST_RUN_NAME=firefox bunx playwright test --project=studio-firefox {args}
     hosts: [m4-mini, m1-mini]
     replaces: [playwright test --project=studio-firefox, playwright test --project studio-firefox]
   e2e-csp-nested:
     description: The CSP spec under a nested base path
-    run: bunx playwright test e2e/assistant-csp.spec.ts
-    env: { STUDIO_TEST_PORT: "6105", STUDIO_TEST_BASE_PATH: "/openstudio/" }
+    setup: *install
+    run: STUDIO_TEST_RUN_NAME=csp-nested STUDIO_TEST_BASE_PATH=/openstudio/ bunx playwright test e2e/assistant-csp.spec.ts
     hosts: [m4-mini, mbp, m1-mini]
 
   # Site and deploy builds write apps/site/dist, as do root Playwright builds.
@@ -111,6 +139,7 @@ tasks:
   # removed when the run ends.
   site:
     description: The site's check, the deploy build, and the Playwright suites over it
+    setup: *install
     run: export TMPDIR="$(mktemp -d "$(cd .. && pwd)/.rr-tmp.XXXXXX")" && trap 'rm -rf "$TMPDIR"' EXIT && bun run check:site && bun run test:site
     hosts: [prod]
     replaces: [bun run test:site]
@@ -119,6 +148,7 @@ tasks:
   # whichever run came last. They stay off prod because of its /tmp (see `site`).
   site-e2e:
     description: The site's Playwright suite over a fresh build (`rr site-e2e e2e/<spec>`)
+    setup: *install
     run: cd apps/site && bunx astro build && bunx playwright test {args}
     hosts: [m4-mini, mbp, m1-mini]
     replaces:
@@ -127,6 +157,7 @@ tasks:
       - bun run --cwd apps/site e2e
   site-build:
     description: The site's build acceptance tests over a fresh build (`rr site-build tests/<file>`)
+    setup: *install
     run: cd apps/site && bunx astro build && bunx vitest run --config vitest.build.config.ts {args}
     hosts: [m4-mini, mbp, m1-mini]
     replaces:
@@ -134,6 +165,9 @@ tasks:
       - { command: vitest run -c vitest.build.config.ts, in: apps/site }
   site-routes:
     description: The deploy's routes, headers and redirects under wrangler, after building the deploy
+    # wrangler picks a port for itself that another wrangler can take first ("Address already in use").
+    exclusive: true
+    setup: *install
     run: WORKERS_CI_BRANCH=main PUBLIC_POSTHOG_KEY=phc_ci_probe bun run build:deploy && cd apps/site && bunx playwright test -c playwright.routes.config.ts {args}
     hosts: [m4-mini, mbp, m1-mini]
     replaces:

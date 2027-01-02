@@ -11,7 +11,8 @@ export default async function buildLocalAssets() {
   const assets = join(runFolder, 'web');
   let built = false;
   try {
-    await promisify(execFile)('bun', ['x', 'vite', 'build', '--outDir', assets], {
+    // Without the bypass, Vite refuses a second build in this checkout while another shard builds.
+    await promisify(execFile)('bun', ['x', 'vite', 'build', '--bypass-lock', '--outDir', assets], {
       cwd: join(root, 'apps/web'),
     });
     await promisify(execFile)(

@@ -27,10 +27,17 @@ interface StubOrigin {
   secret: string;
 }
 
-/** A value playwright.routes.config.ts puts in its metadata: a server's URL or the secret. */
+/** A value playwright.routes.config.ts puts in its metadata. */
 function routesSetting(name: string): string {
   const value = test.info().config.metadata[name];
   if (typeof value !== 'string') throw new Error(`playwright.routes.config.ts sets no ${name}.`);
+  return value;
+}
+
+/** What a server printed when it started; the config's `wait` puts it in the environment. */
+function started(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`No server of playwright.routes.config.ts reported ${name}.`);
   return value;
 }
 
@@ -49,7 +56,7 @@ export const test = base.extend<{
 }>({
   deploy: async ({ playwright }, use) => {
     const deploy = await playwright.request.newContext({
-      baseURL: routesSetting('deployServer'),
+      baseURL: `https://127.0.0.1:${started('PORT_ROUTES')}`,
       ignoreHTTPSErrors: true,
     });
     await use(deploy);
@@ -57,14 +64,14 @@ export const test = base.extend<{
   },
   unconfigured: async ({ playwright }, use) => {
     const unconfigured = await playwright.request.newContext({
-      baseURL: routesSetting('unconfiguredServer'),
+      baseURL: started('ROUTES_UNCONFIGURED_SERVER'),
       ignoreHTTPSErrors: true,
     });
     await use(unconfigured);
     await unconfigured.dispose();
   },
   origin: async ({ playwright }, use) => {
-    const stub = await playwright.request.newContext({ baseURL: routesSetting('stubOrigin') });
+    const stub = await playwright.request.newContext({ baseURL: started('ROUTES_STUB_ORIGIN') });
     await stub.delete('/__stub/requests');
     await use({
       requests: async () => (await stub.get('/__stub/requests')).json(),

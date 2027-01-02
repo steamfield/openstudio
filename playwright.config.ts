@@ -16,16 +16,24 @@ type ProjectOptions = Omit<PlaywrightTestOptions, 'baseURL'> & {
   baseURL: string | TestFixture<string | undefined, {}>;
 };
 
-/** The QA server's port. Set STUDIO_TEST_PORT so parallel runs never share one. */
-const port = Number(process.env.STUDIO_TEST_PORT || 6008);
-const portDir = process.env.STUDIO_TEST_PORT ? `-${port}` : '';
-const origin = `http://127.0.0.1:${port}${process.env.STUDIO_TEST_BASE_PATH || '/'}`;
+/**
+ * The QA server listens on a port the OS picks and prints it; `webServer.wait` below puts it in
+ * STUDIO_TEST_PORT, where each worker finds it when it loads this file. So runs on one machine
+ * never share a port. STUDIO_TEST_PORT set by the caller pins one.
+ */
+const origin = `http://127.0.0.1:${process.env.STUDIO_TEST_PORT || 0}${process.env.STUDIO_TEST_BASE_PATH || '/'}`;
+
+/**
+ * Names this process's report and trace folders. Shards and browsers that run side by side in
+ * one checkout each need their own, because Playwright empties the folder when it starts.
+ */
+const runName = process.env.STUDIO_TEST_RUN_NAME ? `-${process.env.STUDIO_TEST_RUN_NAME}` : '';
 
 /**
  * The docs site is built and served beside the editor only with DOCS_DRIFT_CAPTURES=1.
  * Drift captures read its origin from STUDIO_SITE_ORIGIN.
  */
-const sitePort = port + 1000;
+const sitePort = Number(process.env.STUDIO_SITE_PORT || 7008);
 const driftCaptures = process.env.DOCS_DRIFT_CAPTURES === '1';
 if (driftCaptures) process.env.STUDIO_SITE_ORIGIN = `http://127.0.0.1:${sitePort}`;
 
@@ -53,12 +61,12 @@ export default {
     requestedProjects.length === 0 || requestedProjects.includes('local-desktop')
       ? './e2e/support/local-assets.ts'
       : undefined,
-  outputDir: `./test-results${portDir}`,
+  outputDir: `./test-results${runName}`,
   fullyParallel: false,
   workers: 1,
   retries: 0,
   timeout: 45_000,
-  reporter: [['list'], ['html', { outputFolder: `playwright-report${portDir}`, open: 'never' }]],
+  reporter: [['list'], ['html', { outputFolder: `playwright-report${runName}`, open: 'never' }]],
   use: {
     baseURL: origin,
     trace: 'retain-on-failure',
@@ -126,17 +134,15 @@ if [ -n "\${STUDIO_TEST_DIST_OWNED:-}" ]; then
   trap 'rm -rf "$STUDIO_TEST_DIST_OWNED"' EXIT
   trap 'exit 0' INT TERM
 fi
+# The server takes its port first and builds then: the policy of a nested build names the port.
 # Vite's chunk hashes depend on cwd; match bun run build.
-(
+# Each run builds into its own folder, so shards may build at once: bypass Vite's lock on that.
+node scripts/serve-dist.mjs '
   cd apps/web
-  bunx vite build --outDir "$STUDIO_TEST_DIST"
+  bunx vite build --bypass-lock --outDir "$STUDIO_TEST_DIST"
   node ../../packages/embed/scripts/build-embed.mjs "$STUDIO_TEST_DIST/embed"
-)
-node scripts/serve-dist.mjs`,
-          env: {
-            STUDIO_CSP_SCRIPT_SRC: process.env.STUDIO_TEST_BASE_PATH ? origin : "'self'",
-          },
-          url: origin,
+'`,
+          wait: { stdout: /Studio QA: http:\/\/127\.0\.0\.1:(?<studio_test_port>\d+)\// },
           reuseExistingServer: false,
           gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
           timeout: 120_000,

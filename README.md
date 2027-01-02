@@ -90,10 +90,10 @@ For the production browser suite:
 ```sh
 bunx playwright install chromium
 STUDIO_TEST_BASE_PATH=/openstudio/ bun run test:e2e
-STUDIO_TEST_PORT=6403 bunx playwright test   # another port, for a parallel run
+STUDIO_TEST_PORT=6403 bunx playwright test   # a fixed port, to look at the build yourself
 ```
 
-On Linux CI, install browsers with `bunx playwright install --with-deps chromium`. The suite builds the static artifact and serves it, beneath `/openstudio/` when `STUDIO_TEST_BASE_PATH` is set, in one Playwright project, `studio-desktop`. Port 6008 must be free unless `STUDIO_TEST_PORT` names another. Browser reports and traces are written to ignored `playwright-report/` and `test-results/` directories.
+On Linux CI, install browsers with `bunx playwright install --with-deps chromium`. The suite builds the static artifact and serves it, beneath `/openstudio/` when `STUDIO_TEST_BASE_PATH` is set, in one Playwright project, `studio-desktop`. The server takes a free port, or the one in `STUDIO_TEST_PORT`, so several runs can go at once; `STUDIO_TEST_RUN_NAME` then gives each its own report folders. Browser reports and traces are written to ignored `playwright-report/` and `test-results/` directories.
 
 ## Deployment
 

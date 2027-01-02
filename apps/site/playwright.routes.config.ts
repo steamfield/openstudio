@@ -15,11 +15,9 @@
  * has. Neither forwards anywhere but this machine.
  */
 import { existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
-const port = Number(process.env.PORT_ROUTES ?? 8788);
 const repoRoot = resolve(import.meta.dirname, '../..');
 const assembled = join(repoRoot, 'apps/site/dist/app/index.html');
 
@@ -29,9 +27,12 @@ if (!existsSync(assembled)) {
   );
 }
 
-/** The stub origin the configured Worker forwards to, and the deploy with no origin set. */
-const stubPort = port + 1;
-const unconfiguredPort = port + 2;
+/**
+ * Every server listens on a port the OS picks and prints it. Playwright starts them in order and
+ * puts each port in the environment (`wait` below), where the next server's command and each
+ * worker, which loads this file again, read it. So runs on one machine never share a port.
+ */
+const port = process.env.PORT_ROUTES ?? '0';
 
 /** The shared secret the configured Worker sends the stub origin. A test value, not a secret. */
 const ROUTES_ORIGIN_SECRET = 'routes-spec-origin-secret';
@@ -41,27 +42,26 @@ const ROUTES_ORIGIN_SECRET = 'routes-spec-origin-secret';
  * Worker variables. wrangler writes scratch files (.wrangler/tmp) where it starts and local
  * state (.wrangler/state) beside the config unless told otherwise, so it starts in a working
  * folder outside the checkout, --persist-to puts the state there too, and the folder is
- * removed when the server exits. A fixed name per port, since every Playwright process loads
- * this file and only the server removes it.
+ * removed when the server exits. It's the server's TMPDIR as well, since bunx installs wrangler
+ * there: in the shared one, a second run's install replaces the files this one is running from.
  */
-function wranglerDev(serverPort: number, vars: string[]): string {
-  const wranglerDir = join(tmpdir(), `openstudio-routes-wrangler-${serverPort}`);
+function wranglerDev(serverPort: string, vars: string[]): string {
   const flags = vars.map((entry) => `--var ${entry}`).join(' ');
   // The version the OpenChart site deploys with; wrangler is not a workspace dependency.
   // -c names the real config, whose assets directory resolves from the config's folder.
-  return `trap 'rm -rf "${wranglerDir}"' EXIT
-mkdir -p "${wranglerDir}"
-cd "${wranglerDir}"
-bunx wrangler@4.166.0 dev -c "${join(repoRoot, 'wrangler.jsonc')}" --persist-to "${wranglerDir}/state" --local-protocol https --ip 127.0.0.1 --port ${serverPort} --show-interactive-dev-session=false ${flags}`;
+  return `dir=$(mktemp -d "\${TMPDIR:-/tmp}/openstudio-routes-wrangler.XXXXXX")
+trap 'rm -rf "$dir"' EXIT
+cd "$dir"
+export TMPDIR="$dir"
+bunx wrangler@4.166.0 dev -c "${join(repoRoot, 'wrangler.jsonc')}" --persist-to "$dir/state" --local-protocol https --ip 127.0.0.1 --port ${serverPort} --show-interactive-dev-session=false ${flags}`;
 }
 
 /** A `wrangler dev` server for Playwright to start, wait for and stop. */
-function wranglerServer(serverPort: number, vars: string[]) {
+function wranglerServer(wait: RegExp, vars: string[], serverPort = '0') {
   return {
     command: wranglerDev(serverPort, vars),
     cwd: repoRoot,
-    url: `https://127.0.0.1:${serverPort}/`,
-    ignoreHTTPSErrors: true,
+    wait: { stdout: wait },
     reuseExistingServer: false,
     gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 5_000 },
     timeout: 120_000,
@@ -90,22 +90,20 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   metadata: {
-    deployServer: `https://127.0.0.1:${port}`,
-    stubOrigin: `http://127.0.0.1:${stubPort}`,
-    unconfiguredServer: `https://127.0.0.1:${unconfiguredPort}`,
     originSecret: ROUTES_ORIGIN_SECRET,
   },
   webServer: [
     {
-      command: `bun e2e/support/origin-stub.ts ${stubPort}`,
+      command: 'bun e2e/support/origin-stub.ts 0',
       cwd: import.meta.dirname,
-      url: `http://127.0.0.1:${stubPort}/__stub/requests`,
+      wait: { stdout: /Origin stub: (?<routes_stub_origin>\S+)/ },
       reuseExistingServer: false,
     },
-    wranglerServer(port, [
-      `OPENSTUDIO_ORIGIN:http://127.0.0.1:${stubPort}`,
-      `OPENSTUDIO_ORIGIN_SECRET:${ROUTES_ORIGIN_SECRET}`,
-    ]),
-    wranglerServer(unconfiguredPort, []),
+    wranglerServer(
+      /Ready on https:\/\/127\.0\.0\.1:(?<port_routes>\d+)/,
+      ['OPENSTUDIO_ORIGIN:$ROUTES_STUB_ORIGIN', `OPENSTUDIO_ORIGIN_SECRET:${ROUTES_ORIGIN_SECRET}`],
+      port,
+    ),
+    wranglerServer(/Ready on (?<routes_unconfigured_server>https:\S+)/, []),
   ],
 });
